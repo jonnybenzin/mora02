@@ -1,6 +1,6 @@
 {
   "name": "sketch-render",
-  "description": "Skizze aus dem Uploads-Store beschreiben lassen, am Gate freigeben und den Look als Prompt mitgeben, lokal mit ControlNet ausarbeiten, aufs Handy; dann eine schriftliche Korrektur am zweiten Gate, die image.edit (Gemini) umsetzt.",
+  "description": "Skizze aus dem Uploads-Store beschreiben lassen, am Gate freigeben und den Look als Prompt mitgeben, lokal mit ControlNet ausarbeiten, aufs Handy; dann eine schriftliche Korrektur am zweiten Gate, die image.edit (Gemini) umsetzt. Argument sketch = Dateiname im Uploads-Store; leer = die neueste Datei.",
   "tags": [
     "bild",
     "skizze",
@@ -11,7 +11,11 @@
       "source.file": {
         "id": "sketch",
         "store": "uploads",
-        "pick": "latest"
+        "pick": "latest",
+        "name": {
+          "arg": "sketch",
+          "default": ""
+        }
       }
     },
     {
@@ -100,5 +104,5 @@
       }
     }
   ],
-  "updated": "2026-09-10T14:10:00Z"
+  "updated": "2026-09-10T15:05:00Z"
 }

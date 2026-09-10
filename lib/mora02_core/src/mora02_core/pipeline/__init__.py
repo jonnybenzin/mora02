@@ -152,6 +152,23 @@ async def resume_pipeline(
     return res
 
 
+def seed_args(spec: "PipelineSpec", args: dict[str, Any] | None) -> dict[str, Any]:
+    """The run's inputs: what the caller passed, plus the spec's own defaults
+    for every ``{"arg": ..., "default": ...}`` param nobody passed.
+
+    The default used to be declaration only - the flow library's form filled
+    it in, an API caller starting the flow by name did not, and the step then
+    failed with "references step args.<name>, which has no output" (sketch
+    flow, 2026-09-10). A default is a value, so it is seeded like one.
+    """
+    seeded: dict[str, Any] = dict(args or {})
+    for st in spec.steps:
+        for v in (getattr(st, "params", None) or {}).values():
+            if isinstance(v, dict) and "arg" in v and "default" in v:
+                seeded.setdefault(str(v["arg"]), v["default"])
+    return seeded
+
+
 def _publish_gate_answer(
     run_id: str | None,
     *,
@@ -409,7 +426,7 @@ async def run_pipeline_spec(
     # Seed the run's variable inputs into the run bucket under "args.<name>" so a
     # {"arg": "<name>"} param resolves the same way a {"from": "<step>"} ref does
     # (see spec._is_arg / runbucket). Done before the first step runs.
-    for _k, _v in (args or {}).items():
+    for _k, _v in seed_args(loaded, args).items():
         runbucket.put(run_id, "args." + _k, _v)
     lobster = compile_to_lobster(loaded, run_id=run_id)
 
@@ -591,7 +608,7 @@ async def rerun_pipeline_spec(
         _guard_reused_gates(loaded, plan.gates_needed, source_run_id)
 
     run_id = runlog.new_run_id()
-    for _k, _v in (args or {}).items():
+    for _k, _v in seed_args(loaded, args).items():
         runbucket.put(run_id, "args." + _k, _v)
     lobster = compile_to_lobster(
         loaded, run_id=run_id, overrides=overrides,
