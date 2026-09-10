@@ -239,6 +239,18 @@ async def upscale_image(
     }
 
 
+def _format_for_size(width: int, height: int) -> str:
+    """portrait / landscape / square from a sketch's own proportions."""
+    if width <= 0 or height <= 0:
+        return "square"
+    ratio = width / height
+    if ratio < 0.85:
+        return "portrait"
+    if ratio > 1.18:
+        return "landscape"
+    return "square"
+
+
 def _is_placeholder_image(path: Path) -> bool:
     """True for the 64x64 all-black square the Nano Banana node emits on API errors."""
     try:
@@ -285,9 +297,20 @@ async def edit_image(
         )
 
     _log.info("edit user=%s flow=%s src=%s", user_id, edit_flow, image_url)
-    comfyui_filename = await upload_image_url_to_comfyui(image_url)
+    filename, image_data = await read_source_image(image_url)
+    comfyui_filename = await upload_image_url_to_comfyui(image_url, image_data)
 
     node_map = flow_config.get("node_map", {})
+    # No format given = keep the source's shape. The workflow file says 1:1,
+    # so a landscape render came back as a square crop (sketch flow, 2026-09-10).
+    if image_format is None and "aspect_ratio" in node_map:
+        try:
+            from io import BytesIO
+            from PIL import Image
+            with Image.open(BytesIO(image_data)) as im:
+                image_format = _format_for_size(*im.size)
+        except Exception:  # noqa: BLE001 - no PIL or undecodable: the file's default stays
+            pass
     wf = stamp_output_prefix(copy.deepcopy(load_workflow(edit_flow)))
 
     nm = node_map["image"]
@@ -384,18 +407,6 @@ def prepare_control_image(image_data: bytes) -> bytes:
         out = BytesIO()
         grey.convert("RGB").save(out, format="PNG")
         return out.getvalue()
-
-
-def _format_for_size(width: int, height: int) -> str:
-    """portrait / landscape / square from a sketch's own proportions."""
-    if width <= 0 or height <= 0:
-        return "square"
-    ratio = width / height
-    if ratio < 0.85:
-        return "portrait"
-    if ratio > 1.18:
-        return "landscape"
-    return "square"
 
 
 async def render_sketch(
