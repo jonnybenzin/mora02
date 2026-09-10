@@ -10,7 +10,7 @@
  * advanced params), fan-in shown as "← step" dropdowns. Reuses Pilot design tokens.
  * Every string a person sees here is English — house rule for the whole Pilot UI. */
 
-var FLOW_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://mora02.local:8098/sr';
+var FLOW_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://' + MORA02_HOST + ':8098/sr';
 var _fbOpsCache = null;
 
 function _fbEsc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -189,7 +189,7 @@ async function _fbRun(btn){
   // Route through Pilot's /pipeline/run (not script-runner directly) so a pause at a
   // gate gets filed into the HITL inbox for approval.
   var PILOT = (typeof PILOT_API_BASE !== 'undefined') ? PILOT_API_BASE
-            : (typeof API_BASE !== 'undefined' ? API_BASE : 'http://mora02.local:8098');
+            : (typeof API_BASE !== 'undefined' ? API_BASE : 'http://' + MORA02_HOST + ':8098');
   try {
     var resp = await fetch(PILOT + '/pipeline/run', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

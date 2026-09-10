@@ -4,7 +4,7 @@
  * Polls while a run is still active so progress updates live.
  * Every string a person sees here is English — house rule for the whole Pilot UI. */
 
-var RUNS_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://mora02.local:8098/sr';
+var RUNS_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://' + MORA02_HOST + ':8098/sr';
 var _runsPoll = null;
 var _runsLastCount = -1, _runsStable = 0;
 

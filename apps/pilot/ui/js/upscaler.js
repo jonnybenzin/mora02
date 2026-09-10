@@ -6,7 +6,7 @@
    Drop image from bucket → factor 2/3/4 → upscale → download/bucket.
    ═══════════════════════════════════════════════════════════════ */
 
-var IMG_BASE_UP = 'http://mora02.local:8092';
+var IMG_BASE_UP = 'http://' + MORA02_HOST + ':8092';
 
 var upState = {
   imageUrl: '',

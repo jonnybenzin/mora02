@@ -405,7 +405,7 @@ function msgActionsHTML() {
 var CHAT_AGENTS = [];
 
 var AGENT_API = (typeof LLM_API_BASE !== 'undefined')
-  ? LLM_API_BASE : 'http://mora02.local:8098/sr';
+  ? LLM_API_BASE : 'http://' + MORA02_HOST + ':8098/sr';
 
 /* Loaded once at start-up. A failure leaves the array empty, which means slash
    commands for agents simply do not match and the text goes to the LLM as any

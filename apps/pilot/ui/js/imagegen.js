@@ -9,7 +9,7 @@
    Depends on: app.js (API_BASE, sessionId, initSession)
    ═══════════════════════════════════════════════════════════════ */
 
-var IMG_BASE = 'http://mora02.local:8092';
+var IMG_BASE = 'http://' + MORA02_HOST + ':8092';
 
 var imgState = {
   images: [],

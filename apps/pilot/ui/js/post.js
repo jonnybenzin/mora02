@@ -5,7 +5,7 @@
    Depends on: app.js (API_BASE)
    ═══════════════════════════════════════════════════════════════ */
 
-var MEDIA_BASE = 'http://mora02.local:8092/socialmedia/';
+var MEDIA_BASE = 'http://' + MORA02_HOST + ':8092/socialmedia/';
 
 var postState = {
   posts: [],

@@ -8,7 +8,12 @@
    users - that is stage 3.
    ═══════════════════════════════════════════════════════════════ */
 
-const API_BASE = 'http://mora02.local:8098';
+// The stack answers on whatever name or address the UI itself was loaded
+// from: mora02.local in the LAN, the LAN IP through the WireGuard tunnel
+// (mDNS does not cross it), localhost at the desk. Every other script
+// builds its base URLs from this one name.
+var MORA02_HOST = (window.location && window.location.hostname) || 'mora02.local';
+const API_BASE = 'http://' + MORA02_HOST + ':8098';
 
 (function () {
   var KEY = 'pilot_token';

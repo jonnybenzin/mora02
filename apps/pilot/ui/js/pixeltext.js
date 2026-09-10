@@ -6,10 +6,10 @@
 
 const PX_API = (typeof window !== 'undefined' && window.location)
   ? `${window.location.protocol}//${window.location.hostname}:8097`
-  : 'http://mora02.local:8097';
+  : 'http://' + MORA02_HOST + ':8097';
 const PX_ASSETS = (typeof window !== 'undefined' && window.location)
   ? `${window.location.protocol}//${window.location.hostname}:8092/pixeltext`
-  : 'http://mora02.local:8092/pixeltext';
+  : 'http://' + MORA02_HOST + ':8092/pixeltext';
 
 const PX_ALPHABET = {
   A:["#####","#...#","#####","#...#","#...#"],

@@ -9,8 +9,8 @@
    ═══════════════════════════════════════════════════════════════ */
 
 // script-runner has no port on the LAN (it binds to localhost); Pilot forwards under /sr.
-var LLM_API_BASE = 'http://mora02.local:8098/sr';
-var PILOT_API_BASE = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://mora02.local:8098';
+var LLM_API_BASE = 'http://' + MORA02_HOST + ':8098/sr';
+var PILOT_API_BASE = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://' + MORA02_HOST + ':8098';
 var LLM_FALLBACK_LABEL = 'LOCAL LLM';
 
 // Global state

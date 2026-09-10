@@ -17,7 +17,7 @@
  */
 
 var VOCAB_API = (typeof FLOWS_API !== 'undefined' && FLOWS_API)
-  ? FLOWS_API : 'http://mora02.local:8096';
+  ? FLOWS_API : 'http://' + MORA02_HOST + ':8096';
 
 var vocabOps = [];
 var vocabStats = null;

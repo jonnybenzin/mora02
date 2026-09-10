@@ -9,7 +9,7 @@
    Depends on: app.js (API_BASE, sessionId, initSession)
    ═══════════════════════════════════════════════════════════════ */
 
-var VID_BASE = 'http://mora02.local:8092';
+var VID_BASE = 'http://' + MORA02_HOST + ':8092';
 
 var vidState = {
   videoUrl: null,
@@ -577,7 +577,7 @@ function vidLastFrameToBucket(btn) {
         try {
           var uploadResp = await fetch(API_BASE + '/upload/comfyui', { method: 'POST', body: formData });
           var uploadData = await uploadResp.json();
-          var serverUrl = 'http://mora02.local:8092/comfyui/wip/' + (uploadData.name || fname);
+          var serverUrl = 'http://' + MORA02_HOST + ':8092/comfyui/wip/' + (uploadData.name || fname);
           bucketAdd({
             type: 'image',
             url: serverUrl,

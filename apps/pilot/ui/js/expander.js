@@ -5,7 +5,7 @@
    Drop image from bucket → expand → download/bucket.
    ═══════════════════════════════════════════════════════════════ */
 
-var IMG_BASE_EXP = 'http://mora02.local:8092';
+var IMG_BASE_EXP = 'http://' + MORA02_HOST + ':8092';
 
 var expState = {
   imageUrl: '',

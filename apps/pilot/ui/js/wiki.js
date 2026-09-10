@@ -10,8 +10,8 @@
    Live filter works against the entry-name list of the active tab.
    ═══════════════════════════════════════════════════════════════ */
 
-var WIKI_BASE = 'http://mora02.local:8092/wiki/';
-var XRAY_BASE = 'http://mora02.local:8092/x-ray/';
+var WIKI_BASE = 'http://' + MORA02_HOST + ':8092/wiki/';
+var XRAY_BASE = 'http://' + MORA02_HOST + ':8092/x-ray/';
 
 var wikiTabs = [
   { id: 'atlas',   label: 'ATLAS',   kind: 'files',    path: 'atlas/',  excludeRe: /^(README|coverage)\.md$/i },

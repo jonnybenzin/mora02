@@ -5,8 +5,8 @@
    ═══════════════════════════════════════════════════════════════ */
 
 // script-runner has no port on the LAN (it binds to localhost); Pilot forwards under /sr.
-var TTS_API   = 'http://mora02.local:8098/sr';
-var TTS_MEDIA = 'http://mora02.local:8092';
+var TTS_API   = 'http://' + MORA02_HOST + ':8098/sr';
+var TTS_MEDIA = 'http://' + MORA02_HOST + ':8092';
 
 var ttsState = {
   generating: false,

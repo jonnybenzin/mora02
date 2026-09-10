@@ -9,8 +9,8 @@
 // Built for a thumb on the iPad over the VPN: one big tap target, no
 // drag required, the recent tiles confirm the file really landed.
 
-var UPLOAD_API = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://mora02.local:8098';
-var UPLOAD_IMG_BASE = 'http://mora02.local:8092';
+var UPLOAD_API = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://' + MORA02_HOST + ':8098';
+var UPLOAD_IMG_BASE = 'http://' + MORA02_HOST + ':8092';
 
 function initUpload() {
   var target = document.getElementById('upload-target');
@@ -99,12 +99,35 @@ async function uploadLoadRecent() {
     grid.innerHTML = j.files.map(function (f) {
       var when = f.modified ? f.modified.replace('T', ' ').slice(0, 16) : '';
       var kb = Math.round((f.bytes || 0) / 1024);
-      return '<a href="' + UPLOAD_IMG_BASE + f.url + '" target="_blank" style="display:block;text-decoration:none;color:var(--tx-muted);font-family:var(--font);font-size:10px">' +
-        '<img src="' + UPLOAD_IMG_BASE + f.url + '" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:#111">' +
+      var full = UPLOAD_IMG_BASE + f.url;
+      return '<div style="position:relative;font-family:var(--font);font-size:10px;color:var(--tx-muted)">' +
+        '<a href="' + full + '" target="_blank" style="display:block;text-decoration:none;color:inherit">' +
+        '<img src="' + full + '" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:#111">' +
         '<div style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + f.filename + '">' + f.filename + '</div>' +
-        '<div>' + when + ' · ' + kb + ' KB</div></a>';
+        '<div>' + when + ' · ' + kb + ' KB</div></a>' +
+        '<button type="button" data-url="' + full + '" title="delete" style="position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:14px;border:1px solid var(--bd);background:rgba(0,0,0,.6);color:var(--tx);cursor:pointer;font-size:14px;line-height:1">\u00d7</button>' +
+        '</div>';
     }).join('');
+    grid.querySelectorAll('button[data-url]').forEach(function (b) {
+      b.addEventListener('click', function () { uploadDelete(b.getAttribute('data-url')); });
+    });
   } catch (e) {
     grid.innerHTML = '<div style="font-family:var(--font);font-size:11px;color:var(--err,#ff6b6b)">' + e.message + '</div>';
   }
+}
+
+// The FILES page's delete door, which maps /tool-assets/uploads/ onto the
+// store's mount in the Pilot container; a tap on the tile's cross is enough.
+async function uploadDelete(url) {
+  if (!window.confirm('Delete ' + url.split('/').pop() + ' from the uploads store?')) return;
+  try {
+    var r = await fetch(UPLOAD_API + '/api/files/delete', {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url })
+    });
+    var j = await r.json();
+    uploadSetStatus(j.success ? 'deleted' : (j.error || ('delete failed (' + r.status + ')')), !j.success);
+  } catch (e) {
+    uploadSetStatus('delete failed: ' + e.message, true);
+  }
+  uploadLoadRecent();
 }

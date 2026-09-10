@@ -2,7 +2,7 @@
    MORA02 PILOT — Files Module v3 (2026-03-19)
    ═══════════════════════════════════════════════════════════════ */
 
-var FILES_BASE = 'http://mora02.local:8092';
+var FILES_BASE = 'http://' + MORA02_HOST + ':8092';
 var filesAll = [];
 var filesShown = 0;
 var FILES_PAGE = 24;

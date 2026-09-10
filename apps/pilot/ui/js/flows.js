@@ -14,7 +14,7 @@
  * Every string a person sees here is English — house rule for the whole Pilot UI.
  */
 
-var FLOWS_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://mora02.local:8098/sr';
+var FLOWS_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://' + MORA02_HOST + ':8098/sr';
 
 var _flOpsCache = null;
 var _flState = { name: null, spec: null, dirty: false };
@@ -684,7 +684,7 @@ async function _flRun(args){
   // Through Pilot, NOT straight to script-runner: only this route files a pause
   // at a gate into the HITL inbox. Calling run-spec directly would strand the
   // run with a resume token nobody holds.
-  var pilot = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://mora02.local:8098';
+  var pilot = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://' + MORA02_HOST + ':8098';
   try {
     var r = await fetch(pilot + '/pipeline/run', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)

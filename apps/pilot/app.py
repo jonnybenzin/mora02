@@ -89,15 +89,19 @@ async def _require_token(request: Request, call_next):
     return await call_next(request)
 
 
-# Pilot has no auth yet; a wildcard here would let any web page in the user's
-# browser call every route below and read the answer (review 5, A1). Only the
-# two origins the UI is served from, plus localhost for the workstation itself.
+# A wildcard here would let any web page in the user's browser call every
+# route below (review 5, A1). Since auth stage 1 the token is the boundary -
+# another origin never holds it - so CORS only has to admit the UI wherever
+# it is loaded from: mora02.local in the LAN, the LAN IP through the VPN
+# tunnel (mDNS does not cross it), localhost at the desk. Any host, but only
+# plain http on the two ports the UI is served from.
 ALLOWED_ORIGINS = [
     "http://mora02.local:8092", "http://mora02.local:8098",
     "http://localhost:8092", "http://localhost:8098",
     "http://127.0.0.1:8092", "http://127.0.0.1:8098",
 ]
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS,
+                   allow_origin_regex=r"^http://[A-Za-z0-9.\-]+:(8092|8098)$",
                    allow_methods=["*"], allow_headers=["*"])
 
 

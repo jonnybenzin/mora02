@@ -3,8 +3,8 @@
    API: Pilot Backend /music/generate + /music/status
    ═══════════════════════════════════════════════════════════════ */
 
-var MUS_API   = 'http://mora02.local:8098';
-var MUS_MEDIA = 'http://mora02.local:8092';
+var MUS_API   = 'http://' + MORA02_HOST + ':8098';
+var MUS_MEDIA = 'http://' + MORA02_HOST + ':8092';
 
 var musState = {
   generating: false,

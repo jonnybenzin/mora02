@@ -30,7 +30,9 @@
     <svg fill="currentColor" style="width:40px;height:40px;opacity:.6"><use href="icons/sprite.svg#i-apps"/></svg>
     <div style="font-size:var(--fs-md);color:var(--tx)">Tap to choose an image</div>
     <div style="font-size:11px">PNG, JPEG or WebP · up to 100 MB · HEIC is refused, export first</div>
-    <input id="upload-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <!-- visually hidden, not display:none: iOS Safari ignores a label whose file input is hidden -->
+    <input id="upload-file" type="file" accept="image/png,image/jpeg,image/webp" multiple
+           style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">
   </label>
 
   <div class="tool-desc" style="margin-top:18px">RECENT IN THE UPLOADS STORE</div>

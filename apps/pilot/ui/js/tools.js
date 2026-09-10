@@ -7,7 +7,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 // script-runner has no port on the LAN (it binds to localhost); Pilot forwards under /sr.
-var SCRIPT_API = 'http://mora02.local:8098/sr';
+var SCRIPT_API = 'http://' + MORA02_HOST + ':8098/sr';
 
 /* ═══════════════════════════════════════════════════════════════
    GIFER

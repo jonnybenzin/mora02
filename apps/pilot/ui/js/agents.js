@@ -22,7 +22,7 @@
 
 // A model id that starts with this runs in the house (mora02_core.agents.store.LOCAL_PREFIX).
 var LOCAL_PREFIX = 'llama-local/';
-var AGB_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://mora02.local:8098/sr';
+var AGB_API = (typeof LLM_API_BASE !== 'undefined') ? LLM_API_BASE : 'http://' + MORA02_HOST + ':8098/sr';
 
 var _agb = {
   roster: [], models: [], skills: [], tools: [],

@@ -6,21 +6,21 @@
 
 var dashServices = {
   llm: [
-    { name: 'Qwen3-14B', url: 'http://mora02.local:8080/health', port: 8080, detail: '~15.5 GB VRAM' },
+    { name: 'Qwen3-14B', url: 'http://' + MORA02_HOST + ':8080/health', port: 8080, detail: '~15.5 GB VRAM' },
   ],
   services: [
-    { name: 'Pilot Bot',     url: 'http://mora02.local:8098/health', port: 8098 },
-    { name: 'Baserow',       url: 'http://mora02.local:8085/api/',   port: 8085 },
-    { name: 'Script Runner',  url: 'http://mora02.local:8098/sr/health', port: 8096 },
-    { name: 'SearXNG',        url: 'http://mora02.local:8094/',       port: 8094 },
+    { name: 'Pilot Bot',     url: 'http://' + MORA02_HOST + ':8098/health', port: 8098 },
+    { name: 'Baserow',       url: 'http://' + MORA02_HOST + ':8085/api/',   port: 8085 },
+    { name: 'Script Runner',  url: 'http://' + MORA02_HOST + ':8098/sr/health', port: 8096 },
+    { name: 'SearXNG',        url: 'http://' + MORA02_HOST + ':8094/',       port: 8094 },
   ],
   creative: [
-    { name: 'ComfyUI',    url: 'http://mora02.local:8188/',  port: 8188 },
-    { name: 'Penpot',     url: 'http://mora02.local:8101/',  port: 8101 },
-    { name: 'Excalidraw', url: 'http://mora02.local:8102/',  port: 8102 },
+    { name: 'ComfyUI',    url: 'http://' + MORA02_HOST + ':8188/',  port: 8188 },
+    { name: 'Penpot',     url: 'http://' + MORA02_HOST + ':8101/',  port: 8101 },
+    { name: 'Excalidraw', url: 'http://' + MORA02_HOST + ':8102/',  port: 8102 },
   ],
   infra: [
-    { name: 'nginx',      url: 'http://mora02.local:8092/health', port: 8092 },
+    { name: 'nginx',      url: 'http://' + MORA02_HOST + ':8092/health', port: 8092 },
   ],
 };
 
@@ -238,7 +238,7 @@ function dashCheck(svc) {
 /* ─── TTS Engine Toggle (Chatterbox) ───────────────────────── */
 
 // script-runner has no port on the LAN (it binds to localhost); Pilot forwards under /sr.
-var TTS_API_DASH = 'http://mora02.local:8098/sr';
+var TTS_API_DASH = 'http://' + MORA02_HOST + ':8098/sr';
 var dashTTSBusy = false;
 
 async function dashRenderTTSToggle() {
