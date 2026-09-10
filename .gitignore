@@ -60,9 +60,11 @@ Thumbs.db
 kompendium/
 ai_models/
 ai-models/
-docker/ComfyUI/output/
-docker/ComfyUI/input/
-docker/ComfyUI/models/
+# The upstream ComfyUI checkout. Not built from (docker/comfyui-build/ clones
+# its own copy at a pinned tag); it stays on disk because compose mounts its
+# workflows/ and custom_nodes/ into the container. Once tracked as a bare
+# submodule pointer that pinned nothing anyone used.
+docker/ComfyUI/
 nginx-images/
 # ...except the routing table itself. That folder once held served images; today
 # it holds only nginx.conf, which says WHICH asset store is served under which

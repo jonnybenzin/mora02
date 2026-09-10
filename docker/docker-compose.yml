@@ -259,7 +259,7 @@ services:
 
   comfyui:
     build: 
-      context: ./ComfyUI
+      context: ./comfyui-build
     image: local-comfyui
     container_name: comfyui
     restart: unless-stopped
@@ -278,7 +278,6 @@ services:
       - /opt/mora02/ai-models/comfyui:/app/ComfyUI/models
       - /opt/mora02/output/_default/comfyui/wip:/app/ComfyUI/output
       - /opt/mora02/docker/ComfyUI/custom_nodes:/app/ComfyUI/custom_nodes
-      ##- /opt/mora02/docker/ComfyUI/python-packages:/home/appuser/.local
     deploy:
       resources:
         reservations:
