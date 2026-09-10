@@ -61,55 +61,59 @@ RUN git clone https://github.com/comfyanonymous/ComfyUI.git \
 # Change directory to the ComfyUI folder
 WORKDIR /app/ComfyUI
 
-# Install PyTorch with CUDA 12.8 support (must match host driver 570.x / CUDA 12.8)
-RUN pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+# Every pip package below is pinned to the version that ran on 2026-09-10
+# (pip freeze in the container), same rule as the ComfyUI tag above. Upstream's
+# own requirements.txt still uses >= and is the one floating part left. To
+# update: change the version, rebuild, note the outcome.
+# PyTorch with CUDA 12.8 support (must match host driver 570.x / CUDA 12.8)
+RUN pip install --no-cache-dir torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
 
 # Install ComfyUI dependencies (torch already satisfied from above)
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Install Claude-Node dependencies (ADDED)
 RUN pip install --no-cache-dir \
-    comfyui_types>=1.3.0 \
-    pillow>=10.2.0 \
-    anthropic>=0.36.0 \
-    pyyaml>=6.0
+    comfyui_types==1.4.1 \
+    pillow==12.3.0 \
+    anthropic==1.4.0 \
+    pyyaml==6.0.3
 	
 # Install Nano Banana (Google Gemini image generation) dependencies
 RUN pip install --no-cache-dir \
-    google-genai \
-    python-dotenv
+    google-genai==2.22.0 \
+    python-dotenv==1.2.3
 
 # Install custom node dependencies (volume-mounted nodes need these pre-installed)
 RUN pip install --no-cache-dir \
-    transparent-background \
-    rembg[gpu] \
-    ultralytics \
-    fal-client \
-    opencv-python-headless \
-    segment-anything \
-    scikit-image \
-    piexif \
-    transformers \
-    scipy \
-    numpy \
-    dill \
-    matplotlib \
-    ftfy \
-    accelerate>=1.2.1 \
-    einops \
-    diffusers>=0.33.0 \
-    peft>=0.17.0 \
-    sentencepiece>=0.2.0 \
-    protobuf \
-    pyloudnorm \
-    gguf>=0.17.1 \
-    deepdiff \
-    pynvml \
-    py-cpuinfo \
-    color-matcher \
-    huggingface_hub \
-    mss \
-    imageio-ffmpeg
+    transparent-background==1.3.4 \
+    rembg[gpu]==2.0.84 \
+    ultralytics==8.4.146 \
+    fal-client==1.0.1 \
+    opencv-python-headless==5.0.0.93 \
+    segment-anything==1.0 \
+    scikit-image==0.26.0 \
+    piexif==1.1.3 \
+    transformers==5.17.0 \
+    scipy==1.18.1 \
+    numpy==2.5.2 \
+    dill==0.4.1 \
+    matplotlib==3.11.1 \
+    ftfy==6.3.1 \
+    accelerate==1.15.0 \
+    einops==0.8.2 \
+    diffusers==0.40.0 \
+    peft==0.20.0 \
+    sentencepiece==0.2.2 \
+    protobuf==6.33.6 \
+    pyloudnorm==0.2.0 \
+    gguf==0.19.0 \
+    deepdiff==9.1.0 \
+    pynvml==13.0.1 \
+    py-cpuinfo==9.0.0 \
+    color-matcher==0.6.0 \
+    huggingface_hub==1.30.0 \
+    mss==10.2.0 \
+    imageio-ffmpeg==0.6.0
 
 # (Optional) Clean up pip cache to reduce image size
 RUN pip cache purge
