@@ -197,6 +197,41 @@ def case_custom_schema_tail() -> None:
 
 # --- the decision must be in the record --------------------------------------
 
+def case_veto_skips_later_gate() -> None:
+    """A rejected gate must also silence every gate behind it.
+
+    Found in the sketch flow (2026-09-10): the brief was rejected, render and
+    notify were skipped as they should be - and then the correction gate
+    fired anyway, offering to edit an image that was never made. Gates
+    carried no condition, only ops did. Now a gate behind a veto gate is
+    vetoed too: after NO at the first gate the run must finish without
+    pausing a second time, and nothing behind either gate may run.
+    """
+    res = run_spec({"name": name("veto-gate"), "steps": [
+        seed(),
+        {"gate": {"id": "g1", "prompt": "Erste Frage"}},
+        {"llm.classify": {"id": "between", "in": "seed", "labels": "ZWISCHEN"}},
+        {"gate": {"id": "g2", "prompt": "Zweite Frage"}},
+        {"llm.classify": {"id": "behind", "in": "seed", "labels": "DAHINTER"}},
+    ]})
+    if not res.get("is_paused"):
+        record("FAIL", "veto silences later gates", f"first gate did not pause: {str(res)[:110]}")
+        return
+    run_id = res.get("run_id")
+    done = resume(res["resume_token"], run_id, response={"approved": False})
+    between = step_event(run_id, "between") if run_id else None
+    behind = step_event(run_id, "behind") if run_id else None
+    if done.get("is_paused"):
+        record("FAIL", "veto silences later gates",
+               "the second gate paused the run after the first was rejected")
+    elif between or behind:
+        record("FAIL", "veto silences later gates",
+               f"steps ran behind a veto: between={bool(between)} behind={bool(behind)}")
+    else:
+        record("PASS", "veto silences later gates",
+               "NO at the first gate: no second pause, nothing behind either gate ran")
+
+
 def case_decision_logged() -> None:
     res = run_spec({"name": name("logged"), "steps": [
         seed(), {"gate": "Freigeben?"},
@@ -271,6 +306,7 @@ def case_inbox_path_for_content_gates() -> None:
 def main() -> int:
     case_positions()
     case_two_gates_attribution()
+    case_veto_skips_later_gate()
     case_custom_schema_tail()
     case_decision_logged()
     case_rejection()

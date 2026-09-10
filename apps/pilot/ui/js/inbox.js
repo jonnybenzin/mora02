@@ -90,6 +90,14 @@ function singleBooleanKey(schema) {
   return null;
 }
 
+// The boolean named "approved" in a schema with other fields: the veto the
+// compiler pins every later step to (spec.py _gate_condition).
+function approvedKey(schema) {
+  const props = (schema && schema.properties) || {};
+  if (Object.keys(props).length > 1 && props.approved && props.approved.type === "boolean") return "approved";
+  return null;
+}
+
 function renderInboxActions(item) {
   const wrap = document.createElement("div");
   wrap.style.cssText = "display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;align-items:flex-end";
@@ -107,6 +115,16 @@ function renderInboxActions(item) {
         resolveInbox(item.id, boolKey ? { response: { [boolKey]: false } } : { approve: false })
       )
     );
+  } else if (approvedKey(item.response_schema)) {
+    // approved + more fields: the boolean is the decision, not a checkbox to
+    // forget - two buttons carry it, the fields travel with either
+    const key = approvedKey(item.response_schema);
+    const form = buildSchemaForm(item.response_schema, [key]);
+    wrap.appendChild(form.element);
+    wrap.appendChild(mkBtn("FREIGEBEN", "primary", () =>
+      resolveInbox(item.id, { response: Object.assign(form.collect(), { [key]: true }) })));
+    wrap.appendChild(mkBtn("ABLEHNEN", "ghost", () =>
+      resolveInbox(item.id, { response: Object.assign(form.collect(), { [key]: false }) })));
   } else {
     const form = buildSchemaForm(item.response_schema);
     wrap.appendChild(form.element);
@@ -134,12 +152,13 @@ function mkBtn(label, variant, onClick) {
 
 // Generic field renderer for non-boolean input schemas: boolean -> checkbox,
 // enum -> select, number -> number input, else text. collect() coerces by type.
-function buildSchemaForm(schema) {
+function buildSchemaForm(schema, skipKeys) {
   const el = document.createElement("div");
   el.style.cssText = "display:flex;flex-direction:column;gap:var(--sp-8,8px);width:100%;margin-bottom:var(--sp-8,8px)";
   const fields = {};
   const props = (schema && schema.properties) || {};
   Object.keys(props).forEach((key) => {
+    if (skipKeys && skipKeys.indexOf(key) >= 0) return;
     const p = props[key];
     const row = document.createElement("label");
     row.style.cssText = "display:flex;flex-direction:column;gap:4px;font-family:var(--font);font-size:11px;color:var(--tx-muted)";

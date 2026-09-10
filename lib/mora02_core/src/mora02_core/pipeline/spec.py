@@ -632,7 +632,11 @@ def resolve_wiring(spec: Union[PipelineSpec, dict, str, Path]) -> list[StepWirin
 
     for step in spec.steps:
         if isinstance(step, GateStep):
-            wiring.append(StepWiring(step_id=step.id, reviews=last_op_id))
+            # A gate behind a veto gate is vetoed too: without this, a rejected
+            # first gate skipped every op behind it and then asked the second
+            # question anyway (the sketch flow's correction gate fired after
+            # the brief was rejected, offering to edit an image never made).
+            wiring.append(StepWiring(step_id=step.id, reviews=last_op_id, gate=last_gate_id))
             last_gate_id = step.id
             continue
 
@@ -642,7 +646,7 @@ def resolve_wiring(spec: Union[PipelineSpec, dict, str, Path]) -> list[StepWirin
                 StepWiring(step_id=send_id, source=last_op_id, gate=last_gate_id)
             )
             last_op_id = send_id  # passthrough: downstream chains from the sent ref
-            wiring.append(StepWiring(step_id=step.id, reviews=send_id))
+            wiring.append(StepWiring(step_id=step.id, reviews=send_id, gate=last_gate_id))
             last_gate_id = step.id
             continue
 
@@ -894,7 +898,8 @@ def compile_to_lobster(
       - stdin: an op step reads the previous op step's stdout by default; ``in:``
         overrides the source, ``in: "none"`` suppresses it (a producer).
       - condition: every step after a gate carries ``$<lastGate>.response.approved``
-        (the most recent gate only — matching the spike behaviour).
+        (the most recent gate only — matching the spike behaviour); a gate
+        behind a gate carries it as well, so one veto ends the run.
       - run: a fully-formed ``curl --fail-with-body`` POST to the step endpoint with params
         URL-encoded and ``fmt=out`` appended; ``--data-binary @-`` when it has stdin.
 
@@ -944,12 +949,16 @@ def compile_to_lobster(
                 # {"from": …} still resolves, but nobody is asked again.
                 defined_ids.add(step.id)
                 continue
-            out_steps.append(
-                {
-                    "id": step.id,
-                    "input": {"prompt": step.prompt, "responseSchema": step.response_schema},
-                }
-            )
+            gate_step: dict[str, Any] = {
+                "id": step.id,
+                "input": {"prompt": step.prompt, "responseSchema": step.response_schema},
+            }
+            gw = wiring[step.id]
+            if gw.gate is not None and gw.gate not in reuse_ids:
+                cond = _gate_condition(gw.gate, schemas)
+                if cond:
+                    gate_step["condition"] = cond   # Lobster checks it before pausing
+            out_steps.append(gate_step)
             defined_ids.add(step.id)
             continue
 
@@ -986,12 +995,16 @@ def compile_to_lobster(
             defined_ids.add(send_id)
 
             if step.id not in reuse_ids:
-                out_steps.append(
-                    {
-                        "id": step.id,
-                        "input": {"prompt": step.prompt, "responseSchema": step.response_schema},
-                    }
-                )
+                review_gate: dict[str, Any] = {
+                    "id": step.id,
+                    "input": {"prompt": step.prompt, "responseSchema": step.response_schema},
+                }
+                rw = wiring[step.id]
+                if rw.gate is not None and rw.gate not in reuse_ids:
+                    cond = _gate_condition(rw.gate, schemas)
+                    if cond:
+                        review_gate["condition"] = cond
+                out_steps.append(review_gate)
             defined_ids.add(step.id)
             continue
 

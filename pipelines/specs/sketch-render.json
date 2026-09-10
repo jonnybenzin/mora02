@@ -1,6 +1,6 @@
 {
   "name": "sketch-render",
-  "description": "Skizze aus dem Uploads-Store beschreiben lassen, am Gate freigeben und den Look als Prompt mitgeben, lokal mit ControlNet ausarbeiten, aufs Handy.",
+  "description": "Skizze aus dem Uploads-Store beschreiben lassen, am Gate freigeben und den Look als Prompt mitgeben, lokal mit ControlNet ausarbeiten, aufs Handy; dann eine schriftliche Korrektur am zweiten Gate, die image.edit (Gemini) umsetzt.",
   "tags": [
     "bild",
     "skizze",
@@ -57,9 +57,48 @@
     {
       "notify.image": {
         "in": "render",
-        "message": "Sketch rendered - photo flow, scribble, strength 0.7"
+        "message": "Sketch rendered - photo flow, scribble, strength 0.7",
+        "id": "sent"
+      }
+    },
+    {
+      "gate": {
+        "id": "fix",
+        "prompt": "The rendered image is on your phone. Tick approved to apply one correction, and write it as an instruction for the editor, e.g. 'make the vehicle a massive blue metallic object and add a few light sources'. Untick to keep the image as it is.",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "approved": {
+              "type": "boolean"
+            },
+            "edit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "approved",
+            "edit"
+          ]
+        }
+      }
+    },
+    {
+      "image.edit": {
+        "id": "fixed",
+        "in": "render",
+        "prompt": {
+          "from": "fix.edit"
+        },
+        "flow": "nanban"
+      }
+    },
+    {
+      "notify.image": {
+        "in": "fixed",
+        "message": "Sketch: correction applied (image.edit)",
+        "id": "sent_fixed"
       }
     }
   ],
-  "updated": "2026-09-10T13:40:00Z"
+  "updated": "2026-09-10T14:10:00Z"
 }

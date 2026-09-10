@@ -239,6 +239,19 @@ async def upscale_image(
     }
 
 
+def _is_placeholder_image(path: Path) -> bool:
+    """True for the 64x64 all-black square the Nano Banana node emits on API errors."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            if max(im.size) > 64:
+                return False
+            lo, hi = im.convert("L").getextrema()
+            return hi == 0
+    except Exception:  # noqa: BLE001 - no PIL or unreadable: not our call to make
+        return False
+
+
 async def edit_image(
     image_url: str,
     prompt: str,
@@ -296,6 +309,17 @@ async def edit_image(
     history = await poll_completion(prompt_id, timeout=300, user_id=user_id)
     filenames = extract_filenames(history)
     assets = [_asset_for(f) for f in filenames]
+    # The Gemini node reports success and writes a 64x64 black square when
+    # the API refused (quota, billing, safety). Found 2026-09-10: the key had
+    # moved to a project without billing and every edit "succeeded" as a
+    # black image on Signal. A placeholder is a failure with a reason.
+    for a in assets:
+        if _is_placeholder_image(a.path):
+            raise RuntimeError(
+                f"{edit_flow}: the Gemini node returned its placeholder image - the API "
+                "refused the request (quota or billing on the GOOGLE_API_KEY project, or a "
+                "safety block); the ComfyUI log has the response"
+            )
 
     return {
         "subtype": "edit_result",
