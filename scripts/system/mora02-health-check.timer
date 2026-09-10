@@ -1,0 +1,14 @@
+[Unit]
+Description=mora02 Health Check - weekly walk through the stack, findings to Signal
+
+[Timer]
+# Monday morning: the check takes about a minute and only sends a message
+# when it found something (or when the service is run with --always). Daily
+# is one edit here: OnCalendar=*-*-* 09:00.
+OnCalendar=Mon *-*-* 09:00
+# No Persistent=true, for the same reason as mora02-scheduled-publish.timer:
+# a run replayed seconds after boot would probe containers that are still
+# starting and report a stack full of outages that are not there.
+
+[Install]
+WantedBy=timers.target

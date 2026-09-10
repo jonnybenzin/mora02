@@ -1,0 +1,27 @@
+# mora02 health check - the mechanism the container audit (September 2026)
+# asked for after three silent outages in one day. Runs
+# scripts/docker/health-check.py once and sends the findings to Signal; the
+# timer next to this file decides when. Same construction as
+# mora02-scheduled-publish.service: paths under /opt/mora02 only, every
+# value from docker/.env (MORA02_PILOT_TOKEN, MORA02_SIGNAL_TARGET), no user
+# and no address named here - which is why it passes the clone test and lives
+# in the public repository (ADR-025).
+#
+# Install (by hand, like the neighbours):
+#   sudo cp scripts/system/mora02-health-check.service \
+#           scripts/system/mora02-health-check.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mora02-health-check.timer
+#
+# The script exits 1 on findings, so the unit shows "failed" in
+# systemctl --failed exactly when the stack has a problem - and the next
+# run of the check reports that, too.
+[Unit]
+Description=mora02 Health Check (containers, routes, callers, units -> Signal)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/opt/mora02/docker/.env
+ExecStart=/usr/bin/python3 /opt/mora02/scripts/docker/health-check.py --notify signal
