@@ -595,6 +595,9 @@ services:
       - /opt/mora02/volumes/styles:/data/styles
       # LLM switcher state (read-only): pilot reads current profile from here
       - /opt/mora02/llm-switch:/llm-switch:ro
+      #upload
+      - /opt/mora02/output/_default/uploads:/uploads
+      
     environment:
       - PILOT_BASEROW_TOKEN=${BASEROW_TOKEN}
       - PILOT_SCRIPT_RUNNER_URL=http://script-runner:8096

@@ -23,6 +23,73 @@ router = APIRouter()
 
 POST_MEDIA_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".webm", ".mov"}
 
+# ── Source material (the uploads store) ──────────────────────
+# /uploads is the one store nothing in the system writes: material a human
+# brings in (assets.py). Until now the only way in was a file copied onto the
+# host. This door exists for the iPad: a sketch drawn in Procreate, dropped
+# here over the VPN, picked up by `source.file store=uploads pick=latest`.
+# Flat on purpose - pick=latest walks the whole store including subfolders,
+# so a folder would not separate anything. Style references go to the style
+# packs (/api/styles/upload), which have their own store.
+UPLOADS_DIR = "/uploads"
+SOURCE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}   # what ComfyUI's LoadImage reads
+SOURCE_URL_PREFIX = "/tool-assets/uploads"               # nginx-images serves the store here
+
+
+@router.post("/upload/source")
+async def upload_source(file: UploadFile = File(...)):
+    """Drop one image into the uploads store, named by time so the newest is the latest."""
+    too_large = _upload_too_large(file)
+    if too_large:
+        return too_large
+    original = file.filename or ""
+    ext = os.path.splitext(original)[1].lower()
+    if ext not in SOURCE_EXTENSIONS:
+        hint = " - export as PNG or JPEG first" if ext in (".heic", ".heif") else ""
+        return JSONResponse(status_code=400, content={"success": False,
+                            "error": f"Unsupported image type '{ext or 'none'}'{hint}"})
+    if not os.path.isdir(UPLOADS_DIR):
+        return JSONResponse(status_code=503, content={"success": False,
+                            "error": "uploads store is not mounted in this container"})
+    # the original name survives as a slug, the timestamp guarantees order and uniqueness
+    stem = os.path.splitext(os.path.basename(original))[0]
+    slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in stem).strip("-")[:40] or "sketch"
+    ts = datetime.now().strftime("%y%m%d-%H%M%S")
+    filename = f"{ts}_{slug}{ext}"
+    dest = os.path.join(UPLOADS_DIR, filename)
+    try:
+        content = await file.read()
+        with open(dest, "wb") as f:
+            f.write(content)
+        # The container runs as root; hand the file to the host user so it can
+        # be moved or deleted there (uid/gid 1000, like every other output).
+        os.chmod(dest, 0o664)
+        try:
+            os.chown(dest, 1000, 1000)
+        except OSError:
+            pass
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+    return {"success": True, "filename": filename, "url": f"{SOURCE_URL_PREFIX}/{filename}",
+            "bytes": len(content)}
+
+
+@router.get("/upload/source/recent")
+async def upload_source_recent(limit: int = 8):
+    """The newest files in the uploads store, for the upload page's tiles."""
+    if not os.path.isdir(UPLOADS_DIR):
+        return {"files": [], "mounted": False}
+    entries = []
+    for name in os.listdir(UPLOADS_DIR):
+        path = os.path.join(UPLOADS_DIR, name)
+        if os.path.isfile(path) and os.path.splitext(name)[1].lower() in SOURCE_EXTENSIONS:
+            st = os.stat(path)
+            entries.append({"filename": name, "url": f"{SOURCE_URL_PREFIX}/{name}",
+                            "bytes": st.st_size,
+                            "modified": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat()})
+    entries.sort(key=lambda e: e["modified"], reverse=True)
+    return {"files": entries[:max(1, min(limit, 50))], "mounted": True}
+
 
 # ── Posts (sm_content) ───────────────────────────────────────
 

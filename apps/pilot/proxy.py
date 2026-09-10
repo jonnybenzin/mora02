@@ -21,6 +21,7 @@ FILE_PATH_MAP = {
     "/tool-assets/clipper/": "/output/clipper/",
     "/tool-assets/typer/": "/output/typer/",
     "/tool-assets/tts/": "/output/tts/",
+    "/tool-assets/uploads/": "/uploads/",
 }
 
 @router.delete("/api/files/delete")

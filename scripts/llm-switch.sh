@@ -230,6 +230,26 @@ process_request() {
         return
     fi
 
+    # --- ALREADY RUNNING? ---
+    # The requested profile may be the one that is up. Before this check the
+    # script tore the container down and reloaded the same weights - one to
+    # two minutes for the 27B model on every llm.switch step of a pipeline,
+    # and the VRAM pre-flight below would even refuse, because the loaded
+    # model IS what occupies the memory. The compose service label is the
+    # truth (every profile shares container_name llama-server), and only a
+    # healthy container counts: a crashed one with the right name must still
+    # be replaced.
+    local running_svc running_health
+    running_svc=$(docker inspect --format='{{index .Config.Labels "com.docker.compose.service"}}' llama-server 2>/dev/null || echo "")
+    running_health=$(docker inspect --format='{{.State.Health.Status}}' llama-server 2>/dev/null || echo "")
+    if [[ "$running_svc" == "llama-$profile" && "$running_health" == "healthy" ]]; then
+        log "profile '$profile' already running and healthy - nothing to switch (request $request_id)"
+        write_current_state "$profile"
+        write_response "$request_id" "true" "$profile" "already running"
+        rm -f "$req_file"
+        return
+    fi
+
     # --- VRAM PRE-FLIGHT CHECK ---
     local vram_reason
     if ! vram_reason="$(check_vram_availability "$profile")"; then

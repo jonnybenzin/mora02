@@ -91,6 +91,7 @@ async function navigate(page) {
         if (page === 'musicgen' && typeof initMusicGen === 'function') initMusicGen();
         if (typeof initSettingsPage === 'function') initSettingsPage(page);
         if (page === "files" && typeof initFiles === "function") initFiles();
+        if (page === "upload" && typeof initUpload === "function") initUpload();
         if (page === "wiki" && typeof initWiki === "function") initWiki();
         if (page === "dashboard" && typeof initDashboard === "function") initDashboard();
         if (page === "styleguide" && typeof initStyleGuide === "function") initStyleGuide();

@@ -160,8 +160,10 @@ function buildSchemaForm(schema) {
       input = document.createElement("input");
       input.type = "number";
     } else {
-      input = document.createElement("input");
-      input.type = "text";
+      // a free string is usually a prompt or feedback - give it room
+      input = document.createElement("textarea");
+      input.rows = 3;
+      input.style.cssText = "width:100%;resize:vertical;font-family:var(--font);font-size:var(--fs-sm)";
     }
     input.style.cssText = "background:var(--bg,#0e0e0e);border:1px solid var(--bd);border-radius:6px;padding:6px;color:var(--tx);font-family:var(--font)";
     row.appendChild(input);

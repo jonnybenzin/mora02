@@ -1,0 +1,39 @@
+<div class="tool-wrap">
+
+  <div class="tool-head">
+    <span class="tool-title">UPLOAD</span>
+    <button class="tool-close" data-action="navigate" data-page="home" tabindex="-1"><svg fill="currentColor"><use href="icons/sprite.svg#i-close"/></svg></button>
+  </div>
+
+  <div class="tool-desc">Bring material in: a sketch for the pipelines (uploads store), or reference images for a style pack.</div>
+
+  <div class="tool-settings" style="justify-content:space-between;flex-wrap:wrap;gap:12px">
+    <div class="tool-setting">
+      <span class="tool-setting-lbl">TARGET:</span>
+      <select class="tool-select" id="upload-target">
+        <option value="sketch" selected>SKETCH (uploads store)</option>
+        <option value="style">STYLE PACK (reference images)</option>
+      </select>
+    </div>
+    <div class="tool-setting" id="upload-style-row" hidden>
+      <span class="tool-setting-lbl">PACK:</span>
+      <input class="tool-select" id="upload-style-name" type="text" placeholder="pack name" style="min-width:160px">
+    </div>
+    <div class="tool-setting" style="flex:1;justify-content:flex-end">
+      <span class="tool-setting-lbl" id="upload-status" style="font-weight:normal"></span>
+    </div>
+  </div>
+
+  <!-- One big target: a tap opens the file picker (Files app on the iPad),
+       a drop from the desktop lands here too. -->
+  <label id="upload-drop" for="upload-file" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:38vh;margin:12px 0;border:2px dashed var(--bd);border-radius:12px;cursor:pointer;text-align:center;padding:24px;font-family:var(--font);color:var(--tx-muted)">
+    <svg fill="currentColor" style="width:40px;height:40px;opacity:.6"><use href="icons/sprite.svg#i-apps"/></svg>
+    <div style="font-size:var(--fs-md);color:var(--tx)">Tap to choose an image</div>
+    <div style="font-size:11px">PNG, JPEG or WebP · up to 100 MB · HEIC is refused, export first</div>
+    <input id="upload-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  </label>
+
+  <div class="tool-desc" style="margin-top:18px">RECENT IN THE UPLOADS STORE</div>
+  <div id="upload-recent" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px"></div>
+
+</div>
