@@ -1,0 +1,256 @@
+"""Sessions: create, switch model, status, per-session settings, and the
+end-of-session summary that lands in Baserow and /chathistory.
+
+Split out of app.py in September 2026 (ADR-031). The state itself - the
+session store and the per-session settings dict - lives in
+session_manager.py, the one owner; this module and chat.py both import it
+from there and neither keeps a copy.
+"""
+
+import json
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from config import DEFAULT_SYSTEM_PROMPT, MODELS, get_local_profile_label
+from mora02_core.db import write_session
+from mora02_core.llm import stream_llm
+from runtime import log
+from session_manager import session_settings, store
+
+router = APIRouter()
+
+
+DEFAULT_SETTINGS = {
+    "system_prompt": DEFAULT_SYSTEM_PROMPT,
+    "temperature": 0.7,
+    "max_tokens": 4096,
+}
+
+END_SESSION_PROMPT = """Analyze this conversation and produce a JSON summary. Respond ONLY with valid JSON, no markdown fences, no preamble.
+
+{
+  "goal": "One sentence: what was the user trying to accomplish",
+  "summary": "2-3 sentences summarizing what happened",
+  "decisions": "Key decisions made (or 'none')",
+  "open_items": "Unresolved items or next steps (or 'none')"
+}"""
+
+
+def get_session_settings(sid: str) -> dict:
+    return {**DEFAULT_SETTINGS, **session_settings.get(sid, {})}
+
+
+def get_system_prompt(session_id: str, model_key: str) -> str:
+    s = get_session_settings(session_id)
+    base = s["system_prompt"]
+    model = MODELS[model_key]
+    # For local LLMs the routing key is fixed but the actual loaded model
+    # rotates via the profile switcher — read the real name from
+    # /llm-switch/current.json so the identity block doesn't lie.
+    if model["type"] == "openai_compatible":
+        identity_name = get_local_profile_label()
+    else:
+        identity_name = model["name"]
+    identity = f"\n\n## Your Identity\nYou are currently running as: {identity_name} ({model['icon']})\nModel key: {model_key}\nWhen asked which model you are, state this clearly."
+
+    return base + identity
+
+
+@router.post("/session/create")
+async def create_session():
+    sid = str(uuid.uuid4())[:8]
+    session = store.create(sid)
+    return {"session_id": sid, "model": session.current_model}
+
+
+@router.post("/session/{sid}/model")
+async def switch_model(sid: str, request: Request):
+    body = await request.json()
+    model_key = body.get("model", "qwen")
+    if model_key not in MODELS:
+        return JSONResponse(status_code=400, content={"error": f"Unknown model: {model_key}"})
+    session = store.get_or_create(sid)
+    session.current_model = model_key
+    return {"session_id": sid, "model": model_key,
+            "model_name": MODELS[model_key]["name"], "icon": MODELS[model_key]["icon"]}
+
+
+@router.get("/session/{sid}/status")
+async def session_status(sid: str):
+    session = store.get(sid)
+    if not session:
+        return JSONResponse(status_code=404, content={"error": "Session not found"})
+    return {"session_id": sid, "model": session.current_model,
+            "message_count": len(session.messages),
+            "tokens_in": session.total_tokens_in,
+            "tokens_out": session.total_tokens_out,
+            "cost_usd": session.get_total_cost()}
+
+
+@router.get("/session/{sid}/system-prompt")
+async def get_prompt(sid: str):
+    s = get_session_settings(sid)
+    return {
+        "session_id": sid,
+        "system_prompt": s["system_prompt"],
+        "temperature": s["temperature"],
+        "max_tokens": s["max_tokens"],
+        "is_default": sid not in session_settings,
+    }
+
+
+@router.put("/session/{sid}/system-prompt")
+async def set_prompt(sid: str, request: Request):
+    body = await request.json()
+    updates = {}
+    prompt = body.get("system_prompt", "").strip()
+    if prompt:
+        updates["system_prompt"] = prompt
+    if "temperature" in body:
+        try:
+            updates["temperature"] = max(0.0, min(1.5, float(body["temperature"])))
+        except (TypeError, ValueError):
+            return JSONResponse(status_code=400, content={"error": "temperature must be a number"})
+    if "max_tokens" in body:
+        try:
+            updates["max_tokens"] = max(256, min(8192, int(body["max_tokens"])))
+        except (TypeError, ValueError):
+            return JSONResponse(status_code=400, content={"error": "max_tokens must be an integer"})
+    if not prompt and "temperature" not in body and "max_tokens" not in body:
+        session_settings.pop(sid, None)
+        return {**DEFAULT_SETTINGS, "session_id": sid, "is_default": True, "action": "reset"}
+    session_settings[sid] = {**session_settings.get(sid, {}), **updates}
+    s = get_session_settings(sid)
+    return {
+        "session_id": sid,
+        "system_prompt": s["system_prompt"],
+        "temperature": s["temperature"],
+        "max_tokens": s["max_tokens"],
+        "is_default": False,
+        "action": "updated",
+    }
+
+
+@router.post("/session/{sid}/end")
+async def end_session(sid: str, request: Request):
+    # Parse optional JSON body (may contain bucket)
+    bucket_items = []
+    try:
+        body = await request.json()
+        bucket_items = body.get("bucket", []) if isinstance(body, dict) else []
+    except Exception:
+        pass
+
+    session = store.get(sid)
+    if not session:
+        return JSONResponse(status_code=404, content={"error": "Session not found"})
+
+    if len(session.messages) < 2:
+        return JSONResponse(content={
+            "type": "session_done",
+            "result": "Session too short to summarize (< 2 messages)."
+        })
+
+    # Summaries always run via a cloud model — local LLMs (openai_compatible)
+    # don't reliably emit valid JSON. Fall back to haiku for any local profile.
+    current = session.current_model
+    model_key = current if MODELS.get(current, {}).get("type") != "openai_compatible" else "haiku"
+    history = session.get_history_for_llm()
+    history.append({"role": "user", "content": END_SESSION_PROMPT})
+
+    full_response = ""
+    try:
+        async for chunk in stream_llm(history, "You are a conversation summarizer. Respond only with valid JSON.",
+                                       model_key):
+            if chunk["type"] == "text":
+                full_response += chunk["content"]
+    except Exception as e:
+        full_response = json.dumps({
+            "goal": "Error generating summary", "summary": str(e),
+            "decisions": "none", "open_items": "none"
+        })
+
+    try:
+        clean = full_response.strip().replace("```json", "").replace("```", "").strip()
+        summary_data = json.loads(clean)
+    except json.JSONDecodeError:
+        summary_data = {
+            "goal": "Summary parse error", "summary": full_response[:500],
+            "decisions": "none", "open_items": "none"
+        }
+
+    model_counts = {}
+    for msg in session.messages:
+        if msg.model and msg.model not in ("runner", "script-runner", "searxng", "system", "context"):
+            model_counts[msg.model] = model_counts.get(msg.model, 0) + 1
+    primary_model = max(model_counts, key=model_counts.get) if model_counts else "qwen"
+
+    now = datetime.now(timezone.utc).isoformat()
+    models_used = ", ".join(sorted(model_counts.keys())) if model_counts else "qwen"
+    row_data = {
+        "Name": summary_data.get("goal", "")[:255],
+        "started_at": datetime.fromtimestamp(session.started_at, tz=timezone.utc).isoformat(),
+        "ended_at": now,
+        "model_used": primary_model,
+        "goal": summary_data.get("goal", ""),
+        "summary": summary_data.get("summary", ""),
+        "decisions": summary_data.get("decisions", ""),
+        "open_items": summary_data.get("open_items", ""),
+        "tokens_in": session.total_tokens_in,
+        "tokens_out": session.total_tokens_out,
+        "cost_usd": str(session.get_total_cost()),
+        "models_used": models_used,
+    }
+    if bucket_items:
+        row_data["bucket"] = json.dumps(bucket_items, ensure_ascii=False)
+
+    baserow_result = await write_session(row_data)
+
+    # Save full chat history as JSON before deleting session
+    try:
+        history_dir = Path("/chathistory")
+        history_dir.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        history_file = history_dir / f"{ts}_{sid}.json"
+        chat_data = {
+            "session_id": sid,
+            "started_at": datetime.fromtimestamp(session.started_at, tz=timezone.utc).isoformat(),
+            "ended_at": now,
+            "primary_model": primary_model,
+            "models_used": models_used,
+            "summary": summary_data,
+            "tokens": {"in": session.total_tokens_in, "out": session.total_tokens_out},
+            "cost_usd": session.get_total_cost(),
+            "bucket": bucket_items if bucket_items else None,
+            "messages": [
+                {
+                    "role": m.role,
+                    "content": m.content,
+                    "model": m.model,
+                    "tokens_in": m.tokens_in,
+                    "tokens_out": m.tokens_out,
+                    "timestamp": m.timestamp if hasattr(m, 'timestamp') else None,
+                }
+                for m in session.messages
+            ],
+        }
+        history_file.write_text(json.dumps(chat_data, ensure_ascii=False, indent=2))
+        log.info(f"[pilot] Chat history saved: {history_file}")
+    except Exception as e:
+        log.info(f"[pilot] Failed to save chat history: {e}")
+
+    store.delete(sid)
+    session_settings.pop(sid, None)
+
+    return JSONResponse(content={
+        "type": "session_ended",
+        "summary": summary_data,
+        "tokens": {"in": session.total_tokens_in, "out": session.total_tokens_out},
+        "cost_usd": session.get_total_cost(),
+        "baserow_saved": baserow_result is not None,
+        "bucket_items": len(bucket_items),
+    })

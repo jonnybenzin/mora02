@@ -76,3 +76,9 @@ class SessionStore:
 
 
 store = SessionStore()
+
+# Per-session overrides of system prompt, temperature and max_tokens, keyed
+# by session id; a session absent here runs on the defaults in sessions.py.
+# Lives next to the store so process state has one owner (ADR-031): the
+# session router writes it, the chat router reads it, nobody keeps a copy.
+session_settings: dict[str, dict] = {}
