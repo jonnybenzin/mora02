@@ -435,7 +435,9 @@ services:
       # agents
       - /opt/mora02/agents:/data/agents
       - /opt/mora02/data/agents:/data/agents-local
-
+      # styles upload
+      - /opt/mora02/volumes/styles:/data/styles:ro
+    
     environment:
       - PEXELS_API_KEY=${PEXELS_API_KEY}
       - PIXABAY_API_KEY=${PIXABAY_API_KEY}
