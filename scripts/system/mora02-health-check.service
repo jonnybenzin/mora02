@@ -7,10 +7,10 @@
 # and no address named here - which is why it passes the clone test and lives
 # in the public repository (ADR-025).
 #
-# Install (by hand, like the neighbours):
-#   sudo cp scripts/system/mora02-health-check.service \
-#           scripts/system/mora02-health-check.timer /etc/systemd/system/
-#   sudo systemctl daemon-reload
+# Install: this file is portable source; carrying it to /etc/systemd/system is
+# an act of operating one machine, so the host repository does it - its
+# manifest lists this unit with the app: prefix (ADR-032):
+#   cd /opt/mora02-host && sudo ./install.sh install mora02-health-check
 #   sudo systemctl enable --now mora02-health-check.timer
 #
 # The script exits 1 on findings, so the unit shows "failed" in
