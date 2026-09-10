@@ -24,7 +24,7 @@ from mora02_core.db import (
     read_all_sessions, read_context, read_known_issues, read_last_sessions,
 )
 from mora02_core.llm import stream_llm
-from router import classify_input
+from classifier import classify_input
 from session_manager import store
 from sessions import get_session_settings, get_system_prompt
 
