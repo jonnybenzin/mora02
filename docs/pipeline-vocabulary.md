@@ -31,6 +31,7 @@ The step *ops* a mora02 pipeline is built from, grouped by kind. Each op has a p
 | [`image.cutout`](#imagecutout) | Frees the main subject from its background and hands on a picture with a see-through background. | 🟢 |
 | [`image.erase`](#imageerase) | Takes the main subject out of a picture and paints the background back in where it stood. | 🟢 |
 | [`image.facefix`](#imagefacefix) | Sharpens the faces in a picture — useful when people stand far enough away that their features came out mushy. | 🟢 |
+| [`image.render`](#imagerender) | Takes a drawing as the skeleton and paints a finished picture over it. What it looks like comes from your prompt, the composition from your lines. | 🟢 |
 
 ### Video
 
@@ -321,6 +322,31 @@ Sharpens the faces in a picture — useful when people stand far enough away tha
 | `denoise` | string | no | `0.4` | how far the face may change, 0.1-0.6; past roughly 0.6 it stops being the same person |
 | `seed` | int | no |  | fix the noise to repeat the same pass |
 | `steps` | int | no |  | sampling steps for the face crop |
+
+#### `image.render` 🟢
+
+Takes a drawing as the skeleton and paints a finished picture over it. What it looks like comes from your prompt, the composition from your lines.
+
+*Technical:* Work a sketch up into a finished image with ControlNet (local SDXL): the lines stay, the prompt decides the look.
+
+- **Default step id:** `image`  
+- **Consumes (stdin):** one (image)  
+- **Emits (stdout):** image
+- **Runs on:** local-gpu — ComfyUI (SDXL + ControlNet Union)  
+- **Money:** free  
+- **Needs:** ComfyUI running; controlnet-union-sdxl-1.0-promax.safetensors in models/controlnet
+
+| Param | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `prompt` | string | yes |  | the look: style, colours, mood, materials - the composition comes from the sketch |
+| `flow` | enum | no | `concept` | the SDXL checkpoint = the look family: concept art, photo, epic realism (one of: concept, photo, epic) |
+| `strength` | string | no | `0.7` | how firmly the model keeps to the lines, 0-1 |
+| `end_percent` | string | no | `0.7` | after this share of the denoising the lines may be let go, 0-1 |
+| `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter |
+| `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
+| `format` | enum | no |  | canvas; omit to follow the sketch's own proportions (one of: portrait, landscape, square) |
+| `seed` | int | no |  | fixed seed for a repeatable result |
+| `steps` | int | no |  | sampler steps (flow default when omitted) |
 
 ### Video
 

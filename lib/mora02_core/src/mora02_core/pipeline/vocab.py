@@ -1145,6 +1145,33 @@ _OPS: tuple[Op, ...] = (
         consumes="none",
         output_type="any",
     ),
+    Op(
+        name="image.render",
+        summary="Work a sketch up into a finished image with ControlNet (local SDXL): the lines stay, the prompt decides the look.",
+        plain="Takes a drawing as the skeleton and paints a finished picture over it. What it looks like comes from your prompt, the composition from your lines.",
+        bucket="image",
+        runs_on="local-gpu",
+        service="ComfyUI (SDXL + ControlNet Union)",
+        requires=(
+            "ComfyUI running",
+            "controlnet-union-sdxl-1.0-promax.safetensors in models/controlnet",
+        ),
+        status="wired",
+        params=(
+            Param("prompt", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
+            Param("flow", type="enum", default="concept", choices=("concept", "photo", "epic",), desc="the SDXL checkpoint = the look family: concept art, photo, epic realism"),
+            Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1"),
+            Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True),
+            Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
+            Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True),
+            Param("format", type="enum", choices=("portrait", "landscape", "square",), desc="canvas; omit to follow the sketch's own proportions", advanced=True),
+            Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
+            Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
+        ),
+        consumes="one",
+        input_type="image",
+        output_type="image",
+    ),
     # <<< add-vocab: scripts/add-vocab.py inserts new Op() entries above this line >>>
 )
 

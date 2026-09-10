@@ -20,7 +20,7 @@ from mora02_core.comfyui.client import (
     queue_prompt,
 )
 from mora02_core.comfyui.builders import stamp_output_prefix
-from mora02_core.comfyui.registry import load_registry, load_workflow
+from mora02_core.comfyui.registry import load_registry, load_workflow, resolve_flow
 # ceiling for an image fetched from the asset server on the way into ComfyUI
 MAX_SOURCE_IMAGE_BYTES = 50 * 1024 * 1024
 
@@ -46,12 +46,14 @@ def _asset_for(filename: str) -> Asset:
     )
 
 
-async def upload_image_url_to_comfyui(image_url: str) -> str:
-    """Read an image from the pilot's local volume (or via HTTP) and POST it
-    to ComfyUI's /upload/image as a deterministic 'expand_' prefixed name."""
-    # Only the stack's own assets are sources: a path under the asset server.
-    # A remote URL here was a readable SSRF - the response landed in ComfyUI's
-    # input directory, viewable via /view (review 5, A5).
+async def read_source_image(image_url: str) -> tuple[str, bytes]:
+    """Bytes of one of the stack's own assets, by its path on the asset server.
+
+    Returns (filename, bytes). Only a leading-``/`` path is accepted: a remote
+    URL here was a readable SSRF - the response landed in ComfyUI's input
+    directory, viewable via /view (review 5, A5). Local mounts are read
+    directly, everything else via the internal nginx-images service.
+    """
     if not image_url.startswith("/"):
         raise ValueError("image source must be a path on the asset server, not a URL")
     filename = Path(image_url).name
@@ -63,21 +65,28 @@ async def upload_image_url_to_comfyui(image_url: str) -> str:
         local_path = Path("/images/wip") / filename
     elif "/output/" in image_url:
         local_path = Path("/output/comfyui-wip") / filename
+    if local_path and local_path.exists():
+        return filename, local_path.read_bytes()
+    download_url = f"http://nginx-images:80{image_url}"
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.get(download_url)
+    if resp.status_code != 200:
+        raise Exception(f"Failed to download image: {resp.status_code} (tried {download_url})")
+    if len(resp.content) > MAX_SOURCE_IMAGE_BYTES:
+        raise ValueError("image source larger than the 50 MB ceiling")
+    return filename, resp.content
 
+
+async def upload_image_url_to_comfyui(image_url: str, image_data: Optional[bytes] = None) -> str:
+    """POST one of the stack's own images to ComfyUI's /upload/image as a
+    deterministic 'expand_' prefixed name. Pass ``image_data`` when the bytes
+    were already read (see :func:`read_source_image`) to save the second fetch."""
+    if image_data is None:
+        filename, image_data = await read_source_image(image_url)
+    else:
+        filename = Path(image_url).name
     dest_name = f"expand_{filename}"
     async with httpx.AsyncClient(timeout=30.0) as client:
-        if local_path and local_path.exists():
-            image_data = local_path.read_bytes()
-        else:
-            download_url = f"http://nginx-images:80{image_url}"
-            resp = await client.get(download_url)
-            if resp.status_code != 200:
-                raise Exception(
-                    f"Failed to download image: {resp.status_code} (tried {download_url})"
-                )
-            if len(resp.content) > MAX_SOURCE_IMAGE_BYTES:
-                raise ValueError("image source larger than the 50 MB ceiling")
-            image_data = resp.content
         upload_resp = await client.post(
             f"{COMFYUI_URL}/upload/image",
             files={"image": (dest_name, image_data, "image/png")},
@@ -309,6 +318,109 @@ _CUTOUT_MODELS = {
     "anime": "isnet-anime: anime illustrations",
     "silueta": "silueta: very small u2net",
 }
+
+
+# The one ControlNet the sketch path uses: xinsir's Union for SDXL (promax),
+# scribble/lineart/canny/depth in a single file. Lives in the ComfyUI
+# controlnet folder; the name is what the CR stack node lists.
+SKETCH_CONTROLNET = "controlnet-union-sdxl-1.0-promax.safetensors"
+_SKETCH_LOAD_NODE = "950"          # id of the LoadImage node this function adds
+_SKETCH_STACK_NODE = "539"         # CR Multi-ControlNet Stack in every SDXL graph
+
+
+def _format_for_size(width: int, height: int) -> str:
+    """portrait / landscape / square from a sketch's own proportions."""
+    if width <= 0 or height <= 0:
+        return "square"
+    ratio = width / height
+    if ratio < 0.85:
+        return "portrait"
+    if ratio > 1.18:
+        return "landscape"
+    return "square"
+
+
+async def render_sketch(
+    image_url: str,
+    prompt: str,
+    *,
+    flow: str = "concept",
+    strength: float = 0.7,
+    end_percent: float = 0.7,
+    image_format: Optional[str] = None,
+    seed: Optional[int] = None,
+    steps: Optional[int] = None,
+    cfg: Optional[float] = None,
+    style_images: Optional[list[str]] = None,
+    style_weight: float = 0.7,
+    user_id: str = "default",
+) -> dict:
+    """Work a sketch up into a finished image: the lines stay, the prompt decides the look.
+
+    Not img2img (which would keep colours and blur the drawing) and not
+    image.edit (which keeps the picture and changes one thing): the sketch is
+    a *constraint* fed through ControlNet, the picture is drawn from scratch
+    against it. Any SDXL flow with the CR ControlNet stack works - concept,
+    photo, epic - so the checkpoint is a look, chosen by ``flow``.
+
+    ``strength`` is how firmly the model holds on to the lines (0-1),
+    ``end_percent`` the point in the denoising after which it may let go.
+    Without ``image_format`` the canvas follows the sketch's own proportions.
+    """
+    from mora02_core.comfyui.builders import build_workflow
+
+    flow_key = resolve_flow(flow)
+    filename, image_data = await read_source_image(image_url)
+    if image_format is None:
+        try:
+            from io import BytesIO
+            from PIL import Image  # optional: only the size is read
+            with Image.open(BytesIO(image_data)) as im:
+                image_format = _format_for_size(*im.size)
+        except Exception:  # noqa: BLE001 - no PIL, or an undecodable file: square
+            image_format = "square"
+    comfyui_filename = await upload_image_url_to_comfyui(image_url, image_data)
+
+    wf = build_workflow(
+        prompt, flow=flow_key, seed=seed, batch_size=1, format=image_format,
+        cfg=cfg, steps=steps, style_images=style_images, style_weight=style_weight,
+    )
+    stack = wf.get(_SKETCH_STACK_NODE)
+    if not stack or "ControlNet" not in stack.get("class_type", ""):
+        raise ValueError(f"flow {flow_key!r} has no ControlNet stack - use concept, photo or epic")
+    wf[_SKETCH_LOAD_NODE] = {
+        "class_type": "LoadImage",
+        "inputs": {"image": comfyui_filename, "upload": "image"},
+        "_meta": {"title": "Sketch (control image)"},
+    }
+    stack["inputs"].update({
+        "switch_1": "On",
+        "controlnet_1": SKETCH_CONTROLNET,
+        "controlnet_strength_1": max(0.0, min(1.0, float(strength))),
+        "start_percent_1": 0.0,
+        "end_percent_1": max(0.0, min(1.0, float(end_percent))),
+        "image_1": [_SKETCH_LOAD_NODE, 0],
+    })
+    _log.info("render_sketch user=%s flow=%s src=%s strength=%s end=%s format=%s styles=%d",
+              user_id, flow_key, image_url, strength, end_percent, image_format,
+              len(style_images or ()))
+
+    prompt_id = await queue_prompt(wf, user_id=user_id)
+    history = await poll_completion(prompt_id, timeout=600, user_id=user_id)
+    filenames = extract_filenames(history)
+    assets = [_asset_for(f) for f in filenames]
+    flow_config = load_registry()["flows"][flow_key]
+    return {
+        "subtype": "render_result",
+        "source_image": image_url,
+        "flow": flow_key,
+        "flow_name": flow_config.get("name"),
+        "prompt": prompt,
+        "strength": strength,
+        "end_percent": end_percent,
+        "format": image_format,
+        "assets": assets,
+    }
 
 
 async def cutout_image(

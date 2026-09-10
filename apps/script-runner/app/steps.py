@@ -40,10 +40,13 @@ from mora02_core.comfyui import (
     expand_image,
     upload_image_url_to_comfyui,
     edit_image,
+    render_sketch,
     cutout_image,
     erase_image,
     facefix_image,
 )
+from mora02_core.comfyui.style_injection import prepare_style_images_via_api
+from mora02_core._common import segment_problem
 from mora02_core.llm import (
     LLMSwitchError,
     complete_claude_usage,
@@ -571,6 +574,73 @@ async def _step_image_edit(inputs: List[str], params: dict) -> dict:
             "prompt": prompt, "source": inputs[0],
             "log": {"flow": result.get("flow"), "model": result.get("flow_name"),
                     "source_ref": inputs[0], "cost_usd": result.get("cost_usd")}}
+
+
+# Style packs live in Pilot's styles volume; script-runner sees them only when
+# compose mounts that volume here (read-only is enough).
+_STYLES_DIR = os.environ.get("MORA02_STYLES_DIR", "/data/styles")
+
+
+async def _step_image_render(inputs: List[str], params: dict) -> dict:
+    """image.render — a sketch ref + a prompt -> a finished image ref (ComfyUI, local SDXL).
+
+    The lines stay, the prompt decides the look: the sketch goes in as a
+    ControlNet constraint, the picture is drawn from scratch against it. Not
+    image.edit (keep the picture, change one thing) and not img2img (which
+    would keep the pencil grey). Optional style pack = up to four reference
+    images through the IPAdapter, the same mechanism the chat's /img uses.
+    """
+    if not inputs:
+        raise ValueError("image.render needs a sketch ref on stdin")
+    src = asset_refs.path_for_ref(inputs[0])
+    if not src:
+        raise ValueError(f"image.render: no nginx path for ref {inputs[0]!r}")
+    prompt = params.get("prompt")
+    if not prompt:
+        raise ValueError("image.render needs a prompt (?prompt=) - the look the sketch should get")
+
+    style_images = None
+    style = (params.get("style") or "").strip()
+    if style:
+        problem = segment_problem(style)
+        if problem:
+            raise ValueError(f"image.render: style pack name {problem}")
+        pack = Path(_STYLES_DIR) / style
+        if not pack.is_dir():
+            raise ValueError(f"image.render: style pack {style!r} not found under {_STYLES_DIR} "
+                             "(is volumes/styles mounted into script-runner?)")
+        style_images = await prepare_style_images_via_api(str(pack), count=4)
+        if not style_images:
+            raise ValueError(f"image.render: style pack {style!r} holds no images")
+
+    def _num(key: str, default: float) -> float:
+        raw = params.get(key)
+        try:
+            return float(raw) if raw not in (None, "") else default
+        except (TypeError, ValueError):
+            raise ValueError(f"image.render: {key} must be a number, got {raw!r}")
+
+    result = await render_sketch(
+        src, prompt,
+        flow=params.get("flow", "concept"),
+        strength=_num("strength", 0.7),
+        end_percent=_num("end_percent", 0.7),
+        image_format=params.get("format") or None,
+        seed=int(params["seed"]) if params.get("seed") else None,
+        steps=int(params["steps"]) if params.get("steps") else None,
+        style_images=style_images,
+        style_weight=_num("style_weight", 0.7),
+    )
+    assets = result.get("assets") or []
+    if not assets:
+        raise ValueError(result.get("error") or "image.render produced no image")
+    ref = asset_refs.ref_for_path(assets[0].path, "comfyui")
+    return {"ok": True, "op": "image.render", "out": ref, "type": "image",
+            "prompt": prompt, "source": inputs[0],
+            "log": {"flow": result.get("flow"), "model": result.get("flow_name"),
+                    "strength": result.get("strength"), "end_percent": result.get("end_percent"),
+                    "format": result.get("format"), "style": style or None,
+                    "style_images": len(style_images or ()), "source_ref": inputs[0]}}
 
 
 async def _step_image_cutout(inputs: List[str], params: dict) -> dict:
@@ -1462,6 +1532,7 @@ async def _step_pixeltext_render(inputs: List[str], params: dict) -> dict:
 
 _PIPELINE_STEPS = {
     "image.edit": _step_image_edit,
+    "image.render": _step_image_render,
     "image.cutout": _step_image_cutout,
     "image.erase": _step_image_erase,
     "image.facefix": _step_image_facefix,
