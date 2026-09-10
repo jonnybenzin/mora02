@@ -324,8 +324,42 @@ _CUTOUT_MODELS = {
 # scribble/lineart/canny/depth in a single file. Lives in the ComfyUI
 # controlnet folder; the name is what the CR stack node lists.
 SKETCH_CONTROLNET = "controlnet-union-sdxl-1.0-promax.safetensors"
-_SKETCH_LOAD_NODE = "950"          # id of the LoadImage node this function adds
-_SKETCH_STACK_NODE = "539"         # CR Multi-ControlNet Stack in every SDXL graph
+# The Union model wants to be told which of its heads to use; ComfyUI's
+# SetUnionControlNetType names them in groups. Our words map onto those.
+SKETCH_CONTROL_TYPES = {
+    "scribble": "hed/pidi/scribble/ted",
+    "lineart": "canny/lineart/anime_lineart/mlsd",
+    "canny": "canny/lineart/anime_lineart/mlsd",
+    "auto": "auto",
+}
+# Node ids this function adds; the SDXL graphs use 300-539, nothing above.
+_SKETCH_NODES = {"load": "950", "cnet": "951", "union": "952", "apply": "953"}
+_STACK_APPLY_CLASS = "Apply ControlNet Stack"   # the (switched-off) stack every SDXL graph carries
+
+
+def prepare_control_image(image_data: bytes) -> bytes:
+    """A sketch as the control model wants it: white lines on black, full contrast.
+
+    A drawing exported from Procreate is dark lines on grey or white; the
+    scribble and lineart heads of the Union model were trained on the
+    inverse. Autocontrast first, then invert when the page is lighter than
+    the lines. Returns PNG bytes; without PIL the bytes pass through untouched.
+    """
+    try:
+        from io import BytesIO
+        from PIL import Image, ImageOps
+    except ImportError:
+        return image_data
+    with Image.open(BytesIO(image_data)) as im:
+        grey = ImageOps.autocontrast(im.convert("L"), cutoff=1)
+        # mean above mid-grey = light page with dark lines -> invert
+        hist = grey.histogram()
+        mean = sum(i * n for i, n in enumerate(hist)) / max(1, sum(hist))
+        if mean > 127:
+            grey = ImageOps.invert(grey)
+        out = BytesIO()
+        grey.convert("RGB").save(out, format="PNG")
+        return out.getvalue()
 
 
 def _format_for_size(width: int, height: int) -> str:
@@ -347,6 +381,8 @@ async def render_sketch(
     flow: str = "concept",
     strength: float = 0.7,
     end_percent: float = 0.7,
+    control: str = "scribble",
+    prepare: bool = True,
     image_format: Optional[str] = None,
     seed: Optional[int] = None,
     steps: Optional[int] = None,
@@ -364,12 +400,25 @@ async def render_sketch(
     photo, epic - so the checkpoint is a look, chosen by ``flow``.
 
     ``strength`` is how firmly the model holds on to the lines (0-1),
-    ``end_percent`` the point in the denoising after which it may let go.
-    Without ``image_format`` the canvas follows the sketch's own proportions.
+    ``end_percent`` the point in the denoising after which it may let go,
+    ``control`` which head of the Union model reads the drawing (scribble
+    for loose strokes, lineart for clean lines, canny for edges). With
+    ``prepare`` the sketch is turned into white lines on black first, which
+    is what those heads expect; switch it off for a control map you made
+    yourself. Without ``image_format`` the canvas follows the sketch's own
+    proportions.
+
+    The graph's own CR ControlNet stack is not used: it loads the model by
+    name inside the node, so the Union type could not be set. Instead the
+    core chain ControlNetLoader -> SetUnionControlNetType ->
+    ControlNetApplyAdvanced is spliced in where the stack sat.
     """
     from mora02_core.comfyui.builders import build_workflow
 
     flow_key = resolve_flow(flow)
+    union_type = SKETCH_CONTROL_TYPES.get(control)
+    if union_type is None:
+        raise ValueError(f"unknown control {control!r}; one of {sorted(SKETCH_CONTROL_TYPES)}")
     filename, image_data = await read_source_image(image_url)
     if image_format is None:
         try:
@@ -379,30 +428,49 @@ async def render_sketch(
                 image_format = _format_for_size(*im.size)
         except Exception:  # noqa: BLE001 - no PIL, or an undecodable file: square
             image_format = "square"
+    if prepare:
+        image_data = prepare_control_image(image_data)
     comfyui_filename = await upload_image_url_to_comfyui(image_url, image_data)
 
     wf = build_workflow(
         prompt, flow=flow_key, seed=seed, batch_size=1, format=image_format,
         cfg=cfg, steps=steps, style_images=style_images, style_weight=style_weight,
     )
-    stack = wf.get(_SKETCH_STACK_NODE)
-    if not stack or "ControlNet" not in stack.get("class_type", ""):
-        raise ValueError(f"flow {flow_key!r} has no ControlNet stack - use concept, photo or epic")
-    wf[_SKETCH_LOAD_NODE] = {
-        "class_type": "LoadImage",
-        "inputs": {"image": comfyui_filename, "upload": "image"},
-        "_meta": {"title": "Sketch (control image)"},
-    }
-    stack["inputs"].update({
-        "switch_1": "On",
-        "controlnet_1": SKETCH_CONTROLNET,
-        "controlnet_strength_1": max(0.0, min(1.0, float(strength))),
-        "start_percent_1": 0.0,
-        "end_percent_1": max(0.0, min(1.0, float(end_percent))),
-        "image_1": [_SKETCH_LOAD_NODE, 0],
-    })
-    _log.info("render_sketch user=%s flow=%s src=%s strength=%s end=%s format=%s styles=%d",
-              user_id, flow_key, image_url, strength, end_percent, image_format,
+    # Where the stack sat: its positive/negative sources become ours, and
+    # whoever consumed its outputs now consumes the new apply node.
+    apply_ids = [nid for nid, n in wf.items() if n.get("class_type") == _STACK_APPLY_CLASS]
+    if not apply_ids:
+        raise ValueError(f"flow {flow_key!r} has no ControlNet stack - use photo, epic or concept")
+    old_apply = apply_ids[0]
+    pos_src = wf[old_apply]["inputs"]["positive"]
+    neg_src = wf[old_apply]["inputs"]["negative"]
+    stack_src = wf[old_apply]["inputs"].get("cnet_stack")
+    n = _SKETCH_NODES
+    for node in wf.values():
+        for key, val in list(node.get("inputs", {}).items()):
+            if isinstance(val, list) and len(val) == 2 and val[0] == old_apply:
+                node["inputs"][key] = [n["apply"], val[1]]
+    del wf[old_apply]
+    if isinstance(stack_src, list) and stack_src and stack_src[0] in wf:
+        del wf[stack_src[0]]
+    wf[n["load"]] = {"class_type": "LoadImage",
+                     "inputs": {"image": comfyui_filename, "upload": "image"},
+                     "_meta": {"title": "Sketch (control image)"}}
+    wf[n["cnet"]] = {"class_type": "ControlNetLoader",
+                     "inputs": {"control_net_name": SKETCH_CONTROLNET},
+                     "_meta": {"title": "ControlNet Union SDXL"}}
+    wf[n["union"]] = {"class_type": "SetUnionControlNetType",
+                      "inputs": {"control_net": [n["cnet"], 0], "type": union_type},
+                      "_meta": {"title": f"Union head: {control}"}}
+    wf[n["apply"]] = {"class_type": "ControlNetApplyAdvanced",
+                      "inputs": {"positive": pos_src, "negative": neg_src,
+                                 "control_net": [n["union"], 0], "image": [n["load"], 0],
+                                 "strength": max(0.0, min(1.0, float(strength))),
+                                 "start_percent": 0.0,
+                                 "end_percent": max(0.0, min(1.0, float(end_percent)))},
+                      "_meta": {"title": "Apply sketch"}}
+    _log.info("render_sketch user=%s flow=%s src=%s control=%s strength=%s end=%s format=%s styles=%d",
+              user_id, flow_key, image_url, control, strength, end_percent, image_format,
               len(style_images or ()))
 
     prompt_id = await queue_prompt(wf, user_id=user_id)
@@ -418,6 +486,7 @@ async def render_sketch(
         "prompt": prompt,
         "strength": strength,
         "end_percent": end_percent,
+        "control": control,
         "format": image_format,
         "assets": assets,
     }

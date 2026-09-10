@@ -1159,8 +1159,14 @@ _OPS: tuple[Op, ...] = (
         status="wired",
         params=(
             Param("prompt", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
-            Param("flow", type="enum", default="concept", choices=("concept", "photo", "epic",), desc="the SDXL checkpoint = the look family: concept art, photo, epic realism"),
+            Param("flow", type="enum", default="photo", choices=("photo", "epic", "concept",),
+                  desc="the SDXL checkpoint = the look family: photo, epic realism, concept art "
+                       "(concept: the file on disk is SD1.5, not XL - fails until a real DreamShaper XL is installed)"),
             Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1"),
+            Param("control", type="enum", default="scribble", choices=("scribble", "lineart", "canny", "auto"),
+                  desc="which head of the Union model reads the drawing: scribble for loose strokes, lineart for clean lines"),
+            Param("prepare", type="bool", default="true", advanced=True,
+                  desc="turn the sketch into white lines on black first (what the control heads expect); off for a map you made yourself"),
             Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True),
             Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
             Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True),

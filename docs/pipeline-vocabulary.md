@@ -339,8 +339,10 @@ Takes a drawing as the skeleton and paints a finished picture over it. What it l
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | yes |  | the look: style, colours, mood, materials - the composition comes from the sketch |
-| `flow` | enum | no | `concept` | the SDXL checkpoint = the look family: concept art, photo, epic realism (one of: concept, photo, epic) |
+| `flow` | enum | no | `photo` | the SDXL checkpoint = the look family: photo, epic realism, concept art (concept: the file on disk is SD1.5, not XL - fails until a real DreamShaper XL is installed) (one of: photo, epic, concept) |
 | `strength` | string | no | `0.7` | how firmly the model keeps to the lines, 0-1 |
+| `control` | enum | no | `scribble` | which head of the Union model reads the drawing: scribble for loose strokes, lineart for clean lines (one of: scribble, lineart, canny, auto) |
+| `prepare` | bool | no | `true` | turn the sketch into white lines on black first (what the control heads expect); off for a map you made yourself |
 | `end_percent` | string | no | `0.7` | after this share of the denoising the lines may be let go, 0-1 |
 | `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter |
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |

@@ -625,6 +625,8 @@ async def _step_image_render(inputs: List[str], params: dict) -> dict:
         flow=params.get("flow", "concept"),
         strength=_num("strength", 0.7),
         end_percent=_num("end_percent", 0.7),
+        control=params.get("control") or "scribble",
+        prepare=str(params.get("prepare", "true")).lower() not in ("false", "0", "no", "off"),
         image_format=params.get("format") or None,
         seed=int(params["seed"]) if params.get("seed") else None,
         steps=int(params["steps"]) if params.get("steps") else None,
@@ -639,6 +641,7 @@ async def _step_image_render(inputs: List[str], params: dict) -> dict:
             "prompt": prompt, "source": inputs[0],
             "log": {"flow": result.get("flow"), "model": result.get("flow_name"),
                     "strength": result.get("strength"), "end_percent": result.get("end_percent"),
+                    "control": result.get("control"),
                     "format": result.get("format"), "style": style or None,
                     "style_images": len(style_images or ()), "source_ref": inputs[0]}}
 

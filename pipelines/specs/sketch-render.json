@@ -27,10 +27,17 @@
         "schema": {
           "type": "object",
           "properties": {
-            "approved": {"type": "boolean"},
-            "prompt": {"type": "string"}
+            "approved": {
+              "type": "boolean"
+            },
+            "prompt": {
+              "type": "string"
+            }
           },
-          "required": ["approved", "prompt"]
+          "required": [
+            "approved",
+            "prompt"
+          ]
         }
       }
     },
@@ -38,16 +45,19 @@
       "image.render": {
         "id": "render",
         "in": "sketch",
-        "prompt": {"from": "brief.prompt"},
-        "flow": "concept",
+        "prompt": {
+          "from": "brief.prompt"
+        },
+        "flow": "photo",
         "strength": "0.7",
-        "end_percent": "0.7"
+        "end_percent": "0.7",
+        "control": "scribble"
       }
     },
     {
       "notify.image": {
         "in": "render",
-        "message": "Sketch rendered - concept flow, strength 0.7"
+        "message": "Sketch rendered - photo flow, scribble, strength 0.7"
       }
     }
   ],
