@@ -517,6 +517,40 @@ async def _step_cloud_vision(inputs: List[str], params: dict) -> dict:
     return {"ok": True, "op": "cloud.vision", "out": text, "type": "text", "log": usage}
 
 
+async def _step_llm_vision(inputs: List[str], params: dict) -> dict:
+    """llm.vision — ask the local model about an image ref (stdin) -> text answer.
+
+    The drop-in twin of cloud.vision: same input, same `query`, same output,
+    but the picture never leaves the machine. llama-server takes the image as
+    an OpenAI-style image_url data URL once it runs with a vision projector
+    (LLAMA_ARG_MMPROJ). Thinking is off on purpose: the model would spend the
+    whole budget reasoning about the picture and hand back an empty answer.
+    """
+    import base64
+    if not inputs:
+        raise ValueError("llm.vision needs an image ref on stdin")
+    path = asset_refs.resolve_ref(inputs[0])
+    if not path.is_file():
+        raise ValueError(f"image not found for ref {inputs[0]!r} ({path})")
+    media_type = mimetypes.guess_type(str(path))[0] or "image/png"
+    data = base64.standard_b64encode(path.read_bytes()).decode("ascii")
+    query = params.get("query") or "Describe this image in detail."
+    text, usage = await complete_qwen_usage(
+        [{"role": "user", "content": [
+            {"type": "text", "text": query},
+            {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{data}"}},
+        ]}],
+        "You are a precise vision assistant.",
+        max_tokens=int(params["max_tokens"]) if params.get("max_tokens") else None,
+        think=False,
+    )
+    if not text:
+        raise ValueError("llm.vision got an empty answer - is llama-server running with "
+                         "a vision projector (LLAMA_ARG_MMPROJ)?")
+    _flag_truncation(usage, "llm.vision")
+    return {"ok": True, "op": "llm.vision", "out": text, "type": "text", "log": usage}
+
+
 async def _step_image_generate(inputs: List[str], params: dict) -> dict:
     """image.generate — prompt TEXT -> a generated image ref (ComfyUI).
 
@@ -1575,6 +1609,7 @@ _PIPELINE_STEPS = {
     "stock.download": _step_stock_download,
     "cloud.complete": _step_cloud_complete,
     "cloud.vision": _step_cloud_vision,
+    "llm.vision": _step_llm_vision,
 }
 
 # Drift guard: the implemented handlers here and the structural vocabulary in

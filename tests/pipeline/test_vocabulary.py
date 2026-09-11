@@ -201,6 +201,10 @@ def tier1() -> None:
         "id": "probe", "in": "seed", "to": "German"}}], "text")
     check("llm.image_prompt", t, [TEXT_SEED, {"llm.image_prompt": {
         "id": "probe", "in": "none", "subject": "ein Leuchtturm im Sturm"}}], "text")
+    # The local twin of cloud.vision (tier 3): same shape, no money, but it
+    # needs llama-server started with a vision projector (LLAMA_ARG_MMPROJ).
+    check("llm.vision", t, [PIC_SEED, {"llm.vision": {
+        "id": "probe", "in": "pic", "query": "Was ist auf dem Bild? Ein Satz."}}], "text")
     check("web.fetch", t, [TEXT_SEED, {"web.fetch": {
         "id": "probe", "in": "none", "url": SEED_URL}}], "text")
     check("web.search", t, [TEXT_SEED, {"web.search": {

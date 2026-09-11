@@ -1177,6 +1177,29 @@ _OPS: tuple[Op, ...] = (
         input_type="image",
         output_type="image",
     ),
+    Op(
+        name="llm.vision",
+        summary="Describe / analyze an image with an optional question (local qwen, vision projector).",
+        plain="Shows the local AI an image and asks it to describe or analyze it. Nothing leaves the machine.",
+        bucket="llm",
+        runs_on="local-gpu",
+        service="llama.cpp (local qwen + mmproj)",
+        caveats=(
+            "Its parameter is called query, like cloud.vision - the two are drop-in replacements for each other.",
+            "Thinking is off for this op: a long think would eat the token budget before the answer.",
+        ),
+        requires=(
+            "llama-server started with LLAMA_ARG_MMPROJ - /props must report vision: true",
+        ),
+        status="wired",
+        params=(
+            Param("query", desc="what to ask about the image; empty = describe it in detail"),
+            Param("max_tokens", type="int", desc="optional ceiling; empty = the model stops where the answer ends"),
+        ),
+        consumes="one",
+        input_type="image",
+        output_type="text",
+    ),
     # <<< add-vocab: scripts/add-vocab.py inserts new Op() entries above this line >>>
 )
 

@@ -72,6 +72,7 @@ The step *ops* a mora02 pipeline is built from, grouped by kind. Each op has a p
 | [`llm.extract`](#llmextract) | Pulls specific facts (e.g. name, date, price) out of a text. | 🟢 |
 | [`llm.translate`](#llmtranslate) | Translates text into another language. | 🟢 |
 | [`llm.switch`](#llmswitch) | Swaps which local AI model is running (a bigger or smaller brain), then continues the chain. | 🟢 |
+| [`llm.vision`](#llmvision) | Shows the local AI an image and asks it to describe or analyze it. Nothing leaves the machine. | 🟢 |
 
 ### Cloud LLM
 
@@ -339,7 +340,7 @@ Takes a drawing as the skeleton and paints a finished picture over it. What it l
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | yes |  | the look: style, colours, mood, materials - the composition comes from the sketch |
-| `flow` | enum | no | `photo` | the SDXL checkpoint = the look family: photo, epic realism, concept art (concept: the file on disk is SD1.5, not XL - fails until a real DreamShaper XL is installed) (one of: photo, epic, concept) |
+| `flow` | enum | no | `photo` | the SDXL checkpoint = the look family: photo, epic realism, concept art (one of: photo, epic, concept) |
 | `strength` | string | no | `0.7` | how firmly the model keeps to the lines, 0-1 |
 | `control` | enum | no | `scribble` | which head of the Union model reads the drawing: scribble for loose strokes, lineart for clean lines (one of: scribble, lineart, canny, auto) |
 | `prepare` | bool | no | `true` | turn the sketch into white lines on black first (what the control heads expect); off for a map you made yourself |
@@ -695,6 +696,28 @@ Swaps which local AI model is running (a bigger or smaller brain), then continue
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `profile` | enum | yes |  | target llama.cpp profile to load (one of: qwen3-14b, qwen3-8b, qwen36-27b, glimmer-30b) |
+
+#### `llm.vision` 🟢
+
+Shows the local AI an image and asks it to describe or analyze it. Nothing leaves the machine.
+
+*Technical:* Describe / analyze an image with an optional question (local qwen, vision projector).
+
+- **Default step id:** `llm`  
+- **Consumes (stdin):** one (image)  
+- **Emits (stdout):** text
+- **Runs on:** local-gpu — llama.cpp (local qwen + mmproj)  
+- **Money:** free  
+- **Needs:** llama-server started with LLAMA_ARG_MMPROJ - /props must report vision: true
+
+**Worth knowing:**
+- Its parameter is called query, like cloud.vision - the two are drop-in replacements for each other.
+- Thinking is off for this op: a long think would eat the token budget before the answer.
+
+| Param | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `query` | string | no |  | what to ask about the image; empty = describe it in detail |
+| `max_tokens` | int | no |  | optional ceiling; empty = the model stops where the answer ends |
 
 ### Cloud LLM
 
