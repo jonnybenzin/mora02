@@ -377,7 +377,7 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `start_image` | string | no |  | start frame ref (i2v / i2i2v) |
 | `end_image` | string | no |  | end frame ref (i2i2v) |
 | `motion` | enum | no | `fast` | fast = 4-step distillation, the prompt barely steers the movement; faithful = camera and motion follow the prompt, 2-3x the time (i2v only) (one of: fast, faithful) |
-| `length` | int | no |  | frames 17–201 |
+| `length` | int | no |  | FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101) |
 | `fps` | int | no |  | frames per second 8–60 |
 | `seed` | int | no |  |  |
 

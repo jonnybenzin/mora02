@@ -13,6 +13,7 @@ Same shape as agents.py, mcp_tools.py and speech.py: a router main.py includes.
 from __future__ import annotations
 
 import asyncio
+import logging
 import hashlib
 import json
 import subprocess
@@ -848,10 +849,19 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
         raise ValueError("video.generate i2i2v needs an end_image (?end_image=)")
     start_fn = await upload_image_url_to_comfyui(asset_refs.path_for_ref(start_ref)) if start_ref else None
     end_fn = await upload_image_url_to_comfyui(asset_refs.path_for_ref(end_ref)) if end_ref else None
+    # length counts FRAMES (17-201), not seconds: a "4" meant as seconds gave
+    # a one-frame clip. Wan keeps 4n+1 frames, so snap down to that grid.
+    length = None
+    if params.get("length"):
+        length = int(params["length"])
+        if not 17 <= length <= 201:
+            raise ValueError(f"video.generate length={length}: frames, not seconds - "
+                             "17 to 201 (30 fps: 121 frames = 4 s)")
+        length = 4 * ((length - 1) // 4) + 1
     result = await generate_video(
         prompt or "",
         flow=flow,
-        length=int(params["length"]) if params.get("length") else None,
+        length=length,
         fps=int(params["fps"]) if params.get("fps") else None,
         seed=int(params["seed"]) if params.get("seed") else None,
         start_image=start_fn,
@@ -867,7 +877,7 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
     out_ref = asset_refs.make_ref("comfyui", assets[0].id)
     return {"ok": True, "op": "video.generate", "out": out_ref, "type": "video",
             "url": asset_refs.url_for_ref(out_ref),
-            "log": {"seed": result.get("seed"), "flow": result.get("flow")}}
+            "log": {"seed": result.get("seed"), "flow": result.get("flow"), "length": length}}
 
 
 async def _step_video_last_frame(inputs: List[str], params: dict) -> dict:
@@ -1449,15 +1459,45 @@ async def _step_llm_switch(inputs: List[str], params: dict) -> dict:
             f"valid: {sorted(llm_valid_profile_names())}"
         )
     # switch_profile_blocking polls with time.sleep — run it off the event loop.
-    try:
-        await asyncio.to_thread(llm_switch_blocking, profile, 120.0)
-    except LLMSwitchError as e:
-        raise ValueError(f"llm.switch failed: {e}")
+    # The host answers with {ok, message}; a refusal (VRAM pre-flight) came back
+    # as a normal response and this step said ok - a flow ended on the small
+    # model with the run log claiming the big one was restored. Read the verdict.
+    # The usual refusal is ComfyUI still holding a video model, so on
+    # "insufficient VRAM" release ComfyUI's cache once and ask again.
+    result = await _llm_switch_verdict(profile)
+    if not result.get("ok") and "insufficient VRAM" in str(result.get("message", "")):
+        await _comfyui_free_vram()
+        result = await _llm_switch_verdict(profile)
+    if not result.get("ok"):
+        raise ValueError(f"llm.switch refused: {str(result.get('message', result))[:300]}")
     # Passthrough: emit exactly what came in so the chain continues. stdin
     # arrives split into lines, so rejoin — a ref survives either way, a text
     # value would otherwise lose everything after its first paragraph.
     incoming = "\n".join(inputs).strip()
     return {"ok": True, "op": "llm.switch", "out": incoming, "type": "any"}
+
+
+async def _llm_switch_verdict(profile: str) -> dict:
+    """Submit a profile switch and return the host's response dict (ok, message)."""
+    try:
+        return await asyncio.to_thread(llm_switch_blocking, profile, 120.0)
+    except LLMSwitchError as e:
+        raise ValueError(f"llm.switch failed: {e}")
+
+
+async def _comfyui_free_vram() -> None:
+    """Ask ComfyUI to unload its cached models (the dashboard's FREE GPU MEMORY).
+
+    Best effort: a failure here only means the switch is asked again with the
+    same VRAM, and its own refusal is the error that reaches the run log.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            await client.post("http://comfyui:8188/free",
+                              json={"unload_models": True, "free_memory": True})
+        await asyncio.sleep(2)  # the driver needs a moment to hand the memory back
+    except Exception as e:  # noqa: BLE001 - see docstring
+        logging.getLogger(__name__).warning("llm.switch: could not free ComfyUI VRAM: %s", e)
 
 
 _LINKEDIN_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",

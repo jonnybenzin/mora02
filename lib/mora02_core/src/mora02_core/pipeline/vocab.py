@@ -300,7 +300,8 @@ _OPS: tuple[Op, ...] = (
             Param("motion", type="enum", default="fast", choices=("fast", "faithful"),
                   desc="fast = 4-step distillation, the prompt barely steers the movement; "
                        "faithful = camera and motion follow the prompt, 2-3x the time (i2v only)"),
-            Param("length", type="int", desc="frames 17–201", advanced=True),
+            Param("length", type="int", advanced=True,
+                  desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
             Param("fps", type="int", desc="frames per second 8–60", advanced=True),
             Param("seed", type="int", advanced=True),
         ),
