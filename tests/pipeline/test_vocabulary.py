@@ -132,7 +132,10 @@ def check(op: str, tier: int, steps: list, out_type: str, timeout: int = 900) ->
                {"spec": {"name": f"vocab-{op.replace('.', '-').replace('_', '-')}-{int(time.time())}",
                          "steps": steps}, "trigger": "test"}, timeout=timeout)
     took = round(time.monotonic() - started, 1)
-    if res.get("http_status"):
+    # Key presence, not truth: a transport error reports http_status 0, and a
+    # falsy 0 fell through to "no step event" - the runner still booting after a
+    # rebuild looked like twelve ops that ran and logged nothing.
+    if "http_status" in res:
         record("FAIL", f"[{tier}] {op}", f"refused: {res.get('detail') or res}")
         return
     run_id = res.get("run_id")
