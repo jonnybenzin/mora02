@@ -134,7 +134,12 @@ def _spec_target(req) -> "dict | str":
         # materialising only on save would leave the commonest path implicit -
         # and the spec recorded in the run log (which a partial re-run later
         # reads back) would not say what actually ran.
-        return pipeline_spec.materialize_wiring(req.spec)
+        try:
+            return pipeline_spec.materialize_wiring(req.spec)
+        except PipelineError as e:
+            # materialize parses the spec, so a bad name or shape surfaces HERE,
+            # before the run's own try - uncaught it was a bare 500 with no reason.
+            raise HTTPException(status_code=400, detail=f"pipeline spec error: {e}")
     if req.name:
         # The same pattern the flow-library endpoints apply to a name before
         # they build a path from it (review 3).
