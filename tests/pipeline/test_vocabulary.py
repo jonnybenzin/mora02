@@ -129,7 +129,7 @@ def check(op: str, tier: int, steps: list, out_type: str, timeout: int = 900) ->
         return
     started = time.monotonic()
     res = post("/pipeline/run-spec",
-               {"spec": {"name": f"vocab-{op.replace('.', '-')}-{int(time.time())}",
+               {"spec": {"name": f"vocab-{op.replace('.', '-').replace('_', '-')}-{int(time.time())}",
                          "steps": steps}, "trigger": "test"}, timeout=timeout)
     took = round(time.monotonic() - started, 1)
     if res.get("http_status"):
