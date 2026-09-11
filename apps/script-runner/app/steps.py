@@ -311,7 +311,12 @@ def _flag_truncation(usage: dict, op: str) -> None:
 # of these touch the cloud (ADR-022 / control-plane-local guardrail).
 async def _step_llm_complete(inputs: List[str], params: dict) -> dict:
     """llm.complete — free-form completion. Prompt from ?prompt= or stdin."""
-    prompt = params.get("prompt") or "\n".join(inputs).strip()
+    # ?prompt= is the instruction, stdin the material: with both present they
+    # travel together. Before, a filled prompt silently dropped the input, and a
+    # step meant to "write an image prompt based on the input" invented one.
+    instruction = (params.get("prompt") or "").strip()
+    material = "\n".join(inputs).strip()
+    prompt = f"{instruction}\n\n{material}" if instruction and material else (instruction or material)
     if not prompt:
         raise ValueError("llm.complete needs a prompt (?prompt= or on stdin)")
     system = params.get("system", "You are a helpful assistant.")
@@ -820,6 +825,16 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
     """
     mode = params.get("mode", "t2v")
     flow = "wan-" + mode  # t2v -> wan-t2v, i2v -> wan-i2v, i2i2v -> wan-i2i2v
+    # motion=faithful swaps in the graph whose high-noise pass runs without the
+    # 4-step distillation at cfg 3.5: that pass decides camera and movement, and
+    # at cfg 1 a prompt has no weight there (a portrait always ended up talking).
+    motion = params.get("motion", "fast")
+    if motion == "faithful":
+        if mode != "i2v":
+            raise ValueError("video.generate motion=faithful exists for mode i2v only")
+        flow = "wan-i2v-motion"
+    elif motion != "fast":
+        raise ValueError(f"video.generate motion must be fast or faithful, not {motion!r}")
     start_ref = params.get("start_image")
     if mode in ("i2v", "i2i2v") and not start_ref and inputs:
         start_ref = inputs[0]

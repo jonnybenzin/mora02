@@ -297,6 +297,9 @@ _OPS: tuple[Op, ...] = (
                   desc="t2v=text only, i2v=from start image, i2i2v=start+end frames"),
             Param("start_image", desc="start frame ref (i2v / i2i2v)"),
             Param("end_image", desc="end frame ref (i2i2v)"),
+            Param("motion", type="enum", default="fast", choices=("fast", "faithful"),
+                  desc="fast = 4-step distillation, the prompt barely steers the movement; "
+                       "faithful = camera and motion follow the prompt, 2-3x the time (i2v only)"),
             Param("length", type="int", desc="frames 17–201", advanced=True),
             Param("fps", type="int", desc="frames per second 8–60", advanced=True),
             Param("seed", type="int", advanced=True),
@@ -452,7 +455,7 @@ _OPS: tuple[Op, ...] = (
             'llama-server running — llm.switch names the active profile',
         ),
         params=(
-            Param("prompt", desc="user prompt; falls back to stdin"),
+            Param("prompt", desc="the instruction; with input from a prior step both go to the model, instruction first"),
             Param("system", desc="system prompt"),
             Param("temperature", desc="sampling temperature (default 0.7)", advanced=True),
             # Not "advanced": this is the length dial. Hidden behind a sub-collapse

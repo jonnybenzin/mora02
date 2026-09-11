@@ -376,6 +376,7 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `mode` | enum | no | `t2v` | t2v=text only, i2v=from start image, i2i2v=start+end frames (one of: t2v, i2v, i2i2v) |
 | `start_image` | string | no |  | start frame ref (i2v / i2i2v) |
 | `end_image` | string | no |  | end frame ref (i2i2v) |
+| `motion` | enum | no | `fast` | fast = 4-step distillation, the prompt barely steers the movement; faithful = camera and motion follow the prompt, 2-3x the time (i2v only) (one of: fast, faithful) |
 | `length` | int | no |  | frames 17–201 |
 | `fps` | int | no |  | frames per second 8–60 |
 | `seed` | int | no |  |  |
@@ -594,7 +595,7 @@ Asks the local AI to write or answer something freely.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `prompt` | string | no |  | user prompt; falls back to stdin |
+| `prompt` | string | no |  | the instruction; with input from a prior step both go to the model, instruction first |
 | `system` | string | no |  | system prompt |
 | `temperature` | string | no |  | sampling temperature (default 0.7) |
 | `max_tokens` | int | no |  | optional ceiling; empty = the model stops when the answer ends |
