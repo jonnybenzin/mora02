@@ -95,6 +95,15 @@ async function _runsShow(runId, isPoll){
       body += '<div class="run-card-meta" style="opacity:.7">' +
               (s.tokens_in ? s.tokens_in + ' → ' : '') + s.tokens_out + ' tokens' +
               (s.model ? ' · ' + _runEsc(s.model) : '') + '</div>';
+    } else if (s.model || s.flow || s.seed != null) {
+      // Media steps (image/video/audio) log the checkpoint, the flow and the
+      // seed the same way — without this line the view never said WHICH model
+      // painted the picture, so a flow switch looked like nothing changed.
+      var meta = [];
+      if (s.model) meta.push(_runEsc(s.model));
+      if (s.flow) meta.push('flow ' + _runEsc(s.flow));
+      if (s.seed != null) meta.push('seed ' + _runEsc(s.seed));
+      body += '<div class="run-card-meta" style="opacity:.7">' + meta.join(' · ') + '</div>';
     }
     if (body) h += '<div class="run-body">' + body + '</div>';
     h += '</div>';

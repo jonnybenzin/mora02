@@ -30,7 +30,7 @@
   },
   "301": {
     "inputs": {
-      "base_ckpt_name": "dreamshaperXL_1.0.safetensors",
+      "base_ckpt_name": "dreamshaperXL_alpha2Xl10.safetensors",
       "base_clip_skip": -2,
       "refiner_ckpt_name": "None",
       "refiner_clip_skip": -2,

@@ -1,6 +1,6 @@
 {
   "name": "sketch-render",
-  "description": "Skizze aus dem Uploads-Store beschreiben lassen, am Gate freigeben und den Look als Prompt mitgeben, lokal mit ControlNet ausarbeiten, aufs Handy; dann eine schriftliche Korrektur am zweiten Gate, die image.edit (Gemini) umsetzt. Argument sketch = Dateiname im Uploads-Store; leer = die neueste Datei.",
+  "description": "Skizze aus dem Uploads-Store beschreiben lassen, am Gate freigeben und den Look als Prompt mitgeben, lokal mit ControlNet ausarbeiten, aufs Handy; dann eine schriftliche Korrektur am zweiten Gate, die image.edit (Gemini) umsetzt. Argumente: sketch = Dateiname im Uploads-Store (leer = die neueste Datei); flow = der Look, photo / epic / concept (leer = concept).",
   "tags": [
     "bild",
     "skizze",
@@ -52,7 +52,10 @@
         "prompt": {
           "from": "brief.prompt"
         },
-        "flow": "photo",
+        "flow": {
+          "arg": "flow",
+          "default": "concept"
+        },
         "strength": "0.7",
         "end_percent": "0.7",
         "control": "scribble"
@@ -61,7 +64,7 @@
     {
       "notify.image": {
         "in": "render",
-        "message": "Sketch rendered - photo flow, scribble, strength 0.7",
+        "message": "Sketch rendered - scribble, strength 0.7",
         "id": "sent"
       }
     },
@@ -104,5 +107,5 @@
       }
     }
   ],
-  "updated": "2026-09-10T15:05:00Z"
+  "updated": "2026-09-11T09:45:00Z"
 }

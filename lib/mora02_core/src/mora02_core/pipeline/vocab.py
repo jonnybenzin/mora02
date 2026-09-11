@@ -1160,8 +1160,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("prompt", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
             Param("flow", type="enum", default="photo", choices=("photo", "epic", "concept",),
-                  desc="the SDXL checkpoint = the look family: photo, epic realism, concept art "
-                       "(concept: the file on disk is SD1.5, not XL - fails until a real DreamShaper XL is installed)"),
+                  desc="the SDXL checkpoint = the look family: photo, epic realism, concept art"),
             Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1"),
             Param("control", type="enum", default="scribble", choices=("scribble", "lineart", "canny", "auto"),
                   desc="which head of the Union model reads the drawing: scribble for loose strokes, lineart for clean lines"),
