@@ -263,6 +263,7 @@ _OPS: tuple[Op, ...] = (
         service='ComfyUI',
         caveats=(
             'The slowest of the image ops by a wide margin — check the measured time before putting it in a loop.',
+            'The canvas is always square (target_size x target_size); the source is centred on it, whatever its size or shape.',
         ),
         requires=(
             'ComfyUI running',

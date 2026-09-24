@@ -107,17 +107,33 @@ async def expand_image(
     *,
     user_id: str = "default",
 ) -> dict:
-    """Outpaint an image to target_size x target_size.
+    """Outpaint an image onto a target_size x target_size canvas.
 
-    Source size is assumed square 1024 → padding = (target-1024)/2 per side.
+    The padding is computed from the source's REAL size, per axis, so a
+    2048 square (flux-ultra), a 1024 square (SDXL) and a 768x1152 portrait
+    all end up centred on the same square canvas. It used to assume a 1024
+    square: a larger source then got no border at all, a portrait one an
+    off-centre canvas (found with the first flux-ultra batch, 2026-09-24).
+    Without PIL the old assumption stands. An axis already at or above the
+    target gets no padding on that axis.
     Returns a dict with subtype + assets (list[Asset]).
     """
     _log.info("expand user=%s target=%dx%d", user_id, target_size, target_size)
     actual_seed = seed or random.randint(0, 2**31 - 1)
-    comfyui_filename = await upload_image_url_to_comfyui(image_url)
+    filename, image_data = await read_source_image(image_url)
+    source_w = source_h = 1024
+    try:
+        from io import BytesIO
+        from PIL import Image  # optional: only the size is read
+        with Image.open(BytesIO(image_data)) as im:
+            source_w, source_h = im.size
+    except Exception:  # noqa: BLE001 - no PIL, or an undecodable file: 1024 square
+        _log.warning("expand: could not read the source size of %s, assuming 1024x1024", filename)
+    comfyui_filename = await upload_image_url_to_comfyui(image_url, image_data)
 
-    source_size = 1024
-    pad = max(0, (target_size - source_size) // 2)
+    pad_x = max(0, (target_size - source_w) // 2)
+    pad_y = max(0, (target_size - source_h) // 2)
+    _log.info("expand source=%dx%d pad=%d/%d", source_w, source_h, pad_x, pad_y)
 
     flow = "expand"
     registry = load_registry()
@@ -138,7 +154,8 @@ async def expand_image(
     if "seed" in node_map:
         nm = node_map["seed"]
         wf[nm["node"]]["inputs"][nm["field"]] = actual_seed
-    for pad_key in ["pad_left", "pad_top", "pad_right", "pad_bottom"]:
+    pads = {"pad_left": pad_x, "pad_right": pad_x, "pad_top": pad_y, "pad_bottom": pad_y}
+    for pad_key, pad in pads.items():
         if pad_key in node_map:
             nm = node_map[pad_key]
             wf[nm["node"]]["inputs"][nm["field"]] = pad
@@ -159,6 +176,7 @@ async def expand_image(
         "source_image": image_url,
         "prompt": prompt,
         "seed": actual_seed,
+        "source_size": f"{source_w}x{source_h}",
         "target": f"{target_size}x{target_size}",
         "prompt_id": prompt_id,
         "assets": assets,
