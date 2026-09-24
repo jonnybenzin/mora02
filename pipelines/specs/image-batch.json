@@ -1,0 +1,39 @@
+{
+  "name": "image-batch",
+  "description": "Ein Bild pro Prompt, hochskaliert. Gebaut für den Batch: scripts/pipeline-batch.py schickt pro Prompt-Zeile einen Argument-Satz, jeder wird ein Lauf dieses Flows. Absichtlich ohne Gate, sonst landen 18 Entscheidungen in der Inbox. Argumente: prompt = der Bildprompt (Pflicht); flow = der Look, photo / epic / concept / flux (leer = photo); format = landscape / portrait / square oder BxH (leer = square); factor = Upscale-Faktor 1.5–4 (leer = 2).",
+  "tags": [
+    "bild",
+    "batch",
+    "upscale"
+  ],
+  "steps": [
+    {
+      "image.generate": {
+        "id": "generate",
+        "prompt": {
+          "arg": "prompt"
+        },
+        "flow": {
+          "arg": "flow",
+          "default": "photo"
+        },
+        "format": {
+          "arg": "format",
+          "default": "square"
+        },
+        "batch_size": "1"
+      }
+    },
+    {
+      "image.upscale": {
+        "id": "upscale",
+        "in": "generate",
+        "factor": {
+          "arg": "factor",
+          "default": "2"
+        }
+      }
+    }
+  ],
+  "updated": "2026-09-24T08:53:09Z"
+}

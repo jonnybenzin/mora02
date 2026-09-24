@@ -1,0 +1,53 @@
+{
+  "name": "image-batch-expand",
+  "description": "Wie image-batch, aber mit Outpainting dazwischen: Bild erzeugen, per FLUX auf eine größere Leinwand erweitern, dann hochskalieren. Eigener Flow, weil das Spec-Format keine Bedingung kennt; expand ist die mit Abstand langsamste Bild-Op, also erst mit --limit 2 messen. Argumente: prompt = der Bildprompt (Pflicht, dient auch als Prompt für die neue Fläche); flow = der Look (leer = photo); format = landscape / portrait / square oder BxH (leer = square); target_size = lange Kante in px nach dem Erweitern (leer = 1920); factor = Upscale-Faktor (leer = 2).",
+  "tags": [
+    "bild",
+    "batch",
+    "expand",
+    "upscale"
+  ],
+  "steps": [
+    {
+      "image.generate": {
+        "id": "generate",
+        "prompt": {
+          "arg": "prompt"
+        },
+        "flow": {
+          "arg": "flow",
+          "default": "photo"
+        },
+        "format": {
+          "arg": "format",
+          "default": "square"
+        },
+        "batch_size": "1"
+      }
+    },
+    {
+      "image.expand": {
+        "id": "expand",
+        "in": "generate",
+        "prompt": {
+          "arg": "prompt"
+        },
+        "target_size": {
+          "arg": "target_size",
+          "default": "1920"
+        }
+      }
+    },
+    {
+      "image.upscale": {
+        "id": "upscale",
+        "in": "expand",
+        "factor": {
+          "arg": "factor",
+          "default": "2"
+        }
+      }
+    }
+  ],
+  "updated": "2026-09-24T08:53:09Z"
+}
