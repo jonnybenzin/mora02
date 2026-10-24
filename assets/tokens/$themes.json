@@ -1,0 +1,32 @@
+[
+  {
+    "id": "f66f405f-3e29-80dc-8008-d2c80c409969",
+    "name": "dark",
+    "group": "mode",
+    "description": "",
+    "isSource": false,
+    "selectedTokenSets": {
+      "spacing": "enabled",
+      "semantic": "enabled",
+      "theme/dark": "enabled",
+      "typography": "enabled",
+      "palette": "enabled",
+      "motion": "enabled"
+    }
+  },
+  {
+    "id": "f66f405f-3e29-80dc-8008-d2c80c40996a",
+    "name": "light",
+    "group": "mode",
+    "description": "",
+    "isSource": false,
+    "selectedTokenSets": {
+      "spacing": "enabled",
+      "semantic": "enabled",
+      "typography": "enabled",
+      "palette": "enabled",
+      "theme/light": "enabled",
+      "motion": "enabled"
+    }
+  }
+]

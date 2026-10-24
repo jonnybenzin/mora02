@@ -271,7 +271,7 @@ services:
     volumes:
       - /opt/mora02/volumes/penpot-assets:/opt/data/assets
     environment:
-      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-smtp disable-google-fonts-provider"
+      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-smtp disable-google-fonts-provider enable-access-tokens"
       PENPOT_PUBLIC_URI: "http://localhost:8101"
       PENPOT_DATABASE_URI: "postgresql://postgres-tools/penpot"
       PENPOT_DATABASE_USERNAME: penpot
@@ -313,7 +313,7 @@ services:
     volumes:
       - /opt/mora02/volumes/penpot-assets:/opt/data/assets
     environment:
-      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-google-fonts-provider"
+      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-google-fonts-provider enable-access-tokens"
       PENPOT_PUBLIC_URI: "http://localhost:8101"
       PENPOT_BACKEND_URI: "http://penpot-backend:6060"
       PENPOT_EXPORTER_URI: "http://penpot-exporter:6061"

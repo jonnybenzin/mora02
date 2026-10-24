@@ -1,0 +1,22 @@
+{
+  "tokenSetOrder": [
+    "palette",
+    "typography",
+    "spacing",
+    "semantic",
+    "theme/dark",
+    "theme/light",
+    "motion"
+  ],
+  "activeThemes": [
+    "mode/dark"
+  ],
+  "activeSets": [
+    "spacing",
+    "semantic",
+    "theme/dark",
+    "typography",
+    "palette",
+    "motion"
+  ]
+}

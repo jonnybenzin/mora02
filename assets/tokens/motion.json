@@ -1,0 +1,19 @@
+{
+  "motion": {
+    "fast": {
+      "$value": "120",
+      "$type": "number",
+      "$description": "state flips that should feel instant"
+    },
+    "base": {
+      "$value": "300",
+      "$type": "number",
+      "$description": "the default fade"
+    },
+    "slow": {
+      "$value": "500",
+      "$type": "number",
+      "$description": "calm changes: panels, toggles"
+    }
+  }
+}

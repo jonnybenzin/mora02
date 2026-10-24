@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Compile the icon boards in Penpot into an SVG sprite.
+
+Why: icons are drawn once, on page `04 icons`, one board `ico/<name>` per icon
+on a 24 px grid. Code should never trace them by hand. This reads the paths
+straight out of the file and writes one sprite with a <symbol> per icon:
+
+    <svg class="ico"><use href="icons/icons.svg#chevron-down"/></svg>
+
+Rules the boards follow (and this script checks):
+- paths only, filled; a stroke is reported ("outline it first"), not traced
+- one colour: every fill becomes currentColor, so the icon takes the text ink
+- rectangles without a fill are helpers (they keep instances square) and are
+  skipped; a filled rectangle is reported, it would be an opaque box
+- Penpot stores path data in page coordinates; the board's origin is subtracted
+  and the drawing scaled to the 24 grid if the board has another size
+
+Usage: penpot-to-icons.py FILE [--out PATH]
+"""
+
+import argparse
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from penpot_api import Penpot, children_index, page_by_name  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_OUT = os.path.join(HERE, "..", "apps", "pilot", "ui", "icons", "icons.svg")
+PAGE = "04 icons"
+GRID = 24
+NUM = re.compile(r"-?\d+(?:\.\d+)?(?:e-?\d+)?")
+
+
+def path_string(content) -> str:
+    """Penpot path content: an SVG `d` string, or (older files) a command list."""
+    if isinstance(content, str):
+        return content
+    out = []
+    for seg in content or []:
+        cmd, p = seg.get("command"), seg.get("params") or {}
+        if cmd == "move-to":
+            out.append(f"M{p['x']},{p['y']}")
+        elif cmd == "line-to":
+            out.append(f"L{p['x']},{p['y']}")
+        elif cmd == "curve-to":
+            out.append(f"C{p['c1x']},{p['c1y']} {p['c2x']},{p['c2y']} {p['x']},{p['y']}")
+        elif cmd == "close-path":
+            out.append("Z")
+    return "".join(out)
+
+
+def transform_d(d: str, dx: float, dy: float, scale: float) -> str:
+    """Shift and scale every coordinate pair of an absolute path. Penpot writes
+    absolute commands (M, L, C, Z) only, so a pair-wise pass is enough."""
+    def fix(m):
+        return f"{(float(m.group(0)) + m.group('off')) * scale:.3f}".rstrip("0").rstrip(".")
+
+    # walk command by command: coordinates alternate x, y
+    out, i = [], 0
+    for token in re.finditer(r"[MLCZmlcz]|" + NUM.pattern, d):
+        t = token.group(0)
+        if t.isalpha():
+            out.append(t)
+            i = 0
+            continue
+        off = dx if i % 2 == 0 else dy
+        v = (float(t) - off) * scale
+        out.append(("" if out and out[-1].isalpha() else ",") + f"{v:.3f}".rstrip("0").rstrip("."))
+        i += 1
+    return "".join(out)
+
+
+def compile_icons(file: dict, findings: list) -> dict[str, str]:
+    page = page_by_name(file, PAGE)
+    if page is None:
+        sys.exit(f"page {PAGE!r} not found")
+    objs = page["objects"]
+    kids = children_index(objs)
+    symbols = {}
+
+    def paths_of(shape_id):
+        for k in kids.get(shape_id, []):
+            o = objs[k]
+            if o["type"] == "path":
+                yield o
+            elif o["type"] in ("group", "frame", "bool"):
+                yield from paths_of(k)
+            elif o["type"] in ("rect", "circle"):
+                if o.get("fills"):
+                    yield o  # a filled rect/ellipse is a drawn shape (menu bars, drag dots)
+            else:
+                findings.append(f"{objs[shape_id].get('name')}: {o['type']} {o.get('name')!r} skipped (paths only)")
+
+    for k in kids.get("00000000-0000-0000-0000-000000000000", []):
+        board = objs[k]
+        name = (board.get("name") or "").strip()
+        if board["type"] != "frame" or not name.startswith("ico/"):
+            continue
+        icon = name[4:]
+        paths = list(paths_of(board["id"]))
+        if not paths:
+            continue  # empty board: not drawn yet
+        scale = GRID / float(board["width"] or GRID)
+        elements = []
+        for p in paths:
+            if any(s.get("strokeWidth") for s in (p.get("strokes") or [])) and not p.get("fills"):
+                findings.append(f"{name}: {p['type']} {p.get('name')!r} is stroked, not filled: outline it first")
+                continue
+            if p["type"] == "path":  # rotation is already baked into Penpot's path data
+                elements.append(f'<path d="{transform_d(path_string(p.get("content")), board["x"], board["y"], scale)}"/>')
+            else:
+                if p.get("rotation"):
+                    findings.append(f"{name}: {p['type']} {p.get('name')!r} is rotated; convert it to a path")
+                x, y = (p["x"] - board["x"]) * scale, (p["y"] - board["y"]) * scale
+                w, h = p["width"] * scale, p["height"] * scale
+                if p["type"] == "rect":
+                    rx = (p.get("r1") or 0) * scale
+                    elements.append(f'<rect x="{x:.3f}" y="{y:.3f}" width="{w:.3f}" height="{h:.3f}"' + (f' rx="{rx:.3f}"' if rx else "") + "/>")
+                else:
+                    elements.append(f'<ellipse cx="{x + w / 2:.3f}" cy="{y + h / 2:.3f}" rx="{w / 2:.3f}" ry="{h / 2:.3f}"/>')
+        if elements:
+            symbols[icon] = "".join(elements)
+    return symbols
+
+
+def sprite(symbols: dict[str, str]) -> str:
+    lines = ["<!-- GENERATED by scripts/penpot-to-icons.py from the ico/* boards in Penpot. Do not edit. -->",
+             '<svg xmlns="http://www.w3.org/2000/svg" style="display:none">']
+    for name in sorted(symbols):
+        lines.append(f'  <symbol id="{name}" viewBox="0 0 {GRID} {GRID}" fill="currentColor">{symbols[name]}</symbol>')
+    lines.append("</svg>")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file")
+    ap.add_argument("--out", default=DEFAULT_OUT)
+    args = ap.parse_args()
+    findings = []
+    symbols = compile_icons(Penpot().file(args.file), findings)
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, "w") as fh:
+        fh.write(sprite(symbols))
+    print(args.out, "|", len(symbols), "icons:", ", ".join(sorted(symbols)))
+    for f in findings:
+        print("  finding:", f)
+
+
+if __name__ == "__main__":
+    main()

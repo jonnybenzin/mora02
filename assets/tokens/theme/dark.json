@@ -1,0 +1,41 @@
+{
+  "ink": {
+    "primary": {
+      "$value": "{color.gray.85}",
+      "$type": "color",
+      "$description": "reading text and titles"
+    },
+    "secondary": {
+      "$value": "{color.gray.60}",
+      "$type": "color",
+      "$description": "captions, labels, side info"
+    },
+    "muted": {
+      "$value": "{color.gray.30}",
+      "$type": "color",
+      "$description": "disabled, placeholders"
+    },
+    "inverse": {
+      "$value": "{color.gray.15}",
+      "$type": "color",
+      "$description": "text on light or coloured surfaces"
+    },
+    "accent": {
+      "$value": "{color.blue.90}",
+      "$type": "color",
+      "$description": "links, active states"
+    }
+  },
+  "surface": {
+    "page": {
+      "$value": "{color.gray.15}",
+      "$type": "color",
+      "$description": "page background (dark: same as panel, by decision)"
+    },
+    "panel": {
+      "$value": "{color.gray.10}",
+      "$type": "color",
+      "$description": "boards, cards, panels (dark: one step below the page)"
+    }
+  }
+}

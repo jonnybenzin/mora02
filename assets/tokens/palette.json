@@ -1,0 +1,220 @@
+{
+  "color": {
+    "orange": {
+      "90": {
+        "$value": "#ffaa52",
+        "$type": "color",
+        "$description": "APPROX from screenshot, verify"
+      },
+      "40": {
+        "$value": "#b9641b",
+        "$type": "color",
+        "$description": ""
+      },
+      "60": {
+        "$value": "#f68727",
+        "$type": "color",
+        "$description": "APPROX from screenshot, verify"
+      }
+    },
+    "gray": {
+      "50": {
+        "$value": "#808080",
+        "$type": "color",
+        "$description": ""
+      },
+      "60": {
+        "$value": "#999999",
+        "$type": "color",
+        "$description": ""
+      },
+      "30": {
+        "$value": "#4d4d4d",
+        "$type": "color",
+        "$description": ""
+      },
+      "80": {
+        "$value": "#cccccc",
+        "$type": "color",
+        "$description": ""
+      },
+      "20": {
+        "$value": "#333333",
+        "$type": "color",
+        "$description": ""
+      },
+      "15": {
+        "$value": "#272727",
+        "$type": "color",
+        "$description": "dark-mode background"
+      },
+      "100": {
+        "$value": "#ffffff",
+        "$type": "color",
+        "$description": "white"
+      },
+      "90": {
+        "$value": "#e6e6e6",
+        "$type": "color",
+        "$description": ""
+      },
+      "00": {
+        "$value": "#000000",
+        "$type": "color",
+        "$description": "black"
+      },
+      "70": {
+        "$value": "#b3b3b3",
+        "$type": "color",
+        "$description": ""
+      },
+      "85": {
+        "$value": "#dadada",
+        "$type": "color",
+        "$description": "dark-mode text"
+      },
+      "10": {
+        "$value": "#1a1a1a",
+        "$type": "color",
+        "$description": ""
+      },
+      "40": {
+        "$value": "#666666",
+        "$type": "color",
+        "$description": ""
+      }
+    },
+    "red": {
+      "60": {
+        "$value": "#f50000",
+        "$type": "color",
+        "$description": "error text: on white use 40, on dark use 90"
+      },
+      "40": {
+        "$value": "#b2000d",
+        "$type": "color",
+        "$description": "APPROX from screenshot, verify"
+      },
+      "90": {
+        "$value": "#ff5c5c",
+        "$type": "color",
+        "$description": "error text on dark background"
+      }
+    },
+    "green": {
+      "40": {
+        "$value": "#007a41",
+        "$type": "color",
+        "$description": ""
+      },
+      "90": {
+        "$value": "#00ff8a",
+        "$type": "color",
+        "$description": ""
+      },
+      "60": {
+        "$value": "#00a559",
+        "$type": "color",
+        "$description": ""
+      }
+    },
+    "blue": {
+      "40": {
+        "$value": "#004796",
+        "$type": "color",
+        "$description": ""
+      },
+      "90": {
+        "$value": "#1ba2fa",
+        "$type": "color",
+        "$description": ""
+      },
+      "60": {
+        "$value": "#006fd3",
+        "$type": "color",
+        "$description": ""
+      }
+    },
+    "purple": {
+      "90": {
+        "$value": "#bf70ff",
+        "$type": "color",
+        "$description": ""
+      },
+      "60": {
+        "$value": "#861de3",
+        "$type": "color",
+        "$description": ""
+      },
+      "40": {
+        "$value": "#5b14af",
+        "$type": "color",
+        "$description": ""
+      }
+    },
+    "pink": {
+      "40": {
+        "$value": "#a50088",
+        "$type": "color",
+        "$description": ""
+      },
+      "60": {
+        "$value": "#e000c2",
+        "$type": "color",
+        "$description": ""
+      },
+      "90": {
+        "$value": "#ff5bea",
+        "$type": "color",
+        "$description": "APPROX from screenshot, verify"
+      }
+    }
+  },
+  "shadow": {
+    "1": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "8",
+          "spread": "0",
+          "color": "rgba(0, 0, 0, 0.50)",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": ""
+    },
+    "2": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "16",
+          "spread": "0",
+          "color": "rgba(0, 0, 0, 0.50)",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": ""
+    }
+  },
+  "stroke": {
+    "medium": {
+      "$value": "2",
+      "$type": "borderWidth",
+      "$description": ""
+    },
+    "large": {
+      "$value": "4",
+      "$type": "borderWidth",
+      "$description": ""
+    },
+    "null": {
+      "$value": "0",
+      "$type": "borderWidth",
+      "$description": ""
+    }
+  }
+}

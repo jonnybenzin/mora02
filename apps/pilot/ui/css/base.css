@@ -1,0 +1,15 @@
+/* Base layer, loaded BEFORE tokens.css so the typo-* role classes win over it.
+   Infrastructure, not design: browser resets the primitives stand on. */
+
+.prim-reset {
+  appearance: none; border: 0; margin: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: inherit; color: inherit; background: none; text-decoration: none;
+  /* no outline-color here: an outline that goes from "none" to a colour would
+     fade from the browser's currentColor and flash light on the first hover */
+  transition: background .12s, color .12s, box-shadow .12s;
+}
+.prim-reset:disabled, .prim-reset.is-disabled { cursor: not-allowed; }
+/* No `:focus { outline: none }` reset: a clicked button keeps focus, and that
+   rule would wipe its drawn default outline. The focus look comes from the
+   compiled :focus-visible state; where none is drawn, the browser ring stays. */

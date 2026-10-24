@@ -1,0 +1,93 @@
+{
+  "space": {
+    "4": {
+      "$value": "4",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "8": {
+      "$value": "8",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "20": {
+      "$value": "20",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "12": {
+      "$value": "12",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "24": {
+      "$value": "24",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "0": {
+      "$value": "0",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "32": {
+      "$value": "32",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "2": {
+      "$value": "2",
+      "$type": "spacing",
+      "$description": "half step: hairlines, chip padding"
+    },
+    "16": {
+      "$value": "16",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "40": {
+      "$value": "40",
+      "$type": "spacing",
+      "$description": ""
+    }
+  },
+  "radius": {
+    "sm": {
+      "$value": "4",
+      "$type": "borderRadius",
+      "$description": "inputs, chips, small cards"
+    },
+    "md": {
+      "$value": "8",
+      "$type": "borderRadius",
+      "$description": "cards, panels, buttons"
+    },
+    "full": {
+      "$value": "999",
+      "$type": "borderRadius",
+      "$description": "pills and circles"
+    },
+    "lg": {
+      "$value": "12",
+      "$type": "borderRadius",
+      "$description": "sheets, drawers, lightbox"
+    }
+  },
+  "icon": {
+    "sm": {
+      "$value": "16",
+      "$type": "sizing",
+      "$description": "icons beside small text and inside fields"
+    },
+    "md": {
+      "$value": "20",
+      "$type": "sizing",
+      "$description": "icons beside body text and in buttons"
+    },
+    "lg": {
+      "$value": "24",
+      "$type": "sizing",
+      "$description": "standalone icons, sidebar"
+    }
+  }
+}

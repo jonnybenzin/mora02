@@ -1,0 +1,371 @@
+{
+  "typo": {
+    "prose": {
+      "em": {
+        "$value": {
+          "fontFamilies": [
+            "{font.family.prose}"
+          ],
+          "fontSizes": "{font.size.18}",
+          "fontWeights": "{font.weight.italic}",
+          "lineHeights": "1.4",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "emphasis inside prose"
+      },
+      "h": {
+        "$value": {
+          "fontFamilies": [
+            "{font.family.prose}"
+          ],
+          "fontSizes": "{font.size.20}",
+          "fontWeights": "{font.weight.semibold}",
+          "lineHeights": "1.4",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "heading inside prose; one level only"
+      },
+      "table": {
+        "$value": {
+          "fontFamilies": [
+            "{font.family.ui}"
+          ],
+          "fontSizes": "{font.size.14}",
+          "fontWeights": "{font.weight.regular}",
+          "lineHeights": "1.5",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "tables inside prose"
+      },
+      "body": {
+        "$value": {
+          "fontFamilies": [
+            "{font.family.prose}"
+          ],
+          "fontSizes": "{font.size.18}",
+          "fontWeights": "{font.weight.regular}",
+          "lineHeights": "1.4",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "model prose; the one Newsreader size"
+      },
+      "strong": {
+        "$value": {
+          "fontFamilies": [
+            "{font.family.prose}"
+          ],
+          "fontSizes": "{font.size.18}",
+          "fontWeights": "{font.weight.bold}",
+          "lineHeights": "1.4",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "bold inside prose"
+      },
+      "code": {
+        "$value": {
+          "fontFamilies": [
+            "{font.family.brand}"
+          ],
+          "fontSizes": "{font.size.14}",
+          "fontWeights": "{font.weight.regular}",
+          "lineHeights": "1.5",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "code inside prose"
+      }
+    },
+    "body": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.16}",
+        "fontWeights": "{font.weight.regular}",
+        "lineHeights": "1.5",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "system text: descriptions, settings, cards"
+    },
+    "h3": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.18}",
+        "fontWeights": "{font.weight.semibold}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "section titles inside content"
+    },
+    "label": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.13}",
+        "fontWeights": "{font.weight.semibold}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0.55",
+        "textCase": "{text.case.caps}"
+      },
+      "$type": "typography",
+      "$description": "field labels, section headers, floating labels | tracking 0.05em = 0.55px"
+    },
+    "small": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.13}",
+        "fontWeights": "{font.weight.regular}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "secondary system text: card details, hints, short info"
+    },
+    "h2": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.brand}"
+        ],
+        "fontSizes": "{font.size.24}",
+        "fontWeights": "{font.weight.bold}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "section titles; brand voice, JetBrains Mono"
+    },
+    "mi": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.16}",
+        "fontWeights": "{font.weight.bold}",
+        "lineHeights": "1.5",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "sidebar menu item; active = {font.weight.semibold}"
+    },
+    "input": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.16}",
+        "fontWeights": "{font.weight.regular}",
+        "lineHeights": "1.5",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "text inputs and textareas"
+    },
+    "meta": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.11}",
+        "fontWeights": "{font.weight.regular}",
+        "letterSpacing": "0",
+        "lineHeights": "1.3",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "timestamps, model names, step headers, run ids; small text is always Geist (readability), numbers via tabular figures in CSS"
+    },
+    "btn": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.16}",
+        "fontWeights": "{font.weight.bold}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "all triggers; no mono, no caps"
+    },
+    "h1": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.brand}"
+        ],
+        "fontSizes": "{font.size.36}",
+        "fontWeights": "{font.weight.bold}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "page titles; brand voice, JetBrains Mono"
+    },
+    "code": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.brand}"
+        ],
+        "fontSizes": "{font.size.13}",
+        "fontWeights": "{font.weight.regular}",
+        "lineHeights": "1.5",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "code blocks and inline code in system text"
+    },
+    "badge": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.10}",
+        "fontWeights": "{font.weight.semibold}",
+        "letterSpacing": "1.0",
+        "lineHeights": "1.3",
+        "textCase": "{text.case.caps}"
+      },
+      "$type": "typography",
+      "$description": "chips, status badges, model tags | tracking 0.10em = 1.0px; Geist like all small text"
+    }
+  },
+  "font": {
+    "family": {
+      "prose": {
+        "$value": [
+          "Newsreader 16pt"
+        ],
+        "$type": "fontFamilies",
+        "$description": "what the model writes: generated reading text; one optical size by decision"
+      },
+      "brand": {
+        "$value": [
+          "JetBrains Mono"
+        ],
+        "$type": "fontFamilies",
+        "$description": "brand voice: h1 and code only; never small text"
+      },
+      "ui": {
+        "$value": [
+          "Geist"
+        ],
+        "$type": "fontFamilies",
+        "$description": "the interface: buttons, menus, labels, inputs, system messages"
+      }
+    },
+    "size": {
+      "14": {
+        "$value": "14",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "20": {
+        "$value": "20",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "18": {
+        "$value": "18",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "36": {
+        "$value": "36",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "12": {
+        "$value": "12",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "13": {
+        "$value": "13",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "24": {
+        "$value": "24",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "11": {
+        "$value": "11",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "16": {
+        "$value": "16",
+        "$type": "fontSizes",
+        "$description": ""
+      },
+      "10": {
+        "$value": "10",
+        "$type": "fontSizes",
+        "$description": ""
+      }
+    },
+    "weight": {
+      "semibold": {
+        "$value": "600",
+        "$type": "fontWeights",
+        "$description": ""
+      },
+      "italic": {
+        "$value": "400 Italic",
+        "$type": "fontWeights",
+        "$description": "prose emphasis"
+      },
+      "regular": {
+        "$value": "400",
+        "$type": "fontWeights",
+        "$description": ""
+      },
+      "bold": {
+        "$value": "700",
+        "$type": "fontWeights",
+        "$description": ""
+      }
+    }
+  },
+  "text": {
+    "case": {
+      "none": {
+        "$value": "none",
+        "$type": "textCase",
+        "$description": ""
+      },
+      "caps": {
+        "$value": "uppercase",
+        "$type": "textCase",
+        "$description": "only brand roles: h1, badge, label"
+      }
+    }
+  }
+}

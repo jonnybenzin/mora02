@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Generate CSS custom properties and typography classes from assets/tokens.
+
+Why: the token files are pulled from Penpot (penpot-inspect.py tokens); this
+script is the only way values reach CSS, so the stylesheet can never drift
+from the design file. Run it after every token pull. Output is overwritten.
+
+Mapping:
+  color.gray.85           -> --color-gray-85: #dadada
+  space.8 / radius.md     -> --space-8: 8px / --radius-md: 8px
+  shadow.1                -> --shadow-1: 0 0 8px 0 rgba(...)
+  theme/dark              -> :root            (dark is the default mode)
+  theme/light             -> [data-theme=light]
+  semantic text.h1.color  -> --text-h1-color: var(--ink-primary)
+  typo.h1                 -> .typo-h1 { font: ... }
+  motion.base (number)    -> --motion-base: 300ms   (motion.* numbers are milliseconds)
+References `{a.b.c}` become var(--a-b-c), so the layering survives in CSS.
+
+Usage: tokens-to-css.py [--tokens DIR] [--out FILE]
+"""
+
+import argparse
+import json
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_TOKENS = os.path.join(HERE, "..", "assets", "tokens")
+DEFAULT_OUT = os.path.join(HERE, "..", "apps", "pilot", "ui", "css", "tokens.css")
+
+PX_TYPES = {"spacing", "borderRadius", "fontSizes", "dimension", "sizing", "borderWidth", "strokeWidth"}
+
+
+def var_name(token: str) -> str:
+    return "--" + re.sub(r"[^a-z0-9]+", "-", token.lower()).strip("-")
+
+
+def ref_or_value(value, unit: str = "") -> str:
+    """`{a.b}` -> var(--a-b); literal -> literal + unit."""
+    if isinstance(value, str) and value.startswith("{") and value.endswith("}"):
+        return f"var({var_name(value[1:-1])})"
+    return f"{value}{unit}"
+
+
+def flatten(node, path=()):
+    if isinstance(node, dict):
+        if "$value" in node:
+            yield ".".join(path), node
+            return
+        for k, v in node.items():
+            if not k.startswith("$"):
+                yield from flatten(v, path + (k,))
+
+
+def shadow_css(value) -> str:
+    layers = value if isinstance(value, list) else [value]
+    out = []
+    for s in layers:
+        inset = "inset " if s.get("inset") else ""
+        out.append(f"{inset}{s['offsetX']}px {s['offsetY']}px {s['blur']}px {s.get('spread', 0)}px {s['color']}")
+    return ", ".join(out)
+
+
+def declaration(name: str, tok: dict) -> str | None:
+    t, v = tok["$type"], tok["$value"]
+    if t == "typography":  # handled as a class, see typo_class()
+        return None
+    if t == "shadow":
+        return f"{var_name(name)}: {shadow_css(v)};"
+    if t == "fontFamilies":
+        fam = v[0] if isinstance(v, list) else v
+        return f"{var_name(name)}: '{fam}';"
+    if t == "fontWeights":  # "400" or "400 Italic": weight only; style lives in the typo class
+        return f"{var_name(name)}: {str(v).split()[0]};"
+    if t == "number" and name.startswith("motion."):  # durations: ms by convention
+        unit = "" if str(v).startswith("{") else "ms"
+        return f"{var_name(name)}: {ref_or_value(v, unit)};"
+    if t in PX_TYPES:
+        unit = "" if str(v).startswith("{") or str(v) == "0" else "px"
+        return f"{var_name(name)}: {ref_or_value(v, unit)};"
+    return f"{var_name(name)}: {ref_or_value(v)};"
+
+
+def typo_class(name: str, tok: dict, lookup: dict) -> str:
+    """One class per typography role; letter spacing is stored in px in Penpot
+    and emitted in em so it scales with the role's size."""
+    v = tok["$value"]
+    cls = "." + var_name(name)[2:]
+
+    def deref(x):
+        while isinstance(x, str) and x.startswith("{"):
+            x = lookup[x[1:-1]]["$value"]
+        return x
+
+    size = float(deref(v["fontSizes"]))
+    weight = str(deref(v["fontWeights"]))
+    style = "italic" if "italic" in weight.lower() else "normal"
+    ls_px = float(deref(v.get("letterSpacing", "0")) or 0)
+    ls = f"{ls_px / size:.3f}em" if ls_px else "0"
+    fam = deref(v["fontFamilies"][0] if isinstance(v["fontFamilies"], list) else v["fontFamilies"])
+    fam = fam[0] if isinstance(fam, list) else fam
+    case = deref(v.get("textCase", "none"))
+    lines = [
+        f"{cls} {{",
+        f"  font-family: {ref_or_value(v['fontFamilies'][0]) if isinstance(v['fontFamilies'], list) else ref_or_value(v['fontFamilies'])};",
+        f"  font-size: {ref_or_value(v['fontSizes'], 'px')};",
+        f"  font-weight: {ref_or_value(v['fontWeights']) if str(v['fontWeights']).startswith('{') else weight.split()[0]};",
+        f"  font-style: {style};",
+        f"  line-height: {deref(v['lineHeights'])};",
+        f"  letter-spacing: {ls};",
+        f"  text-transform: {case};",
+        "}",
+    ]
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tokens", default=DEFAULT_TOKENS)
+    ap.add_argument("--out", default=DEFAULT_OUT)
+    args = ap.parse_args()
+
+    meta = json.load(open(os.path.join(args.tokens, "$metadata.json")))
+    sets = {}
+    for name in meta["tokenSetOrder"]:
+        sets[name] = json.load(open(os.path.join(args.tokens, f"{name}.json")))
+    lookup = {n: t for body in sets.values() for n, t in flatten(body)}
+
+    root, light, classes = [], [], []
+    for set_name, body in sets.items():
+        target = light if set_name == "theme/light" else root
+        target.append(f"  /* set: {set_name} */")
+        for name, tok in flatten(body):
+            if tok["$type"] == "typography":
+                classes.append(typo_class(name, tok, lookup))
+                continue
+            d = declaration(name, tok)
+            if d:
+                target.append("  " + d)
+
+    header = ("/* GENERATED by scripts/tokens-to-css.py from assets/tokens — do not edit.\n"
+              "   Penpot leads: tune tokens there, pull them, regenerate. */\n")
+    css = [header, ":root {", *root, "}", "", "[data-theme=light] {", *light, "}", "", *classes, ""]
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, "w") as fh:
+        fh.write("\n".join(css))
+    print(args.out, f"({len(root)} + {len(light)} declarations, {len(classes)} typo classes)")
+
+
+if __name__ == "__main__":
+    main()

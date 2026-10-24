@@ -1,0 +1,199 @@
+{
+  "text": {
+    "prose": {
+      "body": {
+        "color": {
+          "$value": "{ink.primary}",
+          "$type": "color",
+          "$description": "ink of typo.prose.body; same everywhere"
+        }
+      },
+      "h": {
+        "color": {
+          "$value": "{ink.primary}",
+          "$type": "color",
+          "$description": "ink of typo.prose.h; same everywhere"
+        }
+      },
+      "table": {
+        "color": {
+          "$value": "{ink.primary}",
+          "$type": "color",
+          "$description": "ink of typo.prose.table; same everywhere"
+        }
+      },
+      "code": {
+        "color": {
+          "$value": "{ink.primary}",
+          "$type": "color",
+          "$description": "ink of typo.prose.code; same everywhere"
+        }
+      }
+    },
+    "body": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.body; same everywhere"
+      }
+    },
+    "h3": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.h3; same everywhere"
+      }
+    },
+    "label": {
+      "color": {
+        "$value": "{ink.secondary}",
+        "$type": "color",
+        "$description": "ink of typo.label; same everywhere"
+      }
+    },
+    "small": {
+      "color": {
+        "$value": "{ink.secondary}",
+        "$type": "color",
+        "$description": "ink of typo.small; same everywhere"
+      }
+    },
+    "h2": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.h2; same everywhere"
+      }
+    },
+    "mi": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.mi; same everywhere"
+      }
+    },
+    "input": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.input; same everywhere"
+      }
+    },
+    "meta": {
+      "color": {
+        "$value": "{ink.secondary}",
+        "$type": "color",
+        "$description": "ink of typo.meta; same everywhere"
+      }
+    },
+    "h1": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.h1; same everywhere"
+      }
+    },
+    "code": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "ink of typo.code; same everywhere"
+      }
+    }
+  },
+  "flow": {
+    "prose": {
+      "h": {
+        "above": {
+          "$value": "{space.24}",
+          "$type": "spacing",
+          "$description": "flow context only: room above a prose heading"
+        },
+        "below": {
+          "$value": "{space.8}",
+          "$type": "spacing",
+          "$description": "flow context only: heading sticks to its paragraph"
+        }
+      },
+      "body": {
+        "below": {
+          "$value": "{space.16}",
+          "$type": "spacing",
+          "$description": "flow context only: paragraph rhythm"
+        }
+      },
+      "code": {
+        "below": {
+          "$value": "{space.16}",
+          "$type": "spacing",
+          "$description": "flow context only"
+        }
+      },
+      "table": {
+        "below": {
+          "$value": "{space.16}",
+          "$type": "spacing",
+          "$description": "flow context only"
+        }
+      }
+    }
+  },
+  "motion": {
+    "trigger": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "trigger text colour fade"
+      },
+      "outline": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "trigger outline: width and colour"
+      },
+      "background": {
+        "$value": "{motion.slow}",
+        "$type": "number",
+        "$description": "trigger fill"
+      }
+    },
+    "toggle": {
+      "knob": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "knob slide (margin) and knob colour"
+      },
+      "background": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "track fill"
+      },
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "label colour"
+      }
+    },
+    "select-pulldown": {
+      "chevron": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "chevron turn when the list opens"
+      },
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "field value and option text"
+      },
+      "background": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "field and option fill"
+      },
+      "outline": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "field stroke"
+      }
+    }
+  }
+}
