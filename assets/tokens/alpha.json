@@ -1,0 +1,44 @@
+{
+  "alpha": {
+    "disabled": {
+      "$value": "0.4",
+      "$type": "opacity",
+      "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
+    },
+    "select-pulldown": {
+      "disabled": {
+        "$value": "{alpha.disabled}",
+        "$type": "opacity",
+        "$description": "the select-pulldown joins the global disabled alpha"
+      }
+    },
+    "toggle": {
+      "disabled": {
+        "$value": "{alpha.disabled}",
+        "$type": "opacity",
+        "$description": "the toggle joins the global disabled alpha"
+      }
+    },
+    "trigger": {
+      "disabled": {
+        "$value": "{alpha.disabled}",
+        "$type": "opacity",
+        "$description": "the trigger joins the global disabled alpha"
+      }
+    },
+    "select-check": {
+      "disabled": {
+        "$value": "{alpha.disabled}",
+        "$type": "opacity",
+        "$description": "the select-check joins the global disabled alpha"
+      }
+    },
+    "select-radio": {
+      "disabled": {
+        "$value": "{alpha.disabled}",
+        "$type": "opacity",
+        "$description": "the select-radio joins the global disabled alpha"
+      }
+    }
+  }
+}

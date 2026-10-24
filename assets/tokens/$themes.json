@@ -8,9 +8,11 @@
     "selectedTokenSets": {
       "spacing": "enabled",
       "semantic": "enabled",
+      "scale": "enabled",
       "theme/dark": "enabled",
       "typography": "enabled",
       "palette": "enabled",
+      "alpha": "enabled",
       "motion": "enabled"
     }
   },
@@ -23,8 +25,10 @@
     "selectedTokenSets": {
       "spacing": "enabled",
       "semantic": "enabled",
+      "scale": "enabled",
       "typography": "enabled",
       "palette": "enabled",
+      "alpha": "enabled",
       "theme/light": "enabled",
       "motion": "enabled"
     }

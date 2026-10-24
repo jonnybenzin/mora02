@@ -103,7 +103,16 @@ class Penpot:
         self.rpc("create-file-snapshot", {"file-id": file_id, "label": label})
 
     def update(self, file_id: str, changes: list[dict]) -> int:
-        """Apply changes to the file; returns the new revision number."""
+        """Apply changes to the file; returns the new revision number.
+
+        JSON is fine for add-obj/del-obj and for mod-obj on attributes whose name
+        is one word and whose value is a plain string or number (name, fills).
+        It is NOT fine for mod-obj on a multi-word attribute or a keyword value:
+        the `attr` of an operation is a value, not a key, so "constraintsH" is
+        never translated to :constraints-h - Penpot stores a bogus key instead
+        and the JSON read then shows that bogus key under the real name, so the
+        write looks successful and is not (2026-10-24, 69 icon shapes). Use
+        update_transit() for those and verify through get-file in transit."""
         if not changes:
             return -1
         f = self.rpc("get-file", {"id": file_id})
@@ -113,6 +122,141 @@ class Penpot:
             "changes": changes,
         })
         return res["lagged"][0]["revn"] if res.get("lagged") else res.get("revn", -1)
+
+
+    def update_transit(self, file_id: str, changes: list) -> int:
+        """Apply changes written in transit terms: keys and keyword values as
+        "~:name", uuids as "~u<uuid>", maps as dicts, sets as ("SET", [...]).
+
+            api.update_transit(fid, [{"~:type": "~:mod-obj", "~:id": "~u...", "~:page-id": "~u...",
+                "~:operations": [{"~:type": "~:set", "~:attr": "~:constraints-h", "~:val": "~:scale"}]}])
+
+        This is the only way to set a keyword-valued attribute (constraints,
+        layout settings) or a map with keyword keys (applied-tokens) from a
+        script. Returns the new revision number."""
+        f = self.rpc("get-file", {"id": file_id})
+        body = {"~:id": f"~u{file_id}", "~:session-id": f"~u{uuid.uuid4()}", "~:revn": f["revn"],
+                "~:vern": f.get("vern", 0), "~:features": ("SET", list(f["features"])), "~:changes": changes}
+        req = urllib.request.Request(
+            f"{self.base}/api/rpc/command/update-file", data=json.dumps(transit_encode(body)).encode(),
+            headers={"Authorization": f"Token {self.token}", "Content-Type": "application/transit+json",
+                     "Accept": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                res = json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            sys.exit(f"update-file (transit): HTTP {exc.code} {exc.read()[:600]!r}")
+        return res["lagged"][0]["revn"] if res.get("lagged") else res.get("revn", -1)
+
+    def file_transit(self, file_id: str):
+        """The file as transit_decode() returns it: the truth for keyword-valued
+        attributes, which the JSON view can misreport (see update())."""
+        req = urllib.request.Request(
+            f"{self.base}/api/rpc/command/get-file", data=json.dumps({"id": file_id}).encode(),
+            headers={"Authorization": f"Token {self.token}", "Content-Type": "application/json",
+                     "Accept": "application/transit+json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return transit_decode(resp.read().decode())
+
+
+    def internal_ids(self, file_id: str) -> dict:
+        """Internal ids of token sets and themes: {"sets": {name: id}, "themes": {(group, name): id}}.
+
+        Token changes (set-token, set-token-set, set-token-theme) address sets and
+        themes by their INTERNAL uuid. The JSON API and the DTCG export only show a
+        theme's external-id (a different uuid) and no set id at all; the internal
+        ids exist only in the transit encoding of the file. So this fetches the file
+        once more as transit, decodes it (transit_decode) and collects the two
+        record kinds. Spared one afternoon already (2026-10-24)."""
+        req = urllib.request.Request(
+            f"{self.base}/api/rpc/command/get-file", data=json.dumps({"id": file_id}).encode(),
+            headers={"Authorization": f"Token {self.token}", "Content-Type": "application/json",
+                     "Accept": "application/transit+json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            tree = transit_decode(resp.read().decode())
+        out = {"sets": {}, "themes": {}}
+
+        def walk(node):
+            if isinstance(node, tuple) and node[0] == "TAG":
+                _, tag, body = node
+                if tag == "penpot/token-set" and isinstance(body, dict):
+                    out["sets"][body["~:name"]] = body["~:id"][2:]
+                elif tag == "penpot/token-theme" and isinstance(body, dict):
+                    out["themes"][(body.get("~:group", ""), body["~:name"])] = body["~:id"][2:]
+                walk(body)
+            elif isinstance(node, dict):
+                for v in node.values():
+                    walk(v)
+            elif isinstance(node, list):
+                for v in node:
+                    walk(v)
+
+        walk(tree)
+        return out
+
+
+def transit_decode(text: str):
+    """A small reader for transit+json: enough to find records in a Penpot file.
+
+    Maps come as ["^ ", k, v, ...], tagged values as ["~#tag", value], keywords
+    stay "~:name" strings, uuids "~u..." strings. Strings longer than three
+    characters that are map keys or start with ~#, ~$ or ~: are cached by the
+    writer and later referred to as "^<code>"; the reader rebuilds that cache in
+    reading order (44 codes per digit, offset 48) and, like the writer, starts a
+    fresh cache once 44*44 entries are filled - a 7 MB file rolls over many times,
+    and a reader without the reset resolves every later code to the wrong string."""
+    cache = []
+
+    def index(code: str) -> int:
+        return ord(code) - 48 if len(code) == 1 else (ord(code[0]) - 48) * 44 + (ord(code[1]) - 48)
+
+    def dec(x, as_key=False):
+        if isinstance(x, str):
+            if x.startswith("^") and x != "^ ":
+                return cache[index(x[1:])]
+            if len(x) > 3 and (as_key or x[:2] in ("~#", "~$", "~:")):
+                if len(cache) == 44 * 44:
+                    cache.clear()
+                cache.append(x)
+            return x
+        if isinstance(x, list):
+            if x and x[0] == "^ ":
+                out = {}
+                for i in range(1, len(x), 2):
+                    k = dec(x[i], True)
+                    out[k] = dec(x[i + 1])
+                return out
+            if not x:
+                return x
+            first = dec(x[0])
+            rest = [dec(v) for v in x[1:]]
+            if len(x) == 2 and isinstance(first, str) and first.startswith("~#"):
+                return ("TAG", first[2:], rest[0])
+            return [first] + rest
+        return x
+
+    return dec(json.loads(text))
+
+
+def transit_encode(x):
+    """Python -> transit-json structure (no write cache; the reader does not need one).
+    dict -> ["^ ", k, v, ...]; ("SET", list) -> ["~#set", [...]]; strings pass through,
+    so keywords/uuids are written as "~:x"/"~u..." by the caller."""
+    if isinstance(x, dict):
+        out = ["^ "]
+        for k, v in x.items():
+            out += [k, transit_encode(v)]
+        return out
+    if isinstance(x, tuple) and len(x) == 2 and x[0] == "SET":
+        return ["~#set", [transit_encode(v) for v in x[1]]]
+    if isinstance(x, list):
+        return [transit_encode(v) for v in x]
+    return x
+
+
+def transit_body(x):
+    """The map of a decoded transit record, whether it came tagged or plain."""
+    return x[2] if isinstance(x, tuple) else x
 
 
 # --- helpers for reading ---------------------------------------------------

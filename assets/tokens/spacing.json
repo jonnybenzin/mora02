@@ -88,6 +88,11 @@
       "$value": "24",
       "$type": "sizing",
       "$description": "standalone icons, sidebar"
+    },
+    "esm": {
+      "$value": "10",
+      "$type": "sizing",
+      "$description": "icons beside small text and inside fields"
     }
   }
 }

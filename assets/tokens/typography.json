@@ -1,5 +1,19 @@
 {
   "typo": {
+    "float": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.10}",
+        "fontWeights": "{font.weight.regular}",
+        "lineHeights": "1.2",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "secondary system text: card details, hints, short info"
+    },
     "prose": {
       "em": {
         "$value": {
@@ -280,6 +294,11 @@
       }
     },
     "size": {
+      "8": {
+        "$value": "8",
+        "$type": "fontSizes",
+        "$description": ""
+      },
       "14": {
         "$value": "14",
         "$type": "fontSizes",
@@ -366,6 +385,13 @@
         "$type": "textCase",
         "$description": "only brand roles: h1, badge, label"
       }
+    }
+  },
+  "decoration": {
+    "underline": {
+      "$value": "underline",
+      "$type": "textDecoration",
+      "$description": ""
     }
   }
 }

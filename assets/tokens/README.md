@@ -18,6 +18,20 @@ Sets:
 - `theme/dark.json`, `theme/light.json`  the same names with different targets:
   `ink.primary/secondary/muted/inverse/accent`, `surface.page/panel`. Themes
   `mode/dark` and `mode/light` (in `$themes.json`) switch between them.
+- `motion.json`  `motion.*` durations in ms (number tokens); `motion.<type>.<aspect>`
+  names what a primitive animates (aspect `scale` = the transform below)
+- `scale.json`  `scale.hover` / `scale.active` are the global factors (number tokens,
+  1.1 = 110 %) for everything button-like. A type joins by an alias `scale.<type>.<state>`
+  = `{scale.<state>}` (trigger does; toggle and select-pulldown deliberately not). The
+  compiler reads only the per-type name: the state is drawn at its normal size, the factor
+  becomes `transform: scale()`, so the neighbours keep their place; `motion.<type>.scale`
+  is the duration. Penpot has no scale token; like motion it is read by name.
+- `alpha.json`  `alpha.disabled` is the global disabled opacity; a type joins by an
+  alias `alpha.<type>.disabled` = `{alpha.disabled}` that the designer applies to the
+  state frame (or a part) on the `prim/*` board. The frame then fades the whole
+  primitive in that state, so "disabled = the same, fainter" is drawn and decided in
+  Penpot; the compiler only translates. Graphic objects only: text keeps its fixed
+  greys, and `ink.muted` stays for text that is quiet but alive (hints, meta).
 
 Layers: palette (values) → ink/surface (mode-dependent roles) → text/flow roles
 (mode-independent, point at ink) → components (later). Nothing above the palette

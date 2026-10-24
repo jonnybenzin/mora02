@@ -1,0 +1,26 @@
+{
+  "scale": {
+    "trigger": {
+      "hover": {
+        "$value": "{scale.hover}",
+        "$type": "number",
+        "$description": "the trigger joins the global scale"
+      },
+      "active": {
+        "$value": "{scale.active}",
+        "$type": "number",
+        "$description": "the trigger joins the global scale"
+      }
+    },
+    "hover": {
+      "$value": "1.1",
+      "$type": "number",
+      "$description": "everything button-like grows a little under the pointer"
+    },
+    "active": {
+      "$value": "0.9",
+      "$type": "number",
+      "$description": "everything button-like gives way when pressed"
+    }
+  }
+}

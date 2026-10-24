@@ -18,6 +18,18 @@ selector; a type without an emitter is reported, not compiled.
 Every applied token becomes a var(); a value without a token is emitted as a
 literal and listed under "findings" so the gap is visible, never silent.
 Durations come from motion.<type>.<aspect> number tokens (see MOTION).
+Scale per state comes from scale.<type>.<state> number tokens (1.1 = 110 %):
+the state rule gets `transform: scale(var(--scale-…))`, the neighbours keep
+their place; motion.<type>.scale is its duration. Penpot has no scale token
+and cannot draw a transform, so, like motion, the value lives in the library
+and is read by name.
+
+Opacity tokens (alpha.*) compile to `opacity: var(--alpha-…)`. On a state
+frame itself (trigger.disabled, toggle.disabled.off, select-pulldown.disabled)
+the token fades the whole primitive in that state - the designer draws the
+disabled state as usual and applies `alpha.disabled` to the frame, so the rule
+"disabled = the same, fainter" lives in Penpot, not here. On a part (a knob)
+it fades that part. A literal opacity slider value is emitted and reported.
 
 Usage: penpot-to-gallery.py FILE [--out-css PATH] [--out-html PATH]
 """
@@ -29,7 +41,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from penpot_api import Penpot, children_index, page_by_name, text_of, token_lookup  # noqa: E402
+from penpot_api import Penpot, children_index, page_by_name, resolve, text_of, token_lookup  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
@@ -50,7 +62,19 @@ MOTION = {
     "knob": ["margin-left", "margin-right", "transform"],
     "chevron": ["transform"],
     "menu": ["opacity", "transform"],
+    "scale": ["transform"],
+    "mark": ["opacity", "max-width", "margin-left", "transform"],
+    "label": ["top", "font-size", "line-height", "letter-spacing", "transform"],
+    "content": ["grid-template-rows", "margin-bottom", "opacity"],
+    "highlighter": ["left", "width", "transform"],
+    "show": ["opacity", "transform", "visibility"],
 }
+
+
+def scale_of(ptype: str, state: str, lookup: dict) -> dict:
+    """transform: scale(var(--scale-<type>-<state>)) if the library has that token."""
+    name = f"scale.{ptype}.{state}"
+    return {"transform": f"scale({var(name)})"} if name in lookup else {}
 
 
 # --- helpers ----------------------------------------------------------------
@@ -139,6 +163,17 @@ class Reader:
                     return found
         return None
 
+    def opacity(self, shape: dict, label: str) -> dict:
+        """Layer opacity as CSS: an alpha.* token is the sanctioned way; a literal
+        slider value is emitted so the look is right, and reported."""
+        tok = shape.get("appliedTokens") or {}
+        if tok.get("opacity"):
+            return {"opacity": var(tok["opacity"])}
+        if shape.get("opacity") not in (None, 1, 1.0):
+            self.findings.append(f"{label}: layer opacity {shape['opacity']:g} without an alpha.* token")
+            return {"opacity": f"{shape['opacity']:g}"}
+        return {}
+
     def box(self, frame: dict, label: str, sized: bool = False) -> dict:
         """CSS of a frame: fill, padding, radius, shadow, stroke, (size)."""
         tok = frame.get("appliedTokens") or {}
@@ -190,6 +225,7 @@ class Reader:
             css["outline-offset"] = {"outer": "0", "inner": f"calc(-1 * {width})"}.get(align, f"calc(-0.5 * {width})")
         else:
             css["outline"] = "0 solid transparent"
+        css.update(self.opacity(frame, label))
         if sized:  # fixed-size parts (a toggle track) keep their drawn size; sizes are geometry, not tokens
             css["width"] = f"{round(frame['width'])}px"
             css["height"] = f"{round(frame['height'])}px"
@@ -217,6 +253,13 @@ class Reader:
                 self.findings.append(f"{label}: text colour {lit} without a token")
         if tok.get("typography"):
             css["@typo"] = tok["typography"]
+        deco = leaf(shape).get("textDecoration")
+        if tok.get("textDecoration"):
+            css["text-decoration"] = var(tok["textDecoration"])
+        elif deco and deco != "none":
+            css["text-decoration"] = deco
+            self.findings.append(f"{label}: text decoration {deco} without a decoration.* token")
+        css.update(self.opacity(shape, label))
         margin = shape.get("layoutItemMargin") or {}
         for key, side in MARGINS.items():
             if tok.get(key):
@@ -248,14 +291,15 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
         decl = dict(default) if not variant else diff(default, base)
         decl.pop("@label", None)
         if not variant:
-            t = transition(ptype, lookup, ["color", "background", "outline", "shadow", "radius"])
+            t = transition(ptype, lookup, ["color", "background", "outline", "shadow", "radius", "scale"])
             if t:
                 decl["transition"] = t
         css.append(block(cls, decl))
         for state in STATES[1:]:
-            if (variant, state) not in styles:
+            scale = scale_of(ptype, state, lookup)
+            if (variant, state) not in styles and not scale:
                 continue
-            d = diff(styles[(variant, state)], default)
+            d = {**diff(styles.get((variant, state), default), default), **scale}
             if state == "hover":
                 css.append(block(f"{cls}.is-hover", d))
                 css.append(hover_media(block(f"{cls}:hover:where(:not(.is-settled)):where(:not(:disabled))", d)))
@@ -294,6 +338,9 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
                 "track": rd.box(track, f"{frame['name']}/track", sized=True),
                 "knob": rd.box(knob, f"{frame['name']}/knob", sized=True),
                 "label": rd.text(text, f"{frame['name']}/label") if text else {},
+                # the state frame itself: its opacity token fades the whole toggle in that state
+                "root": {**rd.opacity(frame, frame["name"]), **scale_of(ptype, state, lookup),
+                         **({"cursor": "not-allowed"} if state == "disabled" else {})},
             }
     if ("off", "default") not in parts:
         rd.findings.append(f"{ptype}: no toggle.default.off frame; nothing compiled")
@@ -301,7 +348,11 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
     base = parts[("off", "default")]
     root = f".{ptype}"
     inp = f"{root}-input"
-    css.append(block(root, {"display": "inline-flex", "align-items": "center", "cursor": "pointer", "position": "relative"}))
+    root_decl = {"display": "inline-flex", "align-items": "center", "cursor": "pointer", "position": "relative"}
+    t = transition(ptype, lookup, ["scale"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
     css.append(block(f"{inp}", {"position": "absolute", "opacity": "0", "width": "0", "height": "0", "margin": "0"}))
     track_decl = {"display": "flex", "align-items": "center", "box-sizing": "border-box", **base["track"]}
     t = transition(ptype, lookup, ["background", "outline", "shadow"])
@@ -331,6 +382,12 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
         for part in ("track", "label"):
             out[part] = ([f"{real_prefix} ~ .{part}"] if real_prefix else [], f"{forced_prefix} ~ .{part}")
         out["knob"] = ([r + " .knob" for r in out["track"][0]], out["track"][1] + " .knob")
+        # the root (the <label>) in that state: the input's state read upwards with :has()
+        root_real = {"default": f"{root}:has({inp}{checked})",
+                     "hover": f"{root}:hover:where(:not(.is-settled)):has({inp}:where(:not(:disabled)){checked})",
+                     "focus": f"{root}:has({inp}:focus-visible{checked})", "disabled": f"{root}:has({inp}:disabled{checked})",
+                     "active": f"{root}:active:has({inp}{checked})", "busy": None}[state]
+        out["root"] = ([root_real] if root_real else [], f"{root}" + (f".is-{state}" if state != "default" else "") + f":has({inp}{checked})")
         return out
 
     for variant in ("off", "on"):
@@ -340,8 +397,8 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
             sels = selectors(variant, state)
             # a state restates what differs from ITS variant's default (on.hover vs on.default)
             against = parts.get((variant, "default"), base) if state != "default" else base
-            for part in ("track", "knob", "label"):
-                d = diff(parts[(variant, state)][part], against[part])
+            for part in ("track", "knob", "label", "root"):
+                d = diff(parts[(variant, state)][part], against.get(part, {}))
                 real, forced = sels[part]
                 if state == "hover":  # forced still outside, real hover behind the media guard
                     css.append(block(forced, d))
@@ -382,7 +439,8 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     def field_parts(frame):
         box = rd.box(frame, frame["name"])
         # the field's own row: anything that is not an option row (the open frame holds both)
-        own = lambda c: not c.get("name", "").startswith(f"{ptype}-option")
+        def own(c):
+            return not c.get("name", "").startswith(f"{ptype}-option")
         chevron = rd.find(frame, lambda c: own(c) and c.get("name", "").startswith("ico/"))
         value = rd.find(frame, lambda c: own(c) and c["type"] == "text" and not c.get("name", "").startswith(f"{ptype}-option")
                         and not (rd.objs.get(c["parentId"], {}).get("name", "").startswith(f"{ptype}-option")))
@@ -405,7 +463,11 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     t = transition(ptype, lookup, ["color", "background", "outline", "shadow"])
     if t:
         base_box["transition"] = t
-    css.append(block(root, {"position": "relative", "display": "inline-flex", "flex-direction": "column", "vertical-align": "top"}))
+    root_decl = {"position": "relative", "display": "inline-flex", "flex-direction": "column", "vertical-align": "top"}
+    t = transition(ptype, lookup, ["scale"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
     css.append(block(f"{root} .field", base_box))
     # a place may give the pulldown a fixed width; then the value truncates, the list stays full
     css.append(block(f"{root} .value", {"flex": "1", "min-width": "0", "overflow": "hidden",
@@ -441,6 +503,13 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
             d = {k: v for k, v in d.items() if k.startswith(("background", "outline", "border-"))}
             d["border-bottom-left-radius"] = "0"
             d["border-bottom-right-radius"] = "0"
+        rdecl = {**({"opacity": d.pop("opacity")} if "opacity" in d else {}), **scale_of(ptype, state, lookup)}
+        if rdecl:  # opacity and scale belong to the whole pulldown, not just the field
+            root_sel = {"hover": f"{root}:hover:where(:not(.is-settled)):has(.field:where(:not(:disabled)))",
+                        "focus": f"{root}:has(.field:focus-visible)", "disabled": f"{root}:has(.field:disabled), {root}.is-disabled",
+                        "filled": f"{root}.is-filled", "open": f"{root}.is-open"}[state]
+            rrule = block(root_sel, rdecl)
+            css.append(hover_media(rrule) if is_hover else rrule)
         rule = block(selector, d)
         css.append(hover_media(rule) if is_hover else rule)
         vd = diff(val, base_val)
@@ -509,17 +578,17 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     if not labels:
         labels = ["First option", "Second option", "Third option"]
     seen = {}
-    for i, l in enumerate(labels):  # drawn rows often repeat one label; number them so the demo reads
-        seen[l] = seen.get(l, 0) + 1
-        if seen[l] > 1:
-            labels[i] = f"{l} {seen[l]}"
+    for i, lab in enumerate(labels):  # drawn rows often repeat one label; number them so the demo reads
+        seen[lab] = seen.get(lab, 0) + 1
+        if seen[lab] > 1:
+            labels[i] = f"{lab} {seen[lab]}"
     placeholder = html.escape(base_val.get("@label", "Select"))
     icon = base_ch.get("@icon", "chevron-down")
     vtypo = f" {base_val['@typo'].replace('.', '-')}" if base_val.get("@typo") else ""
     otypo = f" {option_typo.replace('.', '-')}" if option_typo else ""
 
     def markup(disabled=False):
-        opts = "".join(f"<li class=\"option{otypo}\" role=\"option\" aria-selected=\"false\">{html.escape(l)}</li>" for l in labels)
+        opts = "".join(f"<li class=\"option{otypo}\" role=\"option\" aria-selected=\"false\">{html.escape(lab)}</li>" for lab in labels)
         return (f"<div class=\"{ptype}\"><button type=\"button\" class=\"prim-reset field\" aria-haspopup=\"listbox\" aria-expanded=\"false\""
                 f"{' disabled' if disabled else ''}><span class=\"value{vtypo}\">{placeholder}</span>"
                 f"<svg class=\"chevron ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></button>"
@@ -530,13 +599,832 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     return "\n".join(c for c in css if c), [("", live)]
 
 
+def mark_of(rd: Reader, frame: dict, label: str) -> dict | None:
+    """The mark inside a state frame: the first ico/* instance - its icon name, size,
+    margins and the colour of its drawn shape. None when the state shows no mark."""
+    ico = rd.find(frame, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
+    if not ico:
+        return None
+    t = ico.get("appliedTokens") or {}
+    out = {"@icon": norm(ico["name"])[4:]}
+    out["width"] = var(t["width"]) if t.get("width") else f"{round(ico['width'])}px"
+    out["height"] = var(t["height"]) if t.get("height") else out["width"]   # icons are square
+    if not (t.get("width") and t.get("height")):
+        rd.findings.append(f"{label}: icon size without icon.* token on both width and height")
+    shape = rd.find(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and
+                    (color_of(c.get("fills") or []) or any(x.get("strokeWidth") for x in (c.get("strokes") or []))))
+    if shape:
+        st = shape.get("appliedTokens") or {}
+        stroked = any(x.get("strokeWidth") for x in (shape.get("strokes") or []))
+        if stroked and st.get("strokeColor"):   # an outlined-on-the-fly icon: the stroke is its ink
+            out["color"] = var(st["strokeColor"])
+            rd.findings.append(f"{label}: mark is a stroked path; its stroke token is used - outline the master icon so only a fill remains")
+        elif st.get("fill"):
+            out["color"] = var(st["fill"])
+        else:
+            out["color"] = color_of(shape.get("fills") or [])
+            rd.findings.append(f"{label}: mark colour {out['color']} without a token")
+    margin = ico.get("layoutItemMargin") or {}
+    for key, side in MARGINS.items():
+        if t.get(key):
+            out[f"margin-{side}"] = var(t[key])
+        elif margin.get(key):
+            out[f"margin-{side}"] = f"{round(margin[key])}px"
+            rd.findings.append(f"{label}: mark margin-{side} {round(margin[key])}px without a token")
+    return out
+
+
+def pick(d: dict, variant: str, state: str):
+    """A state drawn without a variant (`select-check.hover`) applies to on and off alike."""
+    return d.get((variant, state), d.get(("", state)))
+
+
+def emit_select_mark(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """Checkbox and radio: <label><input><span class=box><svg class=mark/></span></label>.
+    The state frame is the box; the ico/* instance inside is the mark, shown in the on
+    variant and faded out in off (same box, same mark, so the change can animate)."""
+    kind = "radio" if ptype.endswith("radio") else "checkbox"
+    css, parts = [], {}
+    for variant, states in variants.items():
+        for state, frame in states.items():
+            box = rd.box(frame, frame["name"], sized=True)
+            for k in list(box):          # the state frame's margins are its place on the board, not design
+                if k.startswith("margin-"):
+                    box.pop(k)
+            parts[(variant, state)] = {
+                "box": box,
+                "mark": mark_of(rd, frame, frame["name"]),
+                "root": {**scale_of(ptype, state, lookup), **({"cursor": "not-allowed"} if state == "disabled" else {})},
+            }
+    base = pick(parts, "off", "default")
+    if not base:
+        rd.findings.append(f"{ptype}: no {ptype}.default.off frame; nothing compiled")
+        return "", []
+    size_src = next((p["mark"] for p in parts.values() if p["mark"]), None)
+    if not size_src:
+        rd.findings.append(f"{ptype}: no state shows an ico/* mark; nothing compiled")
+        return "", []
+    size = {k: v for k, v in size_src.items() if k in ("width", "height") or k.startswith("margin-")}
+
+    def mark_decl(m):
+        return {**size, "color": m["color"], "opacity": "1"} if m else {**size, "opacity": "0"}
+
+    def part_css(p, part):
+        return mark_decl(p["mark"]) if part == "mark" else p[part]
+
+    root, inp = f".{ptype}", f".{ptype}-input"
+    root_decl = {"display": "inline-flex", "align-items": "center", "cursor": "pointer", "position": "relative"}
+    t = transition(ptype, lookup, ["scale"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
+    css.append(block(inp, {"position": "absolute", "opacity": "0", "width": "0", "height": "0", "margin": "0"}))
+    box_decl = {"display": "inline-flex", "align-items": "center", "justify-content": "center", "box-sizing": "border-box", **base["box"]}
+    t = transition(ptype, lookup, ["background", "outline", "shadow"])
+    if t:
+        box_decl["transition"] = t
+    css.append(block(f"{root} .box", box_decl))
+    mark_base = {"fill": "currentColor", "display": "block", "flex": "none", **mark_decl(base["mark"])}
+    t = transition(ptype, lookup, ["mark", "color"])
+    if t:
+        mark_base["transition"] = t
+    css.append(block(f"{root} .mark", mark_base))
+
+    def selectors(variant: str, state: str) -> dict:
+        checked = ":checked" if variant == "on" else ":not(:checked)"
+        real_prefix = {"default": f"{inp}{checked}", "hover": f"{root}:hover:where(:not(.is-settled)) {inp}:where(:not(:disabled)){checked}",
+                       "focus": f"{inp}:focus-visible{checked}", "disabled": f"{inp}:disabled{checked}",
+                       "active": f"{root}:active {inp}{checked}", "busy": None}[state]
+        forced_prefix = f"{root}" + (f".is-{state}" if state != "default" else "") + f" {inp}{checked}"
+        out = {"box": ([f"{real_prefix} ~ .box"] if real_prefix else [], f"{forced_prefix} ~ .box")}
+        out["mark"] = ([r + " .mark" for r in out["box"][0]], out["box"][1] + " .mark")
+        root_real = {"default": f"{root}:has({inp}{checked})",
+                     "hover": f"{root}:hover:where(:not(.is-settled)):has({inp}:where(:not(:disabled)){checked})",
+                     "focus": f"{root}:has({inp}:focus-visible{checked})", "disabled": f"{root}:has({inp}:disabled{checked})",
+                     "active": f"{root}:active:has({inp}{checked})", "busy": None}[state]
+        out["root"] = ([root_real] if root_real else [], f"{root}" + (f".is-{state}" if state != "default" else "") + f":has({inp}{checked})")
+        return out
+
+    for variant in ("off", "on"):
+        for state in STATES:
+            p = pick(parts, variant, state)
+            if (variant, state) == ("off", "default") or not p:
+                continue
+            against = pick(parts, variant, "default") if state != "default" else base
+            sels = selectors(variant, state)
+            for part in ("box", "mark", "root"):
+                d = diff(part_css(p, part), part_css(against, part))
+                real, forced = sels[part]
+                if state == "hover":
+                    css.append(block(forced, d))
+                    css.append(hover_media(block(", ".join(real), d)))
+                else:
+                    css.append(block(", ".join(real + [forced]), d))
+    icon = size_src["@icon"]
+
+    def markup(variant, state="default", name=""):
+        attrs = (" checked" if variant == "on" else "") + (" disabled" if state == "disabled" else "") + (f" name=\"{name}\"" if name else "")
+        return (f"<label class=\"{ptype}\"><input type=\"{kind}\" class=\"{ptype}-input\"{attrs}><span class=\"box\">"
+                f"<svg class=\"mark ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></span></label>")
+    if kind == "radio":
+        group = "".join(markup("on" if i == 0 else "off", name="demo") for i in range(3))
+        live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{group}</span><span class=\"cap typo-meta\">click, hover, Tab + arrows</span></div>")
+    else:
+        live = (f"<div class=\"cell\">{markup('off')}<span class=\"cap typo-meta\">click, hover, Tab + Space</span></div>"
+                f"<div class=\"cell\">{markup('on')}<span class=\"cap typo-meta\">checked</span></div>")
+    live += (f"<div class=\"cell\">{markup('off', 'disabled')}<span class=\"cap typo-meta\">disabled off</span></div>"
+             f"<div class=\"cell\">{markup('on', 'disabled')}<span class=\"cap typo-meta\">disabled on</span></div>")
+    return "\n".join(c for c in css if c), [("", live)]
+
+
+def emit_select_chip(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """A chip is a <button aria-pressed>: the state frame is the pill, its text the label,
+    an ico/* instance the mark. The mark keeps its slot in every state and is folded to
+    zero width when off, so switching on unfolds it (motion.<type>.mark) and the row
+    slides instead of jumping. A variant other than on/off is a modifier class with its
+    icon as a second, always visible part (select-chip--removable: the close icon)."""
+    css, styles, marks = [], {}, {}
+    for variant, states in variants.items():
+        for state, frame in states.items():
+            s = rd.box(frame, frame["name"])
+            for k in list(s):            # the state frame's margins are its place on the board, not design
+                if k.startswith("margin-"):
+                    s.pop(k)
+            texts = [c for c in rd.children(frame) if c["type"] == "text"]
+            if texts:
+                s.update(rd.text(texts[0], frame["name"]))
+            styles[(variant, state)] = s
+            marks[(variant, state)] = mark_of(rd, frame, frame["name"])
+    base = pick(styles, "off", "default")
+    if base is None:
+        rd.findings.append(f"{ptype}: no {ptype}.default.off frame; nothing compiled")
+        return "", []
+    root = f".{ptype}"
+    size_src = next((marks[k] for k in marks if k[0] in ("on", "off", "") and marks[k]), None)
+    size = {k: v for k, v in (size_src or {}).items() if k in ("width", "height")}
+    slot = {"max-width": size_src["width"], "margin-left": size_src.get("margin-left", "0")} if size_src else {}
+
+    def clean(d):
+        return {k: v for k, v in d.items() if not k.startswith("@")}
+
+    def mark_decl(m):
+        if not size_src:
+            return {}
+        return {**size, **slot, "color": m["color"], "opacity": "1"} if m else {**size, "max-width": "0", "margin-left": "0", "opacity": "0"}
+
+    base_decl = {**clean(base), "display": "inline-flex", "align-items": "center", "white-space": "nowrap"}
+    t = transition(ptype, lookup, ["color", "background", "outline", "shadow", "radius", "scale"])
+    if t:
+        base_decl["transition"] = t
+    css.append(block(root, base_decl))
+    if size_src:
+        mark_base = {"fill": "currentColor", "flex": "none", "overflow": "hidden", **mark_decl(pick(marks, "off", "default"))}
+        t = transition(ptype, lookup, ["mark", "color"])
+        if t:
+            mark_base["transition"] = t
+        css.append(block(f"{root} .mark", mark_base))
+
+    def sel(variant, state):
+        on = {"on": "[aria-pressed=true]", "off": ":not([aria-pressed=true])", "": ""}[variant]
+        on_forced = {"on": ".is-on", "off": ":not(.is-on)", "": ""}[variant]
+        real = {"default": f"{root}{on}", "hover": f"{root}:hover:where(:not(.is-settled)):where(:not(:disabled)){on}",
+                "active": f"{root}:active{on}", "focus": f"{root}:focus-visible{on}",
+                "disabled": f"{root}:disabled{on}", "busy": None}[state]
+        forced = f"{root}" + (f".is-{state}" if state != "default" else "") + on_forced
+        return real, forced
+
+    for (variant, state), style in sorted(styles.items(), key=lambda kv: (kv[0][0] != "off", kv[0])):
+        if (variant, state) == ("off", "default"):
+            continue
+        if variant not in ("on", "off", ""):  # a modifier such as removable: its own class, its icon a second part
+            cls = f"{root}--{variant}"
+            d = diff(clean(style), clean(base))
+            d.update(scale_of(ptype, state, lookup))
+            css.append(block(cls if state == "default" else f"{cls}.is-{state}", d))
+            m = marks[(variant, state)]
+            if m and state == "default":
+                css.append(block(f"{cls} .remove", {"fill": "currentColor", "flex": "none", **{k: v for k, v in m.items() if not k.startswith("@")}}))
+            continue
+        against = pick(styles, variant, "default") if state != "default" else base
+        d = {**diff(clean(style), clean(against)), **scale_of(ptype, state, lookup)}
+        md = diff(mark_decl(marks.get((variant, state), marks.get(("", state)))), mark_decl(pick(marks, variant, "default") if state != "default" else pick(marks, "off", "default")))
+        real, forced = sel(variant, state)
+        if state == "hover":
+            css.append(block(forced, d))
+            css.append(hover_media(block(real, d)))
+            if md:
+                css.append(block(f"{forced} .mark", md))
+                css.append(hover_media(block(f"{real} .mark", md)))
+        else:
+            css.append(block(f"{real}, {forced}", d))
+            if md:
+                css.append(block(f"{real} .mark, {forced} .mark", md))
+    label = html.escape(base.get("@label", "Chip"))
+    tcls = f" {base['@typo'].replace('.', '-')}" if base.get("@typo") else ""
+    icon = size_src["@icon"] if size_src else None
+    removable = next((marks[k] for k in marks if k[0] == "removable" and marks[k]), None)
+
+    def markup(text, on=False, disabled=False, variant=""):
+        cls = f"{ptype}" + (f" {ptype}--{variant}" if variant else "")
+        mark = f"<svg class=\"mark ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg>" if icon and not variant else ""
+        rem = f"<svg class=\"remove ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{removable['@icon']}\"/></svg>" if variant == "removable" and removable else ""
+        return (f"<button type=\"button\" class=\"prim-reset {cls}{tcls}\" aria-pressed=\"{'true' if on else 'false'}\""
+                f"{' disabled' if disabled else ''}>{html.escape(text)}{mark}{rem}</button>")
+    row = "".join(markup(t, on) for t, on in (("Läuft", False), ("Fertig", True), ("Fehlgeschlagen", False), ("Wartet", False)))
+    live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{row}</span><span class=\"cap typo-meta\">click toggles, hover, Tab + Space</span></div>"
+            f"<div class=\"cell\">{markup(label, False, True)}<span class=\"cap typo-meta\">disabled off</span></div>"
+            f"<div class=\"cell\">{markup(label, True, True)}<span class=\"cap typo-meta\">disabled on</span></div>")
+    if removable:
+        live += f"<div class=\"cell\">{markup(label, True, variant='removable')}<span class=\"cap typo-meta\">removable</span></div>"
+    return "\n".join(c for c in css if c), [("", live)]
+
+
+def typo_props(name: str, lookup: dict) -> dict:
+    """A typography token as inline font properties, for a part whose typography
+    changes between states (the floating label): a class cannot switch per state."""
+    v = (lookup.get(name) or {}).get("$value") or {}
+    out = {}
+    fam = v.get("fontFamilies") or v.get("fontFamily")
+    if fam:
+        fam = fam[0] if isinstance(fam, list) else fam
+        out["font-family"] = ref_or_value(fam) if str(fam).startswith("{") else f"'{fam}'"
+    if v.get("fontSizes"):
+        out["font-size"] = ref_or_value(v["fontSizes"], "" if str(v["fontSizes"]).startswith("{") else "px")
+    if v.get("fontWeights"):
+        w = v["fontWeights"]
+        out["font-weight"] = ref_or_value(w) if str(w).startswith("{") else str(w).split()[0]
+    if v.get("lineHeights"):
+        out["line-height"] = str(v["lineHeights"])
+    ls = v.get("letterSpacing")
+    if ls not in (None, "", "0", 0):
+        size = resolve(v.get("fontSizes"), lookup)
+        try:
+            out["letter-spacing"] = f"{float(ls) / float(size):.3f}em"
+        except (TypeError, ValueError):
+            out["letter-spacing"] = f"{ls}px"
+    tc = v.get("textCase")
+    if tc:
+        tc = resolve(tc, lookup)
+        out["text-transform"] = {"uppercase": "uppercase", "upper": "uppercase", "lowercase": "lowercase", "capitalize": "capitalize"}.get(str(tc), "none")
+    return out
+
+
+def ref_or_value(value, unit: str = "") -> str:
+    """`{a.b.c}` -> var(--a-b-c); anything else as is, with the unit."""
+    s = str(value)
+    if s.startswith("{") and s.endswith("}"):
+        return var(s[1:-1])
+    return f"{s}{unit}"
+
+
+def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """A text field: <label class=input><input class=input-field placeholder=" "><span class=label/></label>.
+    Parts are named by role: placeholder (default/hover/disabled), label + value (filled),
+    label + caret (focus). The one <span class=label> rests where the placeholder is drawn
+    and floats to where the label is drawn once the field has focus or content; the value
+    keeps the position of the drawn value. The caret is the browser's, in the caret's ink."""
+    css = []
+    states = variants.get("", {})
+    if "default" not in states:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+
+    def part(frame, role):
+        p = rd.part(frame, role)
+        if not p:
+            return None, None
+        geo = {"top": round(p["y"] - frame["y"]), "left": round(p["x"] - frame["x"]), "height": round(p["height"])}
+        return rd.text(p, f"{frame['name']}/{role}"), geo
+
+    def box(frame):
+        b = rd.box(frame, frame["name"])
+        for k in list(b):   # padding and margins: geometry below says where the parts sit
+            if k.startswith(("padding-", "margin-")):
+                b.pop(k)
+        return b
+
+    root, field = f".{ptype}", f".{ptype}-field"
+    d_box = box(states["default"])
+    ph, ph_geo = part(states["default"], "placeholder")
+    if not ph:
+        rd.findings.append(f"{ptype}.default: needs a text named placeholder")
+        return "", []
+    filled = states.get("filled")
+    lab, lab_geo = part(filled, "label") if filled else (None, None)
+    val, val_geo = part(filled, "value") if filled else (None, None)
+    if not (lab and val):
+        rd.findings.append(f"{ptype}: needs a filled frame with texts named label and value; the label cannot float")
+    height = round(states["default"]["height"])
+    width = round(states["default"]["width"])
+    side = ph_geo["left"]
+    # the box
+    root_decl = {"position": "relative", "display": "inline-flex", "box-sizing": "border-box", "vertical-align": "top",
+                 "width": "100%", "min-width": f"{width}px", "min-height": f"{height}px", **d_box}
+    t = transition(ptype, lookup, ["background", "outline", "shadow", "radius"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
+    # the field: the value's place and ink; text sits where the drawn value sits
+    vg = val_geo or ph_geo
+    field_decl = {"appearance": "none", "border": "0", "background": "none", "outline": "none", "margin": "0",
+                  "width": "100%", "box-sizing": "border-box", "min-height": f"{height}px",
+                  "padding": f"{vg['top']}px {side}px {max(0, height - vg['top'] - vg['height'])}px {side}px",
+                  **typo_props((val or ph).get("@typo", ""), lookup), "color": (val or ph).get("color", "inherit")}
+    focus = states.get("focus")
+    if focus:
+        caret, _ = part(focus, "caret")
+        if caret and caret.get("color"):
+            field_decl["caret-color"] = caret["color"]
+    css.append(block(field, field_decl))
+    css.append(block(f"{field}::placeholder", {"color": "transparent"}))   # the label plays the placeholder
+    # the label at rest = the drawn placeholder
+    label_decl = {"position": "absolute", "left": f"{side}px", "top": f"{ph_geo['top']}px", "pointer-events": "none",
+                  "white-space": "nowrap", **typo_props(ph.get("@typo", ""), lookup), "color": ph.get("color", "inherit")}
+    t = transition(ptype, lookup, ["label", "color"])
+    if t:
+        label_decl["transition"] = t
+    css.append(block(f"{root} .label", label_decl))
+    resting = f"{field}:placeholder-shown:where(:not(:focus))"
+    # hover: the placeholder's ink while the field rests
+    if "hover" in states:
+        hp, _ = part(states["hover"], "placeholder")
+        d = diff(hp or {}, ph)
+        d.pop("@label", None)
+        css.append(block(f"{root}.is-hover .label", d))
+        css.append(hover_media(block(f"{root}:hover:where(:not(.is-settled)) {resting}:where(:not(:disabled)) ~ .label", d)))
+        bd = diff(box(states["hover"]), d_box)
+        if bd:
+            css.append(hover_media(block(f"{root}:hover:where(:not(.is-settled)):has({resting}:where(:not(:disabled)))", bd)))
+    # floated: focus or content
+    if lab:
+        floated = {"top": f"{lab_geo['top']}px", **typo_props(lab.get("@typo", ""), lookup), "color": lab.get("color", "inherit")}
+        css.append(block(f"{field}:focus ~ .label, {field}:not(:placeholder-shown) ~ .label, {root}.is-focus .label, {root}.is-filled .label",
+                         diff(floated, label_decl)))
+        bd = diff(box(filled), d_box)
+        if bd:
+            css.append(block(f"{root}:has({field}:not(:placeholder-shown)), {root}.is-filled", bd))
+    if focus:
+        fl, _ = part(focus, "label")
+        if fl and lab:
+            d = diff({**typo_props(fl.get("@typo", ""), lookup), "color": fl.get("color", "inherit")},
+                     {**typo_props(lab.get("@typo", ""), lookup), "color": lab.get("color", "inherit")})
+            if d:
+                css.append(block(f"{field}:focus ~ .label, {root}.is-focus .label", d))
+        bd = diff(box(focus), d_box)
+        if bd:
+            css.append(block(f"{root}:has({field}:focus), {root}.is-focus", bd))
+    if "disabled" in states:
+        dis = states["disabled"]
+        bd = diff(box(dis), d_box)
+        css.append(block(f"{root}:has({field}:disabled), {root}.is-disabled", {**bd, "cursor": "not-allowed"}))
+        dp, _ = part(dis, "placeholder")
+        d = diff(dp or {}, ph)
+        d.pop("@label", None)
+        if d:
+            css.append(block(f"{field}:disabled ~ .label, {root}.is-disabled .label", d))
+        css.append(block(f"{field}:disabled", {"cursor": "not-allowed"}))
+    text = html.escape((lab or ph).get("@label", "Label").rstrip("."))
+    sample = html.escape(val.get("@label", "Value")) if val else "Value"
+
+    def markup(value="", disabled=False):
+        return (f"<label class=\"{ptype}\"><input class=\"{ptype}-field\" type=\"text\" placeholder=\" \" value=\"{html.escape(value)}\""
+                f"{' disabled' if disabled else ''}><span class=\"label\">{text}</span></label>")
+    live = (f"<div class=\"cell\">{markup()}<span class=\"cap typo-meta\">click, type, hover, Tab</span></div>"
+            f"<div class=\"cell\">{markup(sample)}<span class=\"cap typo-meta\">filled</span></div>"
+            f"<div class=\"cell\">{markup('', True)}<span class=\"cap typo-meta\">disabled</span></div>")
+    return "\n".join(c for c in css if c), [("", live)]
+
+
+def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """An expander: <div class=view-expander><button class=header>label + chevron</button>
+    <div class=content><div class=content-inner>…</div></div></div>, with a divider drawn as
+    a rect. Variants open/closed; the header is the button, the chevron turns as drawn
+    (instance rotation), the content folds to zero height (grid rows 0fr -> 1fr) so its
+    real height comes from what a component puts inside. Parts by name: header, label,
+    divider, content."""
+    css, parts = [], {}
+    for variant, states in variants.items():
+        for state, frame in states.items():
+            label_ = frame["name"]
+            header = rd.part(frame, "header")
+            if not header:
+                rd.findings.append(f"{label_}: needs a frame named header")
+                continue
+            text = rd.find(header, lambda c: c["type"] == "text")
+            chevron = rd.find(header, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
+            divider = rd.part(frame, "divider")
+            content = rd.part(frame, "content")
+            p = {"root": {**scale_of(ptype, state, lookup), **({"cursor": "not-allowed"} if state == "disabled" else {})}}
+            rb = rd.box(frame, label_)
+            for k in list(rb):
+                if k.startswith(("padding-", "margin-", "min-height")):
+                    rb.pop(k)
+            p["root"].update(rb)
+            hb = rd.box(header, f"{label_}/header")   # keeps the drawn min-height: the row's rhythm
+            for k in list(hb):
+                if k.startswith("margin-"):
+                    hb.pop(k)
+            p["header"] = hb
+            p["label"] = rd.text(text, f"{label_}/label") if text else {}
+            ch = {}
+            if chevron:
+                t = chevron.get("appliedTokens") or {}
+                ch["width"] = var(t["width"]) if t.get("width") else f"{round(chevron['width'])}px"
+                ch["height"] = var(t["height"]) if t.get("height") else ch["width"]
+                if not (t.get("width") and t.get("height")):
+                    rd.findings.append(f"{label_}: chevron size without icon.* token on both width and height")
+                shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool") and color_of(c.get("fills") or []))
+                st = (shape or {}).get("appliedTokens") or {}
+                if st.get("fill"):
+                    ch["color"] = var(st["fill"])
+                ch["@icon"] = norm(chevron["name"])[4:]
+                ch["@rotation"] = float(chevron.get("rotation") or 0)
+            p["chevron"] = ch
+            if divider:
+                db = rd.box(divider, f"{label_}/divider", sized=True)
+                db.pop("width", None)
+                p["divider"] = db
+            else:
+                p["divider"] = {}
+            # closed: the drawn placeholder height is the space under the header (Penpot cannot
+            # draw 0); open: the content takes its real height, plus its drawn bottom margin
+            cm, ch_ = {}, 0
+            if content:
+                t = content.get("appliedTokens") or {}
+                m = content.get("layoutItemMargin") or {}
+                ch_ = round(content["height"])
+                if t.get("m3"):
+                    cm["margin-bottom"] = var(t["m3"])
+                elif m.get("m3"):
+                    cm["margin-bottom"] = f"{round(m['m3'])}px"
+            p["content"] = ({"grid-template-rows": "1fr", "min-height": "0", **cm} if variant == "open"
+                            else {"grid-template-rows": "0fr", "min-height": f"{ch_}px", "margin-bottom": "0"})
+            parts[(variant, state)] = p
+    base = pick(parts, "closed", "default")
+    if not base:
+        rd.findings.append(f"{ptype}: no {ptype}.default.closed frame; nothing compiled")
+        return "", []
+    root = f".{ptype}"
+    r0 = base["chevron"].get("@rotation", 0.0)
+    for p in parts.values():   # the open angle the short way round from the closed one
+        if p["chevron"]:
+            r1 = p["chevron"]["@rotation"]
+            r1 = min((r1 + k * 360 for k in (-1, 0, 1)), key=lambda r: abs(r - r0))
+            p["chevron"]["transform"] = f"rotate({r1:g}deg)"
+
+    def clean(d):
+        return {k: v for k, v in d.items() if not k.startswith("@")}
+
+    root_decl = {"display": "flex", "flex-direction": "column", "width": "100%", "box-sizing": "border-box", **clean(base["root"])}
+    t = transition(ptype, lookup, ["background", "outline", "shadow", "scale"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
+    if base["divider"]:
+        css.append(block(f"{root} .divider", {"width": "100%", "flex": "none", **clean(base["divider"])}))
+    header_decl = {"display": "flex", "align-items": "center", "width": "100%", "box-sizing": "border-box",
+                   "text-align": "left", "cursor": "pointer", **clean(base["header"])}
+    t = transition(ptype, lookup, ["background", "outline"])
+    if t:
+        header_decl["transition"] = t
+    css.append(block(f"{root} .header", header_decl))
+    label_decl = {"flex": "1", "min-width": "0", **clean(base["label"])}
+    t = transition(ptype, lookup, ["color"])
+    if t:
+        label_decl["transition"] = t
+    css.append(block(f"{root} .label", label_decl))
+    chevron_decl = {"flex": "none", "fill": "currentColor", **clean(base["chevron"])}
+    t = transition(ptype, lookup, ["chevron", "color"])
+    if t:
+        chevron_decl["transition"] = t
+    css.append(block(f"{root} .chevron", chevron_decl))
+    content_decl = {"display": "grid", **base["content"]}
+    t = transition(ptype, lookup, ["content"])
+    if t:
+        content_decl["transition"] = t
+    css.append(block(f"{root} .content", content_decl))
+    css.append(block(f"{root} .content-inner", {"min-height": "0", "overflow": "hidden"}))
+
+    def sel(variant, state):
+        on = {"open": ".is-open", "closed": ":not(.is-open)", "": ""}[variant]
+        real = {"default": f"{root}{on}", "hover": f"{root}{on}:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled)))",
+                "active": f"{root}{on}:has(.header:active)", "focus": f"{root}{on}:has(.header:focus-visible)",
+                "disabled": f"{root}{on}:has(.header:disabled)", "busy": None}[state]
+        forced = f"{root}" + (f".is-{state}" if state != "default" else "") + on
+        return real, forced
+
+    for (variant, state), p in sorted(parts.items(), key=lambda kv: (kv[0][0] != "closed", kv[0])):
+        if (variant, state) == ("closed", "default"):
+            continue
+        against = (pick(parts, variant, "default") or base) if state != "default" else base   # variant-less: against closed
+        real, forced = sel(variant, state)
+        for part, suffix in (("root", ""), ("divider", " .divider"), ("header", " .header"), ("label", " .label"), ("chevron", " .chevron"), ("content", " .content")):
+            d = diff(clean(p[part]), clean(against[part]))
+            if not d:
+                continue
+            if state == "hover":
+                css.append(block(f"{forced}{suffix}", d))
+                css.append(hover_media(block(f"{real}{suffix}", d)))
+            else:
+                css.append(block(f"{real}{suffix}, {forced}{suffix}", d))
+    text = html.escape(base["label"].get("@label", "Section"))
+    tcls = f" {base['label']['@typo'].replace('.', '-')}" if base["label"].get("@typo") else ""
+    icon = base["chevron"].get("@icon", "chevron-down")
+
+    def markup(open_=False, disabled=False, body="The content of the section. A component puts whatever it likes here; the expander only folds it."):
+        return (f"<div class=\"{ptype}{' is-open' if open_ else ''}\"><div class=\"divider\"></div>"
+                f"<button type=\"button\" class=\"prim-reset header\" aria-expanded=\"{'true' if open_ else 'false'}\"{' disabled' if disabled else ''}>"
+                f"<span class=\"label{tcls}\">{text}</span><svg class=\"chevron ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></button>"
+                f"<div class=\"content\"><div class=\"content-inner typo-small\">{html.escape(body)}</div></div></div>")
+    # two in a row, touching: the gallery cell has a gap, so the stack gets its own box
+    live = (f"<div class=\"cell\" style=\"width:320px\"><div style=\"width:100%\">{markup()}{markup()}</div><span class=\"cap typo-meta\">click, hover, Tab + Space</span></div>"
+            f"<div class=\"cell\" style=\"width:320px\">{markup(True)}<span class=\"cap typo-meta\">open</span></div>"
+            f"<div class=\"cell\" style=\"width:320px\">{markup(False, True)}<span class=\"cap typo-meta\">disabled</span></div>")
+    return "\n".join(c for c in css if c), [("", live)]
+
+
+def emit_view_tab(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """One tab of a tab bar: <button class=view-tab><span class=label/><span class=highlighter/></button>.
+    States default/hover/selected/disabled. The highlighter rect holds the space in every
+    state; the bar paints the one that slides (see emit_view_tabs), so a tab's own highlighter
+    stays transparent whenever the bar has an indicator."""
+    css, styles = [], {}
+    for variant, states in variants.items():
+        for state, frame in states.items():
+            text = rd.find(frame, lambda c: c["type"] == "text")
+            hl = rd.part(frame, "highlighter")
+            b = rd.box(frame, frame["name"])
+            for k in list(b):
+                if k.startswith("margin-"):
+                    b.pop(k)
+            styles[(variant, state)] = {"box": b, "label": rd.text(text, f"{frame['name']}/label") if text else {},
+                                        "highlighter": rd.box(hl, f"{frame['name']}/highlighter", sized=True) if hl else {}}
+    base = pick(styles, "", "default")
+    if not base:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    root = f".{ptype}"
+    hl_src = next((p["highlighter"] for p in styles.values() if p["highlighter"]), {})
+    if not hl_src:
+        rd.findings.append(f"{ptype}: no state has a rect named highlighter; the bar cannot slide")
+
+    def hl_decl(h):
+        d = {k: v for k, v in hl_src.items() if k in ("height",)}
+        d["background"] = h.get("background", "transparent") if h else "transparent"
+        return d
+
+    def clean(d):
+        return {k: v for k, v in d.items() if not k.startswith("@")}
+
+    root_decl = {"display": "inline-flex", "flex-direction": "column", "align-items": "stretch", "justify-content": "space-between",
+                 "box-sizing": "border-box", "cursor": "pointer", "white-space": "nowrap", **clean(base["box"])}
+    t = transition(ptype, lookup, ["background", "outline"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
+    label_decl = {"display": "block", **clean(base["label"])}
+    t = transition(ptype, lookup, ["color"])
+    if t:
+        label_decl["transition"] = t
+    css.append(block(f"{root} .label", label_decl))
+    css.append(block(f"{root} .highlighter", {"display": "block", "width": "100%", "flex": "none", **hl_decl(base["highlighter"])}))
+    css.append(block(f".view-tabs.has-indicator {root} .highlighter", {"background": "transparent"}))
+    sel = {"hover": (f"{root}:hover:where(:not(.is-settled)):where(:not(:disabled))", f"{root}.is-hover"),
+           "selected": (f"{root}[aria-selected=true]", f"{root}.is-selected"),
+           "active": (f"{root}:active", f"{root}.is-active"), "focus": (f"{root}:focus-visible", f"{root}.is-focus"),
+           "disabled": (f"{root}:disabled", f"{root}.is-disabled")}
+    for state, (real, forced) in sel.items():
+        p = pick(styles, "", state)
+        if not p:
+            continue
+        for part, suffix, fn in (("box", "", clean), ("label", " .label", clean), ("highlighter", " .highlighter", hl_decl)):
+            d = diff(fn(p[part]), fn(base[part]))
+            if state == "disabled" and part == "box":
+                d["cursor"] = "not-allowed"
+            if not d:
+                continue
+            if state == "hover":
+                css.append(block(f"{forced}{suffix}", d))
+                css.append(hover_media(block(f"{real}{suffix}", d)))
+            else:
+                css.append(block(f"{real}{suffix}, {forced}{suffix}", d))
+    return "\n".join(c for c in css if c), []   # the bar shows the tabs
+
+
+def emit_view_tabs(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict):
+    """The tab bar: <div class=view-tabs><div class=header>tabs… <span class=indicator/></div>
+    <div class=divider/></div>. The indicator is the one highlighter that slides: it takes
+    the selected tab's highlighter (height, ink) and base.js moves it under the selected tab
+    (motion.view-tabs.highlighter). Tabs come from view-tab.* on the same board."""
+    css = []
+    states = variants.get("", {})
+    if "default" not in states:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    frame = states["default"]
+    header = rd.part(frame, "header")
+    divider = rd.part(frame, "divider")
+    root = f".{ptype}"
+    rb = rd.box(frame, frame["name"])
+    for k in list(rb):
+        if k.startswith(("padding-", "margin-", "min-height")):
+            rb.pop(k)
+    css.append(block(root, {"display": "flex", "flex-direction": "column", "width": "100%", "box-sizing": "border-box", **rb}))
+    hb = rd.box(header, f"{frame['name']}/header") if header else {}
+    for k in list(hb):
+        if k.startswith("margin-") or k == "min-height":
+            hb.pop(k)
+    gap = (header or {}).get("layoutGap") or {}
+    if header and (header.get("appliedTokens") or {}).get("columnGap"):
+        hb["gap"] = var(header["appliedTokens"]["columnGap"])
+    elif gap.get("columnGap"):
+        hb["gap"] = f"{round(gap['columnGap'])}px"
+        rd.findings.append(f"{frame['name']}/header: gap {round(gap['columnGap'])}px without a token")
+    css.append(block(f"{root} .header", {"position": "relative", "display": "flex", "align-items": "stretch", **hb}))
+    if divider:
+        db = rd.box(divider, f"{frame['name']}/divider", sized=True)
+        db.pop("width", None)
+        css.append(block(f"{root} .divider", {"width": "100%", "flex": "none", **db}))
+    # the sliding highlighter: the selected tab's highlighter, painted once in the bar
+    tab_states = siblings.get("view-tab", {}).get("", {})
+    hl = None
+    for st in ("selected", "default"):
+        fr = tab_states.get(st)
+        hl = rd.part(fr, "highlighter") if fr else None
+        if hl and color_of(hl.get("fills") or []):
+            break
+    ind = {"position": "absolute", "bottom": "0", "left": "0", "width": "0", "pointer-events": "none"}
+    if hl:
+        hb2 = rd.box(hl, "view-tab.selected/highlighter", sized=True)
+        ind.update({k: v for k, v in hb2.items() if k in ("height", "background", "border-top-left-radius", "border-top-right-radius",
+                                                          "border-bottom-right-radius", "border-bottom-left-radius")})
+    else:
+        rd.findings.append(f"{ptype}: no view-tab.selected with a filled rect named highlighter; the indicator has no look")
+    t = transition(ptype, lookup, ["highlighter"])
+    if t:
+        ind["transition"] = t
+    css.append(block(f"{root} .indicator", ind))
+    # gallery: one bar with the drawn label, three tabs, one disabled
+    tfr = tab_states.get("default")
+    text = rd.find(tfr, lambda c: c["type"] == "text") if tfr else None
+    label = html.escape(text_of(text.get("content")).strip() if text else "Tab")
+    ttyp = ((text or {}).get("appliedTokens") or {}).get("typography")
+    tcls = f" {ttyp.replace('.', '-')}" if ttyp else ""
+
+    def tab(name, selected=False, disabled=False):
+        return (f"<button type=\"button\" role=\"tab\" class=\"prim-reset view-tab\" aria-selected=\"{'true' if selected else 'false'}\""
+                f"{' disabled' if disabled else ''}><span class=\"label{tcls}\">{name}</span><span class=\"highlighter\"></span></button>")
+    bar = (f"<div class=\"{ptype}\" style=\"width:100%\"><div class=\"header\" role=\"tablist\">{tab(label, True)}{tab(label + ' 2')}{tab(label + ' 3')}"
+           f"{tab(label + ' 4', disabled=True)}<span class=\"indicator\"></span></div><div class=\"divider\"></div></div>")
+    live = f"<div class=\"cell\" style=\"width:100%\">{bar}<span class=\"cap typo-meta\">click, hover, Tab + arrows; the highlighter slides</span></div>"
+    return "\n".join(c for c in css if c), [("", live)]
+
+
+def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """Navigation text: <a class=nav-link><span class=label/><svg class=icon/></a>. Label plus an
+    optional ico/* instance before or after it (the drawing says which side). States
+    default/hover/selected/disabled; selected = aria-current=page; a modifier variant
+    (back, external) is its own class with its own icon. A menu item's icon is a slot:
+    the drawn icon is only the sample, every entry brings its own."""
+    css, parts = [], {}
+    for variant, states in variants.items():
+        for state, frame in states.items():
+            label_ = frame["name"]
+            text = rd.find(frame, lambda c: c["type"] == "text")
+            ico = rd.find(frame, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
+            b = rd.box(frame, label_)
+            for k in list(b):
+                if k.startswith("margin-") or k == "min-height":
+                    b.pop(k)
+            icon = mark_of(rd, frame, label_) or {}
+            if ico and text:
+                icon["order"] = "-1" if ico["x"] < text["x"] else "1"
+            lab = rd.text(text, f"{label_}/label") if text else {}
+            lab.setdefault("text-decoration", "none")   # explicit, so a variant can take the underline away again
+            parts[(variant, state)] = {"box": b, "label": lab, "icon": icon}
+    base = pick(parts, "", "default")
+    if not base:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    root = f".{ptype}"
+
+    def clean(d):
+        return {k: v for k, v in d.items() if not k.startswith("@")}
+
+    root_decl = {"display": "inline-flex", "align-items": "center", "text-decoration": "none", "cursor": "pointer",
+                 "white-space": "nowrap", "max-width": "100%", **clean(base["box"])}
+    t = transition(ptype, lookup, ["background", "outline"])
+    if t:
+        root_decl["transition"] = t
+    css.append(block(root, root_decl))
+    label_decl = {"min-width": "0", "overflow": "hidden", "text-overflow": "ellipsis", **clean(base["label"])}
+    t = transition(ptype, lookup, ["color"])
+    if t:
+        label_decl["transition"] = t
+    css.append(block(f"{root} .label", label_decl))
+    icon_decl = {"flex": "none", "fill": "currentColor", **clean(base["icon"])}
+    if base["icon"]:
+        t = transition(ptype, lookup, ["color"])
+        if t:
+            icon_decl["transition"] = t
+    css.append(block(f"{root} .icon", icon_decl))
+
+    def sel(variant, state):
+        mod = f"{root}--{variant}" if variant else root
+        real = {"default": mod, "hover": f"{mod}:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true]))",
+                "active": f"{mod}:active", "focus": f"{mod}:focus-visible",
+                "selected": f"{mod}[aria-current=page]", "disabled": f"{mod}[aria-disabled=true]", "busy": None}[state]
+        forced = f"{mod}" + (f".is-{state}" if state != "default" else "")
+        return real, forced
+
+    for (variant, state), p in sorted(parts.items(), key=lambda kv: (kv[0][0] != "", kv[0])):
+        if (variant, state) == ("", "default"):
+            continue
+        against = (pick(parts, variant, "default") or base) if state != "default" else base
+        real, forced = sel(variant, state)
+        for part, suffix in (("box", ""), ("label", " .label"), ("icon", " .icon")):
+            d = diff(clean(p[part]), clean(against[part]))
+            if state == "disabled" and part == "box":
+                d["cursor"] = "not-allowed"
+            if not d:
+                continue
+            if state == "hover":
+                css.append(block(f"{forced}{suffix}", d))
+                css.append(hover_media(block(f"{real}{suffix}", d)))
+            else:
+                css.append(block(f"{real}{suffix}, {forced}{suffix}", d))
+    text = html.escape(base["label"].get("@label", "Link"))
+    tcls = f" {base['label']['@typo'].replace('.', '-')}" if base["label"].get("@typo") else ""
+
+    def markup(name, variant="", selected=False, disabled=False, icon=None, no_icon=False):
+        cls = f"{ptype}" + (f" {ptype}--{variant}" if variant else "")
+        ic = None if no_icon else icon or (pick(parts, variant, "default") or base)["icon"].get("@icon")
+        svg = f"<svg class=\"icon ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{ic}\"/></svg>" if ic else ""
+        attrs = (" aria-current=\"page\"" if selected else "") + (" aria-disabled=\"true\" tabindex=\"-1\"" if disabled else "")
+        return f"<a class=\"{cls}\" href=\"#\"{attrs}><span class=\"label{tcls}\">{html.escape(name)}</span>{svg}</a>"
+    if ptype == "nav-menu":
+        col = "".join(markup(n, selected=s_, disabled=d_, icon=i) for n, s_, d_, i in
+                      ((text, False, False, "menu1"), ("Pipelines", True, False, "menu2"), ("Agents", False, False, "menu3"), ("Archive", False, True, "menu3")))
+        live = f"<div class=\"cell\"><span style=\"display:inline-flex;flex-direction:column;gap:var(--space-8)\">{col}</span><span class=\"cap typo-meta\">hover; one selected, one disabled</span></div>"
+    elif ptype == "nav-breadcrumb":
+        row = markup("Home", no_icon=True) + markup("Pipelines") + markup(text, selected=True)   # the first crumb has no separator
+        live = f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{row}</span><span class=\"cap typo-meta\">hover; last one is the page</span></div>"
+    else:
+        live = (f"<div class=\"cell\"><p class=\"typo-body\" style=\"margin:0;max-width:40ch\">A sentence with {markup(text)} in it, and one that "
+                f"{markup('opens elsewhere', 'external')}.</p><span class=\"cap typo-meta\">hover</span></div>"
+                f"<div class=\"cell\">{markup('Back to pipelines', 'back')}<span class=\"cap typo-meta\">back</span></div>")
+    return "\n".join(c for c in css if c), [("", live)]
+
+
+def emit_view_tooltip(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """A tooltip: one floating box, <span class=view-tooltip role=tooltip>text</span>. The
+    drawing is its look (box, text, width as the maximum); base.js shows one such box
+    above any element with data-tooltip on hover, focus or a long press, and the
+    motion token motion.view-tooltip.show is the fade. Hidden = opacity 0, a little
+    lower; visible = opacity 1, in place."""
+    css = []
+    states = variants.get("", {})
+    if "default" not in states:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    frame = states["default"]
+    text = rd.find(frame, lambda c: c["type"] == "text")
+    b = rd.box(frame, frame["name"])
+    for k in list(b):
+        if k.startswith("margin-") or k == "min-height":
+            b.pop(k)
+    root = f".{ptype}"
+    tx = rd.text(text, f"{frame['name']}/content") if text else {}
+    decl = {"position": "fixed", "z-index": "1000", "box-sizing": "border-box", "max-width": f"{round(frame['width'])}px",
+            "pointer-events": "none", "opacity": "0", "visibility": "hidden", "transform": "translateY(4px)",
+            **b, **{k: v for k, v in tx.items() if not k.startswith(("@", "margin-"))}}
+    t = transition(ptype, lookup, ["show"])
+    if t:
+        decl["transition"] = t
+    css.append(block(root, decl))
+    css.append(block(f"{root}.is-visible", {"opacity": "1", "visibility": "visible", "transform": "translateY(0)"}))
+    tcls = f" {tx['@typo'].replace('.', '-')}" if tx.get("@typo") else ""
+    sample = html.escape(tx.get("@label", "Tooltip"))
+    live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">"
+            f"<button class=\"prim-reset trigger typo-btn\" data-tooltip=\"{sample}\">Hover me</button>"
+            f"<button class=\"prim-reset trigger trigger--compact typo-btn\" data-tooltip=\"Short one\">And me</button></span>"
+            f"<span class=\"cap typo-meta\">hover, Tab, or hold on a tablet</span></div>")
+    # one tooltip element for the whole page, with the drawn typography class
+    live += f"<span class=\"{ptype}{tcls}\" role=\"tooltip\" aria-hidden=\"true\"></span>"
+    return "\n".join(c for c in css if c), [("", live)]
+
+
 def emit_consumed(ptype, variants, rd, lookup, siblings):
     """Rows that another emitter reads (select-pulldown-option): nothing of their own."""
     return "", []
 
 
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
-            "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed}
+            "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
+            "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
+            "input": emit_input, "view-expander": emit_view_expander,
+            "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
+            "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "view-tooltip": emit_view_tooltip}
 
 
 # --- page ---------------------------------------------------------------------
@@ -588,8 +1476,10 @@ def gallery_html(sections: list, findings: list) -> str:
             # element may sit directly on the page or in a box, and must work on both
             if title:
                 parts.append(f"<h3 class=\"typo-h3\">{html.escape(title)}</h3>")
+            # radio groups are per document: the panel copy needs its own group name
+            panel = re.sub(r'name="([^"]+)"', r'name="\1-panel"', inner)
             parts.append(f"<div class=\"row on-page\">{inner}<span class=\"ground typo-meta\">on surface.page</span></div>"
-                         f"<div class=\"row on-panel\">{inner}<span class=\"ground typo-meta\">on surface.panel</span></div>")
+                         f"<div class=\"row on-panel\">{panel}<span class=\"ground typo-meta\">on surface.panel</span></div>")
     sprite_path = os.path.join(UI, "icons", "icons.svg")
     if os.path.exists(sprite_path):
         names = re.findall(r'<symbol id="([^"]+)"', open(sprite_path).read())

@@ -14,6 +14,7 @@ Mapping:
   semantic text.h1.color  -> --text-h1-color: var(--ink-primary)
   typo.h1                 -> .typo-h1 { font: ... }
   motion.base (number)    -> --motion-base: 300ms   (motion.* numbers are milliseconds)
+  alpha.disabled (opacity)-> --alpha-disabled: 0.4  (Penpot stores 0..1 or a percentage)
 References `{a.b.c}` become var(--a-b-c), so the layering survives in CSS.
 
 Usage: tokens-to-css.py [--tokens DIR] [--out FILE]
@@ -61,6 +62,14 @@ def shadow_css(value) -> str:
     return ", ".join(out)
 
 
+def opacity_css(v) -> str:
+    """Penpot stores an opacity token as 0..1 or as a percentage; CSS opacity wants 0..1."""
+    s = str(v).strip()
+    if s.startswith("{"):
+        return ref_or_value(s)
+    return f"{float(s[:-1]) / 100:g}" if s.endswith("%") else f"{float(s):g}"
+
+
 def declaration(name: str, tok: dict) -> str | None:
     t, v = tok["$type"], tok["$value"]
     if t == "typography":  # handled as a class, see typo_class()
@@ -72,6 +81,8 @@ def declaration(name: str, tok: dict) -> str | None:
         return f"{var_name(name)}: '{fam}';"
     if t == "fontWeights":  # "400" or "400 Italic": weight only; style lives in the typo class
         return f"{var_name(name)}: {str(v).split()[0]};"
+    if t == "opacity":
+        return f"{var_name(name)}: {opacity_css(v)};"
     if t == "number" and name.startswith("motion."):  # durations: ms by convention
         unit = "" if str(v).startswith("{") else "ms"
         return f"{var_name(name)}: {ref_or_value(v, unit)};"

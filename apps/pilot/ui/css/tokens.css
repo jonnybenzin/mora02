@@ -43,6 +43,7 @@
   --font-family-prose: 'Newsreader 16pt';
   --font-family-brand: 'JetBrains Mono';
   --font-family-ui: 'Geist';
+  --font-size-8: 8px;
   --font-size-14: 14px;
   --font-size-20: 20px;
   --font-size-18: 18px;
@@ -59,6 +60,7 @@
   --font-weight-bold: 700;
   --text-case-none: none;
   --text-case-caps: uppercase;
+  --decoration-underline: underline;
   /* set: spacing */
   --space-4: 4px;
   --space-8: 8px;
@@ -77,6 +79,7 @@
   --icon-sm: 16px;
   --icon-md: 20px;
   --icon-lg: 24px;
+  --icon-esm: 10px;
   /* set: semantic */
   --text-prose-body-color: var(--ink-primary);
   --text-prose-h-color: var(--ink-primary);
@@ -116,9 +119,39 @@
   --surface-page: var(--color-gray-15);
   --surface-panel: var(--color-gray-10);
   /* set: motion */
-  --motion-fast: 120ms;
-  --motion-base: 300ms;
+  --motion-select-chip-color: var(--motion-base);
+  --motion-select-chip-mark: var(--motion-fast);
   --motion-slow: 500ms;
+  --motion-base: 300ms;
+  --motion-view-tabs-highlighter: var(--motion-base);
+  --motion-view-expander-color: var(--motion-base);
+  --motion-view-expander-chevron: var(--motion-base);
+  --motion-view-expander-content: var(--motion-slow);
+  --motion-nav-link-color: var(--motion-base);
+  --motion-view-tooltip-show: var(--motion-fast);
+  --motion-fast: 120ms;
+  --motion-input-color: var(--motion-base);
+  --motion-input-label: var(--motion-fast);
+  --motion-select-radio-color: var(--motion-base);
+  --motion-select-radio-mark: var(--motion-fast);
+  --motion-view-tab-color: var(--motion-base);
+  --motion-nav-menu-color: var(--motion-base);
+  --motion-nav-breadcrumb-color: var(--motion-base);
+  --motion-select-check-color: var(--motion-base);
+  --motion-select-check-mark: var(--motion-fast);
+  --motion-trigger-scale: var(--motion-fast);
+  /* set: alpha */
+  --alpha-disabled: 0.4;
+  --alpha-select-pulldown-disabled: var(--alpha-disabled);
+  --alpha-toggle-disabled: var(--alpha-disabled);
+  --alpha-trigger-disabled: var(--alpha-disabled);
+  --alpha-select-check-disabled: var(--alpha-disabled);
+  --alpha-select-radio-disabled: var(--alpha-disabled);
+  /* set: scale */
+  --scale-trigger-hover: var(--scale-hover);
+  --scale-trigger-active: var(--scale-active);
+  --scale-hover: 1.1;
+  --scale-active: 0.9;
 }
 
 [data-theme=light] {
@@ -132,6 +165,15 @@
   --surface-panel: var(--color-gray-90);
 }
 
+.typo-float {
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-10);
+  font-weight: var(--font-weight-regular);
+  font-style: normal;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .typo-prose-em {
   font-family: var(--font-family-prose);
   font-size: var(--font-size-18);

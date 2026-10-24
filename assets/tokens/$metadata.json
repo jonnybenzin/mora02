@@ -6,7 +6,9 @@
     "semantic",
     "theme/dark",
     "theme/light",
-    "motion"
+    "motion",
+    "alpha",
+    "scale"
   ],
   "activeThemes": [
     "mode/dark"
@@ -14,9 +16,11 @@
   "activeSets": [
     "spacing",
     "semantic",
+    "scale",
     "theme/dark",
     "typography",
     "palette",
+    "alpha",
     "motion"
   ]
 }

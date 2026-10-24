@@ -95,7 +95,9 @@ def compile_icons(file: dict, findings: list) -> dict[str, str]:
 
     for k in kids.get("00000000-0000-0000-0000-000000000000", []):
         board = objs[k]
-        name = (board.get("name") or "").strip()
+        # Penpot shows a path as "ico / radio" and stores it that way when the name comes
+        # from the component dialog; the address is the slash form, like in the compiler
+        name = re.sub(r"\s*/\s*", "/", (board.get("name") or "").strip()).strip()
         if board["type"] != "frame" or not name.startswith("ico/"):
             continue
         icon = name[4:]

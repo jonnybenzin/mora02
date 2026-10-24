@@ -1,19 +1,133 @@
 {
   "motion": {
-    "fast": {
-      "$value": "120",
+    "select-chip": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "select-chip: ink of text and mark between states"
+      },
+      "mark": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "select-chip: the mark appears and disappears (opacity, width)"
+      }
+    },
+    "slow": {
+      "$value": "500",
       "$type": "number",
-      "$description": "state flips that should feel instant"
+      "$description": "calm changes: panels, toggles"
     },
     "base": {
       "$value": "300",
       "$type": "number",
       "$description": "the default fade"
     },
-    "slow": {
-      "$value": "500",
+    "view-tabs": {
+      "highlighter": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "tab bar: the highlighter slides under the selected tab"
+      }
+    },
+    "view-expander": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "expander: ink of label and chevron between states"
+      },
+      "chevron": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "expander: the chevron turns"
+      },
+      "content": {
+        "$value": "{motion.slow}",
+        "$type": "number",
+        "$description": "expander: the content unfolds and folds"
+      }
+    },
+    "nav-link": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "nav-link: ink of label and icon between states"
+      }
+    },
+    "view-tooltip": {
+      "show": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "tooltip: fades and lifts in, fades out"
+      }
+    },
+    "fast": {
+      "$value": "120",
       "$type": "number",
-      "$description": "calm changes: panels, toggles"
+      "$description": "state flips that should feel instant"
+    },
+    "input": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "input: ink of label, placeholder and value between states"
+      },
+      "label": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "input: the label floats up and shrinks"
+      }
+    },
+    "select-radio": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "select-radio: ink of text and mark between states"
+      },
+      "mark": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "select-radio: the mark appears and disappears (opacity, width)"
+      }
+    },
+    "view-tab": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "tab: ink of the label between states"
+      }
+    },
+    "nav-menu": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "nav-menu: ink of label and icon between states"
+      }
+    },
+    "nav-breadcrumb": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "nav-breadcrumb: ink of label and icon between states"
+      }
+    },
+    "select-check": {
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "select-check: ink of text and mark between states"
+      },
+      "mark": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "select-check: the mark appears and disappears (opacity, width)"
+      }
+    },
+    "trigger": {
+      "scale": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "the scale follows the pointer: fast"
+      }
     }
   }
 }
