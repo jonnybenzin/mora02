@@ -56,38 +56,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }
-.card-tile > .header > .label-chip {
-  background: var(--color-blue-40);
-  padding-top: var(--space-1);
-  padding-right: var(--space-4);
-  padding-bottom: var(--space-1);
-  padding-left: var(--space-4);
-  border-top-left-radius: var(--radius-full);
-  border-top-right-radius: var(--radius-full);
-  border-bottom-right-radius: var(--radius-full);
-  border-bottom-left-radius: var(--radius-full);
-  box-shadow: none;
-  outline: var(--stroke-medium) solid var(--color-blue-40);
-  outline-offset: 0;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
+.card-tile > .header > .static-badge {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-}
-.card-tile > .header > .label-chip > .label {
-  color: var(--color-blue-90);
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
 }
 .card-tile > .body {
   color: var(--ink-secondary);
@@ -143,20 +115,6 @@
   padding-bottom: 0;
 }
 }
-.card-tile.is-hover > .header > .label-chip {
-  padding-top: var(--space-2);
-  padding-right: var(--space-8);
-  padding-left: var(--space-8);
-  outline-offset: calc(-1 * var(--stroke-medium));
-}
-@media (hover: hover) {
-.card-tile:hover:where(:not([aria-disabled=true])) > .header > .label-chip {
-  padding-top: var(--space-2);
-  padding-right: var(--space-8);
-  padding-left: var(--space-8);
-  outline-offset: calc(-1 * var(--stroke-medium));
-}
-}
 .card-tile[aria-selected=true], .card-tile.is-selected {
   outline: var(--stroke-medium) solid var(--color-blue-60);
 }
@@ -164,12 +122,6 @@
   padding-top: 0;
   padding-right: var(--space-0);
   padding-bottom: 0;
-}
-.card-tile[aria-selected=true] > .header > .label-chip, .card-tile.is-selected > .header > .label-chip {
-  padding-top: var(--space-2);
-  padding-right: var(--space-8);
-  padding-left: var(--space-8);
-  outline-offset: calc(-1 * var(--stroke-medium));
 }
 .card-tile--flow {
   align-self: start;
@@ -184,13 +136,6 @@
   overflow: visible;
   white-space: normal;
   text-overflow: clip;
-}
-.card-tile--flow > .header > .label-chip {
-  padding-top: var(--space-2);
-  padding-right: var(--space-8);
-  padding-left: var(--space-8);
-  outline-offset: calc(-1 * var(--stroke-medium));
-  align-items: flex-start;
 }
 .card-tile--flow > .body {
   flex: 0 0 auto;

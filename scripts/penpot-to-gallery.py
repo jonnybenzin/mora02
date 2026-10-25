@@ -1440,6 +1440,29 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
 
 # --- components: one generic tree emitter ------------------------------------
 
+KNOWN_TYPES = set()   # filled while the primitives page compiles; see main()
+INSTANCE_TAG = {"static": "span", "trigger": "button", "nav": "a"}
+
+
+def instance_of(shape: dict):
+    """(type, state, variant) when a child is an instance of a compiled primitive
+    (`static-badge.default.blue` with a component id), else None. The primitive's
+    own CSS applies; the parent only places it."""
+    if not shape.get("componentId") or shape["type"] != "frame":
+        return None
+    seg = norm(shape.get("name", "")).split(".")
+    if seg[0] not in KNOWN_TYPES or len(seg) < 2:
+        return None
+    return seg[0], seg[1], ".".join(seg[2:])
+
+
+def instance_markup(shape: dict, inner: str) -> str:
+    ptype, state, variant = instance_of(shape)
+    cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if state != "default" else "")
+    tag = INSTANCE_TAG.get(ptype.split("-")[0], "div")
+    return f'<{tag} class="{cls}">{inner}</{tag}>'
+
+
 ALIGN = {"start": "flex-start", "end": "flex-end", "center": "center", "stretch": "stretch",
          "space-between": "space-between", "space-around": "space-around", "space-evenly": "space-evenly"}
 
@@ -1567,6 +1590,17 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 rd.findings.append(f"{plabel}: text layer is named after its content; name it by its role")
             css.update(text_flow(rd, ch, frame, plabel, lookup))
             out[p] = {"kind": "text", "css": css, "shape": ch}
+        elif instance_of(ch):                  # a primitive placed here: its own CSS, the parent only places it
+            tok = ch.get("appliedTokens") or {}
+            css = item_sizing(ch, frame)
+            margin = ch.get("layoutItemMargin") or {}
+            for key, side in MARGINS.items():
+                if tok.get(key):
+                    css[f"margin-{side}"] = var(tok[key])
+                elif margin.get(key):
+                    css[f"margin-{side}"] = f"{round(margin[key])}px"
+                    rd.findings.append(f"{plabel}: margin-{side} {round(margin[key])}px without a token")
+            out[p] = {"kind": "instance", "css": css, "shape": ch}
         elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
             icon = mark_of(rd, frame, plabel, ico=ch) or {}
             css = {"flex": "none", "fill": "currentColor", **icon}
@@ -1627,7 +1661,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         return {k: v for k, v in d.items() if not k.startswith("@")}
 
     def path_sel(path):
-        return "".join(f" > .{css_class(r)}" for r in path)
+        return "".join(f" > .{css_class(r.split('.')[0] if '.' in r else r)}" for r in path)
 
     def sel(variant, state):
         mod = f"{root}--{variant}" if variant else root
@@ -1687,6 +1721,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     typo = (ch.get("appliedTokens") or {}).get("typography")
                     tcls = f" {typo.replace('.', '-')}" if typo else ""
                     inner.append(f'<span class="{role}{tcls}">{html.escape(text_of(ch.get("content")))}</span>')
+                elif instance_of(ch):
+                    inner.append(instance_markup(ch, node(ch)))
                 elif norm(ch.get("name", "")).startswith("ico/"):
                     inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
                 else:
@@ -1869,6 +1905,8 @@ def main():
             if board["type"] != "frame" or not norm(board["name"]).startswith(prefix):
                 continue
             types = parse_states(board, rd)
+            if prefix == "prim/":
+                KNOWN_TYPES.update(types)
             for ptype, variants in types.items():
                 emitter = EMITTERS.get(ptype) or (emit_component if prefix == "comp/" else emit_static if ptype.startswith("static-") else None)
                 if emitter is None:
