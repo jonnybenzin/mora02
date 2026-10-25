@@ -148,3 +148,6 @@ agents/instances/.trash/
 # this installation's content: agents made in the builder, later flows and
 # skills of this machine. Never the platform's -- see data/agents/README.txt
 /data/
+
+# gallery sample pictures pulled from Penpot (content, not design)
+apps/pilot/ui/gallery-media/

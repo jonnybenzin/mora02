@@ -24,6 +24,11 @@
       "$value": "{color.blue.60}",
       "$type": "color",
       "$description": "links, active states"
+    },
+    "on-media": {
+      "$value": "{color.gray.85}",
+      "$type": "color",
+      "$description": "text on a picture: light in both themes, because the scrim is always dark"
     }
   },
   "surface": {
@@ -36,6 +41,11 @@
       "$value": "{color.gray.90}",
       "$type": "color",
       "$description": "boards, cards, panels"
+    },
+    "scrim": {
+      "$value": "rgba(0, 0, 0, 0.6)",
+      "$type": "color",
+      "$description": "half-transparent layer between a picture and the text on it; same in both themes"
     }
   }
 }

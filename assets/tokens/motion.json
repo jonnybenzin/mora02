@@ -1,5 +1,17 @@
 {
   "motion": {
+    "card-media": {
+      "outline": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft outline change of the card-media between states"
+      },
+      "background": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft background change of the card-media between states"
+      }
+    },
     "select-chip": {
       "color": {
         "$value": "{motion.base}",
@@ -10,6 +22,23 @@
         "$value": "{motion.fast}",
         "$type": "number",
         "$description": "select-chip: the mark appears and disappears (opacity, width)"
+      }
+    },
+    "card-teaser": {
+      "scale": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "duration of the teaser's scale"
+      },
+      "outline": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft outline change of the card-teaser between states"
+      },
+      "background": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft background change of the card-teaser between states"
       }
     },
     "slow": {
@@ -44,6 +73,18 @@
         "$value": "{motion.slow}",
         "$type": "number",
         "$description": "expander: the content unfolds and folds"
+      }
+    },
+    "card-tile": {
+      "outline": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft outline change of the card-tile between states"
+      },
+      "background": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft background change of the card-tile between states"
       }
     },
     "nav-link": {

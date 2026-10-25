@@ -133,17 +133,26 @@
   --ink-muted: var(--color-gray-30);
   --ink-inverse: var(--color-gray-15);
   --ink-accent: var(--color-blue-90);
+  --ink-on-media: var(--color-gray-85);
   --surface-page: var(--color-gray-15);
   --surface-panel: var(--color-gray-10);
+  --surface-scrim: rgba(0, 0, 0, 0.6);
   /* set: motion */
+  --motion-card-media-outline: var(--motion-base);
+  --motion-card-media-background: var(--motion-base);
   --motion-select-chip-color: var(--motion-base);
   --motion-select-chip-mark: var(--motion-fast);
+  --motion-card-teaser-scale: var(--motion-fast);
+  --motion-card-teaser-outline: var(--motion-base);
+  --motion-card-teaser-background: var(--motion-base);
   --motion-slow: 500ms;
   --motion-base: 300ms;
   --motion-view-tabs-highlighter: var(--motion-base);
   --motion-view-expander-color: var(--motion-base);
   --motion-view-expander-chevron: var(--motion-base);
   --motion-view-expander-content: var(--motion-slow);
+  --motion-card-tile-outline: var(--motion-base);
+  --motion-card-tile-background: var(--motion-base);
   --motion-nav-link-color: var(--motion-base);
   --motion-view-tooltip-show: var(--motion-fast);
   --motion-fast: 120ms;
@@ -165,10 +174,16 @@
   --alpha-select-check-disabled: var(--alpha-disabled);
   --alpha-select-radio-disabled: var(--alpha-disabled);
   /* set: scale */
-  --scale-trigger-hover: var(--scale-hover);
-  --scale-trigger-active: var(--scale-active);
-  --scale-hover: 1.1;
-  --scale-active: 0.9;
+  --scale-trigger-hover: var(--scale-lg-hover);
+  --scale-trigger-active: var(--scale-lg-active);
+  --scale-lg-hover: 1.1;
+  --scale-lg-active: 0.9;
+  --scale-card-teaser-hover: var(--scale-sm-hover);
+  --scale-card-teaser-active: var(--scale-md-active);
+  --scale-md-hover: 1.05;
+  --scale-md-active: 0.95;
+  --scale-sm-hover: 1.02;
+  --scale-sm-active: 0.98;
 }
 
 [data-theme=light] {
@@ -178,8 +193,10 @@
   --ink-muted: var(--color-gray-50);
   --ink-inverse: var(--color-gray-100);
   --ink-accent: var(--color-blue-60);
+  --ink-on-media: var(--color-gray-85);
   --surface-page: var(--color-gray-100);
   --surface-panel: var(--color-gray-90);
+  --surface-scrim: rgba(0, 0, 0, 0.6);
 }
 
 .typo-float {

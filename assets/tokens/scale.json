@@ -2,25 +2,63 @@
   "scale": {
     "trigger": {
       "hover": {
-        "$value": "{scale.hover}",
+        "$value": "{scale.lg.hover}",
         "$type": "number",
-        "$description": "the trigger joins the global scale"
+        "$description": "the trigger grows a lot"
       },
       "active": {
-        "$value": "{scale.active}",
+        "$value": "{scale.lg.active}",
         "$type": "number",
-        "$description": "the trigger joins the global scale"
+        "$description": "and gives way a lot"
       }
     },
-    "hover": {
-      "$value": "1.1",
-      "$type": "number",
-      "$description": "everything button-like grows a little under the pointer"
+    "lg": {
+      "hover": {
+        "$value": "1.1",
+        "$type": "number",
+        "$description": "grows a lot under the pointer: triggers"
+      },
+      "active": {
+        "$value": "0.9",
+        "$type": "number",
+        "$description": "gives way a lot when pressed: triggers"
+      }
     },
-    "active": {
-      "$value": "0.9",
-      "$type": "number",
-      "$description": "everything button-like gives way when pressed"
+    "card-teaser": {
+      "hover": {
+        "$value": "{scale.sm.hover}",
+        "$type": "number",
+        "$description": "the teaser grows a little"
+      },
+      "active": {
+        "$value": "{scale.md.active}",
+        "$type": "number",
+        "$description": "and gives way a little"
+      }
+    },
+    "md": {
+      "hover": {
+        "$value": "1.05",
+        "$type": "number",
+        "$description": "grows a little: teasers, large cards"
+      },
+      "active": {
+        "$value": "0.95",
+        "$type": "number",
+        "$description": "gives way a little"
+      }
+    },
+    "sm": {
+      "hover": {
+        "$value": "1.02",
+        "$type": "number",
+        "$description": "barely grows: small, dense things"
+      },
+      "active": {
+        "$value": "0.98",
+        "$type": "number",
+        "$description": "barely gives way"
+      }
     }
   }
 }

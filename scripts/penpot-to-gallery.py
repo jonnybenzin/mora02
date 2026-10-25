@@ -1577,6 +1577,35 @@ def shadow_as_filter(css: dict, frame: dict) -> dict:
     return css
 
 
+API = None   # the Penpot client of this run, for sample pictures
+MEDIA_DIR = os.path.join(UI, "gallery-media")   # gitignored: the designer's sample pictures, content not design
+
+
+def sample_picture(api, frame: dict) -> str | None:
+    """The picture drawn into an image slot, pulled from Penpot once and shrunk, so
+    the gallery shows a real photo behind badges and scrims. Returns the path
+    relative to the gallery page, or None when nothing could be fetched."""
+    img = next((x["fillImage"] for x in (frame.get("fills") or []) if x.get("fillImage")), None)
+    if not img or not api:
+        return None
+    os.makedirs(MEDIA_DIR, exist_ok=True)
+    out = os.path.join(MEDIA_DIR, f"{img['id']}.jpg")
+    if not os.path.exists(out):
+        try:
+            import io
+            import urllib.request
+            from PIL import Image
+            req = urllib.request.Request(f"{api.base}/assets/by-file-media-id/{img['id']}", headers={"Authorization": f"Token {api.token}"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                im = Image.open(io.BytesIO(r.read())).convert("RGB")
+            im.thumbnail((640, 640))
+            im.save(out, "JPEG", quality=82)
+        except Exception as exc:   # noqa: BLE001 - a missing picture must never stop the compile
+            print("  sample picture skipped:", exc)
+            return None
+    return f"gallery-media/{img['id']}.jpg"
+
+
 def image_slot(css: dict, frame: dict) -> bool:
     """A frame with an image fill is a media slot: the picture is content, not design,
     so the gallery shows a panel-coloured area with the drawn aspect ratio and the
@@ -1598,6 +1627,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             role = inst[0]
         p = path + (role,)
         plabel = f"{label}/{'/'.join(p)}"
+        if p in out:   # two siblings with one role share one selector: the later one silently wins
+            rd.findings.append(f"{plabel}: two parts share this role; the second one overrides the first - name them apart")
         if ch["type"] == "text":
             css = rd.text(ch, plabel)
             if role.strip() == css.get("@label", "").strip():
@@ -1629,6 +1660,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             css.update(item_sizing(ch, frame))
             shadow_as_filter(css, ch)
             kind = "media" if image_slot(css, ch) else "frame"
+            if not ch.get("showContent"):      # Penpot "Clip content" ticked = show-content false
+                css["overflow"] = "hidden"
             out[p] = {"kind": kind, "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
     return out
@@ -1656,6 +1689,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             r.update(item_sizing(frame, frame, root=True))
             r["box-sizing"] = "border-box"
             shadow_as_filter(r, frame)
+            if not frame.get("showContent"):   # "Clip content" ticked: children never poke out of the corners
+                r["overflow"] = "hidden"
             if not interactive:   # an inline thing inside text or a header row, never a block of its own
                 r.update({"display": "inline-flex", "vertical-align": "middle", "align-self": "auto"})
                 if not rd.children(frame):   # a divider, an avatar: the drawn size is the thing itself
@@ -1683,13 +1718,14 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         forced = mod + (f".is-{state}" if state != "default" else "")
         if not interactive:
             return forced, forced
-        real = {"hover": f"{mod}:hover:where(:not([aria-disabled=true]))", "active": f"{mod}:active",
+        off = ":where(:not([aria-disabled=true])):where(:not(.is-disabled))"
+        real = {"hover": f"{mod}:hover{off}", "active": f"{mod}:active{off}",
                 "focus": f"{mod}:focus-visible", "selected": f"{mod}[aria-selected=true]",
                 "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]"}.get(state, mod)
         return real, forced
 
     base_root = roots[base_key]
-    t = transition(ptype, lookup, ["background", "outline", "shadow"])
+    t = transition(ptype, lookup, ["background", "outline", "shadow", "scale"])
     if t:
         base_root["transition"] = t
     css.append(block(root, base_root))
@@ -1701,7 +1737,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         variant, state = key
         against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
         real, forced = sel(variant, state)
-        rules = [("", diff(roots[key], roots[against]))]
+        rules = [("", {**diff(roots[key], roots[against]), **scale_of(ptype, state, lookup)})]
         for path, part in parts[key].items():
             base_part = parts[against].get(path)
             if base_part is None:
@@ -1741,7 +1777,9 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 elif norm(ch.get("name", "")).startswith("ico/"):
                     inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
                 elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
-                    inner.append(f'<div class="{role}" data-slot="image">{node(ch)}</div>')
+                    pic = sample_picture(API, ch)
+                    style = f' style="background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
+                    inner.append(f'<div class="{role}" data-slot="image"{style}>{node(ch)}</div>')
                 else:
                     inner.append(f'<div class="{role}">{node(ch)}</div>')
             return "".join(inner)
@@ -1906,7 +1944,9 @@ def main():
     ap.add_argument("--out-components-css", default=os.path.join(UI, "css", "components.css"))
     args = ap.parse_args()
 
-    file = Penpot().file(args.file)
+    global API
+    API = Penpot()
+    file = API.file(args.file)
     lookup = token_lookup(file)
     findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
     for page_name, prefix, title in PAGES:
