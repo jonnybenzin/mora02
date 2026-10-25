@@ -54,12 +54,28 @@ def flatten(node, path=()):
 
 
 def shadow_css(value) -> str:
+    """Each field may reference another token (glow.blue: blur {glow.blur}, colour
+    {color.blue.40}); a reference becomes var(), a literal gets its unit."""
     layers = value if isinstance(value, list) else [value]
     out = []
     for s in layers:
         inset = "inset " if s.get("inset") else ""
-        out.append(f"{inset}{s['offsetX']}px {s['offsetY']}px {s['blur']}px {s.get('spread', 0)}px {s['color']}")
+        px = [ref_or_value(s.get(k, 0), "px") for k in ("offsetX", "offsetY", "blur", "spread")]
+        out.append(f"{inset}{' '.join(px)} {ref_or_value(s['color'])}")
     return ", ".join(out)
+
+
+def shadow_filter_css(value) -> str:
+    """The same shadow as filter: drop-shadow(). CSS takes the standard deviation
+    there, and Penpot renders a shadow with stdDeviation = blur / 2 (filters.cljs),
+    so half the blur gives the same halo as the box-shadow form. No spread."""
+    layers = value if isinstance(value, list) else [value]
+    out = []
+    for s in layers:
+        x, y = (ref_or_value(s.get(k, 0), "px") for k in ("offsetX", "offsetY"))
+        blur = ref_or_value(s.get("blur", 0), "px")
+        out.append(f"drop-shadow({x} {y} calc({blur} / 2) {ref_or_value(s['color'])})")
+    return " ".join(out)
 
 
 def opacity_css(v) -> str:
@@ -74,8 +90,8 @@ def declaration(name: str, tok: dict) -> str | None:
     t, v = tok["$type"], tok["$value"]
     if t == "typography":  # handled as a class, see typo_class()
         return None
-    if t == "shadow":
-        return f"{var_name(name)}: {shadow_css(v)};"
+    if t == "shadow":   # plus a filter twin: a frame without fill casts the shadow of its content
+        return f"{var_name(name)}: {shadow_css(v)};\n  {var_name(name)}-filter: {shadow_filter_css(v)};"
     if t == "fontFamilies":
         fam = v[0] if isinstance(v, list) else v
         return f"{var_name(name)}: '{fam}';"

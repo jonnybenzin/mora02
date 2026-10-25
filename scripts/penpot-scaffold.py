@@ -23,6 +23,7 @@ Usage:
 """
 
 import argparse
+import re
 import os
 import sys
 import uuid
@@ -291,7 +292,22 @@ PRIMITIVES = [
      "States: drawer closed / open; row = label + control + help text; grouped sections; \u2018saved\u2019 feedback.",
      "Today: the Settings page (footer); the LLM / profile chooser in the chat header (#39) belongs "
      "into a drawer at the chat composer: one local/cloud toggle, then one pulldown each."),
+    # Not an interaction type: things that only show and never react. Kept apart from
+    # prim/view (which changes what is visible) so a badge is never mistaken for a control.
+    ("prim/static", "Static  \u00b7  \u201cjust shows\u201d",
+     "Display-only pieces that components place inside themselves: badge / pill (typo.badge, colour = "
+     "meaning: green local, pink paid, grey neutral), status dot / lamp, divider, avatar / initials, "
+     "key cap (kbd), counter. No hover, no focus, no cursor. Naming: static-badge.default.blue, "
+     "static-dot.default.green, static-divider.default; the colour is the variant.",
+     "States: default only; variants per colour role and size (default, compact). A badge may carry a dot.",
+     "Today: .run-badge in RUNS, .badge-gif in FILES, model tags in chat heads, the service lamps on "
+     "the Dashboard, the label-chip drawn inside card-tile on 02 components."),
 ]
+
+
+def norm(name: str) -> str:
+    """`prim / trigger` (as Penpot shows and stores it after editing) -> `prim/trigger`."""
+    return re.sub(r"\s*/\s*", "/", name or "").strip()
 
 
 def primitive_board(st: Styles, name: str, title: str, what: str, states: str, today: str, x: float, y: float) -> list[dict]:
@@ -315,7 +331,10 @@ def cmd_primitive_boards(api: Penpot, args):
     if page is None:
         sys.exit(f"page {PRIMITIVES_PAGE!r} missing; run `pages` first")
     st = Styles(file, api.font_ids(file["teamId"]))
-    existing = {o.get("name") for o in page["objects"].values() if o["type"] == "frame"}
+    # Penpot rewrites `prim/trigger` to `prim / trigger` once the designer touches the
+    # board, so compare the normalised form (2026-10-25: four duplicates landed on top of
+    # the real boards before this check learned that).
+    existing = {norm(o.get("name")) for o in page["objects"].values() if o["type"] == "frame"}
     changes = []
     for i, (name, title, what, states, today) in enumerate(PRIMITIVES):
         if name in existing:  # the designer's work lives here; never regenerate
@@ -448,7 +467,7 @@ def cmd_component_boards(api: Penpot, args):
     if page is None:
         sys.exit(f"page {COMPONENTS_PAGE!r} missing; run `pages` first")
     st = Styles(file, api.font_ids(file["teamId"]))
-    existing = {o.get("name") for o in page["objects"].values() if o["type"] == "frame"}
+    existing = {norm(o.get("name")) for o in page["objects"].values() if o["type"] == "frame"}
     changes = []
     for i, (name, title, what, states, today) in enumerate(COMPONENTS):
         if name in existing:  # the designer's work lives here; never regenerate
@@ -487,7 +506,7 @@ def cmd_icon_boards(api: Penpot, args):
     if page is None:
         sys.exit(f"page {ICONS_PAGE!r} missing; run `pages` first")
     st = Styles(file, api.font_ids(file["teamId"]))
-    existing = {o.get("name") for o in page["objects"].values() if o["type"] == "frame"}
+    existing = {norm(o.get("name")) for o in page["objects"].values() if o["type"] == "frame"}
     changes = []
     cols = 8
     for i, name in enumerate(ICON_NAMES):

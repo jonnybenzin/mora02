@@ -615,10 +615,11 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     return "\n".join(c for c in css if c), [("", live)]
 
 
-def mark_of(rd: Reader, frame: dict, label: str) -> dict | None:
+def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dict | None:
     """The mark inside a state frame: the first ico/* instance - its icon name, size,
-    margins and the colour of its drawn shape. None when the state shows no mark."""
-    ico = rd.find(frame, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
+    margins and the colour of its drawn shape. None when the state shows no mark.
+    `ico` names the instance directly when the caller already holds it."""
+    ico = ico or rd.find(frame, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
     if not ico:
         return None
     t = ico.get("appliedTokens") or {}
@@ -1539,6 +1540,18 @@ def sorted_children(rd: Reader, frame: dict) -> list[dict]:
     return kids
 
 
+def shadow_as_filter(css: dict, frame: dict) -> dict:
+    """A frame without fill casts the shadow of what is inside it (Penpot draws it
+    so): box-shadow would halo the invisible box, filter: drop-shadow() halos the
+    content. Every shadow token has a -filter twin in tokens.css."""
+    tok = frame.get("appliedTokens") or {}
+    filled = tok.get("fill") or color_of(frame.get("fills") or [])
+    if tok.get("shadow") and not filled:
+        css["box-shadow"] = "none"
+        css["filter"] = var(tok["shadow"] + "-filter")
+    return css
+
+
 def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
@@ -1552,21 +1565,34 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 rd.findings.append(f"{plabel}: text layer is named after its content; name it by its role")
             css.update(text_flow(rd, ch, frame, plabel, lookup))
             out[p] = {"kind": "text", "css": css, "shape": ch}
+        elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
+            icon = mark_of(rd, frame, plabel, ico=ch) or {}
+            css = {"flex": "none", "fill": "currentColor", **icon}
+            shadow_as_filter(css, ch)
+            if (ch.get("appliedTokens") or {}).get("shadow"):
+                css["filter"] = var(ch["appliedTokens"]["shadow"] + "-filter")
+            out[p] = {"kind": "icon", "css": css, "shape": ch}
         else:
             css = rd.box(ch, plabel)
             css.pop("min-height", None)
             css.update(frame_layout(rd, ch, plabel))
             css.update(item_sizing(ch, frame))
+            shadow_as_filter(css, ch)
             out[p] = {"kind": "frame", "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
     return out
 
 
-def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None,
+                   *, tag: str = "article", interactive: bool = True):
     """Any comp/* type: <article class=card-tile> with its parts as nested divs and
     spans, selectors by path (.card-tile > .header > .title). The default frame is
     the base; other states and variants are diffs per part. Markup comes from each
-    frame itself, so a `(long)` sample shows its own text with the shared CSS."""
+    frame itself, so a `(long)` sample shows its own text with the shared CSS.
+    Static primitives (prim/static) use the same emitter as an inline <span> that
+    never reacts: no tabindex, no :hover, a state is only ever a class (is-active).
+    When every frame carries a variant (colour as variant: static-badge.default.blue)
+    the first variant's default is the base and that variant's own rule is empty."""
     css, parts, roots = [], {}, {}
     for variant, states in variants.items():
         for state, frame in states.items():
@@ -1578,12 +1604,21 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             r.update(frame_layout(rd, frame, label_))
             r.update(item_sizing(frame, frame, root=True))
             r["box-sizing"] = "border-box"
+            shadow_as_filter(r, frame)
+            if not interactive:   # an inline thing inside text or a header row, never a block of its own
+                r.update({"display": "inline-flex", "vertical-align": "middle", "align-self": "auto"})
+                if not rd.children(frame):   # a divider, an avatar: the drawn size is the thing itself
+                    r["width"] = f"{round(frame['width'])}px"
+                    r["height"] = f"{round(frame['height'])}px"
             roots[(variant, state)] = r
             parts[(variant, state)] = read_tree(rd, frame, label_, lookup)
     base_key = ("", "default")
     if base_key not in parts:
-        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
-        return "", []
+        defaults = sorted(k for k in parts if k[1] == "default")
+        if not defaults:
+            rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+            return "", []
+        base_key = defaults[0]
     root = f".{ptype}"
 
     def clean(d):
@@ -1594,10 +1629,12 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
 
     def sel(variant, state):
         mod = f"{root}--{variant}" if variant else root
+        forced = mod + (f".is-{state}" if state != "default" else "")
+        if not interactive:
+            return forced, forced
         real = {"hover": f"{mod}:hover:where(:not([aria-disabled=true]))", "active": f"{mod}:active",
                 "focus": f"{mod}:focus-visible", "selected": f"{mod}[aria-selected=true]",
                 "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]"}.get(state, mod)
-        forced = mod + (f".is-{state}" if state != "default" else "")
         return real, forced
 
     base_root = roots[base_key]
@@ -1625,9 +1662,9 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         for suffix, d in rules:
             if not d:
                 continue
-            if state == "disabled" and not suffix:
+            if state == "disabled" and not suffix and interactive:
                 d["cursor"] = "not-allowed"
-            if state == "hover":
+            if state == "hover" and interactive:
                 css.append(block(forced + suffix, d))
                 css.append(hover_media(block(real + suffix, d)))
             elif real != forced:
@@ -1636,8 +1673,9 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 css.append(block(forced + suffix, d))
 
     def markup(frame, variant, state, forced=False):
-        cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if forced and state != "default" else "")
-        attrs = "" if forced else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
+        cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if (forced or not interactive) and state != "default" else "")
+        attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
+        attrs += ' tabindex="0"' if interactive else ""
 
         def node(shape):
             inner = []
@@ -1647,26 +1685,40 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     typo = (ch.get("appliedTokens") or {}).get("typography")
                     tcls = f" {typo.replace('.', '-')}" if typo else ""
                     inner.append(f'<span class="{role}{tcls}">{html.escape(text_of(ch.get("content")))}</span>')
+                elif norm(ch.get("name", "")).startswith("ico/"):
+                    inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
                 else:
                     inner.append(f'<div class="{role}">{node(ch)}</div>')
             return "".join(inner)
-        return f'<article class="{cls}"{attrs} tabindex="0">{node(frame)}</article>'
+        return f'<{tag} class="{cls}"{attrs}>{node(frame)}</{tag}>'
 
     stills = []
-    width = round(variants[""]["default"]["width"])
+    width = round(variants[base_key[0]]["default"]["width"])
     for variant, states in sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0])):
-        if "default" not in states:
-            rd.findings.append(f"{ptype}: variant {variant!r} has no default frame; its states are skipped in the gallery")
-            continue
-        samples = rd.samples.get((ptype, variant, "default"), [])
-        cards = [markup(states["default"], variant, "default")] + [markup(f, variant, "default") for _, f in samples]
+        # a variant may exist only in a state (a coloured dot is always active; off is the
+        # grey default): then the row shows just those states
+        samples = rd.samples.get((ptype, variant, "default"), []) if "default" in states else []
+        cards = ([markup(states["default"], variant, "default")] if "default" in states else []) + [markup(f, variant, "default") for _, f in samples]
         cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default"]
-        caps = ["default"] + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default"]
-        grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{width}px),1fr))">'
-                + "".join(cards) + "</div>")
-        stills.append((f"{ptype}--{variant}" if variant else ptype,
-                       f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(" · ".join(caps))}; live: hover, Tab</span></div>'))
+        caps = (["default"] if "default" in states else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default"]
+        if not cards:
+            continue
+        if interactive:
+            grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{width}px),1fr))">'
+                    + "".join(cards) + "</div>")
+            cap = f'{html.escape(" · ".join(caps))}; live: hover, Tab'
+            stills.append((f"{ptype}--{variant}" if variant else ptype, f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{cap}</span></div>'))
+        else:   # small inline things: one row per variant, states side by side
+            row = f'<span style="display:inline-flex;gap:var(--space-16);align-items:center">{"".join(cards)}</span>'
+            stills.append(("", f'<div class="cell">{row}<span class="cap typo-meta">{html.escape(variant or ptype)}: {html.escape(" · ".join(caps))}</span></div>'))
+    if not interactive and stills:   # all variants in one section, not one h3 per colour
+        stills = [("", "".join(inner for _, inner in stills))]
     return "\n".join(c for c in css if c), stills
+
+
+def emit_static(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/static: display-only pieces, see emit_component."""
+    return emit_component(ptype, variants, rd, lookup, siblings, tag="span", interactive=False)
 
 
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
@@ -1816,7 +1868,7 @@ def main():
                 continue
             types = parse_states(board, rd)
             for ptype, variants in types.items():
-                emitter = EMITTERS.get(ptype) or (emit_component if prefix == "comp/" else None)
+                emitter = EMITTERS.get(ptype) or (emit_component if prefix == "comp/" else emit_static if ptype.startswith("static-") else None)
                 if emitter is None:
                     findings.append(f"{ptype}: drawn, but the compiler has no emitter for this type yet")
                     continue
@@ -1825,8 +1877,11 @@ def main():
                     css.append(f"/* {ptype} */\n{rules}")
                 if stills:
                     sections.append((ptype, stills))
-        with open(outs[prefix], "w") as fh:
-            fh.write("\n\n".join(css) + "\n")
+        try:
+            with open(outs[prefix], "w") as fh:
+                fh.write("\n\n".join(css) + "\n")
+        except PermissionError as exc:   # one locked file must not take the whole gallery down
+            findings.append(f"NOT WRITTEN: {exc.filename} (permission); the gallery shows the old css of this page")
         pages.append((title, sections))
     with open(args.out_html, "w") as fh:
         fh.write(gallery_html(pages, findings))

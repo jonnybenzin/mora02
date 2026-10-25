@@ -216,5 +216,96 @@
       "$type": "borderWidth",
       "$description": ""
     }
+  },
+  "glow": {
+    "blur": {
+      "$value": "6",
+      "$type": "dimension",
+      "$description": "the one blur of every glow; the colour comes from glow.<hue>"
+    },
+    "blue": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "0",
+          "color": "{color.blue.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the blue fill colour: something is live (a running run, an active badge)"
+    },
+    "green": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "0",
+          "color": "{color.green.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the green fill colour: something is live (a running run, an active badge)"
+    },
+    "orange": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "0",
+          "color": "{color.orange.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the orange fill colour: something is live (a running run, an active badge)"
+    },
+    "pink": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "0",
+          "color": "{color.pink.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the pink fill colour: something is live (a running run, an active badge)"
+    },
+    "purple": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "0",
+          "color": "{color.purple.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the purple fill colour: something is live (a running run, an active badge)"
+    },
+    "red": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "0",
+          "color": "{color.red.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the red fill colour: something is live (a running run, an active badge)"
+    }
   }
 }
