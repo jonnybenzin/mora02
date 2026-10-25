@@ -3,6 +3,8 @@
 
 What it writes (and nothing else):
   pages         the page structure of the design-system file
+  component-boards  briefing boards on page "02 components", one per component
+                (what composes it, states, where it lives in Pilot today)
   token-boards  specimen boards on page "00 tokens", generated from the file's
                 own token library: palette swatches, typography samples, the
                 spacing ladder and the radius steps. Re-running regenerates
@@ -329,6 +331,139 @@ def cmd_primitive_boards(api: Penpot, args):
         print("revn", api.update(file_id, changes), "objects", len(changes))
 
 
+# --- component boards -------------------------------------------------------
+
+COMPONENTS_PAGE = PAGES[2]
+
+# One board per component: things that compose primitives and decide how
+# text lives in a container (wrap, line budget, ellipsis, growth). Same brief
+# shape as the primitives; "Today" points at the real thing in the Pilot UI.
+COMPONENTS = [
+    ("comp/card", "Card  \u00b7  \u201cone thing at a glance\u201d",
+     "The container for one item in a grid or list: media slot, title (line budget), meta row "
+     "(status-badge, model tag, time), body text, action row of triggers. The place where the "
+     "text rules get decided: title and body as fixed-height texts = line budget + ellipsis; "
+     "auto-height = the card grows. Variants: teaser (grid, equal height), list (one row, "
+     "see comp/list-row), detail (no clamp).",
+     "States: default, hover, selected, disabled, busy, with / without media, with / without actions. "
+     "Two samples side by side: short and absurdly long content \u2014 both must stay the same height.",
+     "Today: dashboard tool tiles (.card / .cards), RUNS overview (.run-card, .run-card-h, .run-card-meta), "
+     "agent cards on the AGENTS page, flow library on FLOWS."),
+    ("comp/list-row", "List row  \u00b7  \u201cone line per item\u201d",
+     "A single-line item in a vertical list: leading icon or checkbox, label (ellipsis, never wraps), "
+     "meta (typo.meta, never wraps), status-badge, trailing actions or chevron. Divider between rows "
+     "from view-expander\u2019s rule. Density: default and compact.",
+     "States: default, hover, selected, disabled, dragging (drag handle), with / without checkbox.",
+     "Today: FILES page rows, INBOX items, flow library list, pulldown options (select-pulldown-option)."),
+    ("comp/setting-row", "Setting row + group + drawer  \u00b7  \u201cbehave like this from now on\u201d",
+     "A persistent preference, no result by itself: row = label (typo.body) + control (toggle, pulldown, "
+     "input, chips) + help text (typo.small). Rows stack in a group with a section title; groups live "
+     "in a drawer or the settings page. \u2018Saved\u2019 feedback as a toast. Never placed between triggers.",
+     "States: row default / hover / disabled; group collapsed / expanded (view-expander); drawer closed / open; "
+     "saved feedback.",
+     "Today: SETTINGS page (footer entry), tool forms (Typer text, Gifer times), the LLM / profile chooser "
+     "in the chat header (#39) belongs into a drawer at the composer: one local / cloud toggle, then one "
+     "pulldown each."),
+    ("comp/form", "Form  \u00b7  \u201cfill this in, then go\u201d",
+     "Inputs and pulldowns in rows and columns with a submit trigger. Field widths come from the column, "
+     "never from the content; a narrow field (numbers) next to a wide one is a size step "
+     "(size.field.sm/md/lg as sizing tokens), to be added with the first form that needs it. "
+     "Textarea = own primitive, grows with content to a maximum.",
+     "States: pristine, editing, invalid (field + message), submitting (trigger busy), done. "
+     "Layouts: one column, two columns, inline (label beside field).",
+     "Today: every tool page (Gifer, Typer, Clipper, Image Gen, Music, TTS, Upscaler, Video), the Upload page; "
+     "today each page has its own form CSS."),
+    ("comp/chat-message", "Chat message  \u00b7  \u201cwho said what\u201d",
+     "One message in the conversation: head (author, model tag, time in typo.meta), body in the prose "
+     "roles (typo.prose.*, flow.prose.* rhythm), inline media (comp/media), action row (copy, retry, "
+     "open in tool). User, bot and system variants differ in alignment and ground, never in typography.",
+     "States: default, streaming (typing indicator), with media, with actions on hover, error, collapsed (long).",
+     "Today: chat.css .msg-* (25 rules: msg-user, msg-bot, msg-system, msg-head, msg-model, msg-time, "
+     "msg-actions, msg-typing, msg-more)."),
+    ("comp/composer", "Composer  \u00b7  \u201csay something\u201d",
+     "The chat input: a textarea that grows with the text, attach (comp/drop-zone inline), the send trigger, "
+     "and the model chooser as a setting drawer (local / cloud toggle, then one pulldown each). "
+     "Slash commands (/flow, /image) as chips above the field.",
+     "States: empty, typing, attachment pending, sending (busy), disabled while the bot answers, "
+     "drawer open / closed.",
+     "Today: the chat composer at the bottom of CHAT, the model pulldown in the chat header (#39)."),
+    ("comp/status-badge", "Status badge + model tag  \u00b7  \u201cwhat state is it in\u201d",
+     "Small caps label (typo.badge) in a pill: run state (running, waiting for approval, done, failed, "
+     "scheduled), model tag (green = local, pink = costs money), file kind (gif, mp4). Colour by role, "
+     "from the palette places 40 / 60 / 90, never an accent fill on text.",
+     "States: one per status; with / without leading dot or icon; compact.",
+     "Today: .run-badge in RUNS, .badge-gif in FILES, the model name in msg-model; six ad-hoc colours."),
+    ("comp/run-timeline", "Run timeline  \u00b7  \u201cwhat happened, step by step\u201d",
+     "The detail of one pipeline run: the header (name, id in typo.meta with tabular figures, status-badge, "
+     "trigger), then one block per step: op name, duration, inputs, output media inline (comp/media), "
+     "error text in typo.code, a gate block with its approval (comp/gate). Live: the running step pulses.",
+     "States: running, waiting at a gate, done, failed, archived; step collapsed / expanded (view-expander).",
+     "Today: RUNS detail (.run-block, .run-block-h, .run-op, .run-media, .run-err, .run-err-line, "
+     ".run-out-text, .run-spin, .run-conn, .run-back)."),
+    ("comp/gate", "Gate  \u00b7  \u201cyour call\u201d",
+     "A human-in-the-loop decision: the thing to judge (media or text, big), context (which run, which step), "
+     "a note field, and the triggers approve / iterate / reject \u2014 approve primary, reject destructive. "
+     "The same block appears in the INBOX list and inside the run timeline.",
+     "States: open, approved, rejected, iterating (busy), expired; with one or with several candidates.",
+     "Today: INBOX page items, the Signal message as the second channel (roadmap: hitl-iterieren-oder-freigeben, "
+     "Baserow #50)."),
+    ("comp/media", "Media + lightbox  \u00b7  \u201clook at the result\u201d",
+     "An image, video or audio output with its actions: open large (lightbox with scrim, close, prev / next), "
+     "download, copy reference, send to a tool. Caption in typo.meta: file name, size, model, seed. "
+     "Fixed aspect box in cards, natural size in detail.",
+     "States: loading (placeholder), ready, playing (video / audio), selected (in a batch), failed; "
+     "lightbox open / closed.",
+     "Today: Image Gen results, chat media, .run-media in RUNS, the lightbox in CHAT and IMAGE GEN, "
+     "the Bucket panel (drawer)."),
+    ("comp/drop-zone", "Drop zone  \u00b7  \u201cgive me a file\u201d",
+     "The upload area: dashed box with icon and hint, or compact inline (in the composer). "
+     "Shows the accepted kinds and the target store (uploads, session).",
+     "States: idle, drag over, uploading (progress), done (file chip, removable), error.",
+     "Today: the UPLOAD page drop zone (sketch workflow), file inputs on tool pages."),
+    ("comp/overlay", "Dialog, drawer, toast  \u00b7  \u201cjust a moment\u201d",
+     "Three containers with motion and a scrim: dialog (centred, confirm / destructive with triggers), "
+     "drawer (from the right edge: bucket, settings, model chooser), toast (bottom, transient: saved, copied, "
+     "failed). Scrim = black with alpha.scrim; all three share it. Their content is other components.",
+     "States: closed, opening, open, closing; toast info / success / error; dialog with one or two triggers.",
+     "Today: confirm() prompts, the Bucket panel, ad-hoc status lines; the lightbox is comp/media."),
+    ("comp/empty-busy", "Empty state + loading  \u00b7  \u201cnothing here yet\u201d",
+     "What a list, a page or a card shows when there is nothing, or not yet: an icon, one line of typo.body, "
+     "optionally one trigger. Loading as a calm placeholder (skeleton or spinner), never a layout jump.",
+     "States: empty (with / without action), loading, error (with retry).",
+     "Today: m2-loader.css, \u2018no runs yet\u2019 texts, the dashboard before the first run."),
+    ("comp/page", "Page header + shell  \u00b7  \u201cwhere am I\u201d",
+     "The frame every screen shares: sidebar (nav-menu items in sections, collapsed rail, settings in the "
+     "footer), page header (breadcrumb, h1, actions, view-tabs), content area with its max width, "
+     "and the ground: page vs panel.",
+     "States: sidebar open / collapsed; header with / without tabs; content full width / reading width.",
+     "Today: the left sidebar (five sections, 23 pages, Settings in the footer), every page\u2019s h2 and "
+     "button row; links to Penpot / ComfyUI listed as pages (bot_feedback #57)."),
+]
+
+
+def cmd_component_boards(api: Penpot, args):
+    file_id = api.resolve_file(args.file)
+    file = api.rpc("get-file", {"id": file_id})
+    page = page_by_name(file, COMPONENTS_PAGE)
+    if page is None:
+        sys.exit(f"page {COMPONENTS_PAGE!r} missing; run `pages` first")
+    st = Styles(file, api.font_ids(file["teamId"]))
+    existing = {o.get("name") for o in page["objects"].values() if o["type"] == "frame"}
+    changes = []
+    for i, (name, title, what, states, today) in enumerate(COMPONENTS):
+        if name in existing:  # the designer's work lives here; never regenerate
+            print("keep", name)
+            continue
+        col, row = i % 2, i // 2
+        for obj in primitive_board(st, name, title, what, states, today,
+                                   col * (PRIM_W + GUTTER), row * (PRIM_H + GUTTER)):
+            changes.append(add(obj, page["id"]))
+        print("add ", name)
+    if changes:
+        api.snapshot(file_id, "scaffold: component boards")
+        print("revn", api.update(file_id, changes), "objects", len(changes))
+
+
 # --- icon boards ------------------------------------------------------------
 
 ICONS_PAGE = "04 icons"
@@ -381,7 +516,7 @@ def cmd_icon_boards(api: Penpot, args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("pages", "token-boards", "primitive-boards", "icon-boards"):
+    for name in ("pages", "token-boards", "primitive-boards", "component-boards", "icon-boards"):
         sub.add_parser(name).add_argument("file")
     args = ap.parse_args()
     globals()[f"cmd_{args.cmd.replace('-', '_')}"](Penpot(), args)
