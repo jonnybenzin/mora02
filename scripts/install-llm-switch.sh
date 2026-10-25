@@ -93,10 +93,17 @@ echo "    OK"
 # --- Systemd path unit ------------------------------------------------------
 
 echo "==> [4/6] Writing $PATH_UNIT..."
+# No After=docker.service here, on purpose. Every .path unit is ordered before
+# paths.target, which basic.target waits for, which containerd and docker wait
+# for. A path unit that waits for docker therefore closes a cycle, and systemd
+# breaks a cycle by deleting a random job from it at every boot: containerd
+# (stack down, July 2026) or dbus (NetworkManager never started, no network at
+# all, October 2026). The path unit only watches a directory; the service it
+# triggers is the one that needs docker, and it says so below.
+# Check after install: systemd-analyze verify default.target | grep -c cycle -> 0
 cat > "$PATH_UNIT" <<'EOF'
 [Unit]
 Description=Watch for Mora02 LLM profile switch requests
-After=docker.service
 
 [Path]
 DirectoryNotEmpty=/opt/mora02/llm-switch/requests
