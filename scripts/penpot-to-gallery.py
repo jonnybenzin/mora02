@@ -1577,11 +1577,25 @@ def shadow_as_filter(css: dict, frame: dict) -> dict:
     return css
 
 
+def image_slot(css: dict, frame: dict) -> bool:
+    """A frame with an image fill is a media slot: the picture is content, not design,
+    so the gallery shows a panel-coloured area with the drawn aspect ratio and the
+    application drops its <img> in (object-fit: cover). Children are laid over it."""
+    if not any(x.get("fillImage") for x in (frame.get("fills") or [])):
+        return False
+    css.update({"background": var("surface.panel"), "aspect-ratio": f"{round(frame['width'])} / {round(frame['height'])}",
+                "overflow": "hidden", "position": "relative"})
+    return True
+
+
 def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
     for ch in sorted_children(rd, frame):
         role = ch.get("name") or ch["type"]
+        inst = instance_of(ch)
+        if inst:          # keyed by type: which colour or state the sample shows is content
+            role = inst[0]
         p = path + (role,)
         plabel = f"{label}/{'/'.join(p)}"
         if ch["type"] == "text":
@@ -1614,7 +1628,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             css.update(frame_layout(rd, ch, plabel))
             css.update(item_sizing(ch, frame))
             shadow_as_filter(css, ch)
-            out[p] = {"kind": "frame", "css": css, "shape": ch}
+            kind = "media" if image_slot(css, ch) else "frame"
+            out[p] = {"kind": kind, "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
     return out
 
@@ -1725,6 +1740,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     inner.append(instance_markup(ch, node(ch)))
                 elif norm(ch.get("name", "")).startswith("ico/"):
                     inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
+                elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
+                    inner.append(f'<div class="{role}" data-slot="image">{node(ch)}</div>')
                 else:
                     inner.append(f'<div class="{role}">{node(ch)}</div>')
             return "".join(inner)

@@ -14,7 +14,7 @@
   border-bottom-right-radius: var(--radius-sm);
   border-bottom-left-radius: var(--radius-sm);
   box-shadow: none;
-  outline: var(--stroke-medium) solid var(--color-gray-20);
+  outline: var(--stroke-medium) solid var(--ink-muted);
   outline-offset: 0;
   display: flex;
   flex-direction: column;
@@ -92,15 +92,16 @@
   -webkit-line-clamp: none;
 }
 .card-tile[aria-disabled=true], .card-tile.is-disabled {
+  outline: var(--stroke-medium) solid var(--color-gray-20);
   opacity: var(--alpha-disabled);
   cursor: not-allowed;
 }
 .card-tile.is-hover {
-  outline: var(--stroke-medium) solid var(--color-gray-30);
+  outline: var(--stroke-medium) solid var(--ink-secondary);
 }
 @media (hover: hover) {
 .card-tile:hover:where(:not([aria-disabled=true])) {
-  outline: var(--stroke-medium) solid var(--color-gray-30);
+  outline: var(--stroke-medium) solid var(--ink-secondary);
 }
 }
 .card-tile.is-hover > .header {
@@ -116,7 +117,7 @@
 }
 }
 .card-tile[aria-selected=true], .card-tile.is-selected {
-  outline: var(--stroke-medium) solid var(--color-blue-60);
+  outline: var(--stroke-medium) solid var(--ink-primary);
 }
 .card-tile[aria-selected=true] > .header, .card-tile.is-selected > .header {
   padding-top: 0;
@@ -124,12 +125,11 @@
   padding-bottom: 0;
 }
 .card-tile--flow {
+  outline: var(--stroke-medium) solid var(--color-gray-20);
   align-self: start;
 }
 .card-tile--flow > .header {
-  padding-top: 0;
-  padding-right: var(--space-0);
-  padding-bottom: 0;
+  padding-left: 0;
   align-items: flex-start;
 }
 .card-tile--flow > .header > .title {
@@ -143,4 +143,118 @@
   display: block;
   overflow: visible;
   -webkit-line-clamp: none;
+}
+
+/* card-media */
+.card-media {
+  background: var(--color-gray-10);
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  border-top-left-radius: var(--radius-sm);
+  border-top-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-sm);
+  box-shadow: none;
+  outline: var(--stroke-medium) solid var(--ink-muted);
+  outline-offset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+}
+.card-media > .board {
+  padding-top: var(--space-8);
+  padding-right: var(--space-8);
+  padding-bottom: var(--space-8);
+  padding-left: var(--space-8);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  background: var(--surface-panel);
+  aspect-ratio: 223 / 170;
+  overflow: hidden;
+  position: relative;
+}
+.card-media > .board > .static-badge {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+}
+.card-media > .title {
+  padding-top: var(--space-8);
+  padding-right: var(--space-8);
+  padding-bottom: var(--space-8);
+  padding-left: var(--space-12);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+}
+.card-media > .title > .title {
+  color: var(--ink-primary);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.card-media > .title > .meta {
+  color: var(--ink-muted);
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-2);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.card-media.is-hover {
+  outline: var(--stroke-medium) solid var(--ink-secondary);
+}
+@media (hover: hover) {
+.card-media:hover:where(:not([aria-disabled=true])) {
+  outline: var(--stroke-medium) solid var(--ink-secondary);
+}
+}
+.card-media[aria-selected=true], .card-media.is-selected {
+  outline: var(--stroke-medium) solid var(--ink-primary);
+}
+.card-media--3 {
+  outline: var(--stroke-medium) solid var(--color-gray-20);
 }
