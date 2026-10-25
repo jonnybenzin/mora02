@@ -464,11 +464,11 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
         if chevron:
             t = chevron.get("appliedTokens") or {}
             ch["width"] = var(t["width"]) if t.get("width") else f"{round(chevron['width'])}px"
-            ch["height"] = var(t["height"]) if t.get("height") else f"{round(chevron['height'])}px"
+            ch["height"] = var(t["height"]) if t.get("height") else ch["width"]   # square; the lock keeps it so
             ch["@icon"] = chevron["name"][4:]
             ch["@rotation"] = float(chevron.get("rotation") or 0)  # Penpot and CSS both turn clockwise
-            if not (t.get("width") and t.get("height")):
-                rd.findings.append(f"{frame['name']}: chevron size without icon.* token")
+            if not t.get("width") or not (t.get("height") or chevron.get("proportionLock")):
+                rd.findings.append(f"{frame['name']}: chevron size needs an icon.* token on the width (and the proportion lock or a height token)")
         return box, (rd.text(value, f"{frame['name']}/value") if value else {}), ch
 
     parts = {st: field_parts(fr) for st, fr in states.items()}
@@ -626,8 +626,10 @@ def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dic
     out = {"@icon": norm(ico["name"])[4:]}
     out["width"] = var(t["width"]) if t.get("width") else f"{round(ico['width'])}px"
     out["height"] = var(t["height"]) if t.get("height") else out["width"]   # icons are square
-    if not (t.get("width") and t.get("height")):
-        rd.findings.append(f"{label}: icon size without icon.* token on both width and height")
+    # A width token with the proportion lock set is the whole size: Penpot keeps the
+    # height following the width, so the designer sets one token, not two.
+    if not t.get("width") or not (t.get("height") or ico.get("proportionLock")):
+        rd.findings.append(f"{label}: icon size needs an icon.* token on the width (and the proportion lock or a height token)")
     shape = rd.find(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and
                     (color_of(c.get("fills") or []) or any(x.get("strokeWidth") for x in (c.get("strokes") or []))))
     if shape:
@@ -1047,9 +1049,9 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             if chevron:
                 t = chevron.get("appliedTokens") or {}
                 ch["width"] = var(t["width"]) if t.get("width") else f"{round(chevron['width'])}px"
-                ch["height"] = var(t["height"]) if t.get("height") else ch["width"]
-                if not (t.get("width") and t.get("height")):
-                    rd.findings.append(f"{label_}: chevron size without icon.* token on both width and height")
+                ch["height"] = var(t["height"]) if t.get("height") else ch["width"]   # square; the lock keeps it so
+                if not t.get("width") or not (t.get("height") or chevron.get("proportionLock")):
+                    rd.findings.append(f"{label_}: chevron size needs an icon.* token on the width (and the proportion lock or a height token)")
                 shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool") and color_of(c.get("fills") or []))
                 st = (shape or {}).get("appliedTokens") or {}
                 if st.get("fill"):
