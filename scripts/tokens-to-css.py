@@ -47,7 +47,7 @@ def flatten(node, path=()):
     if isinstance(node, dict):
         if "$value" in node:
             yield ".".join(path), node
-            return
+        # Keep descending: the UI forbids a token that is also a group, the API does not; never lose one silently.
         for k, v in node.items():
             if not k.startswith("$"):
                 yield from flatten(v, path + (k,))

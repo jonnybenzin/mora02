@@ -295,7 +295,7 @@ def token_names(file: dict) -> set[str]:
         if isinstance(node, dict):
             if "$value" in node:
                 names.add(".".join(path))
-                return
+            # Keep descending: the UI forbids a token that is also a group, the API does not; never lose one silently.
             for k, v in node.items():
                 if not k.startswith("$"):
                     walk(v, path + [k])
@@ -321,7 +321,7 @@ def token_lookup(file: dict, sets: list[str] | None = None) -> dict[str, dict]:
         if isinstance(node, dict):
             if "$value" in node:
                 out[".".join(path)] = node
-                return
+            # Keep descending: the UI forbids a token that is also a group, the API does not; never lose one silently.
             for k, v in node.items():
                 if not k.startswith("$"):
                     walk(v, path + [k])

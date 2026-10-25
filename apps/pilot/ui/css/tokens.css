@@ -67,6 +67,7 @@
   --space-20: 20px;
   --space-12: 12px;
   --space-24: 24px;
+  --space-1: 1px;
   --space-0: 0;
   --space-32: 32px;
   --space-2: 2px;
@@ -92,6 +93,7 @@
   --text-h2-color: var(--ink-primary);
   --text-mi-color: var(--ink-primary);
   --text-input-color: var(--ink-primary);
+  --text-small-strong-color: var(--ink-primary);
   --text-meta-color: var(--ink-secondary);
   --text-h1-color: var(--ink-primary);
   --text-code-color: var(--ink-primary);
@@ -288,6 +290,15 @@
   font-weight: var(--font-weight-regular);
   font-style: normal;
   line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.typo-small-strong {
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-13);
+  font-weight: var(--font-weight-bold);
+  font-style: normal;
+  line-height: 1.3;
   letter-spacing: 0;
   text-transform: none;
 }

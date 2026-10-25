@@ -25,6 +25,11 @@
       "$type": "spacing",
       "$description": ""
     },
+    "1": {
+      "$value": "1",
+      "$type": "spacing",
+      "$description": "half step: hairlines, chip padding"
+    },
     "0": {
       "$value": "0",
       "$type": "spacing",

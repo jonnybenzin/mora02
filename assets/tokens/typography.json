@@ -198,6 +198,20 @@
       "$type": "typography",
       "$description": "text inputs and textareas"
     },
+    "small-strong": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.13}",
+        "fontWeights": "{font.weight.bold}",
+        "lineHeights": "1.3",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "title in small containers: card tiles, list rows; typo.small with weight bold"
+    },
     "meta": {
       "$value": {
         "fontFamilies": [

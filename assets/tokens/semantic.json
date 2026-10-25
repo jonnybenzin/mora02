@@ -79,6 +79,13 @@
         "$description": "ink of typo.input; same everywhere"
       }
     },
+    "small-strong": {
+      "color": {
+        "$value": "{ink.primary}",
+        "$type": "color",
+        "$description": "titles in small containers read as primary ink"
+      }
+    },
     "meta": {
       "color": {
         "$value": "{ink.secondary}",
