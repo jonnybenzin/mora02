@@ -31,7 +31,21 @@ disabled state as usual and applies `alpha.disabled` to the frame, so the rule
 "disabled = the same, fainter" lives in Penpot, not here. On a part (a knob)
 it fades that part. A literal opacity slider value is emitted and reported.
 
-Usage: penpot-to-gallery.py FILE [--out-css PATH] [--out-html PATH]
+Page `02 components` holds the comp/<family> boards (card, list-row, ...). The
+same naming applies (`card-tile.default.flow`), plus a content sample in
+parentheses: `card-tile.default (long)` is the same state and variant with
+other text, shown beside it so a line budget and a growing body can be seen.
+Components compile through one generic tree emitter: every child of a state
+frame is a part named by its role; frames become flex boxes, texts become
+text parts. How a text behaves is read the way Penpot renders it (TEXT panel):
+  auto-height  wraps and grows, the container grows with it
+  auto-width   one line, never wraps, ellipsis when too long
+  fixed        a line budget: height / line-height lines, then ellipsis
+  flex 100 %   fills the rest; the budget is the drawn remainder
+The flex-element "Fix" that Penpot shows on a text means nothing here: the
+text engine resizes an auto text anyway (commit-resize-text, 2.17.2).
+
+Usage: penpot-to-gallery.py FILE [--out-css PATH] [--out-html PATH] [--out-components-css PATH]
 """
 
 import argparse
@@ -45,7 +59,8 @@ from penpot_api import Penpot, children_index, page_by_name, resolve, text_of, t
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
-PAGE = "01 primitives"
+PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "Components")]
+SAMPLE = re.compile(r"^(.*?)\s*\(([\w-]+)\)\s*$")     # `card-tile.default (long)` -> name, sample tag
 STATES = ["default", "hover", "active", "focus", "disabled", "busy", "open", "filled", "selected"]
 SIDES = {"p1": "top", "p2": "right", "p3": "bottom", "p4": "left"}
 MARGINS = {"m1": "top", "m2": "right", "m3": "bottom", "m4": "left"}
@@ -137,6 +152,7 @@ def transition(ptype: str, lookup: dict, aspects: list[str]) -> str | None:
 class Reader:
     def __init__(self, objs: dict, kids: dict, findings: list):
         self.objs, self.kids, self.findings = objs, kids, findings
+        self.samples = {}     # (type, variant, state) -> [(tag, frame)]: content samples of a state
 
     def children(self, frame: dict) -> list[dict]:
         return [self.objs[k] for k in self.kids.get(frame["id"], [])]
@@ -1419,6 +1435,240 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
     return "", []
 
 
+# --- components: one generic tree emitter ------------------------------------
+
+ALIGN = {"start": "flex-start", "end": "flex-end", "center": "center", "stretch": "stretch",
+         "space-between": "space-between", "space-around": "space-around", "space-evenly": "space-evenly"}
+
+
+def css_class(role: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", role.lower()).strip("-") or "part"
+
+
+def line_px(typo: str | None, lookup: dict) -> float | None:
+    """Pixel height of one line of a typography token, for line budgets."""
+    v = (lookup.get(typo or "") or {}).get("$value") or {}
+    try:
+        return float(resolve(v.get("fontSizes"), lookup)) * float(v.get("lineHeights"))
+    except (TypeError, ValueError):
+        return None
+
+
+def frame_layout(rd: Reader, frame: dict, label: str) -> dict:
+    """The flex settings of a frame as CSS: direction, gap, alignment, wrap."""
+    if frame.get("layout") != "flex":
+        if frame.get("layout"):
+            rd.findings.append(f"{label}: {frame['layout']} layout is not compiled yet, only flex")
+        return {}
+    tok = frame.get("appliedTokens") or {}
+    css = {"display": "flex", "flex-direction": frame.get("layoutFlexDir") or "row"}
+    gap = frame.get("layoutGap") or {}
+    for key, prop in (("rowGap", "row-gap"), ("columnGap", "column-gap")):
+        value = round(gap.get(key, 0) or 0)
+        if tok.get(key):
+            css[prop] = var(tok[key])
+        elif value:
+            css[prop] = f"{value}px"
+            rd.findings.append(f"{label}: {prop} {value}px without a space.* token")
+    css["align-items"] = ALIGN.get(frame.get("layoutAlignItems") or "start", "flex-start")
+    css["justify-content"] = ALIGN.get(frame.get("layoutJustifyContent") or "start", "flex-start")
+    if frame.get("layoutWrapType") == "wrap":
+        css["flex-wrap"] = "wrap"
+    return css
+
+
+def item_sizing(shape: dict, parent: dict, root: bool = False) -> dict:
+    """Flex-element sizing of a child in its parent's axes: fill = take the space,
+    auto = own content, fix = the drawn size (geometry, no token). The root takes
+    its width from the container; a hug root keeps its own height, a fix root
+    stretches with the row (the container decides, like the width)."""
+    column = (parent.get("layoutFlexDir") or "column").startswith("column")
+    hs, vs = shape.get("layoutItemHSizing"), shape.get("layoutItemVSizing")
+    css = {"min-width": "0"}
+    if root:
+        css["align-self"] = "start" if vs == "auto" else "stretch"
+        return css
+    css.update({"flex": "0 0 auto", "min-height": "auto"})   # every mode states both, so a variant can switch by diff
+    if hs == "fill":
+        css.update({"align-self": "stretch"} if column else {"flex": "1 1 0"})
+    elif hs == "fix" and shape["type"] == "frame":
+        css["width"] = f"{round(shape['width'])}px"
+    if vs == "fill":
+        css.update({"flex": "1 1 auto", "min-height": "0"} if column else {"align-self": "stretch"})
+    elif vs == "fix" and shape["type"] == "frame":
+        css["height"] = f"{round(shape['height'])}px"
+    return css
+
+
+def text_flow(rd: Reader, shape: dict, parent: dict, label: str, lookup: dict) -> dict:
+    """How a text part behaves when the content is longer than drawn (module doc).
+    Every mode sets the same properties, so a variant can switch modes by diff."""
+    grow = shape.get("growType")
+    mode = "fill" if shape.get("layoutItemVSizing") == "fill" else {"auto-height": "grow", "auto-width": "line"}.get(grow, "budget")
+    css = item_sizing(shape, parent)
+    neutral = {"display": "block", "overflow": "visible", "white-space": "normal", "text-overflow": "clip",
+               "-webkit-box-orient": "vertical", "-webkit-line-clamp": "none"}
+    if mode == "grow":
+        css.update(neutral)
+        return css
+    lines = 1
+    if mode in ("fill", "budget"):
+        per = line_px((shape.get("appliedTokens") or {}).get("typography"), lookup)
+        if per:
+            raw = shape["height"] / per
+            lines = max(1, round(raw))
+            if abs(raw - lines) > 0.2:
+                rd.findings.append(f"{label}: height {round(shape['height'])}px is {raw:.1f} lines; budget rounded to {lines}")
+        else:
+            rd.findings.append(f"{label}: no typography token, the line budget falls back to one line")
+    if lines == 1:
+        css.update({**neutral, "overflow": "hidden", "white-space": "nowrap", "text-overflow": "ellipsis"})
+    else:
+        css.update({**neutral, "display": "-webkit-box", "overflow": "hidden", "-webkit-line-clamp": str(lines)})
+    return css
+
+
+def sorted_children(rd: Reader, frame: dict) -> list[dict]:
+    """Children in visual order: Penpot stores flex children bottom-up, so the
+    geometry along the parent's axis is the truth."""
+    column = (frame.get("layoutFlexDir") or "column").startswith("column")
+    kids = [c for c in rd.children(frame) if c["type"] in ("frame", "text")]
+    kids.sort(key=lambda c: c["y"] if column else c["x"])
+    if (frame.get("layoutFlexDir") or "").endswith("reverse"):
+        kids.reverse()
+    return kids
+
+
+def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
+    """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
+    out = {}
+    for ch in sorted_children(rd, frame):
+        role = ch.get("name") or ch["type"]
+        p = path + (role,)
+        plabel = f"{label}/{'/'.join(p)}"
+        if ch["type"] == "text":
+            css = rd.text(ch, plabel)
+            if role.strip() == css.get("@label", "").strip():
+                rd.findings.append(f"{plabel}: text layer is named after its content; name it by its role")
+            css.update(text_flow(rd, ch, frame, plabel, lookup))
+            out[p] = {"kind": "text", "css": css, "shape": ch}
+        else:
+            css = rd.box(ch, plabel)
+            css.pop("min-height", None)
+            css.update(frame_layout(rd, ch, plabel))
+            css.update(item_sizing(ch, frame))
+            out[p] = {"kind": "frame", "css": css, "shape": ch}
+            out.update(read_tree(rd, ch, label, lookup, p))
+    return out
+
+
+def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """Any comp/* type: <article class=card-tile> with its parts as nested divs and
+    spans, selectors by path (.card-tile > .header > .title). The default frame is
+    the base; other states and variants are diffs per part. Markup comes from each
+    frame itself, so a `(long)` sample shows its own text with the shared CSS."""
+    css, parts, roots = [], {}, {}
+    for variant, states in variants.items():
+        for state, frame in states.items():
+            label_ = frame["name"]
+            r = rd.box(frame, label_)
+            for k in list(r):
+                if k.startswith("margin-") or k == "min-height":
+                    r.pop(k)
+            r.update(frame_layout(rd, frame, label_))
+            r.update(item_sizing(frame, frame, root=True))
+            r["box-sizing"] = "border-box"
+            roots[(variant, state)] = r
+            parts[(variant, state)] = read_tree(rd, frame, label_, lookup)
+    base_key = ("", "default")
+    if base_key not in parts:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    root = f".{ptype}"
+
+    def clean(d):
+        return {k: v for k, v in d.items() if not k.startswith("@")}
+
+    def path_sel(path):
+        return "".join(f" > .{css_class(r)}" for r in path)
+
+    def sel(variant, state):
+        mod = f"{root}--{variant}" if variant else root
+        real = {"hover": f"{mod}:hover:where(:not([aria-disabled=true]))", "active": f"{mod}:active",
+                "focus": f"{mod}:focus-visible", "selected": f"{mod}[aria-selected=true]",
+                "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]"}.get(state, mod)
+        forced = mod + (f".is-{state}" if state != "default" else "")
+        return real, forced
+
+    base_root = roots[base_key]
+    t = transition(ptype, lookup, ["background", "outline", "shadow"])
+    if t:
+        base_root["transition"] = t
+    css.append(block(root, base_root))
+    for path, part in parts[base_key].items():
+        css.append(block(root + path_sel(path), clean(part["css"])))
+    for key in sorted(parts, key=lambda k: (k[0] != "", k)):
+        if key == base_key:
+            continue
+        variant, state = key
+        against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
+        real, forced = sel(variant, state)
+        rules = [("", diff(roots[key], roots[against]))]
+        for path, part in parts[key].items():
+            base_part = parts[against].get(path)
+            if base_part is None:
+                rd.findings.append(f"{ptype}: part {'/'.join(path)} exists only in {'.'.join(k for k in (variant, state) if k)}; parts must exist in the default frame")
+                d = clean(part["css"])
+            else:
+                d = diff(clean(part["css"]), clean(base_part["css"]))
+            rules.append((path_sel(path), d))
+        for suffix, d in rules:
+            if not d:
+                continue
+            if state == "disabled" and not suffix:
+                d["cursor"] = "not-allowed"
+            if state == "hover":
+                css.append(block(forced + suffix, d))
+                css.append(hover_media(block(real + suffix, d)))
+            elif real != forced:
+                css.append(block(f"{real}{suffix}, {forced}{suffix}", d))
+            else:
+                css.append(block(forced + suffix, d))
+
+    def markup(frame, variant, state, forced=False):
+        cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if forced and state != "default" else "")
+        attrs = "" if forced else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
+
+        def node(shape):
+            inner = []
+            for ch in sorted_children(rd, shape):
+                role = css_class(ch.get("name") or ch["type"])
+                if ch["type"] == "text":
+                    typo = (ch.get("appliedTokens") or {}).get("typography")
+                    tcls = f" {typo.replace('.', '-')}" if typo else ""
+                    inner.append(f'<span class="{role}{tcls}">{html.escape(text_of(ch.get("content")))}</span>')
+                else:
+                    inner.append(f'<div class="{role}">{node(ch)}</div>')
+            return "".join(inner)
+        return f'<article class="{cls}"{attrs} tabindex="0">{node(frame)}</article>'
+
+    stills = []
+    width = round(variants[""]["default"]["width"])
+    for variant, states in sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0])):
+        if "default" not in states:
+            rd.findings.append(f"{ptype}: variant {variant!r} has no default frame; its states are skipped in the gallery")
+            continue
+        samples = rd.samples.get((ptype, variant, "default"), [])
+        cards = [markup(states["default"], variant, "default")] + [markup(f, variant, "default") for _, f in samples]
+        cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default"]
+        caps = ["default"] + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default"]
+        grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{width}px),1fr))">'
+                + "".join(cards) + "</div>")
+        stills.append((f"{ptype}--{variant}" if variant else ptype,
+                       f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(" · ".join(caps))}; live: hover, Tab</span></div>'))
+    return "\n".join(c for c in css if c), stills
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -1429,7 +1679,7 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
 
 # --- page ---------------------------------------------------------------------
 
-HEADER = """/* GENERATED by scripts/penpot-to-gallery.py from the prim/* boards — do not edit.
+HEADER = """/* GENERATED by scripts/penpot-to-gallery.py from the %s boards — do not edit.
    Penpot leads: draw the state, re-run the compiler. Resets live in base.css. */
 """
 
@@ -1451,15 +1701,18 @@ h3 { margin: var(--space-24) 0 var(--space-8); color: var(--text-h3-color); }
 .bar { display: flex; gap: var(--space-16); align-items: center; margin-bottom: var(--space-24); }
 .ico { fill: currentColor; vertical-align: middle; }
 .ico-cell { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--text-body-color); }
+.comp-grid { display: grid; gap: var(--space-16); align-items: stretch; width: 100%; }
 """
 
 
-def gallery_html(sections: list, findings: list) -> str:
+def gallery_html(pages: list, findings: list) -> str:
+    """pages = [(title, sections)]; sections = [(type, [(subtitle, inner html)])]."""
     parts = ["<!doctype html>", "<html lang=\"en\" data-theme=\"dark\">", "<head>", "<meta charset=\"utf-8\">",
              "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-             "<title>Primitives gallery</title>",
+             "<title>Design gallery</title>",
              "<link rel=\"stylesheet\" href=\"css/fonts.css\">", "<link rel=\"stylesheet\" href=\"css/base.css\">",
              "<link rel=\"stylesheet\" href=\"css/tokens.css\">", "<link rel=\"stylesheet\" href=\"css/primitives.css\">",
+             "<link rel=\"stylesheet\" href=\"css/components.css\">",
              "<script src=\"js/base.js\" defer></script>",
              f"<style>{GALLERY_CSS}</style>", "</head>",
              "<body class=\"typo-body\">",
@@ -1467,19 +1720,22 @@ def gallery_html(sections: list, findings: list) -> str:
              "<button class=\"prim-reset typo-small\" style=\"color:var(--text-small-color)\" "
              "onclick=\"var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'\">"
              "toggle light / dark</button></div>",
-             "<p class=\"lead typo-small\">Compiled from the prim/* boards in Penpot. Every element is live: the states you "
+             "<p class=\"lead typo-small\">Compiled from the prim/* and comp/* boards in Penpot. Every element is live: the states you "
              "draw there appear here when you hover, press, Tab or click. Each row once on the page ground, once in a panel.</p>"]
-    for ptype, stills in sections:
-        parts.append(f"<h2 class=\"typo-h2\">{html.escape(ptype)}</h2>")
-        for title, inner in stills:
-            # every row twice: on the page ground and inside a panel, because an
-            # element may sit directly on the page or in a box, and must work on both
-            if title:
-                parts.append(f"<h3 class=\"typo-h3\">{html.escape(title)}</h3>")
-            # radio groups are per document: the panel copy needs its own group name
-            panel = re.sub(r'name="([^"]+)"', r'name="\1-panel"', inner)
-            parts.append(f"<div class=\"row on-page\">{inner}<span class=\"ground typo-meta\">on surface.page</span></div>"
-                         f"<div class=\"row on-panel\">{panel}<span class=\"ground typo-meta\">on surface.panel</span></div>")
+    for i, (title, sections) in enumerate(pages):
+        if i:
+            parts.append(f"<h1 class=\"typo-h1\" style=\"margin-top:var(--space-40)\">{html.escape(title)}</h1>")
+        for ptype, stills in sections:
+            parts.append(f"<h2 class=\"typo-h2\">{html.escape(ptype)}</h2>")
+            for subtitle, inner in stills:
+                # every row twice: on the page ground and inside a panel, because an
+                # element may sit directly on the page or in a box, and must work on both
+                if subtitle:
+                    parts.append(f"<h3 class=\"typo-h3\">{html.escape(subtitle)}</h3>")
+                # radio groups are per document: the panel copy needs its own group name
+                panel = re.sub(r'name="([^"]+)"', r'name="\1-panel"', inner)
+                parts.append(f"<div class=\"row on-page\">{inner}<span class=\"ground typo-meta\">on surface.page</span></div>"
+                             f"<div class=\"row on-panel\">{panel}<span class=\"ground typo-meta\">on surface.panel</span></div>")
     sprite_path = os.path.join(UI, "icons", "icons.svg")
     if os.path.exists(sprite_path):
         names = re.findall(r'<symbol id="([^"]+)"', open(sprite_path).read())
@@ -1512,7 +1768,10 @@ def parse_states(board: dict, rd: Reader) -> dict:
     for o in rd.children(board):
         if o["type"] != "frame":
             continue
-        parts = o["name"].split(".")
+        name, sample = o["name"], None
+        if (m := SAMPLE.match(name)):           # `card-tile.default (long)`: a content sample of that state
+            name, sample = m.group(1), m.group(2)
+        parts = name.split(".")
         ptype = parts[0]
         if not ptype.startswith(family) or len(parts) < 2:
             rd.findings.append(f"{family}: frame {o['name']!r} ignored (expected {family}[-kind].<state>[.<variant>])")
@@ -1522,6 +1781,9 @@ def parse_states(board: dict, rd: Reader) -> dict:
             rd.findings.append(f"{ptype}: unknown state {state!r} in {o['name']!r}")
             continue
         variants = out.setdefault(ptype, {})
+        if sample:
+            rd.samples.setdefault((ptype, variant, state), []).append((sample, o))
+            continue
         if state in variants.setdefault(variant, {}):
             rd.findings.append(f"{ptype}: {o['name']!r} exists twice; the first one wins")
             continue
@@ -1534,36 +1796,41 @@ def main():
     ap.add_argument("file")
     ap.add_argument("--out-css", default=os.path.join(UI, "css", "primitives.css"))
     ap.add_argument("--out-html", default=os.path.join(UI, "gallery.html"))
+    ap.add_argument("--out-components-css", default=os.path.join(UI, "css", "components.css"))
     args = ap.parse_args()
 
     file = Penpot().file(args.file)
-    page = page_by_name(file, PAGE)
-    if page is None:
-        sys.exit(f"page {PAGE!r} not found")
-    objs = page["objects"]
-    findings = []
-    rd = Reader(objs, children_index(objs), findings)
     lookup = token_lookup(file)
-    css, sections = [HEADER], []
-    for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
-        board = objs[k]
-        if board["type"] != "frame" or not norm(board["name"]).startswith("prim/"):
+    findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
+    for page_name, prefix, title in PAGES:
+        page = page_by_name(file, page_name)
+        if page is None:
+            findings.append(f"page {page_name!r} not found")
             continue
-        types = parse_states(board, rd)
-        for ptype, variants in types.items():
-            if ptype not in EMITTERS:
-                findings.append(f"{ptype}: drawn, but the compiler has no emitter for this type yet")
+        objs = page["objects"]
+        rd = Reader(objs, children_index(objs), findings)
+        css, sections = [HEADER % f"{prefix}*"], []
+        for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
+            board = objs[k]
+            if board["type"] != "frame" or not norm(board["name"]).startswith(prefix):
                 continue
-            rules, stills = EMITTERS[ptype](ptype, dict(sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0]))), rd, lookup, types)
-            if rules:
-                css.append(f"/* {ptype} */\n{rules}")
-            if stills:
-                sections.append((ptype, stills))
-    with open(args.out_css, "w") as fh:
-        fh.write("\n\n".join(css) + "\n")
+            types = parse_states(board, rd)
+            for ptype, variants in types.items():
+                emitter = EMITTERS.get(ptype) or (emit_component if prefix == "comp/" else None)
+                if emitter is None:
+                    findings.append(f"{ptype}: drawn, but the compiler has no emitter for this type yet")
+                    continue
+                rules, stills = emitter(ptype, dict(sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0]))), rd, lookup, types)
+                if rules:
+                    css.append(f"/* {ptype} */\n{rules}")
+                if stills:
+                    sections.append((ptype, stills))
+        with open(outs[prefix], "w") as fh:
+            fh.write("\n\n".join(css) + "\n")
+        pages.append((title, sections))
     with open(args.out_html, "w") as fh:
-        fh.write(gallery_html(sections, findings))
-    print(args.out_css, "|", args.out_html, "|", [s[0] for s in sections])
+        fh.write(gallery_html(pages, findings))
+    print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])
     for f in findings:
         print("  finding:", f)
 
