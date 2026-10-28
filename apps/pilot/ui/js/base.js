@@ -157,3 +157,126 @@ document.addEventListener('click', function (e) {
   document.addEventListener('touchend', function () { clearTimeout(timer); setTimeout(hide, 1500); }, { passive: true });
   document.addEventListener('scroll', hide, true);
 })();
+
+/* list: a row is carried by its grip (.ico-drag; a row without one by its whole body)
+ * and dropped among its siblings. The compiled CSS gives the carried row its is-dragging
+ * look; this only moves things. The others slide into their new place (FLIP: remember
+ * where each was, reorder, let it glide from there) over --motion-list-reorder; the
+ * dividers keep their pattern between the rows. The carried row follows the pointer
+ * through `translate`, which leaves the state's `transform: scale()` alone. */
+(function () {
+  var drag = null;
+  function isDivider(el) { return el.classList.contains('static-divider'); }
+  function rows(list) { return Array.prototype.filter.call(list.children, function (c) { return !isDivider(c); }); }
+  function duration(list) { return getComputedStyle(list).getPropertyValue('--motion-list-reorder').trim() || '300ms'; }
+  function settle(el) {
+    el.addEventListener('transitionend', function h(e) {
+      if (e.target !== el) return;
+      el.style.transition = ''; el.style.translate = ''; el.removeEventListener('transitionend', h);
+    });
+  }
+  function reorder(list, order) {
+    // the children keep their row/divider pattern; the rows fill the row slots in `order`
+    var kids = Array.prototype.slice.call(list.children), divs = kids.filter(isDivider), ri = 0, di = 0;
+    var frag = document.createDocumentFragment();
+    kids.forEach(function (k) { frag.appendChild(isDivider(k) ? divs[di++] : order[ri++]); });
+    list.appendChild(frag);
+  }
+  function flip(list, before, skip) {
+    var dur = duration(list);
+    Array.prototype.forEach.call(list.children, function (el) {
+      if (el === skip || !before.has(el)) return;
+      el.style.transition = 'none'; el.style.translate = '';
+      var dy = before.get(el) - el.getBoundingClientRect().top;
+      if (!dy) { el.style.transition = ''; return; }
+      el.style.translate = '0 ' + dy + 'px';
+      void el.offsetHeight;
+      el.style.transition = 'translate ' + dur; el.style.translate = '0 0';
+      settle(el);
+    });
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || drag) return;
+    var list = e.target.closest('.list'); if (!list) return;
+    var row = e.target.closest('.list > *'); if (!row || isDivider(row)) return;
+    var grip = row.querySelector('.ico-drag');
+    if (grip && !grip.contains(e.target)) return;
+    if (row.getAttribute('aria-disabled') === 'true' || row.classList.contains('is-disabled')) return;
+    drag = { list: list, row: row, forced: row.classList.contains('is-dragging'),
+             offset: e.clientY - list.getBoundingClientRect().top - row.offsetTop };
+    row.classList.add('is-dragging'); row.style.transition = 'none';
+    row.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var list = drag.list, row = drag.row;
+    var top = e.clientY - list.getBoundingClientRect().top - drag.offset;   // where the row's top should show
+    var mid = top + row.offsetHeight / 2;
+    var all = rows(list), others = all.filter(function (r) { return r !== row; });
+    var index = others.filter(function (r) { return r.offsetTop + r.offsetHeight / 2 < mid; }).length;
+    if (all.indexOf(row) !== index) {
+      var before = new Map();
+      Array.prototype.forEach.call(list.children, function (el) { before.set(el, el.getBoundingClientRect().top); });
+      others.splice(index, 0, row);
+      reorder(list, others);
+      flip(list, before, row);
+    }
+    row.style.translate = '0 ' + (top - row.offsetTop) + 'px';
+  });
+  function drop(e) {
+    if (!drag) return;
+    var row = drag.row, dur = duration(drag.list);
+    row.style.transition = 'translate ' + dur; row.style.translate = '0 0';   // glides into its slot
+    settle(row);
+    if (!drag.forced) row.classList.remove('is-dragging');
+    if (row.hasPointerCapture && row.hasPointerCapture(e.pointerId)) row.releasePointerCapture(e.pointerId);
+    drag = null;
+  }
+  document.addEventListener('pointerup', drop);
+  document.addEventListener('pointercancel', drop);
+})();
+
+/* setting-row: the whole row stands for its one control. A click on the row that is
+ * not on the control itself flips its switch / check / radio, and while the row is
+ * hovered the control shows its hover look (the compiled CSS has is-hover for that).
+ * The compiled row state (title colour) is the row's own drawing. */
+(function () {
+  function control(row) {
+    var c = row.querySelectorAll('input[type=checkbox], input[type=radio]');
+    return c.length === 1 ? c[0] : null;
+  }
+  function off(row) {
+    return row.getAttribute('aria-disabled') === 'true' || row.classList.contains('is-disabled');
+  }
+  function box(input) { return input.closest('.toggle, .select-check, .select-radio'); }
+  document.addEventListener('click', function (e) {
+    var row = e.target.closest('.setting-row'); if (!row || off(row)) return;
+    var input = control(row); if (!input || input.disabled) return;
+    // after the switch the row and its control settle: no hover look until the pointer
+    // leaves and comes back (the generic is-settled rule above does the same for primitives)
+    row.classList.add('is-settled');
+    var b = box(input); if (b) b.classList.remove('is-hover');
+    if (e.target.closest('label, button, a, input, select, textarea')) return;   // the control handles its own click
+    input.click();
+  });
+  document.addEventListener('mouseover', function (e) {
+    var row = e.target.closest('.setting-row'); if (!row || off(row) || row.classList.contains('is-settled')) return;
+    var input = control(row), b = input && !input.disabled && box(input); if (b) b.classList.add('is-hover');
+  });
+  document.addEventListener('mouseout', function (e) {
+    var row = e.target.closest('.setting-row'); if (!row || row.contains(e.relatedTarget)) return;
+    var input = control(row), b = input && box(input); if (b) b.classList.remove('is-hover');
+  });
+})();
+
+/* input--textarea: the field grows with its lines. CSS `field-sizing: content` does
+ * that by itself; a browser without it gets the same from the scroll height. */
+(function () {
+  if (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content')) return;
+  function fit(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  document.addEventListener('input', function (e) {
+    if (e.target.matches && e.target.matches('textarea.input-field')) fit(e.target);
+  });
+  document.querySelectorAll('textarea.input-field').forEach(fit);
+})();

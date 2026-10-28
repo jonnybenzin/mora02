@@ -13,3 +13,15 @@
 /* No `:focus { outline: none }` reset: a clicked button keeps focus, and that
    rule would wipe its drawn default outline. The focus look comes from the
    compiled :focus-visible state; where none is drawn, the browser ring stays. */
+
+/* list: the grip is what you take hold of; without touch-action the browser would
+   scroll instead of letting the row be carried on a touch screen. */
+.list .ico-drag { cursor: grab; touch-action: none; }
+.list > .is-dragging .ico-drag { cursor: grabbing; }
+
+/* setting-row: the row is the control's hit area (base.js forwards the click). */
+.setting-row:has(input[type=checkbox], input[type=radio]) { cursor: pointer; }
+
+/* An icon symbol without a compiled size (an icon drawn loose on a stage) is an inline
+   glyph, not the SVG default of 300x150; the compiled rules set the real size. */
+svg.ico { width: 1em; height: 1em; flex: none; }
