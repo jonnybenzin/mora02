@@ -23,6 +23,7 @@
   min-width: 0;
   align-self: stretch;
   box-sizing: border-box;
+  overflow: hidden;
   transition: background-color var(--motion-card-tile-background), outline-width var(--motion-card-tile-outline), outline-color var(--motion-card-tile-outline), outline-offset var(--motion-card-tile-outline);
 }
 .card-tile > .header {
@@ -94,7 +95,6 @@
   -webkit-line-clamp: none;
 }
 .card-tile[aria-disabled=true], .card-tile.is-disabled {
-  outline: var(--stroke-medium) solid var(--color-gray-20);
   opacity: var(--alpha-disabled);
   cursor: not-allowed;
 }
@@ -110,7 +110,6 @@
   outline: var(--stroke-medium) solid var(--ink-primary);
 }
 .card-tile--flow {
-  outline: var(--stroke-medium) solid var(--color-gray-20);
   align-self: start;
 }
 .card-tile--flow > .header {
