@@ -241,7 +241,13 @@ def transit_decode(text: str):
 def transit_encode(x):
     """Python -> transit-json structure (no write cache; the reader does not need one).
     dict -> ["^ ", k, v, ...]; ("SET", list) -> ["~#set", [...]]; strings pass through,
-    so keywords/uuids are written as "~:x"/"~u..." by the caller."""
+    so keywords/uuids are written as "~:x"/"~u..." by the caller.
+    ("TAG", tag, body) -> ["~#tag", body]: the mirror of what transit_decode returns.
+    Needed for geometry writes: a mod-obj on selrect/points must carry rect/point
+    RECORDS (schema predicate rect?), a plain map is rejected with HTTP 500
+    "invalid shape found" (2026-10-28). add-obj does not care, it rebuilds geometry."""
+    if isinstance(x, tuple) and len(x) == 3 and x[0] == "TAG":
+        return [f"~#{x[1]}", transit_encode(x[2])]
     if isinstance(x, dict):
         out = ["^ "]
         for k, v in x.items():
