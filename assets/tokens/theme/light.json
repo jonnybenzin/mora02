@@ -43,9 +43,9 @@
       "$description": "boards, cards, panels"
     },
     "scrim": {
-      "$value": "rgba(0, 0, 0, 0.6)",
+      "$value": "{color.black.60}",
       "$type": "color",
-      "$description": "half-transparent layer between a picture and the text on it; same in both themes"
+      "$description": "half-transparent layer between a picture and the text on it; the same black in both themes"
     }
   }
 }

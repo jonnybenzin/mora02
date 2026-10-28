@@ -59,6 +59,13 @@
         "$type": "number",
         "$description": "barely gives way"
       }
+    },
+    "list-row": {
+      "dragging": {
+        "$value": "{scale.sm.hover}",
+        "$type": "number",
+        "$description": "a carried row comes forward a little (the sm stage, like card-teaser)"
+      }
     }
   }
 }

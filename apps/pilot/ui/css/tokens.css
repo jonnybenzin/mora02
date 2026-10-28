@@ -34,6 +34,10 @@
   --color-pink-40: #a50088;
   --color-pink-60: #e000c2;
   --color-pink-90: #ff5bea;
+  --color-black-20: rgba(0, 0, 0, 0.2);
+  --color-black-40: rgba(0, 0, 0, 0.4);
+  --color-black-60: rgba(0, 0, 0, 0.6);
+  --color-black-80: rgba(0, 0, 0, 0.8);
   --shadow-1: 0px 0px 8px 0px rgba(0, 0, 0, 0.50);
   --shadow-1-filter: drop-shadow(0px 0px calc(8px / 2) rgba(0, 0, 0, 0.50));
   --shadow-2: 0px 0px 16px 0px rgba(0, 0, 0, 0.50);
@@ -41,19 +45,22 @@
   --stroke-medium: 2px;
   --stroke-large: 4px;
   --stroke-null: 0;
-  --glow-blur: 6px;
   --glow-blue: 0px 0px var(--glow-blur) 0px var(--color-blue-60);
   --glow-blue-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-blue-60));
-  --glow-green: 0px 0px var(--glow-blur) 0px var(--color-green-60);
-  --glow-green-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-green-60));
+  --glow-purple: 0px 0px var(--glow-blur) 0px var(--color-purple-60);
+  --glow-purple-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-purple-60));
   --glow-orange: 0px 0px var(--glow-blur) 0px var(--color-orange-60);
   --glow-orange-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-orange-60));
   --glow-pink: 0px 0px var(--glow-blur) 0px var(--color-pink-60);
   --glow-pink-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-pink-60));
-  --glow-purple: 0px 0px var(--glow-blur) 0px var(--color-purple-60);
-  --glow-purple-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-purple-60));
+  --glow-green: 0px 0px var(--glow-blur) 0px var(--color-green-60);
+  --glow-green-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-green-60));
   --glow-red: 0px 0px var(--glow-blur) 0px var(--color-red-60);
   --glow-red-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-red-60));
+  --glow-black: 0px 4px var(--glow-blurlarge) 0px var(--color-gray-00);
+  --glow-black-filter: drop-shadow(0px 4px calc(var(--glow-blurlarge) / 2) var(--color-gray-00));
+  --glow-blurlarge: 12px;
+  --glow-blur: 6px;
   /* set: typography */
   --font-family-prose: 'Newsreader 16pt';
   --font-family-brand: 'JetBrains Mono';
@@ -122,7 +129,6 @@
   --motion-trigger-background: var(--motion-slow);
   --motion-toggle-knob: var(--motion-base);
   --motion-toggle-background: var(--motion-base);
-  --motion-toggle-color: var(--motion-base);
   --motion-select-pulldown-chevron: var(--motion-base);
   --motion-select-pulldown-color: var(--motion-base);
   --motion-select-pulldown-background: var(--motion-fast);
@@ -136,10 +142,11 @@
   --ink-on-media: var(--color-gray-85);
   --surface-page: var(--color-gray-15);
   --surface-panel: var(--color-gray-10);
-  --surface-scrim: rgba(0, 0, 0, 0.6);
+  --surface-scrim: var(--color-black-60);
   /* set: motion */
   --motion-card-media-outline: var(--motion-base);
   --motion-card-media-background: var(--motion-base);
+  --motion-list-reorder: var(--motion-base);
   --motion-select-chip-color: var(--motion-base);
   --motion-select-chip-mark: var(--motion-fast);
   --motion-card-teaser-scale: var(--motion-fast);
@@ -161,6 +168,9 @@
   --motion-select-radio-color: var(--motion-base);
   --motion-select-radio-mark: var(--motion-fast);
   --motion-view-tab-color: var(--motion-base);
+  --motion-list-row-background: var(--motion-base);
+  --motion-list-row-shadow: var(--motion-base);
+  --motion-list-row-scale: var(--motion-fast);
   --motion-nav-menu-color: var(--motion-base);
   --motion-nav-breadcrumb-color: var(--motion-base);
   --motion-select-check-color: var(--motion-base);
@@ -173,6 +183,7 @@
   --alpha-trigger-disabled: var(--alpha-disabled);
   --alpha-select-check-disabled: var(--alpha-disabled);
   --alpha-select-radio-disabled: var(--alpha-disabled);
+  --alpha-semi: 0.6;
   /* set: scale */
   --scale-trigger-hover: var(--scale-lg-hover);
   --scale-trigger-active: var(--scale-lg-active);
@@ -184,6 +195,7 @@
   --scale-md-active: 0.95;
   --scale-sm-hover: 1.02;
   --scale-sm-active: 0.98;
+  --scale-list-row-dragging: var(--scale-sm-hover);
 }
 
 [data-theme=light] {
@@ -196,7 +208,7 @@
   --ink-on-media: var(--color-gray-85);
   --surface-page: var(--color-gray-100);
   --surface-panel: var(--color-gray-90);
-  --surface-scrim: rgba(0, 0, 0, 0.6);
+  --surface-scrim: var(--color-black-60);
 }
 
 .typo-float {
@@ -316,9 +328,18 @@
   letter-spacing: 0;
   text-transform: none;
 }
-.typo-input {
+.typo-body-strong {
   font-family: var(--font-family-ui);
   font-size: var(--font-size-16);
+  font-weight: var(--font-weight-bold);
+  font-style: normal;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.typo-input {
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-13);
   font-weight: var(--font-weight-regular);
   font-style: normal;
   line-height: 1.5;

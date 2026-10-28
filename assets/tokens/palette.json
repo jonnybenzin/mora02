@@ -168,6 +168,28 @@
         "$type": "color",
         "$description": "APPROX from screenshot, verify"
       }
+    },
+    "black": {
+      "20": {
+        "$value": "rgba(0, 0, 0, 0.2)",
+        "$type": "color",
+        "$description": "black at 20 % alpha: scrims, veils and lines over pictures; the number is the alpha, not a role"
+      },
+      "40": {
+        "$value": "rgba(0, 0, 0, 0.4)",
+        "$type": "color",
+        "$description": "black at 40 % alpha: scrims, veils and lines over pictures; the number is the alpha, not a role"
+      },
+      "60": {
+        "$value": "rgba(0, 0, 0, 0.6)",
+        "$type": "color",
+        "$description": "black at 60 % alpha: scrims, veils and lines over pictures; the number is the alpha, not a role"
+      },
+      "80": {
+        "$value": "rgba(0, 0, 0, 0.8)",
+        "$type": "color",
+        "$description": "black at 80 % alpha: scrims, veils and lines over pictures; the number is the alpha, not a role"
+      }
     }
   },
   "shadow": {
@@ -218,11 +240,6 @@
     }
   },
   "glow": {
-    "blur": {
-      "$value": "6",
-      "$type": "dimension",
-      "$description": "the one blur of every glow; the colour comes from glow.<hue>"
-    },
     "blue": {
       "$value": [
         {
@@ -237,19 +254,19 @@
       "$type": "shadow",
       "$description": "glow in the blue fill colour: something is live (a running run, an active badge)"
     },
-    "green": {
+    "purple": {
       "$value": [
         {
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
           "spread": "0",
-          "color": "{color.green.60}",
+          "color": "{color.purple.60}",
           "inset": false
         }
       ],
       "$type": "shadow",
-      "$description": "glow in the green fill colour: something is live (a running run, an active badge)"
+      "$description": "glow in the purple fill colour: something is live (a running run, an active badge)"
     },
     "orange": {
       "$value": [
@@ -279,19 +296,19 @@
       "$type": "shadow",
       "$description": "glow in the pink fill colour: something is live (a running run, an active badge)"
     },
-    "purple": {
+    "green": {
       "$value": [
         {
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
           "spread": "0",
-          "color": "{color.purple.60}",
+          "color": "{color.green.60}",
           "inset": false
         }
       ],
       "$type": "shadow",
-      "$description": "glow in the purple fill colour: something is live (a running run, an active badge)"
+      "$description": "glow in the green fill colour: something is live (a running run, an active badge)"
     },
     "red": {
       "$value": [
@@ -306,6 +323,30 @@
       ],
       "$type": "shadow",
       "$description": "glow in the red fill colour: something is live (a running run, an active badge)"
+    },
+    "black": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "4",
+          "blur": "{glow.blurlarge}",
+          "spread": "0",
+          "color": "{color.gray.00}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "shadow of what is carried: a dragged row floats above its siblings (offset + the large blur)"
+    },
+    "blurlarge": {
+      "$value": "12",
+      "$type": "dimension",
+      "$description": "the larger blur, for the shadow of a carried element; glow.blur is the glow of live things"
+    },
+    "blur": {
+      "$value": "6",
+      "$type": "dimension",
+      "$description": "the one blur of every glow; the colour comes from glow.<hue>"
     }
   }
 }

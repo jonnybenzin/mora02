@@ -184,12 +184,26 @@
       "$type": "typography",
       "$description": "sidebar menu item; active = {font.weight.semibold}"
     },
-    "input": {
+    "body-strong": {
       "$value": {
         "fontFamilies": [
           "{font.family.ui}"
         ],
         "fontSizes": "{font.size.16}",
+        "fontWeights": "{font.weight.bold}",
+        "lineHeights": "1.5",
+        "letterSpacing": "0",
+        "textCase": "{text.case.none}"
+      },
+      "$type": "typography",
+      "$description": "system text: descriptions, settings, cards"
+    },
+    "input": {
+      "$value": {
+        "fontFamilies": [
+          "{font.family.ui}"
+        ],
+        "fontSizes": "{font.size.13}",
         "fontWeights": "{font.weight.regular}",
         "lineHeights": "1.5",
         "letterSpacing": "0",

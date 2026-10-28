@@ -39,6 +39,11 @@
         "$type": "opacity",
         "$description": "the select-radio joins the global disabled alpha"
       }
+    },
+    "semi": {
+      "$value": "0.6",
+      "$type": "opacity",
+      "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
     }
   }
 }

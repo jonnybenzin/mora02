@@ -173,11 +173,6 @@
         "$value": "{motion.base}",
         "$type": "number",
         "$description": "track fill"
-      },
-      "color": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "label colour"
       }
     },
     "select-pulldown": {
