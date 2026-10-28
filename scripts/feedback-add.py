@@ -13,6 +13,7 @@ something that got in the way while using the system, `bug`/`ui-ux`/
     scripts/feedback-add.py list [--all]                status new (or every status)
     scripts/feedback-add.py add -t stolperstein -s high -p pfoertner "what happened" [--status resolved]
     scripts/feedback-add.py done 61                     status -> resolved
+    scripts/feedback-add.py note 52 "what was learned"  append a dated note to Description
 
 Standard library only: the host Python has no httpx/requests.
 """
@@ -112,6 +113,17 @@ def cmd_done(a):
     print(f"#{r['id']} -> resolved")
 
 
+def cmd_note(a):
+    # An entry grows over time (a roadmap idea gets its sketch weeks later);
+    # the note is appended, never replaces what is there, and carries its date
+    # so the Description stays a readable chronicle.
+    row = call("GET", rows_path(f"{a.id}/"))
+    stamp = f"--- {datetime.now():%Y-%m-%d %H:%M} ---"
+    text = ((row.get("Description") or "").rstrip() + f"\n\n{stamp}\n{a.text}").lstrip()
+    r = call("PATCH", rows_path(f"{a.id}/"), {"Description": text})
+    print(f"#{r['id']} note appended ({len(a.text)} chars)")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -129,6 +141,10 @@ def main():
     s = sub.add_parser("done")
     s.add_argument("id", type=int)
     s.set_defaults(fn=cmd_done)
+    s = sub.add_parser("note")
+    s.add_argument("id", type=int)
+    s.add_argument("text")
+    s.set_defaults(fn=cmd_note)
     a = p.parse_args()
     a.fn(a)
 
