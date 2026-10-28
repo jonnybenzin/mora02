@@ -60,8 +60,8 @@ from penpot_api import Penpot, children_index, page_by_name, resolve, text_of, t
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
 PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "Components")]
-SAMPLE = re.compile(r"^(.*?)\s*\(([\w-]+)\)\s*$")     # `card-tile.default (long)` -> name, sample tag
-STATES = ["default", "hover", "active", "focus", "disabled", "busy", "open", "filled", "selected"]
+SAMPLE = re.compile(r"^(.*?)\s*\(([\w -]+)\)\s*$")    # `card-tile.default (long)`, `(no media)` -> name, sample tag
+STATES = ["default", "hover", "active", "focus", "disabled", "busy", "open", "filled", "selected", "dragging"]
 SIDES = {"p1": "top", "p2": "right", "p3": "bottom", "p4": "left"}
 MARGINS = {"m1": "top", "m2": "right", "m3": "bottom", "m4": "left"}
 CORNERS = {"r1": "top-left", "r2": "top-right", "r3": "bottom-right", "r4": "bottom-left"}
@@ -103,6 +103,14 @@ def norm(name: str) -> str:
     return re.sub(r"\s*/\s*", "/", name or "").strip()
 
 
+def typename(name: str) -> str:
+    """A layer's name without its library folder: Penpot writes the component's
+    group into the layer name (`list / list-row.default`), the type is the last
+    segment. `ico/<name>` keeps its folder, that prefix IS the icons' address."""
+    n = norm(name)
+    return n if n.startswith("ico/") else n.rsplit("/", 1)[-1]
+
+
 def color_of(fills: list) -> str | None:
     if fills:
         f = fills[0]
@@ -129,8 +137,17 @@ def block(selector: str, decl: dict) -> str:
     return f"{selector} {{" + "".join(f"\n  {k}: {v};" for k, v in decl.items()) + "\n}"
 
 
+# what a frame shows when the designer took a fill, stroke or shadow AWAY in a variant or
+# state: the base drew it, the variant does not, so the rule must undo it (a secondary
+# trigger is outline only; without this the base's fill would stay)
+RESET = {"background": "none", "box-shadow": "none", "filter": "none", "outline": "0 solid transparent",
+         "outline-offset": "0", "opacity": "1"}
+
+
 def diff(state: dict, base: dict) -> dict:
-    return {k: v for k, v in state.items() if not k.startswith("@") and base.get(k) != v}
+    out = {k: v for k, v in state.items() if not k.startswith("@") and base.get(k) != v}
+    out.update({k: v for k, v in RESET.items() if k in base and k not in state})
+    return out
 
 
 def hover_media(rule: str) -> str:
@@ -153,6 +170,8 @@ class Reader:
     def __init__(self, objs: dict, kids: dict, findings: list):
         self.objs, self.kids, self.findings = objs, kids, findings
         self.samples = {}     # (type, variant, state) -> [(tag, frame)]: content samples of a state
+        self.stages = []      # frames of another family on this board (`list.default` on comp/setting-row)
+        self.staged = set()   # types whose frames sit inside another frame: the container shows them
 
     def children(self, frame: dict) -> list[dict]:
         return [self.objs[k] for k in self.kids.get(frame["id"], [])]
@@ -335,6 +354,17 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
                 f"<div class=\"cell\"><button class=\"prim-reset {cls}{tcls}\" disabled>{label}</button>"
                 f"<span class=\"cap typo-meta\">disabled</span></div>")
         stills.append((variant or "base", live))
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A trigger placed in a component: the real button with the copy's own label."""
+        st = styles.get((variant, "default")) or styles.get(("", "default"), {})
+        typo = st.get("@typo") or next((x.get("@typo") for x in styles.values() if x.get("@typo")), None)
+        tcls = f" {typo.replace('.', '-')}" if typo else ""
+        cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if state not in ("default", "disabled") else "")
+        label = instance_text(rd_, shape) if shape else None
+        return (f"<button type=\"button\" class=\"prim-reset {cls}{tcls}\"{' disabled' if state == 'disabled' else ''}>"
+                f"{html.escape(label or st.get('@label') or ptype)}</button>")
+    INSTANCE_MARKUP[ptype] = as_instance
     return "\n".join(c for c in css if c), stills
 
 
@@ -380,11 +410,12 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
     if t:
         knob_decl["transition"] = t
     css.append(block(f"{root} .knob", knob_decl))
-    label_decl = dict(base["label"])
-    t = transition(ptype, lookup, ["color"])
-    if t:
-        label_decl["transition"] = t
-    css.append(block(f"{root} .label", label_decl))
+    if base["label"]:   # a bare switch (no label drawn) gets no label rule and no colour motion
+        label_decl = dict(base["label"])
+        t = transition(ptype, lookup, ["color"])
+        if t:
+            label_decl["transition"] = t
+        css.append(block(f"{root} .label", label_decl))
 
     def selectors(variant: str, state: str) -> dict:
         """Real + forced selector for each part."""
@@ -424,6 +455,8 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
     # stills + live
     typo = next((p["label"].get("@typo") for p in parts.values() if p["label"].get("@typo")), None)
     tcls = f" {typo.replace('.', '-')}" if typo else ""
+    # no label part drawn = a bare switch (the row around it carries the text)
+    has_label = any(p["label"] for p in parts.values())
     text = html.escape(next((p["label"].get("@label") for p in parts.values() if p["label"].get("@label")), "Toggle"))
 
     def markup(variant, state="default", live=False):
@@ -431,7 +464,9 @@ def emit_toggle(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
         attrs = (" checked" if variant == "on" else "") + (" disabled" if state == "disabled" else "")
         tab = "" if live else " tabindex=\"-1\""
         return (f"<label class=\"{ptype}{force}\"><input type=\"checkbox\" class=\"{ptype}-input\"{attrs}{tab}>"
-                f"<span class=\"track\"><span class=\"knob\"></span></span><span class=\"label{tcls}\">{text}</span></label>")
+                f"<span class=\"track\"><span class=\"knob\"></span></span>"
+                + (f"<span class=\"label{tcls}\">{text}</span>" if has_label else "") + "</label>")
+    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(variant or "off", state, live=True)
 
     live = (f"<div class=\"cell\">{markup('off', live=True)}<span class=\"cap typo-meta\">click, hover, Tab + Space</span></div>"
             f"<div class=\"cell\">{markup('off', 'disabled', live=True)}<span class=\"cap typo-meta\">disabled off</span></div>"
@@ -612,6 +647,14 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
 
     live = (f"<div class=\"cell\">{markup()}<span class=\"cap typo-meta\">click, arrows, Enter, Esc</span></div>"
             f"<div class=\"cell\">{markup(True)}<span class=\"cap typo-meta\">disabled</span></div>")
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A pulldown placed in a component: the real field with its menu; the copy's own
+        value text replaces the placeholder."""
+        m = markup(state == "disabled")
+        v = instance_text(rd_, shape, "value") if shape else None
+        return m.replace(f">{placeholder}</span>", f">{html.escape(v)}</span>", 1) if v else m
+    INSTANCE_MARKUP[ptype] = as_instance
     return "\n".join(c for c in css if c), [("", live)]
 
 
@@ -745,6 +788,7 @@ def emit_select_mark(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
         attrs = (" checked" if variant == "on" else "") + (" disabled" if state == "disabled" else "") + (f" name=\"{name}\"" if name else "")
         return (f"<label class=\"{ptype}\"><input type=\"{kind}\" class=\"{ptype}-input\"{attrs}><span class=\"box\">"
                 f"<svg class=\"mark ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></span></label>")
+    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(variant or "off", state)
     if kind == "radio":
         group = "".join(markup("on" if i == 0 else "off", name="demo") for i in range(3))
         live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{group}</span><span class=\"cap typo-meta\">click, hover, Tab + arrows</span></div>")
@@ -849,6 +893,8 @@ def emit_select_chip(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
         rem = f"<svg class=\"remove ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{removable['@icon']}\"/></svg>" if variant == "removable" and removable else ""
         return (f"<button type=\"button\" class=\"prim-reset {cls}{tcls}\" aria-pressed=\"{'true' if on else 'false'}\""
                 f"{' disabled' if disabled else ''}>{html.escape(text)}{mark}{rem}</button>")
+    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(
+        (instance_text(rd_, shape) if shape else None) or label, state == "selected", state == "disabled", variant or "")
     row = "".join(markup(t, on) for t, on in (("Läuft", False), ("Fertig", True), ("Fehlgeschlagen", False), ("Wartet", False)))
     live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{row}</span><span class=\"cap typo-meta\">click toggles, hover, Tab + Space</span></div>"
             f"<div class=\"cell\">{markup(label, False, True)}<span class=\"cap typo-meta\">disabled off</span></div>"
@@ -1004,14 +1050,55 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
         css.append(block(f"{field}:disabled", {"cursor": "not-allowed"}))
     text = html.escape((lab or ph).get("@label", "Label").rstrip("."))
     sample = html.escape(val.get("@label", "Value")) if val else "Value"
+    # variants: `textarea` is the field that grows with its text (the drawn height is its
+    # minimum, hug or fixed; a max height caps it, then it scrolls); any other variant is a
+    # single-line field of its own box. States come from the base frames.
+    grows = set()
+    for variant, vstates in variants.items():
+        vf = vstates.get("default") if variant else None
+        if not vf:
+            continue
+        vroot = f"{root}--{variant}"
+        vh = round(vf["height"])
+        vdecl = {**diff(box(vf), d_box), "min-height": f"{vh}px"}
+        fd = {"min-height": f"{vh}px"}
+        if variant == "textarea":
+            grows.add(variant)
+            GROWING.add((ptype, variant))
+            # field-sizing: content sizes both axes; the box takes its width from the
+            # container, never from the longest line (contain: inline-size breaks the loop)
+            vdecl["contain"] = "inline-size"
+            fd.update({"display": "block", "resize": "none", "field-sizing": "content", "overflow-y": "auto"})
+            if vf.get("layoutItemMaxH"):
+                fd["max-height"] = f"{round(vf['layoutItemMaxH'])}px"
+        css.append(block(vroot, vdecl))
+        css.append(block(f"{vroot} {field}", fd))
 
-    def markup(value="", disabled=False):
-        return (f"<label class=\"{ptype}\"><input class=\"{ptype}-field\" type=\"text\" placeholder=\" \" value=\"{html.escape(value)}\""
-                f"{' disabled' if disabled else ''}><span class=\"label\">{text}</span></label>")
-    live = (f"<div class=\"cell\">{markup()}<span class=\"cap typo-meta\">click, type, hover, Tab</span></div>"
-            f"<div class=\"cell\">{markup(sample)}<span class=\"cap typo-meta\">filled</span></div>"
-            f"<div class=\"cell\">{markup('', True)}<span class=\"cap typo-meta\">disabled</span></div>")
-    return "\n".join(c for c in css if c), [("", live)]
+    def markup(value="", disabled=False, variant=""):
+        cls = ptype + (f" {ptype}--{variant}" if variant else "")
+        dis = " disabled" if disabled else ""
+        if variant in grows:
+            el = f"<textarea class=\"{ptype}-field\" placeholder=\" \" rows=\"1\"{dis}>{html.escape(value)}</textarea>"
+        else:
+            el = f"<input class=\"{ptype}-field\" type=\"text\" placeholder=\" \" value=\"{html.escape(value)}\"{dis}>"
+        return f"<label class=\"{cls}\">{el}<span class=\"label\">{text}</span></label>"
+
+    def cells(variant=""):
+        hint = "click, type, Enter: grows, hover, Tab" if variant in grows else "click, type, hover, Tab"
+        return (f"<div class=\"cell\">{markup('', False, variant)}<span class=\"cap typo-meta\">{hint}</span></div>"
+                f"<div class=\"cell\">{markup(sample, False, variant)}<span class=\"cap typo-meta\">filled</span></div>"
+                f"<div class=\"cell\">{markup('', True, variant)}<span class=\"cap typo-meta\">disabled</span></div>")
+    stills = [("", cells())] + [(v, cells(v)) for v in variants if v and variants[v].get("default")]
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """An input placed in a component: the real field; the copy's label or placeholder
+        text is its label, a `value` text its prefilled value."""
+        lab = instance_text(rd_, shape, "label", "placeholder") if shape else None
+        val = instance_text(rd_, shape, "value") if shape else None
+        m = markup(val or "", state == "disabled", variant or "")
+        return m.replace(f"<span class=\"label\">{text}</span>", f"<span class=\"label\">{html.escape(lab.rstrip('.'))}</span>") if lab else m
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(c for c in css if c), stills
 
 
 def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
@@ -1031,7 +1118,10 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
                 continue
             text = rd.find(header, lambda c: c["type"] == "text")
             chevron = rd.find(header, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
-            divider = rd.part(frame, "divider")
+            # the divider: a rect named divider, or an instance of static-divider (the library's
+            # own line: its look comes from prim/static, the expander only places it)
+            divider = rd.part(frame, "divider") or rd.find(frame, lambda c: c["type"] == "frame" and typename(c.get("name", "")).startswith("static-divider"))
+            divider_instance = bool(divider) and typename(divider.get("name", "")).startswith("static-divider")
             content = rd.part(frame, "content")
             p = {"root": {**scale_of(ptype, state, lookup), **({"cursor": "not-allowed"} if state == "disabled" else {})}}
             rb = rd.box(frame, label_)
@@ -1059,7 +1149,11 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
                 ch["@icon"] = norm(chevron["name"])[4:]
                 ch["@rotation"] = float(chevron.get("rotation") or 0)
             p["chevron"] = ch
-            if divider:
+            p["divider_instance"] = divider_instance
+            p["divider_shape"] = divider
+            if divider and divider_instance:
+                p["divider"] = item_sizing(divider, frame)
+            elif divider:
                 db = rd.box(divider, f"{label_}/divider", sized=True)
                 db.pop("width", None)
                 p["divider"] = db
@@ -1080,6 +1174,11 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
                             else {"grid-template-rows": "0fr", "min-height": f"{ch_}px", "margin-bottom": "0"})
             parts[(variant, state)] = p
     base = pick(parts, "closed", "default")
+    # one kind of divider for the family: the base frame decides, a mixed board is reported
+    divider_instance = base["divider_instance"]
+    for key, p in parts.items():
+        if p["divider_instance"] != divider_instance:
+            rd.findings.append(f"{ptype}: divider is {'an instance' if p['divider_instance'] else 'a rect'} in {'.'.join(k for k in key if k)} but {'an instance' if divider_instance else 'a rect'} in the base frame - draw it the same way everywhere")
     if not base:
         rd.findings.append(f"{ptype}: no {ptype}.default.closed frame; nothing compiled")
         return "", []
@@ -1150,11 +1249,24 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
     tcls = f" {base['label']['@typo'].replace('.', '-')}" if base["label"].get("@typo") else ""
     icon = base["chevron"].get("@icon", "chevron-down")
 
-    def markup(open_=False, disabled=False, body="The content of the section. A component puts whatever it likes here; the expander only folds it."):
-        return (f"<div class=\"{ptype}{' is-open' if open_ else ''}\"><div class=\"divider\"></div>"
+    div_el = f"<span class=\"{instance_classes(base['divider_shape'])} divider\"></span>" if divider_instance else "<div class=\"divider\"></div>"
+
+    def markup(open_=False, disabled=False, body="The content of the section. A component puts whatever it likes here; the expander only folds it.", raw=False, label=None):
+        return (f"<div class=\"{ptype}{' is-open' if open_ else ''}\">{div_el}"
                 f"<button type=\"button\" class=\"prim-reset header\" aria-expanded=\"{'true' if open_ else 'false'}\"{' disabled' if disabled else ''}>"
-                f"<span class=\"label{tcls}\">{text}</span><svg class=\"chevron ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></button>"
-                f"<div class=\"content\"><div class=\"content-inner typo-small\">{html.escape(body)}</div></div></div>")
+                f"<span class=\"label{tcls}\">{html.escape(label) if label else text}</span><svg class=\"chevron ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></button>"
+                f"<div class=\"content\"><div class=\"content-inner typo-small\">{body if raw else html.escape(body)}</div></div></div>")
+
+    def as_instance(variant, state, shape, rd_):
+        """An expander placed in a component or on a stage: what the copy's `content`
+        holds is its body (a list of setting rows), its header text is its label."""
+        content_ = rd_.part(shape, "content")
+        header_ = rd_.part(shape, "header")
+        label_t = rd_.find(header_, lambda c: c["type"] == "text") if header_ else None
+        body = render_tree(rd_, content_) if content_ and any(instance_of(c) for c in rd_.children(content_)) else None
+        return markup(variant == "open", state == "disabled", body if body is not None else markup.__defaults__[2], raw=body is not None,
+                      label=text_of(label_t.get("content")) if label_t else None)
+    INSTANCE_MARKUP[ptype] = as_instance
     # two in a row, touching: the gallery cell has a gap, so the stack gets its own box
     live = (f"<div class=\"cell\" style=\"width:320px\"><div style=\"width:100%\">{markup()}{markup()}</div><span class=\"cap typo-meta\">click, hover, Tab + Space</span></div>"
             f"<div class=\"cell\" style=\"width:320px\">{markup(True)}<span class=\"cap typo-meta\">open</span></div>"
@@ -1242,7 +1354,11 @@ def emit_view_tabs(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         return "", []
     frame = states["default"]
     header = rd.part(frame, "header")
-    divider = rd.part(frame, "divider")
+    # the line under the tabs: a rect named divider, or an instance of static-divider
+    # (its look from prim/static, the bar only places it)
+    divider = rd.part(frame, "divider") or rd.find(frame, lambda c: c["type"] == "frame" and typename(c.get("name", "")).startswith("static-divider"))
+    divider_instance = bool(divider) and typename(divider.get("name", "")).startswith("static-divider")
+    div_el = f"<span class=\"{instance_classes(divider)} divider\"></span>" if divider_instance else "<div class=\"divider\"></div>"
     root = f".{ptype}"
     rb = rd.box(frame, frame["name"])
     for k in list(rb):
@@ -1260,7 +1376,9 @@ def emit_view_tabs(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         hb["gap"] = f"{round(gap['columnGap'])}px"
         rd.findings.append(f"{frame['name']}/header: gap {round(gap['columnGap'])}px without a token")
     css.append(block(f"{root} .header", {"position": "relative", "display": "flex", "align-items": "stretch", **hb}))
-    if divider:
+    if divider and divider_instance:
+        css.append(block(f"{root} .divider", item_sizing(divider, frame)))
+    elif divider:
         db = rd.box(divider, f"{frame['name']}/divider", sized=True)
         db.pop("width", None)
         css.append(block(f"{root} .divider", {"width": "100%", "flex": "none", **db}))
@@ -1294,7 +1412,7 @@ def emit_view_tabs(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         return (f"<button type=\"button\" role=\"tab\" class=\"prim-reset view-tab\" aria-selected=\"{'true' if selected else 'false'}\""
                 f"{' disabled' if disabled else ''}><span class=\"label{tcls}\">{name}</span><span class=\"highlighter\"></span></button>")
     bar = (f"<div class=\"{ptype}\" style=\"width:100%\"><div class=\"header\" role=\"tablist\">{tab(label, True)}{tab(label + ' 2')}{tab(label + ' 3')}"
-           f"{tab(label + ' 4', disabled=True)}<span class=\"indicator\"></span></div><div class=\"divider\"></div></div>")
+           f"{tab(label + ' 4', disabled=True)}<span class=\"indicator\"></span></div>{div_el}</div>")
     live = f"<div class=\"cell\" style=\"width:100%\">{bar}<span class=\"cap typo-meta\">click, hover, Tab + arrows; the highlighter slides</span></div>"
     return "\n".join(c for c in css if c), [("", live)]
 
@@ -1440,24 +1558,51 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
 
 # --- components: one generic tree emitter ------------------------------------
 
-KNOWN_TYPES = set()   # filled while the primitives page compiles; see main()
+KNOWN_TYPES = set()   # every type parsed so far (primitives, then components); see main()
+GROWING = set()  # (type, variant) whose box grows with its text: a drawn height is its minimum
+INSTANCE_MARKUP = {}  # type -> markup(variant, state): a control placed inside a component is the
+                      # real thing (toggle with its <input>), not a copy of its drawn spans
 INSTANCE_TAG = {"static": "span", "trigger": "button", "nav": "a"}
 
 
 def instance_of(shape: dict):
-    """(type, state, variant) when a child is an instance of a compiled primitive
-    (`static-badge.default.blue` with a component id), else None. The primitive's
-    own CSS applies; the parent only places it."""
-    if not shape.get("componentId") or shape["type"] != "frame":
+    """(type, state, variant) when a child names a compiled primitive or component
+    (`static-badge.default.blue`, `list-row.default`), else None. Its own CSS applies;
+    the parent only places it. The name is the address, as for boards, states and
+    parts: a library instance, a copy and the original state frame itself (see
+    parse_states) all count. A content sample in the name (`list-row.default
+    (no media)`) is content: the instance carries what it shows, no state."""
+    if shape["type"] != "frame":
         return None
-    seg = norm(shape.get("name", "")).split(".")
+    name = typename(shape.get("name", ""))
+    if (m := SAMPLE.match(name)):
+        name = typename(m.group(1))
+    seg = name.split(".")
     if seg[0] not in KNOWN_TYPES or len(seg) < 2:
         return None
     return seg[0], seg[1], ".".join(seg[2:])
 
 
-def instance_markup(shape: dict, inner: str) -> str:
+def instance_text(rd, shape: dict, *roles: str) -> str | None:
+    """The text of the copy's first text layer named one of `roles` (a copy may override
+    the main component's wording), or any text when no role is named."""
+    for role in roles or (None,):
+        t = rd.find(shape, lambda c: c["type"] == "text" and (role is None or c.get("name") == role)) if rd else None
+        if t:
+            return text_of(t.get("content"))
+    return None
+
+
+def instance_classes(shape: dict) -> str:
+    """`static-divider static-divider--faint` for an instance named static-divider.default.faint."""
     ptype, state, variant = instance_of(shape)
+    return ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if state != "default" else "")
+
+
+def instance_markup(shape: dict, inner: str, disabled: bool = False, rd: "Reader" = None) -> str:
+    ptype, state, variant = instance_of(shape)
+    if ptype in INSTANCE_MARKUP:   # a control or an expander: its emitter's working markup, in the drawn variant/state
+        return INSTANCE_MARKUP[ptype](variant, "disabled" if disabled else state, shape, rd)
     cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if state != "default" else "")
     tag = INSTANCE_TAG.get(ptype.split("-")[0], "div")
     return f'<{tag} class="{cls}">{inner}</{tag}>'
@@ -1515,12 +1660,14 @@ def item_sizing(shape: dict, parent: dict, root: bool = False) -> dict:
         css["align-self"] = "start" if vs == "auto" else "stretch"
         return css
     css.update({"flex": "0 0 auto", "min-height": "auto"})   # every mode states both, so a variant can switch by diff
+    # fill across the axis: `width/height: auto` too, or an instance keeps the fixed
+    # size of its own primitive (a 500 px divider stays 500 px in a wider list)
     if hs == "fill":
-        css.update({"align-self": "stretch"} if column else {"flex": "1 1 0"})
+        css.update({"align-self": "stretch", "width": "auto"} if column else {"flex": "1 1 0", "width": "auto"})
     elif hs == "fix" and shape["type"] == "frame":
         css["width"] = f"{round(shape['width'])}px"
     if vs == "fill":
-        css.update({"flex": "1 1 auto", "min-height": "0"} if column else {"align-self": "stretch"})
+        css.update({"flex": "1 1 auto", "min-height": "0"} if column else {"align-self": "stretch", "height": "auto"})
     elif vs == "fix" and shape["type"] == "frame":
         css["height"] = f"{round(shape['height'])}px"
     return css
@@ -1558,7 +1705,8 @@ def sorted_children(rd: Reader, frame: dict) -> list[dict]:
     """Children in visual order: Penpot stores flex children bottom-up, so the
     geometry along the parent's axis is the truth."""
     column = (frame.get("layoutFlexDir") or "column").startswith("column")
-    kids = [c for c in rd.children(frame) if c["type"] in ("frame", "text")]
+    # a hidden layer is not there: a copy that hides `media` is a row without a picture
+    kids = [c for c in rd.children(frame) if c["type"] in ("frame", "text") and not c.get("hidden")]
     kids.sort(key=lambda c: c["y"] if column else c["x"])
     if (frame.get("layoutFlexDir") or "").endswith("reverse"):
         kids.reverse()
@@ -1621,13 +1769,13 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
     for ch in sorted_children(rd, frame):
-        role = ch.get("name") or ch["type"]
+        role = typename(ch.get("name")) or ch["type"]
         inst = instance_of(ch)
         if inst:          # keyed by type: which colour or state the sample shows is content
             role = inst[0]
         p = path + (role,)
         plabel = f"{label}/{'/'.join(p)}"
-        if p in out:   # two siblings with one role share one selector: the later one silently wins
+        if p in out and not inst:   # two siblings with one role share one selector: the later one silently wins
             rd.findings.append(f"{plabel}: two parts share this role; the second one overrides the first - name them apart")
         if ch["type"] == "text":
             css = rd.text(ch, plabel)
@@ -1638,6 +1786,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
         elif instance_of(ch):                  # a primitive placed here: its own CSS, the parent only places it
             tok = ch.get("appliedTokens") or {}
             css = item_sizing(ch, frame)
+            if "height" not in css:   # a primitive's own min-height (a 40 px trigger) must survive the placement
+                css.pop("min-height", None)
             margin = ch.get("layoutItemMargin") or {}
             for key, side in MARGINS.items():
                 if tok.get(key):
@@ -1645,6 +1795,21 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 elif margin.get(key):
                     css[f"margin-{side}"] = f"{round(margin[key])}px"
                     rd.findings.append(f"{plabel}: margin-{side} {round(margin[key])}px without a token")
+            if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
+                css["min-height"] = css.pop("height")
+            # a list repeats one instance (rows between dividers): same type, same placement,
+            # one selector - only a differently placed twin is a clash; a twin of another
+            # variant (an input next to an input.textarea) is its own box under its variant class
+            if p in out and out[p]["css"] != css:
+                twin = instance_of(out[p]["shape"])
+                if inst[2] and inst[2] != twin[2]:
+                    # the twin's selector (`.input`) matches this box too: undo its sizes
+                    for k in out[p]["css"]:
+                        css.setdefault(k, "0" if k.startswith("margin-") else "auto")
+                    p = path + (f"{inst[0]}.{inst[2]}",)
+                    plabel = f"{label}/{'/'.join(p)}"
+                if p in out and out[p]["css"] != css:
+                    rd.findings.append(f"{plabel}: two {role} instances are placed differently; one selector cannot hold both")
             out[p] = {"kind": "instance", "css": css, "shape": ch}
         elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
             icon = mark_of(rd, frame, plabel, ico=ch) or {}
@@ -1658,6 +1823,7 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             css.pop("min-height", None)
             css.update(frame_layout(rd, ch, plabel))
             css.update(item_sizing(ch, frame))
+            css["box-sizing"] = "border-box"   # Penpot's frame size includes its padding
             shadow_as_filter(css, ch)
             kind = "media" if image_slot(css, ch) else "frame"
             if not ch.get("showContent"):      # Penpot "Clip content" ticked = show-content false
@@ -1665,6 +1831,60 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             out[p] = {"kind": kind, "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
     return out
+
+
+def render_tree(rd: Reader, shape: dict, disabled: bool = False) -> str:
+    """The markup inside a frame: texts as spans, instances as their own thing, icons as
+    sprite symbols, image slots, plain frames as divs - the drawing itself, by role.
+    `disabled`: inside a disabled thing every control is disabled too (a dimmed setting
+    row must not switch)."""
+    inner = []
+    for ch in sorted_children(rd, shape):
+        role = css_class(typename(ch.get("name")) or ch["type"])
+        if ch["type"] == "text":
+            typo = (ch.get("appliedTokens") or {}).get("typography")
+            tcls = f" {typo.replace('.', '-')}" if typo else ""
+            inner.append(f'<span class="{role}{tcls}">{html.escape(text_of(ch.get("content")))}</span>')
+        elif instance_of(ch):
+            off = disabled or instance_of(ch)[1] == "disabled"
+            inner.append(instance_markup(ch, render_tree(rd, ch, off), off, rd))
+        elif norm(ch.get("name", "")).startswith("ico/"):
+            inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
+        elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
+            pic = sample_picture(API, ch)
+            style = f' style="background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
+            inner.append(f'<div class="{role}" data-slot="image"{style}>{render_tree(rd, ch, disabled)}</div>')
+        else:
+            inner.append(f'<div class="{role}">{render_tree(rd, ch, disabled)}</div>')
+    return "".join(inner)
+
+
+def stage_still(rd: Reader, frame: dict, families: set) -> tuple[str, str, str]:
+    """A stage (`list.default` on comp/setting-row) as one gallery cell: the container
+    with what it holds, live. Named after the first type it stages. The stage also says
+    how its rows sit in it (`.list > .setting-row`): the container's own board only
+    knows the children drawn there, this pairing is drawn here."""
+    stype = typename(frame["name"]).split(".")[0]
+    css, seen, found = [], set(), []
+
+    def walk(node, ntype):
+        for c in sorted_children(rd, node):
+            inst = instance_of(c) if c["type"] == "frame" else None
+            if inst:
+                found.append(inst[0])
+                if ntype and (ntype, inst[0]) not in seen:   # how a copy sits in the copy around it
+                    seen.add((ntype, inst[0]))
+                    css.append(block(f".{ntype} > .{inst[0]}", item_sizing(c, node)))
+                walk(c, inst[0])
+            elif c["type"] == "frame":
+                walk(c, None)
+    walk(frame, stype)
+    first = next((t for t in found if t in families), None) or stype
+    # the same grid as a component's own cards: the stage takes the width it was drawn in
+    grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{round(frame["width"])}px),1fr))">'
+            f'{instance_markup(frame, render_tree(rd, frame), False, rd)}</div>')
+    cell = f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(typename(frame["name"]))}; live</span></div>'
+    return first, cell, "\n".join(css)
 
 
 def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None,
@@ -1711,7 +1931,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         return {k: v for k, v in d.items() if not k.startswith("@")}
 
     def path_sel(path):
-        return "".join(f" > .{css_class(r.split('.')[0] if '.' in r else r)}" for r in path)
+        """`input.textarea` is the instance's variant class `.input--textarea`."""
+        return "".join(f" > .{'--'.join(css_class(x) for x in r.split('.', 1))}" for r in path)
+
+    # a component that holds one control (toggle, check, radio) is "selected" when that
+    # control is checked: the setting row with its switch on
+    has_control = sum(1 for p in parts[base_key].values() if p["kind"] == "instance" and instance_of(p["shape"])[0] in INSTANCE_MARKUP) == 1
+    selected_sel = ":is([aria-selected=true], :has(:checked))" if has_control else "[aria-selected=true]"
 
     def sel(variant, state):
         mod = f"{root}--{variant}" if variant else root
@@ -1719,10 +1945,15 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         if not interactive:
             return forced, forced
         off = ":where(:not([aria-disabled=true])):where(:not(.is-disabled))"
-        real = {"hover": f"{mod}:hover{off}", "active": f"{mod}:active{off}",
-                "focus": f"{mod}:focus-visible", "selected": f"{mod}[aria-selected=true]",
-                "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]"}.get(state, mod)
+        real = {"hover": f"{mod}:hover:where(:not(.is-settled)){off}", "active": f"{mod}:active{off}",
+                "focus": f"{mod}:focus-visible", "selected": f"{mod}{selected_sel}",
+                "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]",
+                "dragging": f"{mod}.is-dragging"}.get(state, mod)   # the script sets is-dragging while a row is carried
         return real, forced
+
+    # what a state means beyond its drawing (like disabled's cursor): a carried row
+    # sits above its siblings, or its glow would be cut by the next row
+    MEANING = {"disabled": {"cursor": "not-allowed"}, "dragging": {"position": "relative", "z-index": "1", "cursor": "grabbing"}}
 
     base_root = roots[base_key]
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale"])
@@ -1737,7 +1968,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         variant, state = key
         against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
         real, forced = sel(variant, state)
-        rules = [("", {**diff(roots[key], roots[against]), **scale_of(ptype, state, lookup)})]
+        rules = [("", {**diff(roots[key], roots[against]), **scale_of(ptype, state, lookup), **MEANING.get(state, {})})]
         for path, part in parts[key].items():
             base_part = parts[against].get(path)
             if base_part is None:
@@ -1764,26 +1995,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
         attrs += ' tabindex="0"' if interactive else ""
 
-        def node(shape):
-            inner = []
-            for ch in sorted_children(rd, shape):
-                role = css_class(ch.get("name") or ch["type"])
-                if ch["type"] == "text":
-                    typo = (ch.get("appliedTokens") or {}).get("typography")
-                    tcls = f" {typo.replace('.', '-')}" if typo else ""
-                    inner.append(f'<span class="{role}{tcls}">{html.escape(text_of(ch.get("content")))}</span>')
-                elif instance_of(ch):
-                    inner.append(instance_markup(ch, node(ch)))
-                elif norm(ch.get("name", "")).startswith("ico/"):
-                    inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
-                elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
-                    pic = sample_picture(API, ch)
-                    style = f' style="background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
-                    inner.append(f'<div class="{role}" data-slot="image"{style}>{node(ch)}</div>')
-                else:
-                    inner.append(f'<div class="{role}">{node(ch)}</div>')
-            return "".join(inner)
-        return f'<{tag} class="{cls}"{attrs}>{node(frame)}</{tag}>'
+        return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled")}</{tag}>'
 
     stills = []
     width = round(variants[base_key[0]]["default"]["width"])
@@ -1910,29 +2122,57 @@ def parse_states(board: dict, rd: Reader) -> dict:
     both live on prim/select. Hyphens say which thing, dots say which state."""
     family = norm(board["name"]).split("/", 1)[1]
     out = {}
-    for o in rd.children(board):
-        if o["type"] != "frame":
-            continue
-        name, sample = o["name"], None
+
+    def register(o, nested=False):
+        name, sample = typename(o["name"]), None
         if (m := SAMPLE.match(name)):           # `card-tile.default (long)`: a content sample of that state
-            name, sample = m.group(1), m.group(2)
+            name, sample = typename(m.group(1)), m.group(2)
         parts = name.split(".")
         ptype = parts[0]
         if not ptype.startswith(family) or len(parts) < 2:
-            rd.findings.append(f"{family}: frame {o['name']!r} ignored (expected {family}[-kind].<state>[.<variant>])")
-            continue
+            # a frame of another family on this board (`list.default` on comp/setting-row) is a
+            # stage: it shows this family's rows in context and is compiled where it belongs
+            if not nested and not (len(parts) >= 2 and parts[1] in STATES):
+                rd.findings.append(f"{family}: frame {o['name']!r} ignored (expected {family}[-kind].<state>[.<variant>])")
+            elif not nested:
+                rd.stages.append(o)
+            return
         state, variant = parts[1], ".".join(parts[2:])
         if state not in STATES:
-            rd.findings.append(f"{ptype}: unknown state {state!r} in {o['name']!r}")
-            continue
+            if not nested:
+                rd.findings.append(f"{ptype}: unknown state {state!r} in {o['name']!r}")
+            return
         variants = out.setdefault(ptype, {})
         if sample:
-            rd.samples.setdefault((ptype, variant, state), []).append((sample, o))
-            continue
+            if not nested:   # a sample inside a container is content of the container, shown there
+                rd.samples.setdefault((ptype, variant, state), []).append((sample, o))
+            return
         if state in variants.setdefault(variant, {}):
-            rd.findings.append(f"{ptype}: {o['name']!r} exists twice; the first one wins")
-            continue
+            if not nested:   # the one drawn in a container is the same frame the container places
+                rd.findings.append(f"{ptype}: {o['name']!r} exists twice; the first one wins")
+            return
         variants[variant][state] = o
+
+    tops = [o for o in rd.children(board) if o["type"] == "frame"]
+    for o in tops:
+        register(o)
+    # The states of one type may be drawn inside a container of the family (the rows
+    # inside `list.default`): the container is their stage, the designer judges them in
+    # context. Second pass, so a frame on the board always wins over one in a container,
+    # and silent: a part that happens to carry a dotted name (`select-pulldown.title`)
+    # is not a state. Only originals count - a library instance has a component id and
+    # is placed, not defined, here.
+    for o in tops:
+        for ch in rd.children(o):
+            if ch["type"] == "frame" and not ch.get("componentId"):
+                register(ch, nested=True)
+    # a type drawn inside another frame of the board (rows in list.default) is shown by
+    # that container; the gallery needs no cards of its own for it
+    for o in tops:
+        for ch in rd.children(o):
+            seg = typename(ch.get("name", "")).split(".")
+            if ch["type"] == "frame" and len(seg) >= 2 and seg[0] in out and seg[0] != typename(o["name"]).split(".")[0]:
+                rd.staged.add(seg[0])
     return out
 
 
@@ -1956,14 +2196,14 @@ def main():
             continue
         objs = page["objects"]
         rd = Reader(objs, children_index(objs), findings)
-        css, sections = [HEADER % f"{prefix}*"], []
+        css, sections, boards = [HEADER % f"{prefix}*"], [], []
         for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
             board = objs[k]
             if board["type"] != "frame" or not norm(board["name"]).startswith(prefix):
                 continue
-            types = parse_states(board, rd)
-            if prefix == "prim/":
-                KNOWN_TYPES.update(types)
+            boards.append(parse_states(board, rd))
+            KNOWN_TYPES.update(boards[-1])   # before emitting: `list` holds `list-row` instances, whichever board comes first
+        for types in boards:
             for ptype, variants in types.items():
                 emitter = EMITTERS.get(ptype) or (emit_component if prefix == "comp/" else emit_static if ptype.startswith("static-") else None)
                 if emitter is None:
@@ -1972,8 +2212,16 @@ def main():
                 rules, stills = emitter(ptype, dict(sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0]))), rd, lookup, types)
                 if rules:
                     css.append(f"/* {ptype} */\n{rules}")
-                if stills:
+                if stills and ptype not in rd.staged:   # a staged type is shown by its container
                     sections.append((ptype, stills))
+        families = {t for types in boards for t in types}
+        for frame in rd.stages:
+            first, cell, rules = stage_still(rd, frame, families)
+            sections.append((first, cell))
+            if rules:
+                css.append(f"/* {typename(frame['name'])} staged on this board */\n{rules}")
+        sections = [(t, [c for sec in sections if sec[0] == t for c in (sec[1] if isinstance(sec[1], list) else [("", sec[1])])])
+                    for t in dict.fromkeys(t for t, _ in sections)]
         try:
             with open(outs[prefix], "w") as fh:
                 fh.write("\n\n".join(css) + "\n")
