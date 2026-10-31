@@ -234,6 +234,29 @@
 .trigger.tone-pink.is-focus, .trigger.tone-pink:focus-visible {
   color: var(--color-gray-100);
 }
+.trigger--iconbox.tone-green {
+  background: var(--color-green-40);
+}
+.trigger--iconbox.tone-green > .ico {
+  color: var(--color-green-90);
+}
+.trigger--iconbox.tone-green.is-hover > .ico {
+  color: var(--color-gray-100);
+}
+@media (hover: hover) {
+.trigger--iconbox.tone-green:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
+  color: var(--color-gray-100);
+}
+}
+.trigger--iconbox.tone-green.is-active > .ico, .trigger--iconbox.tone-green:active > .ico {
+  color: var(--color-gray-100);
+}
+.trigger--iconbox.tone-green.is-active, .trigger--iconbox.tone-green:active {
+  background: var(--color-green-60);
+}
+.trigger--iconbox.tone-green.is-focus > .ico, .trigger--iconbox.tone-green:focus-visible > .ico {
+  color: var(--color-gray-100);
+}
 
 /* select-pulldown */
 .select-pulldown {
