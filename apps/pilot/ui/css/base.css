@@ -25,3 +25,14 @@
 /* An icon symbol without a compiled size (an icon drawn loose on a stage) is an inline
    glyph, not the SVG default of 300x150; the compiled rules set the real size. */
 svg.ico { width: 1em; height: 1em; flex: none; }
+
+/* A placed copy may switch a layer's eye off in Penpot (a list row without a picture):
+   that copy's element is not there. In a state frame's own markup the compiled state
+   rule decides instead, so the element stays switchable (display: none -> flex). */
+.is-hidden { display: none !important; }
+
+/* A text part named `field` is where the user types: the component is the frame, the
+   textarea itself draws nothing and grows with its content like the input's textarea. */
+textarea.field, .field > textarea { appearance: none; background: none; border: 0; outline: none; resize: none; padding: 0; margin: 0;
+  font: inherit; color: inherit; width: 100%; min-height: 1lh; field-sizing: content; }
+textarea.field::placeholder, .field > textarea::placeholder { color: var(--ink-muted); }

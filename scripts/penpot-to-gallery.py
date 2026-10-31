@@ -1847,12 +1847,14 @@ def text_flow(rd: Reader, shape: dict, parent: dict, label: str, lookup: dict) -
     return css
 
 
-def sorted_children(rd: Reader, frame: dict) -> list[dict]:
+def sorted_children(rd: Reader, frame: dict, with_hidden: bool = False) -> list[dict]:
     """Children in visual order: Penpot stores flex children bottom-up, so the
-    geometry along the parent's axis is the truth."""
+    geometry along the parent's axis is the truth. A hidden layer (eye off) is
+    left out unless asked for: read_tree and render_tree want it, because the
+    eye is a drawn rule - `display: none` here, shown again in the state that
+    switches the eye on (alpha.zero is the other thing: transparent, keeps its room)."""
     column = (frame.get("layoutFlexDir") or "column").startswith("column")
-    # a hidden layer is not there: a copy that hides `media` is a row without a picture
-    kids = [c for c in rd.children(frame) if c["type"] in ("frame", "text") and not c.get("hidden")]
+    kids = [c for c in rd.children(frame) if c["type"] in ("frame", "text") and (with_hidden or not c.get("hidden"))]
     kids.sort(key=lambda c: c["y"] if column else c["x"])
     if (frame.get("layoutFlexDir") or "").endswith("reverse"):
         kids.reverse()
@@ -1914,7 +1916,7 @@ def image_slot(css: dict, frame: dict) -> bool:
 def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
-    for ch in sorted_children(rd, frame):
+    for ch in sorted_children(rd, frame, with_hidden=True):
         role = typename(ch.get("name")) or ch["type"]
         inst = instance_of(ch)
         if inst:          # keyed by type: which colour or state the sample shows is content
@@ -1998,33 +2000,43 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             if not ch.get("showContent"):      # Penpot "Clip content" ticked = show-content false
                 css["overflow"] = "hidden"
             out[p] = {"kind": kind, "css": css, "shape": ch}
+        if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
+            out[p]["css"]["display"] = "none"
             out.update(read_tree(rd, ch, label, lookup, p))
     return out
 
 
-def render_tree(rd: Reader, shape: dict, disabled: bool = False) -> str:
+def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = False, in_field: bool = False) -> str:
     """The markup inside a frame: texts as spans, instances as their own thing, icons as
     sprite symbols, image slots, plain frames as divs - the drawing itself, by role.
     `disabled`: inside a disabled thing every control is disabled too (a dimmed setting
-    row must not switch)."""
+    row must not switch). `copy`: the markup of a placed copy, where a hidden layer is
+    this copy's own choice (a row without a picture) and gets `is-hidden`; in a state
+    frame's own markup the state rule decides, so the element stays switchable."""
     inner = []
-    for ch in sorted_children(rd, shape):
+    for ch in sorted_children(rd, shape, with_hidden=True):
         role = css_class(typename(ch.get("name")) or ch["type"])
+        hid = " is-hidden" if copy and ch.get("hidden") else ""
         if ch["type"] == "text":
             typo = (ch.get("appliedTokens") or {}).get("typography")
             tcls = f" {typo.replace('.', '-')}" if typo else ""
-            inner.append(f'<span class="{role}{tcls}">{html.escape(text_of(ch.get("content")))}</span>')
+            text = html.escape(text_of(ch.get("content")))
+            if role == "field" or (in_field and ch.get("growType") == "auto-height"):
+                # the typing area: a text part named field, or the growing text inside a `field` frame
+                inner.append(f'<textarea class="{role}{tcls}{hid}" rows="1" placeholder="{text}"></textarea>')
+            else:
+                inner.append(f'<span class="{role}{tcls}{hid}">{text}</span>')
         elif instance_of(ch):
             off = disabled or instance_of(ch)[1] == "disabled"
-            inner.append(instance_markup(ch, render_tree(rd, ch, off), off, rd))
+            inner.append(instance_markup(ch, render_tree(rd, ch, off, copy=True), off, rd))
         elif norm(ch.get("name", "")).startswith("ico/"):
-            inner.append(f'<svg class="{role} ico" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
+            inner.append(f'<svg class="{role} ico{hid}" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
         elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
             pic = sample_picture(API, ch)
             style = f' style="background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
-            inner.append(f'<div class="{role}" data-slot="image"{style}>{render_tree(rd, ch, disabled)}</div>')
+            inner.append(f'<div class="{role}{hid}" data-slot="image"{style}>{render_tree(rd, ch, disabled, copy)}</div>')
         else:
-            inner.append(f'<div class="{role}">{render_tree(rd, ch, disabled)}</div>')
+            inner.append(f'<div class="{role}{hid}">{render_tree(rd, ch, disabled, copy, in_field=role == "field")}</div>')
     return "".join(inner)
 
 
@@ -2051,7 +2063,7 @@ def stage_still(rd: Reader, frame: dict, families: set) -> tuple[str, str, str]:
     first = next((t for t in found if t in families), None) or stype
     # the same grid as a component's own cards: the stage takes the width it was drawn in
     grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{round(frame["width"])}px),1fr))">'
-            f'{instance_markup(frame, render_tree(rd, frame), False, rd)}</div>')
+            f'{instance_markup(frame, render_tree(rd, frame, copy=True), False, rd)}</div>')
     cell = f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(typename(frame["name"]))}; live</span></div>'
     return first, cell, "\n".join(css)
 
@@ -2124,7 +2136,9 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         real = {"hover": f"{mod}:hover:where(:not(.is-settled)){off}", "active": f"{mod}:active{off}",
                 "focus": f"{mod}:focus-visible", "selected": f"{mod}{selected_sel}",
                 "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]",
-                "dragging": f"{mod}.is-dragging"}.get(state, mod)   # the script sets is-dragging while a row is carried
+                "dragging": f"{mod}.is-dragging",   # the script sets is-dragging while a row is carried
+                "open": f"{mod}[aria-expanded=true]",   # the script expands a composer when `/` is typed
+                "filled": f"{mod}:has(textarea:not(:placeholder-shown))"}.get(state, forced)   # a state without a real trigger is forced only
         return real, forced
 
     # what a state means beyond its drawing (like disabled's cursor): a carried row
