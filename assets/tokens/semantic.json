@@ -108,43 +108,6 @@
       }
     }
   },
-  "flow": {
-    "prose": {
-      "h": {
-        "above": {
-          "$value": "{space.024}",
-          "$type": "spacing",
-          "$description": "flow context only: room above a prose heading"
-        },
-        "below": {
-          "$value": "{space.008}",
-          "$type": "spacing",
-          "$description": "flow context only: heading sticks to its paragraph"
-        }
-      },
-      "body": {
-        "below": {
-          "$value": "{space.016}",
-          "$type": "spacing",
-          "$description": "flow context only: paragraph rhythm"
-        }
-      },
-      "code": {
-        "below": {
-          "$value": "{space.016}",
-          "$type": "spacing",
-          "$description": "flow context only"
-        }
-      },
-      "table": {
-        "below": {
-          "$value": "{space.016}",
-          "$type": "spacing",
-          "$description": "flow context only"
-        }
-      }
-    }
-  },
   "motion": {
     "trigger": {
       "color": {

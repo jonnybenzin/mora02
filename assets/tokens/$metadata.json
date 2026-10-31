@@ -8,7 +8,8 @@
     "theme/light",
     "motion",
     "alpha",
-    "scale"
+    "scale",
+    "prose"
   ],
   "activeThemes": [
     "mode/dark"

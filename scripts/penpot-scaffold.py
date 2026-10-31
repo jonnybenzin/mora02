@@ -394,7 +394,7 @@ COMPONENTS = [
      "today each page has its own form CSS."),
     ("comp/chat-message", "Chat message  \u00b7  \u201cwho said what\u201d",
      "One message in the conversation: head (author, model tag, time in typo.meta), body in the prose "
-     "roles (typo.prose.*, flow.prose.* rhythm), inline media (comp/media), action row (copy, retry, "
+     "roles (typo.prose.*, space.prose.* rhythm, set prose), inline media (comp/media), action row (copy, retry, "
      "open in tool). User, bot and system variants differ in alignment and ground, never in typography.",
      "States: default, streaming (typing indicator), with media, with actions on hover, error, collapsed (long).",
      "Today: chat.css .msg-* (25 rules: msg-user, msg-bot, msg-system, msg-head, msg-model, msg-time, "
