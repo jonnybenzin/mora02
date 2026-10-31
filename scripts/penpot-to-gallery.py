@@ -1931,6 +1931,10 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
         plabel = f"{label}/{'/'.join(p)}"
         if p in out and not inst:   # two siblings with one role share one selector: the later one silently wins
             rd.findings.append(f"{plabel}: two parts share this role; the second one overrides the first - name them apart")
+        if not inst and css_class(role) == css_class(label.split(".")[0].split("/")[0]):
+            # a part named like its component shares the root's class: the root's fill and
+            # frame would land on the part (seen on form/form, 2026-10-31)
+            rd.findings.append(f"{plabel}: part is named like its component and inherits the root's rules; name it by its role (body, columns, ...)")
         if ch["type"] == "text":
             css = rd.text(ch, plabel)
             if role.strip() == css.get("@label", "").strip():
@@ -2178,7 +2182,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         for path, part in parts[key].items():
             base_part = parts[against].get(path)
             if base_part is None:
-                rd.findings.append(f"{ptype}: part {'/'.join(path)} exists only in {'.'.join(k for k in (variant, state) if k)}; parts must exist in the default frame")
+                if not (variant and state == "default"):   # a variant may add a part (the armed chip in a composer's field)
+                    rd.findings.append(f"{ptype}: part {'/'.join(path)} exists only in {'.'.join(k for k in (variant, state) if k)}; parts must exist in the default frame")
                 d = clean(part["css"])
             else:
                 d = diff(clean(part["css"]), clean(base_part["css"]))

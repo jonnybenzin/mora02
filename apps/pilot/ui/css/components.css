@@ -919,7 +919,7 @@
   width: auto;
   --mark-size: var(--icon-sm);
 }
-.form > .form {
+.form > .body {
   padding-top: var(--space-000);
   padding-right: 0;
   padding-bottom: var(--space-000);
@@ -941,7 +941,7 @@
   width: auto;
   box-sizing: border-box;
 }
-.form > .form > .fields {
+.form > .body > .fields {
   padding-top: var(--space-012);
   padding-right: 0;
   padding-bottom: 0;
@@ -964,7 +964,7 @@
   width: auto;
   box-sizing: border-box;
 }
-.form > .form > .fields > .input {
+.form > .body > .fields > .input {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
@@ -972,7 +972,7 @@
   width: auto;
   height: 50px;
 }
-.form > .form > .fields > .input.input--textarea {
+.form > .body > .fields > .input.input--textarea {
   min-width: 0;
   flex: 0 0 auto;
   min-height: 85px;
@@ -980,7 +980,7 @@
   width: auto;
   height: auto;
 }
-.form > .form > .aside {
+.form > .body > .aside {
   padding-top: 0;
   padding-right: 0;
   padding-bottom: 0;
@@ -1004,7 +1004,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.form > .form > .aside > .field {
+.form > .body > .aside > .field {
   padding-top: var(--space-012);
   padding-right: var(--space-002);
   padding-bottom: var(--space-002);
@@ -1027,7 +1027,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.form > .form > .aside > .actions {
+.form > .body > .aside > .actions {
   padding-top: var(--space-012);
   padding-right: var(--space-002);
   padding-bottom: var(--space-002);
@@ -1052,7 +1052,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.form > .form > .aside > .actions > .trigger {
+.form > .body > .aside > .actions > .trigger {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
@@ -1518,7 +1518,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.chat-composer > .field > .s {
+.chat-composer > .field > .text {
   color: var(--ink-secondary);
   min-width: 0;
   flex: 0 0 auto;
@@ -1563,38 +1563,7 @@
   flex: 0 0 auto;
   --mark-size: var(--icon-lg);
 }
-.chat-composer:has(textarea:not(:placeholder-shown)) > .field > .tesdt, .chat-composer.is-filled > .field > .tesdt {
-  color: var(--ink-secondary);
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-  display: block;
-  overflow: visible;
-  white-space: normal;
-  text-overflow: clip;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
-}
 .chat-composer[aria-expanded=true] > .suggestions, .chat-composer.is-open > .suggestions {
-  display: flex;
-}
-.chat-composer[aria-expanded=true] > .field > .text, .chat-composer.is-open > .field > .text {
-  color: var(--ink-secondary);
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-  display: block;
-  overflow: visible;
-  white-space: normal;
-  text-overflow: clip;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
-}
-.chat-composer--command > .suggestions {
   display: flex;
 }
 .chat-composer--command > .suggestions > .select-chip {
@@ -1603,26 +1572,13 @@
 .chat-composer--command > .field {
   flex-direction: row;
 }
-.chat-composer--command > .field > .text {
-  color: var(--ink-secondary);
-  min-width: 0;
-  flex: 1 1 0;
-  min-height: auto;
-  width: auto;
-  display: block;
-  overflow: visible;
-  white-space: normal;
-  text-overflow: clip;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
-}
-.chat-composer--command:has(textarea:not(:placeholder-shown)) > .suggestions, .chat-composer--command.is-filled > .suggestions {
-  display: none;
-}
-.chat-composer--command:has(textarea:not(:placeholder-shown)) > .field > .select-chip, .chat-composer--command.is-filled > .field > .select-chip {
+.chat-composer--command > .field > .select-chip {
   min-width: 0;
   flex: 0 0 auto;
   margin-right: var(--space-008);
+}
+.chat-composer--command > .field > .text {
+  flex: 1 1 0;
 }
 
 /* view-expander.default.open staged on this board */
