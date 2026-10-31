@@ -280,3 +280,65 @@ document.addEventListener('click', function (e) {
   });
   document.querySelectorAll('textarea.input-field').forEach(fit);
 })();
+
+/* chat-composer: "/" opens the suggestions (aria-expanded), typing filters the chips,
+ * Enter or a click arms the command: the chip moves in front of the prompt (variant
+ * --command) and the field is cleared; "/img " typed out arms as well. Backspace on an
+ * empty field or a click on that chip disarms. The compiled CSS draws every state, this
+ * only flips attributes and moves one chip. */
+(function () {
+  function comp(el) { return el.closest('.chat-composer'); }
+  function field(c) { return c.querySelector(':scope > .field textarea'); }
+  function chips(c) { return Array.prototype.slice.call(c.querySelectorAll(':scope > .suggestions .select-chip')); }
+  function label(ch) { return (ch.textContent || '').trim(); }
+  function armed(c) { return c.classList.contains('chat-composer--command'); }
+  function setOpen(c, open) { c.classList.toggle('is-open', open); c.setAttribute('aria-expanded', String(open)); }
+  function show(c, q) {   // chips whose label starts with the typed token stay, the others step out
+    var hits = [];
+    chips(c).forEach(function (ch) {
+      var hit = !q || label(ch).toLowerCase().indexOf(q.toLowerCase()) === 0;
+      ch.style.display = hit ? '' : 'none'; if (hit) hits.push(ch);
+    });
+    return hits;
+  }
+  function arm(c, chip, rest) {
+    var ta = field(c); if (!ta) return;
+    var mark = chip.cloneNode(true); mark.style.display = ''; mark.setAttribute('aria-pressed', 'false');
+    ta.parentNode.insertBefore(mark, ta);
+    c.classList.add('chat-composer--command'); c.dataset.command = label(chip);
+    ta.value = rest || ''; setOpen(c, false); show(c, ''); ta.focus();
+  }
+  function disarm(c) {
+    var mark = c.querySelector(':scope > .field > .select-chip'); if (mark) mark.remove();
+    c.classList.remove('chat-composer--command'); delete c.dataset.command;
+    var ta = field(c); if (ta) ta.focus();
+  }
+  document.addEventListener('input', function (e) {
+    var ta = e.target; if (!ta.matches || !ta.matches('.chat-composer > .field textarea')) return;
+    var c = comp(ta), v = ta.value;
+    if (armed(c) || v.charAt(0) !== '/') { setOpen(c, false); show(c, ''); return; }
+    var m = v.match(/^(\/[^\s:]+)[\s:]+([\s\S]*)$/);   // "/img " or "/img:" typed out: the command is chosen
+    if (m) {
+      var exact = chips(c).filter(function (ch) { return label(ch).toLowerCase() === m[1].toLowerCase(); })[0];
+      if (exact) { arm(c, exact, m[2].replace(/^\s+/, '')); return; }
+    }
+    setOpen(c, true); show(c, v.split(/[\s:]/)[0]);
+  });
+  document.addEventListener('keydown', function (e) {
+    var ta = e.target; if (!ta.matches || !ta.matches('.chat-composer > .field textarea')) return;
+    var c = comp(ta);
+    if (e.key === 'Escape' && c.classList.contains('is-open')) { setOpen(c, false); show(c, ''); e.preventDefault(); return; }
+    if (e.key === 'Enter' && c.classList.contains('is-open')) {
+      var hit = show(c, ta.value.split(/[\s:]/)[0])[0];
+      if (hit) arm(c, hit, '');
+      e.preventDefault(); return;
+    }
+    if (e.key === 'Backspace' && ta.value === '' && armed(c)) { disarm(c); e.preventDefault(); }
+  });
+  document.addEventListener('click', function (e) {
+    var chip = e.target.closest('.chat-composer .select-chip'); if (!chip) return;
+    var c = comp(chip);
+    if (chip.parentNode.classList.contains('field')) { disarm(c); e.preventDefault(); e.stopPropagation(); return; }
+    if (chip.closest('.suggestions')) { arm(c, chip, ''); e.preventDefault(); e.stopPropagation(); }
+  }, true);   // capture: before the generic chip click flips aria-pressed
+})();
