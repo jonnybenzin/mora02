@@ -1855,6 +1855,12 @@ def sorted_children(rd: Reader, frame: dict, with_hidden: bool = False) -> list[
     switches the eye on (alpha.zero is the other thing: transparent, keeps its room)."""
     column = (frame.get("layoutFlexDir") or "column").startswith("column")
     kids = [c for c in rd.children(frame) if c["type"] in ("frame", "text") and (with_hidden or not c.get("hidden"))]
+    if frame.get("layout") == "flex":
+        # a flex frame's flow IS its layer order, last layer first (checked against the
+        # geometry of 139 frames, no exception): a hidden layer has no fresh geometry,
+        # so the layer order is the one truth that holds for it too
+        kids.reverse()
+        return kids
     kids.sort(key=lambda c: c["y"] if column else c["x"])
     if (frame.get("layoutFlexDir") or "").endswith("reverse"):
         kids.reverse()
@@ -2000,13 +2006,13 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             if not ch.get("showContent"):      # Penpot "Clip content" ticked = show-content false
                 css["overflow"] = "hidden"
             out[p] = {"kind": kind, "css": css, "shape": ch}
+            out.update(read_tree(rd, ch, label, lookup, p))
         if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
             out[p]["css"]["display"] = "none"
-            out.update(read_tree(rd, ch, label, lookup, p))
     return out
 
 
-def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = False, in_field: bool = False) -> str:
+def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = False, in_field: bool = False, filled: bool = False) -> str:
     """The markup inside a frame: texts as spans, instances as their own thing, icons as
     sprite symbols, image slots, plain frames as divs - the drawing itself, by role.
     `disabled`: inside a disabled thing every control is disabled too (a dimmed setting
@@ -2022,8 +2028,10 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
             tcls = f" {typo.replace('.', '-')}" if typo else ""
             text = html.escape(text_of(ch.get("content")))
             if role == "field" or (in_field and ch.get("growType") == "auto-height"):
-                # the typing area: a text part named field, or the growing text inside a `field` frame
-                inner.append(f'<textarea class="{role}{tcls}{hid}" rows="1" placeholder="{text}"></textarea>')
+                # the typing area: a text part named field, or the growing text inside a `field` frame;
+                # the drawn text is the placeholder, or the content when the frame shows a filled state
+                inner.append(f'<textarea class="{role}{tcls}{hid}" rows="1" placeholder="{text}"></textarea>' if not filled
+                             else f'<textarea class="{role}{tcls}{hid}" rows="1">{text}</textarea>')
             else:
                 inner.append(f'<span class="{role}{tcls}{hid}">{text}</span>')
         elif instance_of(ch):
@@ -2036,7 +2044,7 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
             style = f' style="background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
             inner.append(f'<div class="{role}{hid}" data-slot="image"{style}>{render_tree(rd, ch, disabled, copy)}</div>')
         else:
-            inner.append(f'<div class="{role}{hid}">{render_tree(rd, ch, disabled, copy, in_field=role == "field")}</div>')
+            inner.append(f'<div class="{role}{hid}">{render_tree(rd, ch, disabled, copy, in_field=role == "field", filled=filled)}</div>')
     return "".join(inner)
 
 
@@ -2193,7 +2201,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
         attrs += ' tabindex="0"' if interactive else ""
 
-        return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled")}</{tag}>'
+        return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled", filled=state == "filled")}</{tag}>'
 
     stills = []
     width = round(variants[base_key[0]]["default"]["width"])
