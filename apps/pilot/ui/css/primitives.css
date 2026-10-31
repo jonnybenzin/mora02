@@ -74,6 +74,103 @@
 .trigger--compact.is-disabled, .trigger--compact:disabled {
   opacity: var(--alpha-trigger-disabled);
 }
+.trigger--icon {
+  padding-right: 0;
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  min-height: 24px;
+  width: 24px;
+  background: none;
+}
+.trigger--icon > .ico {
+  fill: currentColor;
+  display: block;
+  flex: none;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--ink-secondary);
+  transition: color var(--motion-trigger-color);
+}
+.trigger--icon.is-hover > .ico {
+  color: var(--ink-primary);
+}
+@media (hover: hover) {
+.trigger--icon:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
+  color: var(--ink-primary);
+}
+}
+.trigger--icon.is-hover {
+  transform: none;
+}
+@media (hover: hover) {
+.trigger--icon:hover:where(:not(.is-settled)):where(:not(:disabled)) {
+  transform: none;
+}
+}
+.trigger--icon.is-active > .ico, .trigger--icon:active > .ico {
+  color: var(--color-gray-100);
+}
+.trigger--icon.is-active, .trigger--icon:active {
+  transform: none;
+}
+.trigger--icon.is-focus > .ico, .trigger--icon:focus-visible > .ico {
+  color: var(--color-gray-100);
+}
+.trigger--icon.is-disabled > .ico, .trigger--icon:disabled > .ico {
+  color: var(--ink-primary);
+}
+.trigger--icon.is-disabled, .trigger--icon:disabled {
+  opacity: var(--alpha-disabled);
+}
+.trigger--iconbox {
+  padding-right: 0;
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  width: 40px;
+}
+.trigger--iconbox > .ico {
+  fill: currentColor;
+  display: block;
+  flex: none;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--ink-secondary);
+  transition: color var(--motion-trigger-color);
+}
+.trigger--iconbox.is-hover > .ico {
+  color: var(--ink-primary);
+}
+@media (hover: hover) {
+.trigger--iconbox:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
+  color: var(--ink-primary);
+}
+}
+.trigger--iconbox.is-hover {
+  transform: scale(var(--scale-trigger-hover));
+}
+@media (hover: hover) {
+.trigger--iconbox:hover:where(:not(.is-settled)):where(:not(:disabled)) {
+  transform: scale(var(--scale-trigger-hover));
+}
+}
+.trigger--iconbox.is-active > .ico, .trigger--iconbox:active > .ico {
+  color: var(--color-gray-100);
+}
+.trigger--iconbox.is-active, .trigger--iconbox:active {
+  transform: scale(var(--scale-trigger-active));
+}
+.trigger--iconbox.is-focus > .ico, .trigger--iconbox:focus-visible > .ico {
+  color: var(--color-gray-100);
+}
+.trigger--iconbox.is-disabled, .trigger--iconbox:disabled {
+  opacity: var(--alpha-trigger-disabled);
+}
 .trigger--secondary {
   outline: var(--stroke-medium) solid var(--color-gray-00);
   outline-offset: calc(-1 * var(--stroke-medium));
@@ -98,6 +195,10 @@
 }
 .trigger--secondary.is-disabled, .trigger--secondary:disabled {
   opacity: var(--alpha-trigger-disabled);
+}
+.trigger.tone-green {
+  background: var(--color-green-40);
+  color: var(--color-green-90);
 }
 
 /* select-pulldown */

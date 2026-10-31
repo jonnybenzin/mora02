@@ -44,6 +44,11 @@
       "$value": "0.6",
       "$type": "opacity",
       "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
+    },
+    "zero": {
+      "$value": "0",
+      "$type": "opacity",
+      "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
     }
   }
 }

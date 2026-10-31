@@ -184,9 +184,12 @@
   --alpha-select-check-disabled: var(--alpha-disabled);
   --alpha-select-radio-disabled: var(--alpha-disabled);
   --alpha-semi: 0.6;
+  --alpha-zero: 0;
   /* set: scale */
   --scale-trigger-hover: var(--scale-lg-hover);
   --scale-trigger-active: var(--scale-lg-active);
+  --scale-trigger-icon-hover: var(--scale-none);
+  --scale-trigger-icon-active: var(--scale-none);
   --scale-lg-hover: 1.1;
   --scale-lg-active: 0.9;
   --scale-card-teaser-hover: var(--scale-sm-hover);
@@ -196,6 +199,7 @@
   --scale-sm-hover: 1.02;
   --scale-sm-active: 0.98;
   --scale-list-row-dragging: var(--scale-sm-hover);
+  --scale-none: 1;
 }
 
 [data-theme=light] {
