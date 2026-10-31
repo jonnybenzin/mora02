@@ -86,10 +86,25 @@ MOTION = {
 }
 
 
-def scale_of(ptype: str, state: str, lookup: dict) -> dict:
-    """transform: scale(var(--scale-<type>-<state>)) if the library has that token."""
-    name = f"scale.{ptype}.{state}"
-    return {"transform": f"scale({var(name)})"} if name in lookup else {}
+def scale_of(ptype: str, state: str, lookup: dict, variant: str = "") -> dict:
+    """transform: scale(var(--scale-<type>[-<variant>]-<state>)) if the library has that token.
+
+    A variant's own token wins over the type's (scale.trigger.icon.hover before
+    scale.trigger.hover): the bare icon trigger stays still while the boxed one
+    grows. A factor that resolves to 1 means "no change" and emits nothing, so
+    the state carries no transform at all instead of scale(1)."""
+    names = ([f"scale.{ptype}.{variant}.{state}"] if variant else []) + [f"scale.{ptype}.{state}"]
+    for name in names:
+        if name in lookup:
+            try:
+                factor = float(resolve(lookup[name]["$value"], lookup))
+            except (KeyError, TypeError, ValueError):
+                factor = None
+            if factor == 1:
+                # a variant that opts out must undo the type's rule, which matches it too
+                return {"transform": "none"} if variant and name != names[-1] and names[-1] in lookup else {}
+            return {"transform": f"scale({var(name)})"}
+    return {}
 
 
 # --- helpers ----------------------------------------------------------------
@@ -308,62 +323,148 @@ class Reader:
 
 # --- emitters: one per primitive type ---------------------------------------
 
+def hues(lookup: dict) -> set[str]:
+    """The palette's hue names (color.<hue>.<step>): a variant's last segment that is a
+    hue is a tone, not an anatomy."""
+    return {k.split(".")[1] for k in lookup if k.startswith("color.") and k.count(".") == 2}
+
+
 def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
-    """A trigger is a <button>: the state frame is the button, its text the label."""
+    """A trigger is a <button>: the state frame is the button, its text the label, an
+    ico/* instance inside it the mark. Each of the three is optional per variant: a
+    text button, an icon button (`trigger.default.icon`, `.iconbox`), or both with a
+    gap token between them. A copy hides the icon layer when it needs none.
+
+    Tones: a variant whose last segment is a palette hue (`trigger.default.iconbox.green`,
+    `trigger.default.green`) is a tone of the variant before it, not a variant of its
+    own. It compiles to `.tone-green` as a diff against that variant's same state and
+    inherits every other state; the designer draws one default frame per colour. The
+    meaning (green = local, pink = costs money) is the application's, like the badges."""
     css, stills = [], []
-    styles = {}
+    styles, tones = {}, {}
+    hue_names = hues(lookup)
     for variant, states in variants.items():
+        base_variant, tone = variant, ""
+        if variant and variant.rsplit(".", 1)[-1] in hue_names:
+            base_variant, _, tone = variant.rpartition(".")
+            tones.setdefault(base_variant, []).append(tone)
         for state, frame in states.items():
             s = rd.box(frame, frame["name"])
             texts = [c for c in rd.children(frame) if c["type"] == "text"]
             if texts:
                 s.update(rd.text(texts[0], frame["name"]))
+            mark = mark_of(rd, frame, frame["name"])
+            if mark:
+                s["@mark"] = mark
+                if texts:   # icon beside a label: the gap is the frame's own
+                    s.update({k: v for k, v in frame_layout(rd, frame, frame["name"]).items() if k.endswith("-gap")})
+                elif frame.get("layoutItemHSizing") != "auto":
+                    # an icon-only button does not hug a label: its drawn width is the button
+                    tok = frame.get("appliedTokens") or {}
+                    s["width"] = var(tok["width"]) if tok.get("width") else f"{round(frame['width'])}px"
             styles[(variant, state)] = s
+
+    def mark_decl(st: dict) -> dict:
+        m = st.get("@mark")
+        return {k: v for k, v in m.items() if not k.startswith("@")} if m else {}
+
+    def state_rules(cls: str, decl: dict, mdecl: dict, state: str):
+        """The rules of one state: the button and, when it differs, its mark."""
+        out = []
+        for sel_suffix, d in ((" > .ico", mdecl), ("", decl)):
+            if not d:
+                continue
+            if state == "hover":
+                out.append(block(f"{cls}.is-hover{sel_suffix}", d))
+                out.append(hover_media(block(f"{cls}:hover:where(:not(.is-settled)):where(:not(:disabled)){sel_suffix}", d)))
+                continue
+            pseudo = {"active": ":active", "focus": ":focus-visible", "disabled": ":disabled"}.get(state)
+            sel = f"{cls}.is-{state}{sel_suffix}" + (f", {cls}{pseudo}{sel_suffix}" if pseudo else "")
+            out.append(block(sel, d))
+        return out
+
     base = styles.get(("", "default"), {})
+    mark_transition = transition(ptype, lookup, ["color"])
     for variant in variants:
+        if variant in {f"{b}.{t}" if b else t for b, ts in tones.items() for t in ts}:
+            continue   # tones come after every state rule, so they win in every state
         cls = f".{ptype}" + (f"--{variant}" if variant else "")
         default = styles.get((variant, "default"), {})
         decl = dict(default) if not variant else diff(default, base)
-        decl.pop("@label", None)
         if not variant:
             t = transition(ptype, lookup, ["color", "background", "outline", "shadow", "radius", "scale"])
             if t:
                 decl["transition"] = t
         css.append(block(cls, decl))
+        mdecl = diff(mark_decl(default), mark_decl(base)) if variant else mark_decl(default)
+        if mdecl:
+            mdecl = {"fill": "currentColor", "display": "block", "flex": "none", **mdecl}
+            if mark_transition:
+                mdecl["transition"] = mark_transition
+            css.append(block(f"{cls} > .ico", mdecl))
         for state in STATES[1:]:
-            scale = scale_of(ptype, state, lookup)
-            if (variant, state) not in styles and not scale:
+            scale = scale_of(ptype, state, lookup, variant)
+            st = styles.get((variant, state))
+            if st is None and not scale:
                 continue
-            d = {**diff(styles.get((variant, state), default), default), **scale}
-            if state == "hover":
-                css.append(block(f"{cls}.is-hover", d))
-                css.append(hover_media(block(f"{cls}:hover:where(:not(.is-settled)):where(:not(:disabled))", d)))
+            d = {**diff(st or default, default), **scale}
+            css.extend(state_rules(cls, d, diff(mark_decl(st or default), mark_decl(default)), state))
+    for base_variant, tone_list in tones.items():
+        vcls = f".{ptype}" + (f"--{base_variant}" if base_variant else "")
+        against_default = styles.get((base_variant, "default"), base)
+        for tone in tone_list:
+            key = f"{base_variant}.{tone}" if base_variant else tone
+            tcls = f"{vcls}.tone-{tone}"
+            tdefault = styles.get((key, "default"))
+            if tdefault is None:
+                rd.findings.append(f"{ptype}: tone {key!r} has no default frame; its states have nothing to differ from")
                 continue
-            pseudo = {"active": ":active", "focus": ":focus-visible", "disabled": ":disabled"}.get(state)
-            sel = f"{cls}.is-{state}" + (f", {cls}{pseudo}" if pseudo else "")
-            css.append(block(sel, d))
-    # stills + live
-    for variant, states in variants.items():
-        cls = f"{ptype}" + (f" {ptype}--{variant}" if variant else "")
-        typo = next((s.get("@typo") for s in styles.values() if s.get("@typo")), None)
-        tcls = f" {typo.replace('.', '-')}" if typo else ""
-        label = html.escape(next((s.get("@label") for s in styles.values() if s.get("@label")), ptype))
-        # only live elements: the states themselves live in Penpot and show up here when used
-        live = (f"<div class=\"cell\"><button class=\"prim-reset {cls}{tcls}\">{label}</button>"
-                f"<span class=\"cap typo-meta\">hover, press, Tab</span></div>"
-                f"<div class=\"cell\"><button class=\"prim-reset {cls}{tcls}\" disabled>{label}</button>"
-                f"<span class=\"cap typo-meta\">disabled</span></div>")
+            css.append(block(tcls, diff(tdefault, against_default)))
+            css.append(block(f"{tcls} > .ico", diff(mark_decl(tdefault), mark_decl(against_default))))
+            for state in STATES[1:]:
+                st = styles.get((key, state))
+                if st is None:
+                    continue   # not drawn: the tone's default holds, the variant's state rule adds the rest
+                css.extend(state_rules(tcls, diff(st, tdefault), diff(mark_decl(st), mark_decl(tdefault)), state))
+
+    def button(variant: str, label: str | None, icon: str | None, *, state: str = "default", disabled: bool = False) -> str:
+        base_variant, tone = variant, ""
+        if variant and variant.rsplit(".", 1)[-1] in hue_names:
+            base_variant, _, tone = variant.rpartition(".")
+        st = styles.get((variant, "default")) or styles.get((base_variant, "default")) or base
+        typo = st.get("@typo") or next((x.get("@typo") for x in styles.values() if x.get("@typo")), None)
+        cls = ptype + (f" {ptype}--{base_variant}" if base_variant else "") + (f" tone-{tone}" if tone else "")
+        cls += f" {typo.replace('.', '-')}" if typo and label else ""
+        cls += f" is-{state}" if state not in ("default", "disabled") else ""
+        svg = f"<svg class=\"ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg>" if icon else ""
+        text = html.escape(label) if label else ""
+        aria = f" aria-label=\"{html.escape(icon or ptype)}\"" if icon and not label else ""
+        return f"<button type=\"button\" class=\"prim-reset {cls}\"{aria}{' disabled' if disabled else ''}>{svg}{text}</button>"
+
+    def own_text(variant: str) -> str | None:
+        return next((styles[(variant, st)].get("@label") for st in STATES if (variant, st) in styles and styles[(variant, st)].get("@label")), None)
+
+    def own_icon(variant: str) -> str | None:
+        return next((styles[(variant, st)]["@mark"]["@icon"] for st in STATES if (variant, st) in styles and styles[(variant, st)].get("@mark")), None)
+
+    # stills: only live elements, the states themselves live in Penpot and show up here when used
+    for variant in variants:
+        label, icon = own_text(variant), own_icon(variant)
+        if not label and not icon:
+            label = ptype
+        live = (f"<div class=\"cell\">{button(variant, label, icon)}<span class=\"cap typo-meta\">hover, press, Tab</span></div>"
+                f"<div class=\"cell\">{button(variant, label, icon, disabled=True)}<span class=\"cap typo-meta\">disabled</span></div>")
         stills.append((variant or "base", live))
 
     def as_instance(variant, state="default", shape=None, rd_=None):
-        """A trigger placed in a component: the real button with the copy's own label."""
-        st = styles.get((variant, "default")) or styles.get(("", "default"), {})
-        typo = st.get("@typo") or next((x.get("@typo") for x in styles.values() if x.get("@typo")), None)
-        tcls = f" {typo.replace('.', '-')}" if typo else ""
-        cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if state not in ("default", "disabled") else "")
+        """A trigger placed in a component: the real button with the copy's own label and
+        icon (a copy may swap the icon or hide the icon layer)."""
         label = instance_text(rd_, shape) if shape else None
-        return (f"<button type=\"button\" class=\"prim-reset {cls}{tcls}\"{' disabled' if state == 'disabled' else ''}>"
-                f"{html.escape(label or st.get('@label') or ptype)}</button>")
+        ico = rd_.find(shape, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")) if shape and rd_ else None
+        icon = norm(ico["name"])[4:] if ico else (None if shape and rd_ else own_icon(variant))
+        if not label and not icon:
+            label = own_text(variant) or ptype
+        return button(variant, label, icon, state=state, disabled=state == "disabled")
     INSTANCE_MARKUP[ptype] = as_instance
     return "\n".join(c for c in css if c), stills
 
@@ -2216,6 +2317,12 @@ def main():
                     sections.append((ptype, stills))
         families = {t for types in boards for t in types}
         for frame in rd.stages:
+            if instance_of(frame) is None:
+                # a frame of another family with a valid state, but that family is compiled
+                # nowhere (`chat-answer.default` on comp/chat-message): a naming slip, not a stage
+                findings.append(f"{typename(frame['name'])!r}: no type of this board and no known type anywhere; "
+                                f"rename it to <family>[-kind].<state> or draw it on its own comp/<family> board")
+                continue
             first, cell, rules = stage_still(rd, frame, families)
             sections.append((first, cell))
             if rules:
