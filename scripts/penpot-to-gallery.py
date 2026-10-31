@@ -92,6 +92,16 @@ PART_ASPECT = {"color": "color", "background-color": "background", "background":
                "transform": "scale", "border-radius": "radius"}
 
 
+def space_var(lookup: dict, px: int) -> str:
+    """var(--…) of the spacing-scale token worth `px`, looked up by value: the designer
+    may rename the scale (space.16 -> space.016) and the gallery's own chrome must follow.
+    Falls back to the literal when the scale has no such step."""
+    for name, tok in lookup.items():
+        if tok.get("$type") == "spacing" and ".prose." not in name and str(tok.get("$value")).strip() == str(px):
+            return var(name)
+    return f"{px}px"
+
+
 def scale_of(ptype: str, state: str, lookup: dict, variant: str = "") -> dict:
     """transform: scale(var(--scale-<type>[-<variant>]-<state>)) if the library has that token.
 
@@ -921,7 +931,7 @@ def emit_select_mark(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
     INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(variant or "off", state)
     if kind == "radio":
         group = "".join(markup("on" if i == 0 else "off", name="demo") for i in range(3))
-        live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{group}</span><span class=\"cap typo-meta\">click, hover, Tab + arrows</span></div>")
+        live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{group}</span><span class=\"cap typo-meta\">click, hover, Tab + arrows</span></div>")
     else:
         live = (f"<div class=\"cell\">{markup('off')}<span class=\"cap typo-meta\">click, hover, Tab + Space</span></div>"
                 f"<div class=\"cell\">{markup('on')}<span class=\"cap typo-meta\">checked</span></div>")
@@ -1026,7 +1036,7 @@ def emit_select_chip(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
     INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(
         (instance_text(rd_, shape) if shape else None) or label, state == "selected", state == "disabled", variant or "")
     row = "".join(markup(t, on) for t, on in (("Läuft", False), ("Fertig", True), ("Fehlgeschlagen", False), ("Wartet", False)))
-    live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{row}</span><span class=\"cap typo-meta\">click toggles, hover, Tab + Space</span></div>"
+    live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{row}</span><span class=\"cap typo-meta\">click toggles, hover, Tab + Space</span></div>"
             f"<div class=\"cell\">{markup(label, False, True)}<span class=\"cap typo-meta\">disabled off</span></div>"
             f"<div class=\"cell\">{markup(label, True, True)}<span class=\"cap typo-meta\">disabled on</span></div>")
     if removable:
@@ -1632,10 +1642,10 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
     if ptype == "nav-menu":
         col = "".join(markup(n, selected=s_, disabled=d_, icon=i) for n, s_, d_, i in
                       ((text, False, False, "menu1"), ("Pipelines", True, False, "menu2"), ("Agents", False, False, "menu3"), ("Archive", False, True, "menu3")))
-        live = f"<div class=\"cell\"><span style=\"display:inline-flex;flex-direction:column;gap:var(--space-8)\">{col}</span><span class=\"cap typo-meta\">hover; one selected, one disabled</span></div>"
+        live = f"<div class=\"cell\"><span style=\"display:inline-flex;flex-direction:column;gap:{space_var(lookup, 8)}\">{col}</span><span class=\"cap typo-meta\">hover; one selected, one disabled</span></div>"
     elif ptype == "nav-breadcrumb":
         row = markup("Home", no_icon=True) + markup("Pipelines") + markup(text, selected=True)   # the first crumb has no separator
-        live = f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">{row}</span><span class=\"cap typo-meta\">hover; last one is the page</span></div>"
+        live = f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{row}</span><span class=\"cap typo-meta\">hover; last one is the page</span></div>"
     else:
         live = (f"<div class=\"cell\"><p class=\"typo-body\" style=\"margin:0;max-width:40ch\">A sentence with {markup(text)} in it, and one that "
                 f"{markup('opens elsewhere', 'external')}.</p><span class=\"cap typo-meta\">hover</span></div>"
@@ -1672,7 +1682,7 @@ def emit_view_tooltip(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     css.append(block(f"{root}.is-visible", {"opacity": "1", "visibility": "visible", "transform": "translateY(0)"}))
     tcls = f" {tx['@typo'].replace('.', '-')}" if tx.get("@typo") else ""
     sample = html.escape(tx.get("@label", "Tooltip"))
-    live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:var(--space-8)\">"
+    live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">"
             f"<button class=\"prim-reset trigger typo-btn\" data-tooltip=\"{sample}\">Hover me</button>"
             f"<button class=\"prim-reset trigger trigger--compact typo-btn\" data-tooltip=\"Short one\">And me</button></span>"
             f"<span class=\"cap typo-meta\">hover, Tab, or hold on a tablet</span></div>")
@@ -1690,6 +1700,7 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
 
 KNOWN_TYPES = set()   # every type parsed so far (primitives, then components); see main()
 GROWING = set()  # (type, variant) whose box grows with its text: a drawn height is its minimum
+MAIN_TOKENS = {}  # (type, state, variant) -> applied tokens of the drawn state frame; a copy's token counts as an override only when it differs
 INSTANCE_MARKUP = {}  # type -> markup(variant, state): a control placed inside a component is the
                       # real thing (toggle with its <input>), not a copy of its drawn spans
 INSTANCE_TAG = {"static": "span", "trigger": "button", "nav": "a"}
@@ -1930,6 +1941,15 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 elif margin.get(key):
                     css[f"margin-{side}"] = f"{round(margin[key])}px"
                     rd.findings.append(f"{plabel}: margin-{side} {round(margin[key])}px without a token")
+            # a copy may override its padding (a message indented in a thread by p4) or its
+            # opacity (a loader faded by alpha.zero until a state shows it): only a token that
+            # differs from the drawn state frame's is an override and goes on the placement rule
+            main = MAIN_TOKENS.get((inst[0], inst[1], inst[2])) or MAIN_TOKENS.get((inst[0], "default", inst[2])) or {}
+            for key, side in SIDES.items():
+                if tok.get(key) and tok.get(key) != main.get(key):
+                    css[f"padding-{side}"] = var(tok[key])
+            if tok.get("opacity") and tok.get("opacity") != main.get("opacity"):
+                css["opacity"] = var(tok["opacity"])
             if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
                 css["min-height"] = css.pop("height")
             # a copy may resize the mark (icon.sm in a message's actions): the primitive reads
@@ -1942,12 +1962,21 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # variant (an input next to an input.textarea) is its own box under its variant class
             if p in out and out[p]["css"] != css:
                 twin = instance_of(out[p]["shape"])
-                if inst[2] and inst[2] != twin[2]:
-                    # the twin's selector (`.input`) matches this box too: undo its sizes
-                    for k in out[p]["css"]:
-                        css.setdefault(k, "0" if k.startswith("margin-") else "auto")
-                    p = path + (f"{inst[0]}.{inst[2]}",)
-                    plabel = f"{label}/{'/'.join(p)}"
+                if inst[2] != twin[2]:
+                    # the base's selector (`.trigger`) matches the variant's box too: the variant
+                    # gets its own key and undoes the base's sizes, whichever of the two came first
+                    def undo(k):
+                        return "0" if k.startswith(("margin-", "padding-")) else "1" if k == "opacity" else "auto"
+                    if inst[2]:
+                        for k in out[p]["css"]:
+                            css.setdefault(k, undo(k))
+                        p = path + (f"{inst[0]}.{inst[2]}",)
+                        plabel = f"{label}/{'/'.join(p)}"
+                    else:
+                        aside = out.pop(p)
+                        for k in css:
+                            aside["css"].setdefault(k, undo(k))
+                        out[path + (f"{inst[0]}.{twin[2]}",)] = aside
                 if p in out and out[p]["css"] != css:
                     rd.findings.append(f"{plabel}: two {role} instances are placed differently; one selector cannot hold both")
             out[p] = {"kind": "instance", "css": css, "shape": ch}
@@ -2162,7 +2191,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             cap = f'{html.escape(" · ".join(caps))}; live: hover, Tab'
             stills.append((f"{ptype}--{variant}" if variant else ptype, f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{cap}</span></div>'))
         else:   # small inline things: one row per variant, states side by side
-            row = f'<span style="display:inline-flex;gap:var(--space-16);align-items:center">{"".join(cards)}</span>'
+            row = f'<span style="display:inline-flex;gap:{space_var(lookup, 16)};align-items:center">{"".join(cards)}</span>'
             stills.append(("", f'<div class="cell">{row}<span class="cap typo-meta">{html.escape(variant or ptype)}: {html.escape(" · ".join(caps))}</span></div>'))
     if not interactive and stills:   # all variants in one section, not one h3 per colour
         stills = [("", "".join(inner for _, inner in stills))]
@@ -2189,28 +2218,34 @@ HEADER = """/* GENERATED by scripts/penpot-to-gallery.py from the %s boards — 
 """
 
 GALLERY_CSS = """
-body { margin: 0; background: var(--surface-page); color: var(--text-body-color); padding: var(--space-40) var(--space-24); }
-h1 { margin: 0 0 var(--space-8); color: var(--text-h1-color); }
-h2 { margin: var(--space-40) 0 var(--space-16); color: var(--text-h2-color); }
-h3 { margin: var(--space-24) 0 var(--space-8); color: var(--text-h3-color); }
-.lead { max-width: 70ch; margin: 0 0 var(--space-24); }
-.row { display: flex; flex-wrap: wrap; gap: var(--space-24); align-items: flex-start; }
-.cell { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
+body { margin: 0; background: var(--surface-page); color: var(--text-body-color); padding: %(s40)s %(s24)s; }
+h1 { margin: 0 0 %(s8)s; color: var(--text-h1-color); }
+h2 { margin: %(s40)s 0 %(s16)s; color: var(--text-h2-color); }
+h3 { margin: %(s24)s 0 %(s8)s; color: var(--text-h3-color); }
+.lead { max-width: 70ch; margin: 0 0 %(s24)s; }
+.row { display: flex; flex-wrap: wrap; gap: %(s24)s; align-items: flex-start; }
+.cell { display: flex; flex-direction: column; gap: %(s8)s; align-items: flex-start; }
 .cell .cap { color: var(--text-meta-color); }
-.on-page, .on-panel { padding: var(--space-16); border-radius: var(--radius-md); margin-top: var(--space-8); position: relative; }
+.on-page, .on-panel { padding: %(s16)s; border-radius: var(--radius-md); margin-top: %(s8)s; position: relative; }
 .on-page { background: var(--surface-page); }
 .on-panel { background: var(--surface-panel); }
-.ground { position: absolute; right: var(--space-8); top: var(--space-4); color: var(--text-meta-color); }
+.ground { position: absolute; right: %(s8)s; top: %(s4)s; color: var(--text-meta-color); }
 .findings { color: var(--text-small-color); max-width: 90ch; }
-.findings li { margin-bottom: var(--space-4); }
-.bar { display: flex; gap: var(--space-16); align-items: center; margin-bottom: var(--space-24); }
+.findings li { margin-bottom: %(s4)s; }
+.bar { display: flex; gap: %(s16)s; align-items: center; margin-bottom: %(s24)s; }
 .ico { fill: currentColor; vertical-align: middle; }
-.ico-cell { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--text-body-color); }
-.comp-grid { display: grid; gap: var(--space-16); align-items: stretch; width: 100%; }
+.ico-cell { display: inline-flex; align-items: center; gap: %(s8)s; color: var(--text-body-color); }
+.comp-grid { display: grid; gap: %(s16)s; align-items: stretch; width: 100%%; }
 """
 
 
-def gallery_html(pages: list, findings: list) -> str:
+def gallery_css(lookup: dict) -> str:
+    """GALLERY_CSS with the spacing steps resolved by value (see space_var)."""
+    return GALLERY_CSS % {"s4": space_var(lookup, 4), "s8": space_var(lookup, 8), "s16": space_var(lookup, 16), "s24": space_var(lookup, 24), "s40": space_var(lookup, 40)}
+
+
+
+def gallery_html(pages: list, findings: list, lookup: dict) -> str:
     """pages = [(title, sections)]; sections = [(type, [(subtitle, inner html)])]."""
     parts = ["<!doctype html>", "<html lang=\"en\" data-theme=\"dark\">", "<head>", "<meta charset=\"utf-8\">",
              "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
@@ -2219,7 +2254,7 @@ def gallery_html(pages: list, findings: list) -> str:
              "<link rel=\"stylesheet\" href=\"css/tokens.css\">", "<link rel=\"stylesheet\" href=\"css/primitives.css\">",
              "<link rel=\"stylesheet\" href=\"css/components.css\">",
              "<script src=\"js/base.js\" defer></script>",
-             f"<style>{GALLERY_CSS}</style>", "</head>",
+             f"<style>{gallery_css(lookup)}</style>", "</head>",
              "<body class=\"typo-body\">",
              "<div class=\"bar\"><h1 class=\"typo-h1\">Primitives</h1>"
              "<button class=\"prim-reset typo-small\" style=\"color:var(--text-small-color)\" "
@@ -2229,7 +2264,7 @@ def gallery_html(pages: list, findings: list) -> str:
              "draw there appear here when you hover, press, Tab or click. Each row once on the page ground, once in a panel.</p>"]
     for i, (title, sections) in enumerate(pages):
         if i:
-            parts.append(f"<h1 class=\"typo-h1\" style=\"margin-top:var(--space-40)\">{html.escape(title)}</h1>")
+            parts.append(f"<h1 class=\"typo-h1\" style=\"margin-top:{space_var(lookup, 40)}\">{html.escape(title)}</h1>")
         for ptype, stills in sections:
             parts.append(f"<h2 class=\"typo-h2\">{html.escape(ptype)}</h2>")
             for subtitle, inner in stills:
@@ -2300,6 +2335,7 @@ def parse_states(board: dict, rd: Reader) -> dict:
                 rd.findings.append(f"{ptype}: {o['name']!r} exists twice; the first one wins")
             return
         variants[variant][state] = o
+        MAIN_TOKENS.setdefault((ptype, state, variant), o.get("appliedTokens") or {})
 
     tops = [o for o in rd.children(board) if o["type"] == "frame"]
     for o in tops:
@@ -2383,7 +2419,7 @@ def main():
             findings.append(f"NOT WRITTEN: {exc.filename} (permission); the gallery shows the old css of this page")
         pages.append((title, sections))
     with open(args.out_html, "w") as fh:
-        fh.write(gallery_html(pages, findings))
+        fh.write(gallery_html(pages, findings, lookup))
     print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])
     for f in findings:
         print("  finding:", f)

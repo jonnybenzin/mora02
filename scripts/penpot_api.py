@@ -133,7 +133,15 @@ class Penpot:
 
         This is the only way to set a keyword-valued attribute (constraints,
         layout settings) or a map with keyword keys (applied-tokens) from a
-        script. Returns the new revision number."""
+        script. Returns the new revision number.
+
+        Map KEYS are kebab-case keywords too: layout-gap holds ~:row-gap and
+        ~:column-gap, applied-tokens holds ~:stroke-color, ~:stroke-width,
+        ~:row-gap, ~:column-gap, ~:text-decoration. The JSON read shows them
+        camelCased (rowGap), and a map written back with ~:rowGap is accepted,
+        stored and shown as rowGap again - but Penpot reads gap 0 and the next
+        relayout removes every gap (2026-10-31, 159 frames). Verify map keys
+        through file_transit(), never through the JSON view."""
         f = self.rpc("get-file", {"id": file_id})
         body = {"~:id": f"~u{file_id}", "~:session-id": f"~u{uuid.uuid4()}", "~:revn": f["revn"],
                 "~:vern": f.get("vern", 0), "~:features": ("SET", list(f["features"])), "~:changes": changes}
