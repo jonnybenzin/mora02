@@ -86,6 +86,12 @@ MOTION = {
 }
 
 
+# which motion aspect a changing CSS property of a component part belongs to
+PART_ASPECT = {"color": "color", "background-color": "background", "background": "background", "opacity": "show",
+               "box-shadow": "shadow", "outline-width": "outline", "outline-color": "outline", "outline-offset": "outline",
+               "transform": "scale", "border-radius": "radius"}
+
+
 def scale_of(ptype: str, state: str, lookup: dict, variant: str = "") -> dict:
     """transform: scale(var(--scale-<type>[-<variant>]-<state>)) if the library has that token.
 
@@ -362,11 +368,22 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
                     # an icon-only button does not hug a label: its drawn width is the button
                     tok = frame.get("appliedTokens") or {}
                     s["width"] = var(tok["width"]) if tok.get("width") else f"{round(frame['width'])}px"
+                    ico = rd.find(frame, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
+                    if ico and round(ico["width"]) == round(frame["width"]):   # a bare icon: the button is its mark
+                        s["width"] = f"var(--mark-size, {s['width']})"
+                        if "min-height" in s and round(ico["height"]) == round(frame["height"]):
+                            s["min-height"] = f"var(--mark-size, {s['min-height']})"
             styles[(variant, state)] = s
 
     def mark_decl(st: dict) -> dict:
         m = st.get("@mark")
-        return {k: v for k, v in m.items() if not k.startswith("@")} if m else {}
+        if not m:
+            return {}
+        out = {k: v for k, v in m.items() if not k.startswith("@")}
+        for k in ("width", "height"):   # a copy in a component may set --mark-size (see read_tree)
+            if k in out:
+                out[k] = f"var(--mark-size, {out[k]})"
+        return out
 
     def state_rules(cls: str, decl: dict, mdecl: dict, state: str):
         """The rules of one state: the button and, when it differs, its mark."""
@@ -1755,7 +1772,12 @@ def frame_layout(rd: Reader, frame: dict, label: str) -> dict:
             css[prop] = f"{value}px"
             rd.findings.append(f"{label}: {prop} {value}px without a space.* token")
     css["align-items"] = ALIGN.get(frame.get("layoutAlignItems") or "start", "flex-start")
-    css["justify-content"] = ALIGN.get(frame.get("layoutJustifyContent") or "start", "flex-start")
+    justify = frame.get("layoutJustifyContent") or "start"
+    if css["flex-direction"].endswith("-reverse"):
+        # Penpot packs visually (row-reverse + end = the right edge); CSS packs along the
+        # reversed axis (row-reverse + flex-end = the left edge). Swap so the drawing wins.
+        justify = {"start": "end", "end": "start"}.get(justify, justify)
+    css["justify-content"] = ALIGN.get(justify, "flex-start")
     if frame.get("layoutWrapType") == "wrap":
         css["flex-wrap"] = "wrap"
     return css
@@ -1910,6 +1932,11 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                     rd.findings.append(f"{plabel}: margin-{side} {round(margin[key])}px without a token")
             if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
                 css["min-height"] = css.pop("height")
+            # a copy may resize the mark (icon.sm in a message's actions): the primitive reads
+            # its mark size as var(--mark-size, <own>), so the placement rule sets the variable
+            ico = rd.find(ch, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
+            if ico and (ico.get("appliedTokens") or {}).get("width"):
+                css["--mark-size"] = var(ico["appliedTokens"]["width"])
             # a list repeats one instance (rows between dividers): same type, same placement,
             # one selector - only a differently placed twin is a clash; a twin of another
             # variant (an input next to an input.textarea) is its own box under its variant class
@@ -2074,7 +2101,15 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         base_root["transition"] = t
     css.append(block(root, base_root))
     for path, part in parts[base_key].items():
-        css.append(block(root + path_sel(path), clean(part["css"])))
+        decl = clean(part["css"])
+        # a part animates what its states change (an `actions` row fading in, a title
+        # changing colour) when the library has motion.<type>.<aspect> for it
+        changing = {prop for key in parts if key != base_key and path in parts[key]
+                    for prop in diff(clean(parts[key][path]["css"]), decl)}
+        t = transition(ptype, lookup, sorted({PART_ASPECT[k] for k in changing if k in PART_ASPECT}))
+        if t:
+            decl["transition"] = t
+        css.append(block(root + path_sel(path), decl))
     for key in sorted(parts, key=lambda k: (k[0] != "", k)):
         if key == base_key:
             continue
