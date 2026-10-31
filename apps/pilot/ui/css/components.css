@@ -972,7 +972,7 @@
   width: auto;
   height: 50px;
 }
-.form > .form > .fields > .input--textarea {
+.form > .form > .fields > .input.input--textarea {
   min-width: 0;
   flex: 0 0 auto;
   min-height: 85px;
@@ -1470,7 +1470,7 @@
 .chat-composer > .input {
   padding-top: var(--space-000);
   padding-right: 0;
-  padding-bottom: var(--space-000);
+  padding-bottom: var(--space-016);
   padding-left: 0;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -1490,7 +1490,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.chat-composer > .input > .text {
+.chat-composer > .input > .s {
   color: var(--ink-secondary);
   min-width: 0;
   flex: 0 0 auto;
@@ -1531,7 +1531,7 @@
   min-width: 0;
   flex: 0 0 auto;
 }
-.chat-composer > .actions > .trigger--iconbox-green {
+.chat-composer > .actions > .trigger.trigger--iconbox.tone-green {
   min-width: 0;
   flex: 0 0 auto;
   --mark-size: var(--icon-lg);
@@ -1570,14 +1570,4 @@
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-}
-
-/* select-pulldown.default staged on this board */
-.select-pulldown > .select-pulldown {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-  height: 30px;
 }

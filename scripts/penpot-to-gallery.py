@@ -2100,8 +2100,15 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         return {k: v for k, v in d.items() if not k.startswith("@")}
 
     def path_sel(path):
-        """`input.textarea` is the instance's variant class `.input--textarea`."""
-        return "".join(f" > .{'--'.join(css_class(x) for x in r.split('.', 1))}" for r in path)
+        """`input.textarea` is the instance's type AND variant class, `.input.input--textarea`:
+        both classes, so the variant's placement rule outranks the type's (`> .trigger`),
+        which matches the variant's box as well."""
+        def seg(r):
+            t, _, v = r.partition(".")
+            variant, *tones = v.split(".") if v else [""]   # `trigger.iconbox.green`: variant class + tone class
+            out = f".{css_class(t)}" + (f".{css_class(t)}--{css_class(variant)}" if variant else "")
+            return out + "".join(f".tone-{css_class(x)}" for x in tones)
+        return "".join(f" > {seg(r)}" for r in path)
 
     # a component that holds one control (toggle, check, radio) is "selected" when that
     # control is checked: the setting row with its switch on
