@@ -155,9 +155,11 @@
   --motion-slow: 500ms;
   --motion-base: 300ms;
   --motion-view-tabs-highlighter: var(--motion-base);
+  --motion-chat-user-show: var(--motion-base);
   --motion-view-expander-color: var(--motion-base);
   --motion-view-expander-chevron: var(--motion-base);
   --motion-view-expander-content: var(--motion-slow);
+  --motion-chat-answer-show: var(--motion-base);
   --motion-card-tile-outline: var(--motion-base);
   --motion-card-tile-background: var(--motion-base);
   --motion-nav-link-color: var(--motion-base);

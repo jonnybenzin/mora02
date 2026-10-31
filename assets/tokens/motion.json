@@ -65,6 +65,13 @@
         "$description": "tab bar: the highlighter slides under the selected tab"
       }
     },
+    "chat-user": {
+      "show": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "the actions of a message fade in under the pointer"
+      }
+    },
     "view-expander": {
       "color": {
         "$value": "{motion.base}",
@@ -80,6 +87,13 @@
         "$value": "{motion.slow}",
         "$type": "number",
         "$description": "expander: the content unfolds and folds"
+      }
+    },
+    "chat-answer": {
+      "show": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "the actions of an answer fade in under the pointer"
       }
     },
     "card-tile": {
