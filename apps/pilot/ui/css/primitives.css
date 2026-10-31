@@ -200,6 +200,40 @@
   background: var(--color-green-40);
   color: var(--color-green-90);
 }
+.trigger.tone-green.is-hover {
+  color: var(--color-gray-100);
+}
+@media (hover: hover) {
+.trigger.tone-green:hover:where(:not(.is-settled)):where(:not(:disabled)) {
+  color: var(--color-gray-100);
+}
+}
+.trigger.tone-green.is-active, .trigger.tone-green:active {
+  background: var(--color-green-60);
+  color: var(--color-gray-100);
+}
+.trigger.tone-green.is-focus, .trigger.tone-green:focus-visible {
+  color: var(--color-gray-100);
+}
+.trigger.tone-pink {
+  background: var(--color-pink-40);
+  color: var(--color-pink-90);
+}
+.trigger.tone-pink.is-hover {
+  color: var(--color-gray-100);
+}
+@media (hover: hover) {
+.trigger.tone-pink:hover:where(:not(.is-settled)):where(:not(:disabled)) {
+  color: var(--color-gray-100);
+}
+}
+.trigger.tone-pink.is-active, .trigger.tone-pink:active {
+  background: var(--color-pink-60);
+  color: var(--color-gray-100);
+}
+.trigger.tone-pink.is-focus, .trigger.tone-pink:focus-visible {
+  color: var(--color-gray-100);
+}
 
 /* select-pulldown */
 .select-pulldown {
