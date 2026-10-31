@@ -1,59 +1,69 @@
 {
   "space": {
-    "4": {
+    "004": {
       "$value": "4",
       "$type": "spacing",
       "$description": ""
     },
-    "8": {
-      "$value": "8",
-      "$type": "spacing",
-      "$description": ""
-    },
-    "20": {
-      "$value": "20",
-      "$type": "spacing",
-      "$description": ""
-    },
-    "12": {
-      "$value": "12",
-      "$type": "spacing",
-      "$description": ""
-    },
-    "24": {
-      "$value": "24",
-      "$type": "spacing",
-      "$description": ""
-    },
-    "1": {
-      "$value": "1",
-      "$type": "spacing",
-      "$description": "half step: hairlines, chip padding"
-    },
-    "0": {
-      "$value": "0",
-      "$type": "spacing",
-      "$description": ""
-    },
-    "32": {
-      "$value": "32",
-      "$type": "spacing",
-      "$description": ""
-    },
-    "2": {
+    "002": {
       "$value": "2",
       "$type": "spacing",
       "$description": "half step: hairlines, chip padding"
     },
-    "16": {
+    "040": {
+      "$value": "40",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "012": {
+      "$value": "12",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "020": {
+      "$value": "20",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "032": {
+      "$value": "32",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "008": {
+      "$value": "8",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "024": {
+      "$value": "24",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "080": {
+      "$value": "80",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "120": {
+      "$value": "120",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "000": {
+      "$value": "0",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "016": {
       "$value": "16",
       "$type": "spacing",
       "$description": ""
     },
-    "40": {
-      "$value": "40",
+    "001": {
+      "$value": "1",
       "$type": "spacing",
-      "$description": ""
+      "$description": "half step: hairlines, chip padding"
     }
   },
   "radius": {
