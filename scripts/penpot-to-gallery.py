@@ -447,14 +447,26 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
     def own_icon(variant: str) -> str | None:
         return next((styles[(variant, st)]["@mark"]["@icon"] for st in STATES if (variant, st) in styles and styles[(variant, st)].get("@mark")), None)
 
-    # stills: only live elements, the states themselves live in Penpot and show up here when used
+    # stills: only live elements, the states themselves live in Penpot and show up here when used;
+    # a tone stands right after the variant it colours, not in the alphabet between the variants
+    tone_keys = {f"{b}.{t}" if b else t for b, ts in tones.items() for t in ts}
+    order = []
     for variant in variants:
+        if variant in tone_keys:
+            continue
+        order.append(variant)
+        order.extend(f"{variant}.{t}" if variant else t for t in tones.get(variant, []))
+    for variant in order:
         label, icon = own_text(variant), own_icon(variant)
         if not label and not icon:
             label = ptype
         live = (f"<div class=\"cell\">{button(variant, label, icon)}<span class=\"cap typo-meta\">hover, press, Tab</span></div>"
                 f"<div class=\"cell\">{button(variant, label, icon, disabled=True)}<span class=\"cap typo-meta\">disabled</span></div>")
-        stills.append((variant or "base", live))
+        title = variant or "base"
+        if variant in tone_keys:
+            b, _, t = variant.rpartition(".") if "." in variant else ("", "", variant)
+            title = f"{b or 'base'} · tone {t}"
+        stills.append((title, live))
 
     def as_instance(variant, state="default", shape=None, rd_=None):
         """A trigger placed in a component: the real button with the copy's own label and
