@@ -725,7 +725,8 @@
 .setting-group > .setting-row {
   min-width: 0;
   flex: 0 0 auto;
-  width: 325px;
+  align-self: stretch;
+  width: auto;
 }
 
 /* form */
@@ -864,7 +865,6 @@
   outline: 0 solid transparent;
   display: flex;
   flex-direction: row;
-  column-gap: 16px;
   align-items: center;
   justify-content: flex-start;
   min-width: 0;
@@ -873,6 +873,7 @@
   align-self: stretch;
   width: auto;
   box-sizing: border-box;
+  overflow: hidden;
 }
 .form > .section > .title {
   color: var(--ink-primary);
@@ -887,7 +888,30 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }
-.form > .section > .select-pulldown {
+.form > .controls {
+  padding-top: var(--space-12);
+  padding-right: var(--space-2);
+  padding-bottom: var(--space-2);
+  padding-left: var(--space-0);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  column-gap: var(--space-16);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  box-sizing: border-box;
+}
+.form > .controls > .select-pulldown {
   min-width: 0;
   flex: 1 1 0;
   width: auto;
