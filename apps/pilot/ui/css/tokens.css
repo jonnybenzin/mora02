@@ -121,11 +121,6 @@
   --text-meta-color: var(--ink-secondary);
   --text-h1-color: var(--ink-primary);
   --text-code-color: var(--ink-primary);
-  --flow-prose-h-above: var(--space-024);
-  --flow-prose-h-below: var(--space-008);
-  --flow-prose-body-below: var(--space-016);
-  --flow-prose-code-below: var(--space-016);
-  --flow-prose-table-below: var(--space-016);
   --motion-trigger-color: var(--motion-base);
   --motion-trigger-outline: var(--motion-fast);
   --motion-trigger-background: var(--motion-slow);
@@ -204,6 +199,12 @@
   --scale-sm-active: 0.98;
   --scale-list-row-dragging: var(--scale-sm-hover);
   --scale-none: 1;
+  /* set: prose */
+  --space-prose-body-below: var(--space-016);
+  --space-prose-code-below: var(--space-016);
+  --space-prose-h-above: var(--space-024);
+  --space-prose-h-below: var(--space-008);
+  --space-prose-table-below: var(--space-016);
 }
 
 [data-theme=light] {
