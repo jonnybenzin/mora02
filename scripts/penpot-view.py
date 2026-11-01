@@ -35,6 +35,9 @@ def read_share_id() -> str | None:
         for line in open(ENV_FILE):
             if line.startswith("PENPOT_SHARE_ID="):
                 sid = line.strip().split("=", 1)[1].strip().strip("\"'")
+    # the whole viewer link pasted instead of the id: take its share-id parameter
+    if sid and "share-id=" in sid:
+        sid = re.search(r"share-id=([0-9a-f-]{36})", sid).group(1)
     return sid or None
 
 
@@ -102,7 +105,7 @@ def main():
     ap.add_argument("--file", default="mora02_UI")
     ap.add_argument("--page")
     ap.add_argument("--out", default=OUT)
-    ap.add_argument("--share", default=None, help="share-id (default: PENPOT_SHARE_ID from env or docker/.env)")
+    ap.add_argument("--share", default=None, help="share-id, or the whole viewer link (default: PENPOT_SHARE_ID from env or docker/.env)")
     ap.add_argument("--scale", type=float, default=1.0, help="device scale factor (2 = retina)")
     ap.add_argument("--base", default=os.environ.get("PENPOT_VIEWER_URL", "http://localhost:8101"),
                     help="the viewer must be loaded under Penpot's public URI, or its API calls fail CORS")
