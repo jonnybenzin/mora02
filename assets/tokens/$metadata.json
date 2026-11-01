@@ -15,6 +15,7 @@
     "mode/dark"
   ],
   "activeSets": [
+    "prose",
     "spacing",
     "semantic",
     "scale",

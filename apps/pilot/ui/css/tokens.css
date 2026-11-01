@@ -121,6 +121,12 @@
   --text-meta-color: var(--ink-secondary);
   --text-h1-color: var(--ink-primary);
   --text-code-color: var(--ink-primary);
+  --text-code-builtin-color: var(--color-blue-60);
+  --text-code-keyword-color: var(--color-purple-60);
+  --text-code-function-color: var(--color-blue-60);
+  --text-code-string-color: var(--color-green-60);
+  --text-code-number-color: var(--color-orange-60);
+  --text-code-comment-color: var(--ink-muted);
   --motion-trigger-color: var(--motion-base);
   --motion-trigger-outline: var(--motion-fast);
   --motion-trigger-background: var(--motion-slow);

@@ -309,9 +309,10 @@ function dressCode(scope) {
     var code = pre.querySelector(':scope > code');
     var lang = ((code && code.className.match(/language-([\w+-]+)/)) || [])[1] || '';
     var header = document.createElement('div'); header.className = 'header';
-    header.innerHTML = '<span class="label typo-prose-code"></span>'
-      + '<button type="button" class="prim-reset trigger trigger--icon" aria-label="copy">'
-      + '<svg class="ico" aria-hidden="true"><use href="icons/icons.svg#copy"/></svg></button>';
+    // same order as the compiled sample: the row is drawn row-reverse, trigger first in the flow = at the right
+    header.innerHTML = '<button type="button" class="prim-reset trigger trigger--icon" aria-label="copy">'
+      + '<svg class="ico" aria-hidden="true"><use href="icons/icons.svg#copy"/></svg></button>'
+      + '<span class="label typo-prose-code"></span>';
     header.querySelector('.label').textContent = lang;
     pre.insertBefore(header, pre.firstChild);
     if (code && window.hljs && !code.classList.contains('hljs')) {   // syntax colours: text.code.* tokens via the compiled CSS

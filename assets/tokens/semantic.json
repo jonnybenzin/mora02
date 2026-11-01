@@ -105,6 +105,48 @@
         "$value": "{ink.primary}",
         "$type": "color",
         "$description": "ink of typo.code; same everywhere"
+      },
+      "builtin": {
+        "color": {
+          "$value": "{color.blue.60}",
+          "$type": "color",
+          "$description": "code colour: built-ins (print, len, console)"
+        }
+      },
+      "keyword": {
+        "color": {
+          "$value": "{color.purple.60}",
+          "$type": "color",
+          "$description": "code colour: keywords (def, if, return, import)"
+        }
+      },
+      "function": {
+        "color": {
+          "$value": "{color.blue.60}",
+          "$type": "color",
+          "$description": "code colour: function and class names"
+        }
+      },
+      "string": {
+        "color": {
+          "$value": "{color.green.60}",
+          "$type": "color",
+          "$description": "code colour: strings"
+        }
+      },
+      "number": {
+        "color": {
+          "$value": "{color.orange.60}",
+          "$type": "color",
+          "$description": "code colour: numbers"
+        }
+      },
+      "comment": {
+        "color": {
+          "$value": "{ink.muted}",
+          "$type": "color",
+          "$description": "code colour: comments"
+        }
       }
     }
   },

@@ -2129,6 +2129,8 @@ def prose_rules(ptype: str, rd: Reader, variants: dict, base_key: tuple, base_pa
                 # below `text`: the block's role class OR the tags the renderer emits for it
                 i = path.index("text") + 1
                 block_role, rest = path[i], path[i + 1:]
+                if path[i:] == ("code", "text"):   # code keeps its line breaks and wraps long lines; Penpot cannot say that
+                    decl.update({"white-space": "pre-wrap", "overflow-wrap": "anywhere"})
                 tags = PROSE_TAGS.get(block_role, [])
                 first = f" > :is({', '.join(['.' + css_class(block_role)] + tags)})" if tags else path_sel((block_role,))
                 inner = PROSE_INNER.get((block_role,) + rest) if rest else None

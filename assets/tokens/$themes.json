@@ -6,6 +6,7 @@
     "description": "",
     "isSource": false,
     "selectedTokenSets": {
+      "prose": "enabled",
       "spacing": "enabled",
       "semantic": "enabled",
       "scale": "enabled",
@@ -23,6 +24,7 @@
     "description": "",
     "isSource": false,
     "selectedTokenSets": {
+      "prose": "enabled",
       "spacing": "enabled",
       "semantic": "enabled",
       "scale": "enabled",
