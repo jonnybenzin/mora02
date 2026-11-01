@@ -281,6 +281,23 @@ document.addEventListener('click', function (e) {
   document.querySelectorAll('textarea.input-field').forEach(fit);
 })();
 
+/* Rule: whatever Enter triggers, the trigger that would have been clicked shows it.
+ * One navigates a form or a tool with Tab and fires it with Return; the responsible
+ * trigger then takes its pressed state (is-active, the drawn `active` state) for half
+ * of motion.trigger.background, long enough to be seen, short enough not to drag.
+ * pressTrigger() is the one way to do that; the composer calls it for its send trigger,
+ * and a submitted form presses its submit button. */
+function pressTrigger(trigger) {
+  if (!trigger) return;
+  var ms = (parseFloat(getComputedStyle(trigger).getPropertyValue('--motion-trigger-background')) || 400) / 2;
+  trigger.classList.add('is-active');
+  setTimeout(function () { trigger.classList.remove('is-active'); }, ms);
+}
+document.addEventListener('submit', function (e) {
+  var form = e.target; if (!form.querySelector) return;
+  pressTrigger(form.querySelector('.trigger[type="submit"], button[type="submit"]'));
+}, true);
+
 /* chat-composer: "/" opens the suggestions (aria-expanded), typing filters the chips,
  * Enter or a click arms the command: the chip moves in front of the prompt (variant
  * --command) and the field is cleared; "/img " typed out arms as well. Backspace on an
@@ -289,9 +306,11 @@ document.addEventListener('click', function (e) {
  * (and the arrow keys), armed by Enter. The `hint` line shows the marked chip's
  * description (its data-hint); hovering a chip shows that chip's for as long as the
  * pointer stays. A chip without data-hint leaves the line as it is. Enter with the
- * suggestions closed submits: the composer fires `composer-submit` with {command, text}
- * and the page decides (a command without text opens its tool, text is sent);
- * Shift+Enter is a line break. The compiled CSS draws every state, this only flips
+ * suggestions closed, or a click on the send trigger (the one drawn with ico/send),
+ * submits: the composer fires `composer-submit` with {command, text} and the page
+ * decides (a command without text opens its tool, text is sent); Enter also presses
+ * the send trigger (pressTrigger), so both ways look the same. Shift+Enter is a line
+ * break. The compiled CSS draws every state, this only flips
  * attributes and moves one chip. */
 (function () {
   function comp(el) { return el.closest('.chat-composer'); }
@@ -332,6 +351,12 @@ document.addEventListener('click', function (e) {
     c.classList.add('chat-composer--command'); c.dataset.command = label(chip);
     ta.value = rest || ''; setOpen(c, false); show(c, ''); ta.focus();
   }
+  function sendTrigger(c) { return c.querySelector(':scope > .actions .trigger[aria-label="send"]'); }
+  function submit(c) {
+    var ta = field(c);
+    pressTrigger(sendTrigger(c));   // Enter is the send trigger's click, so it looks like one
+    c.dispatchEvent(new CustomEvent('composer-submit', { bubbles: true, detail: { command: c.dataset.command || null, text: ta ? ta.value : '' } }));
+  }
   function disarm(c) {
     var mark_ = c.querySelector(':scope > .field > .select-chip'); if (mark_) mark_.remove();
     c.classList.remove('chat-composer--command'); delete c.dataset.command;
@@ -361,7 +386,7 @@ document.addEventListener('click', function (e) {
         var hit = marked(c) || visible(c)[0];
         if (hit) arm(c, hit, '');
       } else {
-        c.dispatchEvent(new CustomEvent('composer-submit', { bubbles: true, detail: { command: c.dataset.command || null, text: ta.value } }));
+        submit(c);
       }
       e.preventDefault(); return;
     }
@@ -376,6 +401,8 @@ document.addEventListener('click', function (e) {
     var c = comp(chip); describe(c, marked(c));
   });
   document.addEventListener('click', function (e) {
+    var send = e.target.closest && e.target.closest('.chat-composer > .actions .trigger[aria-label="send"]');
+    if (send) { var sc = comp(send), sf = field(sc); submit(sc); if (sf) sf.focus(); e.preventDefault(); return; }   // typing goes on in the field
     var chip = e.target.closest('.chat-composer .select-chip'); if (!chip) return;
     var c = comp(chip);
     if (chip.parentNode.classList.contains('field')) { disarm(c); e.preventDefault(); e.stopPropagation(); return; }

@@ -62,6 +62,9 @@ UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
 PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "Components")]
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w -]+)\)\s*$")    # `card-tile.default (long)`, `(no media)` -> name, sample tag
 STATES = ["default", "hover", "active", "focus", "disabled", "busy", "open", "filled", "selected", "dragging"]
+# states a live card reaches by typing, with the caption that says how (no still is drawn)
+TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
+TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
 SIDES = {"p1": "top", "p2": "right", "p3": "bottom", "p4": "left"}
 MARGINS = {"m1": "top", "m2": "right", "m3": "bottom", "m4": "left"}
 CORNERS = {"r1": "top-left", "r2": "top-right", "r3": "bottom-right", "r4": "bottom-left"}
@@ -2211,18 +2214,24 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     stills = []
     width = round(variants[base_key[0]]["default"]["width"])
     for variant, states in sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0])):
+        if interactive and variant in TYPED_VARIANTS:
+            continue
         # a variant may exist only in a state (a coloured dot is always active; off is the
         # grey default): then the row shows just those states
         samples = rd.samples.get((ptype, variant, "default"), []) if "default" in states else []
         cards = ([markup(states["default"], variant, "default")] if "default" in states else []) + [markup(f, variant, "default") for _, f in samples]
-        cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default"]
-        caps = (["default"] if "default" in states else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default"]
+        # a state the live card reaches by typing (`/` opens, text fills) needs no still of
+        # its own: one working composer instead of three frozen ones (user, 2026-11-01)
+        typed = {s for s in TYPED_STATES if s in states} if interactive else set()
+        cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default" and s not in typed]
+        caps = (["default"] if "default" in states else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default" and s not in typed]
         if not cards:
             continue
         if interactive:
             grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{width}px),1fr))">'
                     + "".join(cards) + "</div>")
-            cap = f'{html.escape(" · ".join(caps))}; live: hover, Tab'
+            cap = (f'{html.escape(" · ".join(caps))}; live: hover, Tab' + "".join(f", {TYPED_STATES[s]}" for s in STATES if s in typed)
+                   + "".join(f", {TYPED_VARIANTS[v]}" for v in variants if v in TYPED_VARIANTS and not variant))
             stills.append((f"{ptype}--{variant}" if variant else ptype, f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{cap}</span></div>'))
         else:   # small inline things: one row per variant, states side by side
             row = f'<span style="display:inline-flex;gap:{space_var(lookup, 16)};align-items:center">{"".join(cards)}</span>'
