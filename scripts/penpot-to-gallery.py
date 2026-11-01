@@ -173,6 +173,44 @@ def color_of(fills: list) -> str | None:
     return None
 
 
+def color_token_by_value(lookup: dict, hex_: str) -> str | None:
+    """Name of the colour token worth this hex (palette first), or None. Penpot's gradient
+    stops cannot carry a token (2.17), so the designer types the token's value and the
+    compiler maps it back - the same convention as space_var() for the spacing scale."""
+    want = (hex_ or "").lower()
+    hits = []
+    for name, tok in lookup.items():
+        if tok.get("$type") != "color":
+            continue
+        value = resolve(tok.get("$value"), lookup)
+        if isinstance(value, str) and value.lower() == want:
+            hits.append(name)
+    hits.sort(key=lambda n: (not n.startswith("color."), n))
+    return hits[0] if hits else None
+
+
+def gradient_css(fill: dict, lookup: dict, label: str, findings: list) -> str:
+    """A Penpot gradient fill as CSS. Stops: the token worth the stop's colour, faded with
+    color-mix when the stop has an opacity; a stop without a token stays literal and is
+    reported. Linear: the angle from the start/end points (CSS 0deg = to top)."""
+    import math
+    g = fill["fillColorGradient"]
+    stops = []
+    for st in g.get("stops") or []:
+        name = color_token_by_value(lookup, st.get("color"))
+        base = var(name) if name else st.get("color")
+        if not name:
+            findings.append(f"{label}: gradient stop {st.get('color')} is no colour token's value")
+        op = st.get("opacity", 1)
+        color = base if op in (None, 1) else f"color-mix(in srgb, {base} {round(op * 100)}%, transparent)"
+        stops.append(f"{color} {round((st.get('offset') or 0) * 100)}%")
+    if g.get("type") == "radial":
+        return f"radial-gradient(circle, {', '.join(stops)})"
+    dx, dy = g.get("endX", 0.5) - g.get("startX", 0.5), g.get("endY", 1) - g.get("startY", 0)
+    angle = round(math.degrees(math.atan2(dx, -dy))) % 360
+    return f"linear-gradient({angle}deg, {', '.join(stops)})"
+
+
 def leaf(text_shape: dict) -> dict:
     n = text_shape.get("content") or {}
     while n.get("children"):
@@ -272,7 +310,11 @@ class Reader:
                 if literal != "0":  # a zero needs no token
                     self.findings.append(f"{label}: {prop} = {literal} ({note}, no token)")
 
-        put("background", tok.get("fill"), color_of(frame.get("fills") or []), "fill")
+        fills = frame.get("fills") or []
+        if fills and fills[0].get("fillColorGradient") and not tok.get("fill"):
+            css["background"] = gradient_css(fills[0], getattr(self, "lookup", {}), label, self.findings)
+        else:
+            put("background", tok.get("fill"), color_of(fills), "fill")
         pad = frame.get("layoutPadding") or {}
         for key, side in SIDES.items():
             value = round(pad.get(key, 0) or 0)
@@ -2493,6 +2535,7 @@ def main():
             continue
         objs = page["objects"]
         rd = Reader(objs, children_index(objs), findings)
+        rd.lookup = lookup   # gradient stops are matched to colour tokens by value
         css, sections, boards = [HEADER % f"{prefix}*"], [], []
         for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
             board = objs[k]
