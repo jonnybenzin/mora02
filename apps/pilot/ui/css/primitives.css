@@ -867,8 +867,8 @@
 .view-expander .chevron {
   flex: none;
   fill: currentColor;
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   color: var(--ink-secondary);
   transform: rotate(0deg);
   transition: transform var(--motion-view-expander-chevron), color var(--motion-view-expander-color);
@@ -1213,6 +1213,53 @@
   height: var(--icon-sm);
   color: var(--ink-primary);
   order: -1;
+}
+
+/* nav-text */
+.nav-text {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: normal;
+  max-width: 100%;
+  padding-top: var(--space-004);
+  padding-right: 0;
+  padding-bottom: var(--space-004);
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+}
+.nav-text .label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-secondary);
+  text-decoration: none;
+}
+.nav-text .icon {
+  flex: none;
+  fill: currentColor;
+}
+.nav-text[aria-disabled=true], .nav-text.is-disabled {
+  cursor: not-allowed;
+}
+.nav-text[aria-disabled=true] .label, .nav-text.is-disabled .label {
+  color: var(--ink-muted);
+}
+.nav-text.is-hover .label {
+  color: var(--ink-primary);
+}
+@media (hover: hover) {
+.nav-text:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
+  color: var(--ink-primary);
+}
+}
+.nav-text[aria-current=page] .label, .nav-text.is-selected .label {
+  color: var(--ink-primary);
 }
 
 /* nav-breadcrumb */

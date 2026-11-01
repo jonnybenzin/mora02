@@ -1623,7 +1623,9 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
     optional ico/* instance before or after it (the drawing says which side). States
     default/hover/selected/disabled; selected = aria-current=page; a modifier variant
     (back, external) is its own class with its own icon. A menu item's icon is a slot:
-    the drawn icon is only the sample, every entry brings its own."""
+    the drawn icon is only the sample, every entry brings its own.
+    A label drawn as an auto-height text (nav-text, the entries of a list) wraps like
+    the drawing; a fixed-height label stays on one line and ends in an ellipsis."""
     css, parts = [], {}
     for variant, states in variants.items():
         for state, frame in states.items():
@@ -1634,11 +1636,13 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
             for k in list(b):
                 if k.startswith("margin-") or k == "min-height":
                     b.pop(k)
+            b["@width"] = frame["width"]   # the list sample is as wide as the drawing
             icon = mark_of(rd, frame, label_) or {}
             if ico and text:
                 icon["order"] = "-1" if ico["x"] < text["x"] else "1"
             lab = rd.text(text, f"{label_}/label") if text else {}
             lab.setdefault("text-decoration", "none")   # explicit, so a variant can take the underline away again
+            lab["@wraps"] = bool(text) and text.get("growType") == "auto-height"
             parts[(variant, state)] = {"box": b, "label": lab, "icon": icon}
     base = pick(parts, "", "default")
     if not base:
@@ -1649,13 +1653,15 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
     def clean(d):
         return {k: v for k, v in d.items() if not k.startswith("@")}
 
-    root_decl = {"display": "inline-flex", "align-items": "center", "text-decoration": "none", "cursor": "pointer",
-                 "white-space": "nowrap", "max-width": "100%", **clean(base["box"])}
+    wraps = base["label"].get("@wraps")
+    root_decl = {"display": "flex" if wraps else "inline-flex", "align-items": "center", "text-decoration": "none",
+                 "cursor": "pointer", "white-space": "normal" if wraps else "nowrap", "max-width": "100%", **clean(base["box"])}
     t = transition(ptype, lookup, ["background", "outline"])
     if t:
         root_decl["transition"] = t
     css.append(block(root, root_decl))
-    label_decl = {"min-width": "0", "overflow": "hidden", "text-overflow": "ellipsis", **clean(base["label"])}
+    label_decl = {"min-width": "0", **({"overflow-wrap": "anywhere"} if wraps else {"overflow": "hidden", "text-overflow": "ellipsis"}),
+                  **clean(base["label"])}
     t = transition(ptype, lookup, ["color"])
     if t:
         label_decl["transition"] = t
@@ -1707,6 +1713,11 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
     elif ptype == "nav-breadcrumb":
         row = markup("Home", no_icon=True) + markup("Pipelines") + markup(text, selected=True)   # the first crumb has no separator
         live = f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{row}</span><span class=\"cap typo-meta\">hover; last one is the page</span></div>"
+    elif ptype == "nav-text":   # entries of a list (past chats, past runs): a narrow column, long titles wrap
+        col = "".join(markup(n, selected=s_, disabled=d_) for n, s_, d_ in
+                      (("Sketch to render, second pass", False, False), (text, True, False),
+                       ("A title long enough that it needs more than one line in the sidebar", False, False), ("Archived run", False, True)))
+        live = f"<div class=\"cell\"><span style=\"display:flex;flex-direction:column;width:{round(base['box']['@width'])}px\">{col}</span><span class=\"cap typo-meta\">hover; one selected, one disabled, long titles wrap</span></div>"
     else:
         live = (f"<div class=\"cell\"><p class=\"typo-body\" style=\"margin:0;max-width:40ch\">A sentence with {markup(text)} in it, and one that "
                 f"{markup('opens elsewhere', 'external')}.</p><span class=\"cap typo-meta\">hover</span></div>"
@@ -2362,7 +2373,8 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
             "input": emit_input, "view-expander": emit_view_expander,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
-            "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "view-tooltip": emit_view_tooltip}
+            "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "nav-text": emit_nav,
+            "view-tooltip": emit_view_tooltip}
 
 
 # --- page ---------------------------------------------------------------------
