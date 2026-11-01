@@ -1381,6 +1381,193 @@
   flex: 0 0 auto;
   --mark-size: var(--icon-md);
 }
+.chat-answer > .body {
+  align-self: stretch;
+  height: auto;
+  display: flex;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: none;
+}
+.chat-answer > .body > .header {
+  display: flex;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: none;
+}
+.chat-answer > .body > .text {
+  padding-top: var(--space-000);
+  padding-right: 0;
+  padding-bottom: var(--space-000);
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: none;
+}
+.chat-answer > .body > .text > :is(.body, p, ul, ol, blockquote) {
+  color: var(--text-prose-body-color);
+  margin-bottom: var(--space-prose-body-below);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+  margin-top: 0;
+  margin-right: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.h, h1, h2, h3, h4, h5, h6) {
+  color: var(--text-prose-h-color);
+  margin-top: var(--space-prose-h-above);
+  margin-bottom: var(--space-prose-h-below);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+  margin-right: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.code, pre) {
+  background: var(--color-black-60);
+  padding-top: var(--space-008);
+  padding-right: var(--space-004);
+  padding-bottom: var(--space-016);
+  padding-left: var(--space-016);
+  border-top-left-radius: var(--radius-md);
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+  border-bottom-left-radius: var(--radius-md);
+  box-shadow: none;
+  outline: 0 solid transparent;
+  margin-bottom: var(--space-prose-code-below);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  box-sizing: border-box;
+  margin-top: 0;
+  margin-right: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.code, pre) > .header {
+  padding-top: var(--space-000);
+  padding-right: var(--space-002);
+  padding-bottom: var(--space-004);
+  padding-left: var(--space-000);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row-reverse;
+  column-gap: var(--space-004);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.code, pre) > .header > .trigger {
+  min-width: 0;
+  flex: 0 0 auto;
+  --mark-size: var(--icon-md);
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.code, pre) > .header > .text {
+  color: var(--ink-secondary);
+  margin-right: var(--space-016);
+  margin-bottom: var(--space-000);
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+  margin-top: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.code, pre) > :is(.text, code) {
+  color: var(--text-prose-code-color);
+  margin-right: var(--space-016);
+  margin-bottom: var(--space-000);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+  margin-top: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .text > :is(.table, table) {
+  color: var(--text-prose-table-color);
+  margin-bottom: var(--space-prose-table-below);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+  margin-top: 0;
+  margin-right: 0;
+  margin-left: 0;
+}
+.chat-answer > .body > .actions {
+  display: flex;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: none;
+}
 .chat-answer[aria-busy=true] > .static-loader, .chat-answer.is-busy > .static-loader {
   opacity: 1;
 }

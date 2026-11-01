@@ -298,6 +298,35 @@ document.addEventListener('submit', function (e) {
   pressTrigger(form.querySelector('.trigger[type="submit"], button[type="submit"]'));
 }, true);
 
+/* Rendered Markdown in a message (.chat-answer > .body > .text): the renderer emits a
+ * bare <pre><code class="language-x">; the drawn code block has a header with the
+ * language label and a copy trigger (chat-answer.default (prose) in Penpot). dressCode()
+ * adds that header to every pre that lacks one; a click on the trigger copies the code
+ * and presses the trigger. Call it after rendering an answer (the chat page does). */
+function dressCode(scope) {
+  (scope || document).querySelectorAll('.chat-answer > .body > .text > pre').forEach(function (pre) {
+    if (pre.querySelector(':scope > .header')) return;
+    var code = pre.querySelector(':scope > code');
+    var lang = ((code && code.className.match(/language-([\w+-]+)/)) || [])[1] || '';
+    var header = document.createElement('div'); header.className = 'header';
+    header.innerHTML = '<span class="label typo-prose-code"></span>'
+      + '<button type="button" class="prim-reset trigger trigger--icon" aria-label="copy">'
+      + '<svg class="ico" aria-hidden="true"><use href="icons/icons.svg#copy"/></svg></button>';
+    header.querySelector('.label').textContent = lang;
+    pre.insertBefore(header, pre.firstChild);
+    if (code && window.hljs && !code.classList.contains('hljs')) {   // syntax colours: text.code.* tokens via the compiled CSS
+      try { window.hljs.highlightElement(code); } catch (err) { /* unknown language: plain code */ }
+    }
+  });
+}
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest && e.target.closest('.chat-answer > .body > .text > pre > .header > .trigger'); if (!btn) return;
+  var code = btn.closest('pre').querySelector(':scope > code');
+  if (code && navigator.clipboard) navigator.clipboard.writeText(code.textContent).catch(function () {});
+  pressTrigger(btn);
+});
+document.addEventListener('DOMContentLoaded', function () { dressCode(document); });
+
 /* chat-composer: "/" opens the suggestions (aria-expanded), typing filters the chips,
  * Enter or a click arms the command: the chip moves in front of the prompt (variant
  * --command) and the field is cleared; "/img " typed out arms as well. Backspace on an

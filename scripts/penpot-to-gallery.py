@@ -65,6 +65,22 @@ STATES = ["default", "hover", "active", "focus", "disabled", "busy", "open", "fi
 # states a live card reaches by typing, with the caption that says how (no still is drawn)
 TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
 TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
+# a `(prose)` sample of a message: the parts under `text` are the blocks of rendered
+# Markdown, named by role; each role is also the tag(s) the renderer emits for it, so
+# one rule styles the Penpot sample (.h) and the real answer (h1, h2, ...) alike
+PROSE_TAGS = {"h": ["h1", "h2", "h3", "h4", "h5", "h6"], "body": ["p", "ul", "ol", "blockquote"],
+              "code": ["pre"], "table": ["table"], "list": ["ul", "ol"]}
+PROSE_INNER = {("code", "text"): ["code"]}   # inside a block: `pre > code` is the code text
+# syntax colours: a semantic token `text.code.<kind>.color` in Penpot colours these
+# highlight.js classes in a code block; no token, no rule (the code colour holds)
+SYNTAX_CLASSES = {"keyword": [".hljs-keyword", ".hljs-literal", ".hljs-type", ".hljs-selector-tag"],
+                  "builtin": [".hljs-built_in", ".hljs-name"],
+                  "function": [".hljs-title.function_", ".hljs-title.class_", ".hljs-title"],
+                  "string": [".hljs-string", ".hljs-regexp", ".hljs-template-tag"],
+                  "number": [".hljs-number", ".hljs-symbol"],
+                  "comment": [".hljs-comment", ".hljs-quote", ".hljs-meta"],
+                  "variable": [".hljs-variable", ".hljs-attr", ".hljs-attribute", ".hljs-params", ".hljs-property"],
+                  "operator": [".hljs-operator", ".hljs-punctuation"]}
 SIDES = {"p1": "top", "p2": "right", "p3": "bottom", "p4": "left"}
 MARGINS = {"m1": "top", "m2": "right", "m3": "bottom", "m4": "left"}
 CORNERS = {"r1": "top-left", "r2": "top-right", "r3": "bottom-right", "r4": "bottom-left"}
@@ -1932,8 +1948,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             role = inst[0]
         p = path + (role,)
         plabel = f"{label}/{'/'.join(p)}"
-        if p in out and not inst:   # two siblings with one role share one selector: the later one silently wins
-            rd.findings.append(f"{plabel}: two parts share this role; the second one overrides the first - name them apart")
+        same_role = out.get(p) if not inst else None   # two siblings with one role share one selector: a repeat
+        # (two paragraphs in a prose sample) is fine, a differently drawn second one silently wins
         if not inst and css_class(role) == css_class(label.split(".")[0].split("/")[0]):
             # a part named like its component shares the root's class: the root's fill and
             # frame would land on the part (seen on form/form, 2026-10-31)
@@ -2014,6 +2030,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 css["overflow"] = "hidden"
             out[p] = {"kind": kind, "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
+        if same_role is not None and p in out and {k: v for k, v in same_role["css"].items() if not k.startswith("@")} != {k: v for k, v in out[p]["css"].items() if not k.startswith("@")}:
+            rd.findings.append(f"{plabel}: two parts share this role and differ; the second one overrides the first - name them apart")
         if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
             out[p]["css"]["display"] = "none"
     return out
@@ -2081,6 +2099,53 @@ def stage_still(rd: Reader, frame: dict, families: set) -> tuple[str, str, str]:
             f'{instance_markup(frame, render_tree(rd, frame, copy=True), False, rd)}</div>')
     cell = f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(typename(frame["name"]))}; live</span></div>'
     return first, cell, "\n".join(css)
+
+
+def prose_rules(ptype: str, rd: Reader, variants: dict, base_key: tuple, base_parts: dict, lookup: dict, path_sel) -> list[str]:
+    """Rules read from a `<type>.default (prose)` sample: the rhythm and look of rendered
+    Markdown inside the part `text`. Every part of the sample that the default frame does
+    not have gets a rule by role path (for the sample card) and, under `text`, by the
+    tags of PROSE_TAGS (for the real answer): `.chat-answer > .body > .text > :is(.h, h1, h2)`.
+    The `text` part itself is a text in the default frame and a column in the sample: the
+    sample's layout is added as a diff, the default's typography stays the fallback."""
+    out = []
+    for tag, frame in rd.samples.get((ptype, base_key[0], "default"), []):
+        if tag != "prose":
+            continue
+        tree = read_tree(rd, frame, frame["name"], lookup)
+        for path, part in tree.items():
+            decl = {k: v for k, v in part["css"].items() if not k.startswith("@")}
+            base = base_parts.get(path)
+            if base is not None:
+                decl = diff(decl, {k: v for k, v in base["css"].items() if not k.startswith("@")})
+                if part["kind"] == "frame":   # a text turned column: the text rules must not reach the blocks
+                    decl.update({"display": "flex", "overflow": "visible", "white-space": "normal", "-webkit-line-clamp": "none"})
+            if not decl:
+                continue
+            selector = root_sel(ptype) + path_sel(path)
+            if "text" in path and path.index("text") + 1 < len(path):
+                for side in MARGINS.values():   # a block states all four margins: the browser's own (p, h2, pre) must not add
+                    decl.setdefault(f"margin-{side}", "0")
+                # below `text`: the block's role class OR the tags the renderer emits for it
+                i = path.index("text") + 1
+                block_role, rest = path[i], path[i + 1:]
+                tags = PROSE_TAGS.get(block_role, [])
+                first = f" > :is({', '.join(['.' + css_class(block_role)] + tags)})" if tags else path_sel((block_role,))
+                inner = PROSE_INNER.get((block_role,) + rest) if rest else None
+                tail = (f" > :is({', '.join(['.' + css_class(rest[-1])] + inner)})" if inner else path_sel(rest)) if rest else ""
+                selector = root_sel(ptype) + path_sel(path[:i]) + first + tail
+            out.append(block(selector, decl))
+        # the highlighter's classes, coloured by the text.code.* tokens the library has
+        code_sel = root_sel(ptype) + path_sel(("body", "text")) + " > :is(.code, pre) > :is(.text, code)"
+        for kind, classes in SYNTAX_CLASSES.items():
+            name = f"text.code.{kind}.color"
+            if name in lookup:
+                out.append(block(", ".join(f"{code_sel} {c}" for c in classes), {"color": var(name)}))
+    return out
+
+
+def root_sel(ptype: str) -> str:
+    return f".{ptype}"
 
 
 def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None,
@@ -2175,6 +2240,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         if t:
             decl["transition"] = t
         css.append(block(root + path_sel(path), decl))
+    css.extend(prose_rules(ptype, rd, variants, base_key, parts[base_key], lookup, path_sel))
     for key in sorted(parts, key=lambda k: (k[0] != "", k)):
         if key == base_key:
             continue
@@ -2213,18 +2279,19 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
 
     stills = []
     width = round(variants[base_key[0]]["default"]["width"])
+    staged = ptype in rd.staged   # shown by its container (the thread): only content samples get a card of their own
     for variant, states in sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0])):
         if interactive and variant in TYPED_VARIANTS:
             continue
         # a variant may exist only in a state (a coloured dot is always active; off is the
         # grey default): then the row shows just those states
         samples = rd.samples.get((ptype, variant, "default"), []) if "default" in states else []
-        cards = ([markup(states["default"], variant, "default")] if "default" in states else []) + [markup(f, variant, "default") for _, f in samples]
+        cards = ([markup(states["default"], variant, "default")] if "default" in states and not staged else []) + [markup(f, variant, "default") for _, f in samples]
         # a state the live card reaches by typing (`/` opens, text fills) needs no still of
         # its own: one working composer instead of three frozen ones (user, 2026-11-01)
         typed = {s for s in TYPED_STATES if s in states} if interactive else set()
-        cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default" and s not in typed]
-        caps = (["default"] if "default" in states else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default" and s not in typed]
+        cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default" and s not in typed and not staged]
+        caps = (["default"] if "default" in states and not staged else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default" and s not in typed and not staged]
         if not cards:
             continue
         if interactive:
@@ -2296,6 +2363,7 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
              "<link rel=\"stylesheet\" href=\"css/fonts.css\">", "<link rel=\"stylesheet\" href=\"css/base.css\">",
              "<link rel=\"stylesheet\" href=\"css/tokens.css\">", "<link rel=\"stylesheet\" href=\"css/primitives.css\">",
              "<link rel=\"stylesheet\" href=\"css/components.css\">",
+             "<script src=\"js/vendor/highlight.min.js\" defer></script>",   # code blocks of a (prose) sample / rendered Markdown
              "<script src=\"js/base.js\" defer></script>",
              f"<style>{gallery_css(lookup)}</style>", "</head>",
              "<body class=\"typo-body\">",
@@ -2439,7 +2507,7 @@ def main():
                 rules, stills = emitter(ptype, dict(sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0]))), rd, lookup, types)
                 if rules:
                     css.append(f"/* {ptype} */\n{rules}")
-                if stills and ptype not in rd.staged:   # a staged type is shown by its container
+                if stills and (ptype not in rd.staged or emitter is emit_component):   # staged: shown by its container; emit_component keeps only its samples
                     sections.append((ptype, stills))
         families = {t for types in boards for t in types}
         for frame in rd.stages:
