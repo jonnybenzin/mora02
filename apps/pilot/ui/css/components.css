@@ -1252,7 +1252,7 @@
   --mark-size: var(--icon-lg);
   transition: opacity var(--motion-chat-answer-show), transform var(--motion-chat-answer-show), visibility var(--motion-chat-answer-show);
 }
-.chat-answer > .content {
+.chat-answer > .body {
   padding-top: 0;
   padding-right: 0;
   padding-bottom: 0;
@@ -1274,7 +1274,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.chat-answer > .content > .header {
+.chat-answer > .body > .header {
   padding-top: var(--space-000);
   padding-right: var(--space-000);
   padding-bottom: var(--space-000);
@@ -1301,7 +1301,7 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.chat-answer > .content > .header > .author {
+.chat-answer > .body > .header > .author {
   color: var(--color-green-60);
   margin-top: var(--space-000);
   margin-right: var(--space-004);
@@ -1317,7 +1317,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }
-.chat-answer > .content > .header > .time {
+.chat-answer > .body > .header > .time {
   color: var(--ink-muted);
   min-width: 0;
   flex: 0 0 auto;
@@ -1329,7 +1329,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }
-.chat-answer > .content > .text {
+.chat-answer > .body > .text {
   color: var(--ink-secondary);
   margin-top: var(--space-000);
   margin-right: var(--space-000);
@@ -1347,7 +1347,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }
-.chat-answer > .content > .actions {
+.chat-answer > .body > .actions {
   padding-top: var(--space-008);
   padding-right: var(--space-000);
   padding-bottom: var(--space-000);
@@ -1376,7 +1376,7 @@
   overflow: hidden;
   transition: opacity var(--motion-chat-answer-show), transform var(--motion-chat-answer-show), visibility var(--motion-chat-answer-show);
 }
-.chat-answer > .content > .actions > .trigger {
+.chat-answer > .body > .actions > .trigger {
   min-width: 0;
   flex: 0 0 auto;
   --mark-size: var(--icon-md);
@@ -1384,23 +1384,23 @@
 .chat-answer[aria-busy=true] > .static-loader, .chat-answer.is-busy > .static-loader {
   opacity: 1;
 }
-.chat-answer[aria-busy=true] > .content > .header, .chat-answer.is-busy > .content > .header {
+.chat-answer[aria-busy=true] > .body > .header, .chat-answer.is-busy > .body > .header {
   padding-right: var(--space-002);
   padding-bottom: var(--space-008);
 }
-.chat-answer[aria-busy=true] > .content > .header > .author, .chat-answer.is-busy > .content > .header > .author {
+.chat-answer[aria-busy=true] > .body > .header > .author, .chat-answer.is-busy > .body > .header > .author {
   margin-right: var(--space-008);
 }
-.chat-answer[aria-busy=true] > .content > .actions, .chat-answer.is-busy > .content > .actions {
+.chat-answer[aria-busy=true] > .body > .actions, .chat-answer.is-busy > .body > .actions {
   padding-top: var(--space-004);
   padding-right: var(--space-002);
   opacity: 1;
 }
-.chat-answer.is-hover > .content > .actions {
+.chat-answer.is-hover > .body > .actions {
   opacity: 1;
 }
 @media (hover: hover) {
-.chat-answer:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .content > .actions {
+.chat-answer:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .body > .actions {
   opacity: 1;
 }
 }
@@ -1495,6 +1495,19 @@
   min-width: 0;
   flex: 0 0 auto;
 }
+.chat-composer > .hint {
+  color: var(--ink-secondary);
+  margin-bottom: var(--space-008);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: none;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
 .chat-composer > .field {
   padding-top: var(--space-000);
   padding-right: 0;
@@ -1564,7 +1577,11 @@
   --mark-size: var(--icon-lg);
 }
 .chat-composer[aria-expanded=true] > .suggestions, .chat-composer.is-open > .suggestions {
+  padding-bottom: var(--space-004);
   display: flex;
+}
+.chat-composer[aria-expanded=true] > .hint, .chat-composer.is-open > .hint {
+  display: block;
 }
 .chat-composer--command > .suggestions > .select-chip {
   --mark-size: var(--icon-sm);
@@ -1590,27 +1607,6 @@
   width: auto;
 }
 .setting-row > .toggle {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-}
-
-/* chat-thread.default staged on this board */
-.chat-thread > .chat-user {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-}
-.chat-thread > .chat-answer {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-}
-.chat-answer > .static-loader {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
