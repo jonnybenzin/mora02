@@ -105,6 +105,9 @@
   --icon-md: 20px;
   --icon-lg: 24px;
   --icon-esm: 10px;
+  --width-page-read: 760px;
+  --width-page-chat: 880px;
+  --width-page-board: 1600px;
   /* set: semantic */
   --text-prose-body-color: var(--ink-primary);
   --text-prose-h-color: var(--ink-primary);
@@ -157,6 +160,7 @@
   --motion-card-teaser-background: var(--motion-base);
   --motion-slow: 500ms;
   --motion-base: 300ms;
+  --motion-breath: 1800ms;
   --motion-view-tabs-highlighter: var(--motion-base);
   --motion-chat-user-show: var(--motion-base);
   --motion-view-expander-color: var(--motion-base);
@@ -180,16 +184,18 @@
   --motion-nav-breadcrumb-color: var(--motion-base);
   --motion-select-check-color: var(--motion-base);
   --motion-select-check-mark: var(--motion-fast);
+  --motion-static-dot-pulse: var(--motion-breath);
   --motion-trigger-scale: var(--motion-fast);
   /* set: alpha */
-  --alpha-disabled: 0.4;
-  --alpha-select-pulldown-disabled: var(--alpha-disabled);
-  --alpha-toggle-disabled: var(--alpha-disabled);
-  --alpha-trigger-disabled: var(--alpha-disabled);
-  --alpha-select-check-disabled: var(--alpha-disabled);
-  --alpha-select-radio-disabled: var(--alpha-disabled);
-  --alpha-semi: 0.6;
   --alpha-zero: 0;
+  --alpha-select-pulldown-disabled: var(--alpha-disabled);
+  --alpha-select-radio-disabled: var(--alpha-disabled);
+  --alpha-toggle-disabled: var(--alpha-disabled);
+  --alpha-select-check-disabled: var(--alpha-disabled);
+  --alpha-static-dot-pulse: var(--alpha-semi);
+  --alpha-disabled: 0.4;
+  --alpha-trigger-disabled: var(--alpha-disabled);
+  --alpha-semi: 0.6;
   /* set: scale */
   --scale-trigger-hover: var(--scale-lg-hover);
   --scale-trigger-active: var(--scale-lg-active);

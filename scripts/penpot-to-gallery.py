@@ -61,7 +61,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
 PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "Components")]
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w -]+)\)\s*$")    # `card-tile.default (long)`, `(no media)` -> name, sample tag
-STATES = ["default", "hover", "active", "focus", "disabled", "busy", "open", "filled", "selected", "dragging"]
+STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "open", "filled", "selected", "dragging"]
 # states a live card reaches by typing, with the caption that says how (no still is drawn)
 TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
 TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
@@ -99,7 +99,7 @@ MOTION = {
     "scale": ["transform"],
     "mark": ["opacity", "max-width", "margin-left", "transform"],
     "label": ["top", "font-size", "line-height", "letter-spacing", "transform"],
-    "content": ["grid-template-rows", "margin-bottom", "opacity"],
+    "content": ["grid-template-rows", "margin-top", "margin-bottom", "opacity"],
     "highlighter": ["left", "width", "transform"],
     "show": ["opacity", "transform", "visibility"],
 }
@@ -868,12 +868,18 @@ def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dic
         return None
     t = ico.get("appliedTokens") or {}
     out = {"@icon": norm(ico["name"])[4:]}
-    out["width"] = var(t["width"]) if t.get("width") else f"{round(ico['width'])}px"
-    out["height"] = var(t["height"]) if t.get("height") else out["width"]   # icons are square
-    # A width token with the proportion lock set is the whole size: Penpot keeps the
-    # height following the width, so the designer sets one token, not two.
-    if not t.get("width") or not (t.get("height") or ico.get("proportionLock")):
-        rd.findings.append(f"{label}: icon size needs an icon.* token on the width (and the proportion lock or a height token)")
+    if ico.get("layoutItemHSizing") == "fill" and ico.get("layoutItemVSizing") == "fill":
+        # the mark fills its hull (static-dot): the hull's size token is the size, the mark follows
+        out["width"] = out["height"] = "100%"
+    else:
+        square = round(ico["width"]) == round(ico["height"])
+        out["width"] = var(t["width"]) if t.get("width") else f"{round(ico['width'])}px"
+        # icons are square; a logo is not and keeps its drawn height
+        out["height"] = var(t["height"]) if t.get("height") else (out["width"] if square else f"{round(ico['height'])}px")
+        # A width token with the proportion lock set is the whole size: Penpot keeps the
+        # height following the width, so the designer sets one token, not two.
+        if square and (not t.get("width") or not (t.get("height") or ico.get("proportionLock"))):
+            rd.findings.append(f"{label}: icon size needs an icon.* token on the width (and the proportion lock or a height token)")
     shape = rd.find(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and
                     (color_of(c.get("fills") or []) or any(x.get("strokeWidth") for x in (c.get("strokes") or []))))
     if shape:
@@ -1361,18 +1367,22 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             else:
                 p["divider"] = {}
             # closed: the drawn placeholder height is the space under the header (Penpot cannot
-            # draw 0); open: the content takes its real height, plus its drawn bottom margin
-            cm, ch_ = {}, 0
+            # draw 0), unless the eye is off: then the row ends with the header; open: the
+            # content takes its real height, plus its drawn margins above (the gap to the
+            # label) and below. Closed, both margins are 0, so the folded row is the header
+            cm, ch_ = {"margin-top": "0", "margin-bottom": "0"}, 0
             if content:
                 t = content.get("appliedTokens") or {}
                 m = content.get("layoutItemMargin") or {}
-                ch_ = round(content["height"])
-                if t.get("m3"):
-                    cm["margin-bottom"] = var(t["m3"])
-                elif m.get("m3"):
-                    cm["margin-bottom"] = f"{round(m['m3'])}px"
+                ch_ = 0 if content.get("hidden") else round(content["height"])
+                for key, side in (("m1", "top"), ("m3", "bottom")):
+                    if t.get(key):
+                        cm[f"margin-{side}"] = var(t[key])
+                    elif m.get(key):
+                        cm[f"margin-{side}"] = f"{round(m[key])}px"
+                        rd.findings.append(f"{label_}: content margin-{side} {round(m[key])}px without a token")
             p["content"] = ({"grid-template-rows": "1fr", "min-height": "0", **cm} if variant == "open"
-                            else {"grid-template-rows": "0fr", "min-height": f"{ch_}px", "margin-bottom": "0"})
+                            else {"grid-template-rows": "0fr", "min-height": f"{ch_}px", "margin-top": "0", "margin-bottom": "0"})
             parts[(variant, state)] = p
     base = pick(parts, "closed", "default")
     # one kind of divider for the family: the base frame decides, a mixed board is reported
@@ -1640,7 +1650,9 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
             icon = mark_of(rd, frame, label_) or {}
             if ico and text:
                 icon["order"] = "-1" if ico["x"] < text["x"] else "1"
-            lab = rd.text(text, f"{label_}/label") if text else {}
+            # a variant drawn without the label (nav-menu.default.icon, the entry of a collapsed
+            # menu) hides it; the base always has one, so the diff is the one rule
+            lab = rd.text(text, f"{label_}/label") if text else {"display": "none"}
             lab.setdefault("text-decoration", "none")   # explicit, so a variant can take the underline away again
             lab["@wraps"] = bool(text) and text.get("growType") == "auto-height"
             parts[(variant, state)] = {"box": b, "label": lab, "icon": icon}
@@ -1706,6 +1718,17 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
         svg = f"<svg class=\"icon ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{ic}\"/></svg>" if ic else ""
         attrs = (" aria-current=\"page\"" if selected else "") + (" aria-disabled=\"true\" tabindex=\"-1\"" if disabled else "")
         return f"<a class=\"{cls}\" href=\"#\"{attrs}><span class=\"label{tcls}\">{html.escape(name)}</span>{svg}</a>"
+
+    def copy_markup(variant, state, shape, rd):
+        """A placed copy (the sidebar's menu entries) gets the same markup as the gallery's
+        own: `.label` and `.icon`, so the hover, selected and disabled rules reach it. A
+        generic rendering of the copy named the icon by its symbol (`ico-menu1`) and the
+        rules missed it (2026-11-04). The copy brings its own wording and icon."""
+        ico = rd.find(shape, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")) if rd else None
+        name = instance_text(rd, shape, "label") if rd else None
+        return markup(name if name is not None else "", variant, selected=state == "selected", disabled=state == "disabled",
+                      icon=norm(ico["name"])[4:] if ico else None, no_icon=not ico)
+    INSTANCE_MARKUP[ptype] = copy_markup
     if ptype == "nav-menu":
         col = "".join(markup(n, selected=s_, disabled=d_, icon=i) for n, s_, d_, i in
                       ((text, False, False, "menu1"), ("Pipelines", True, False, "menu2"), ("Agents", False, False, "menu3"), ("Archive", False, True, "menu3")))
@@ -1872,7 +1895,9 @@ def item_sizing(shape: dict, parent: dict, root: bool = False) -> dict:
     its width from the container; a hug root keeps its own height, a fix root
     stretches with the row (the container decides, like the width)."""
     column = (parent.get("layoutFlexDir") or "column").startswith("column")
-    hs, vs = shape.get("layoutItemHSizing"), shape.get("layoutItemVSizing")
+    # Penpot writes no sizing for a flex child left at its default, and that default is
+    # "fix": the drawn size is the size (a header 80 high keeps its 80)
+    hs, vs = shape.get("layoutItemHSizing") or "fix", shape.get("layoutItemVSizing") or "fix"
     css = {"min-width": "0"}
     if root:
         css["align-self"] = "start" if vs == "auto" else "stretch"
@@ -1991,6 +2016,41 @@ def image_slot(css: dict, frame: dict) -> bool:
     return True
 
 
+def absolute_of(child: dict, parent: dict, z: int) -> dict:
+    """An absolute child (Penpot: the flex item's "absolute" switch) keeps its drawn
+    place in its parent; the constraints say which edges it follows when the parent
+    resizes: left/right/top/bottom pin one edge, leftright/topbottom stretch between
+    two. The parent becomes the containing block (position: relative, set by the
+    caller). Offsets are drawn geometry and come as px: Penpot has no position
+    tokens, so this is the one place where a literal is the rule (like a gradient's
+    inset). z follows the layer order: a later layer lies above an earlier one, and
+    every absolute child lies above the flow (the fade over the scrolling content,
+    the header over the fade, the dot on its trigger)."""
+    def px(v):
+        return f"{round(v)}px" if round(v) else "0"
+    x, y = child["x"] - parent["x"], child["y"] - parent["y"]
+    right, bottom = parent["width"] - (x + child["width"]), parent["height"] - (y + child["height"])
+    css = {"position": "absolute", "z-index": str(z), "margin": "0"}
+    h, v = child.get("constraintsH") or "left", child.get("constraintsV") or "top"
+    if h == "right":
+        css["right"] = px(right)
+    elif h == "leftright":
+        css.update({"left": px(x), "right": px(right), "width": "auto"})
+    elif h == "center":
+        css.update({"left": "50%", "margin-left": px(-child["width"] / 2)})
+    else:
+        css["left"] = px(x)
+    if v == "bottom":
+        css["bottom"] = px(bottom)
+    elif v == "topbottom":
+        css.update({"top": px(y), "bottom": px(bottom), "height": "auto"})
+    elif v == "center":
+        css.update({"top": "50%", "margin-top": px(-child["height"] / 2)})
+    else:
+        css["top"] = px(y)
+    return css
+
+
 def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
@@ -2016,6 +2076,14 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
         elif instance_of(ch):                  # a primitive placed here: its own CSS, the parent only places it
             tok = ch.get("appliedTokens") or {}
             css = item_sizing(ch, frame)
+            if abs((ch.get("rotation") or 0) % 180 - 90) < 1:
+                # turned by a quarter (a divider standing upright in a row): Penpot keeps the
+                # shape's own width and height and says "rotated"; CSS has no such thing in a
+                # flex flow, so the axes swap - the drawn thickness becomes the width, the
+                # length follows the parent's sizing (fill = stretch, set by item_sizing)
+                css["width"] = f"{round(ch['height'])}px"
+                if ch.get("layoutItemVSizing") != "fill":
+                    css["height"] = f"{round(ch['width'])}px"
             if "height" not in css:   # a primitive's own min-height (a 40 px trigger) must survive the placement
                 css.pop("min-height", None)
             margin = ch.get("layoutItemMargin") or {}
@@ -2034,6 +2102,14 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                     css[f"padding-{side}"] = var(tok[key])
             if tok.get("opacity") and tok.get("opacity") != main.get("opacity"):
                 css["opacity"] = var(tok["opacity"])
+            for k in ("width", "height"):
+                # a copy may resize a hull whose MAIN carries its size as a token (a bigger dot);
+                # a copy's own size token on a hull the main sizes otherwise (a trigger's iconbox,
+                # sized by its mark) is not a resize and stays with the primitive's rule
+                if main.get(k):
+                    css.pop(k, None)   # the primitive's own rule sizes it; a drawn px here would freeze the token
+                    if tok.get(k) and tok.get(k) != main.get(k):
+                        css[k] = var(tok[k])
             if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
                 css["min-height"] = css.pop("height")
             # a copy may resize the mark (icon.sm in a message's actions): the primitive reads
@@ -2066,12 +2142,21 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             out[p] = {"kind": "instance", "css": css, "shape": ch}
         elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
             icon = mark_of(rd, frame, plabel, ico=ch) or {}
-            css = {"flex": "none", "fill": "currentColor", **icon}
+            # display stated, so a variant that switches the eye on (logo-small in the
+            # collapsed sidebar) has a value to diff against the base's display: none
+            css = {"flex": "none", "fill": "currentColor", "display": "block", **icon}
             shadow_as_filter(css, ch)
             if (ch.get("appliedTokens") or {}).get("shadow"):
                 css["filter"] = var(ch["appliedTokens"]["shadow"] + "-filter")
             out[p] = {"kind": "icon", "css": css, "shape": ch}
         else:
+            kids = rd.children(ch)
+            if not (ch.get("fills") or []) and len(kids) == 1 and kids[0]["type"] == "rect" and (kids[0].get("fills") or []):
+                # a frame without paint around one rect (gradient.black: the fade is the rect,
+                # the frame places it): the rect's paint is the frame's background
+                rtok = kids[0].get("appliedTokens") or {}
+                ch = {**ch, "fills": kids[0]["fills"],
+                      "appliedTokens": {**(ch.get("appliedTokens") or {}), **({"fill": rtok["fill"]} if rtok.get("fill") else {})}}
             css = rd.box(ch, plabel)
             css.pop("min-height", None)
             css.update(frame_layout(rd, ch, plabel))
@@ -2081,13 +2166,29 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             kind = "media" if image_slot(css, ch) else "frame"
             if not ch.get("showContent"):      # Penpot "Clip content" ticked = show-content false
                 css["overflow"] = "hidden"
+            if any(c.get("layoutItemAbsolute") for c in rd.children(ch)):
+                css["position"] = "relative"   # containing block of its absolute children (absolute_of)
             out[p] = {"kind": kind, "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
+        if ch.get("layoutItemAbsolute") and p in out:   # out of the flow, pinned to its parent's edges
+            out[p]["css"].update(absolute_of(ch, frame, [c["id"] for c in rd.children(frame)].index(ch["id"]) + 1))
+            # the parent is made the containing block where its own rule is built: a part in
+            # the frame branch above, a state frame in its emitter (this call only sees its children)
         if same_role is not None and p in out and {k: v for k, v in same_role["css"].items() if not k.startswith("@")} != {k: v for k, v in out[p]["css"].items() if not k.startswith("@")}:
             rd.findings.append(f"{plabel}: two parts share this role and differ; the second one overrides the first - name them apart")
         if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
             out[p]["css"]["display"] = "none"
     return out
+
+
+def part_classes(name: str) -> str:
+    """The classes of a part by its role name, the mirror of path_sel's selector: `gradient.black`
+    is `gradient gradient--black`, `trigger.iconbox.green` adds `tone-green`. A plain role is
+    its one class. Markup and selector must agree, or a rule finds no element (the sidebar's
+    fade measured 0 x 0, 2026-11-04)."""
+    t, _, v = name.partition(".")
+    variant, *tones = v.split(".") if v else [""]
+    return css_class(t) + (f" {css_class(t)}--{css_class(variant)}" if variant else "") + "".join(f" tone-{css_class(x)}" for x in tones)
 
 
 def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = False, in_field: bool = False, filled: bool = False) -> str:
@@ -2099,8 +2200,13 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
     frame's own markup the state rule decides, so the element stays switchable."""
     inner = []
     for ch in sorted_children(rd, shape, with_hidden=True):
-        role = css_class(typename(ch.get("name")) or ch["type"])
-        hid = " is-hidden" if copy and ch.get("hidden") else ""
+        role = part_classes(typename(ch.get("name")) or ch["type"])
+        # a hidden layer in a copy is the copy's own choice (a row without a picture) unless
+        # the main hides it too (logo-small, off in the default sidebar): then the state or
+        # variant rule decides, and the markup must stay switchable
+        main_part = rd.objs.get(ch.get("shapeRef")) if copy and ch.get("hidden") else None
+        own_choice = copy and ch.get("hidden") and not (main_part and main_part.get("hidden"))
+        hid = " is-hidden" if own_choice else ""
         if ch["type"] == "text":
             typo = (ch.get("appliedTokens") or {}).get("typography")
             tcls = f" {typo.replace('.', '-')}" if typo else ""
@@ -2203,6 +2309,29 @@ def root_sel(ptype: str) -> str:
     return f".{ptype}"
 
 
+def pulse_of(ptype: str, decl: dict, lookup: dict, rd: Reader, label: str) -> list[str]:
+    """State `pulse` of a static primitive: the frame breathes between full opacity and
+    its own alpha token. Penpot can draw the two ends (the active frame at 1, the pulse
+    frame at alpha.<type>.pulse) and name the duration (motion.<type>.pulse); the
+    interpolation is the compiler's, like a transition. A glow is a filter on the same
+    element, so it breathes along. Nothing moves for people who asked for no motion.
+    Returns the blocks every type needs once (keyframes, reduced-motion); `decl` is
+    the state's root rule and is changed in place."""
+    low = decl.pop("opacity", None)
+    if low is None:
+        rd.findings.append(f"{label}: a pulse state needs an alpha.* token on the frame (the low point of the breath)")
+        return []
+    name = f"motion.{ptype}.pulse"
+    if name not in lookup:
+        rd.findings.append(f"{label}: a pulse state needs {name} (one half-cycle, in ms)")
+        return []
+    anim = f"{css_class(ptype)}-pulse"
+    decl["--pulse-low"] = low
+    decl["animation"] = f"{anim} {var(name)} ease-in-out infinite alternate"
+    return [f"@keyframes {anim} {{\n  from {{ opacity: 1; }}\n  to {{ opacity: var(--pulse-low); }}\n}}",
+            f"@media (prefers-reduced-motion: reduce) {{\n  .{css_class(ptype)}.is-pulse {{ animation: none; }}\n}}"]
+
+
 def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None,
                    *, tag: str = "article", interactive: bool = True):
     """Any comp/* type: <article class=card-tile> with its parts as nested divs and
@@ -2224,12 +2353,21 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             r.update(frame_layout(rd, frame, label_))
             r.update(item_sizing(frame, frame, root=True))
             r["box-sizing"] = "border-box"
+            if any(c.get("layoutItemAbsolute") for c in rd.children(frame)):
+                r["position"] = "relative"   # containing block of its absolute children (absolute_of)
             shadow_as_filter(r, frame)
             if not frame.get("showContent"):   # "Clip content" ticked: children never poke out of the corners
                 r["overflow"] = "hidden"
             if not interactive:   # an inline thing inside text or a header row, never a block of its own
                 r.update({"display": "inline-flex", "vertical-align": "middle", "align-self": "auto"})
-                if not rd.children(frame):   # a divider, an avatar: the drawn size is the thing itself
+                tok = frame.get("appliedTokens") or {}
+                if tok.get("width") or tok.get("height"):
+                    # the hull carries its size as a token (static-dot: icon.sm on the frame, the
+                    # mark fills it): a copy resizes by setting another token on the hull, not by
+                    # reaching into the icon (user, 2026-11-04)
+                    r["width"] = var(tok.get("width") or tok["height"])
+                    r["height"] = var(tok.get("height") or tok["width"])
+                elif not rd.children(frame):   # a divider, an avatar: the drawn size is the thing itself
                     r["width"] = f"{round(frame['width'])}px"
                     r["height"] = f"{round(frame['height'])}px"
             roots[(variant, state)] = r
@@ -2281,6 +2419,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     MEANING = {"disabled": {"cursor": "not-allowed"}, "dragging": {"position": "relative", "z-index": "1", "cursor": "grabbing"}}
 
     base_root = roots[base_key]
+    pulsed = set()   # types that already got their keyframes (pulse_of)
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale"])
     if t:
         base_root["transition"] = t
@@ -2303,6 +2442,14 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
         real, forced = sel(variant, state)
         rules = [("", {**diff(roots[key], roots[against]), **scale_of(ptype, state, lookup), **MEANING.get(state, {})})]
+        # a root's width is the container's business (item_sizing), except when a variant
+        # is drawn NARROWER at a fixed width (sidebar.default.collapsed: 70 instead of 220):
+        # a compact variant means its width, and it must beat the placement rule of the
+        # container (`.page > .sidebar`, two classes), hence the doubled class. A variant
+        # drawn wider (card-tile.default.flow) still fills its cell like the base
+        fv, fa = variants[variant][state], variants[against[0]][against[1]]
+        if variant and state == "default" and fv.get("layoutItemHSizing", "fix") == "fix" and round(fv["width"]) < round(fa["width"]):
+            css.append(block(f"{root}{root}--{variant}", {"width": f"{round(fv['width'])}px"}))
         for path, part in parts[key].items():
             base_part = parts[against].get(path)
             if base_part is None:
@@ -2315,6 +2462,11 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         for suffix, d in rules:
             if not d:
                 continue
+            if state == "pulse" and not suffix and not interactive:
+                extra = pulse_of(ptype, d, lookup, rd, f"{ptype}.{state}.{variant}")
+                if ptype not in pulsed:
+                    css.extend(extra)
+                    pulsed.add(ptype)
             if state == "disabled" and not suffix and interactive:
                 d["cursor"] = "not-allowed"
             if state == "hover" and interactive:
@@ -2325,10 +2477,14 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             else:
                 css.append(block(forced + suffix, d))
 
+    # a type without states of its own (page, sidebar, notify: only default, maybe variants)
+    # is a container, not a thing to reach by Tab: its controls inside are
+    has_states = any(st != "default" for sts in variants.values() for st in sts)
+
     def markup(frame, variant, state, forced=False):
         cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if (forced or not interactive) and state != "default" else "")
         attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
-        attrs += ' tabindex="0"' if interactive else ""
+        attrs += ' tabindex="0"' if interactive and has_states else ""
 
         return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled", filled=state == "filled")}</{tag}>'
 
@@ -2435,6 +2591,9 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
         for ptype, stills in sections:
             parts.append(f"<h2 class=\"typo-h2\">{html.escape(ptype)}</h2>")
             for subtitle, inner in stills:
+                if ptype == "page":   # the shell once, on its own ground, live: fold the menu, scroll
+                    parts.append(f"<div class=\"row on-page\">{inner}</div>")
+                    continue
                 # every row twice: on the page ground and inside a panel, because an
                 # element may sit directly on the page or in a box, and must work on both
                 if subtitle:
@@ -2518,11 +2677,14 @@ def parse_states(board: dict, rd: Reader) -> dict:
             if ch["type"] == "frame" and not ch.get("componentId"):
                 register(ch, nested=True)
     # a type drawn inside another frame of the board (rows in list.default) is shown by
-    # that container; the gallery needs no cards of its own for it
+    # that container; the gallery needs no cards of its own for it. An absolute child
+    # is not staged: it is pinned onto its container (the dot on a notify), a
+    # decoration, and its own cards stay
     for o in tops:
         for ch in rd.children(o):
             seg = typename(ch.get("name", "")).split(".")
-            if ch["type"] == "frame" and len(seg) >= 2 and seg[0] in out and seg[0] != typename(o["name"]).split(".")[0]:
+            if (ch["type"] == "frame" and len(seg) >= 2 and seg[0] in out and seg[0] != typename(o["name"]).split(".")[0]
+                    and not ch.get("layoutItemAbsolute")):
                 rd.staged.add(seg[0])
     return out
 

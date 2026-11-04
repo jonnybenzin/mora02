@@ -58,6 +58,11 @@
       "$type": "number",
       "$description": "the default fade"
     },
+    "breath": {
+      "$value": "1800",
+      "$type": "number",
+      "$description": "one breath of a pulsing indicator: slow enough to notice, not to distract"
+    },
     "view-tabs": {
       "highlighter": {
         "$value": "{motion.base}",
@@ -199,6 +204,13 @@
         "$value": "{motion.fast}",
         "$type": "number",
         "$description": "select-check: the mark appears and disappears (opacity, width)"
+      }
+    },
+    "static-dot": {
+      "pulse": {
+        "$value": "{motion.breath}",
+        "$type": "number",
+        "$description": "static-dot: one half-cycle of the pulse (1 -> alpha.static-dot.pulse)"
       }
     },
     "trigger": {

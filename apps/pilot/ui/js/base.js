@@ -199,8 +199,10 @@ document.addEventListener('click', function (e) {
     if (e.button !== 0 || drag) return;
     var list = e.target.closest('.list'); if (!list) return;
     var row = e.target.closest('.list > *'); if (!row || isDivider(row)) return;
+    // only a row with a drag grip is carried, and only by its grip: an expander in a list
+    // has none, and a pointer capture here would swallow the click on its header
     var grip = row.querySelector('.ico-drag');
-    if (grip && !grip.contains(e.target)) return;
+    if (!grip || !grip.contains(e.target)) return;
     if (row.getAttribute('aria-disabled') === 'true' || row.classList.contains('is-disabled')) return;
     drag = { list: list, row: row, forced: row.classList.contains('is-dragging'),
              offset: e.clientY - list.getBoundingClientRect().top - row.offsetTop };
@@ -439,3 +441,16 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
     if (chip.closest('.suggestions')) { arm(c, chip, ''); e.preventDefault(); e.stopPropagation(); }
   }, true);   // capture: before the generic chip click flips aria-pressed
 })();
+
+/* The sidebar folds on its collapse trigger. `sidebar--collapsed` is the drawn variant
+ * (sidebar.default.collapsed in Penpot); the menu entries swap to their icon-only variant
+ * (nav-menu.default.icon) here, because an instance's variant lives in its markup, not in
+ * the sidebar's CSS. The logos and the view drawer follow by CSS (eye on / off). */
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('.sidebar > .collapse .trigger');
+  if (!t) return;
+  var sb = t.closest('.sidebar');
+  var on = sb.classList.toggle('sidebar--collapsed');
+  sb.querySelectorAll('.nav-menu').forEach(function (m) { m.classList.toggle('nav-menu--icon', on); });
+  pressTrigger(t);
+});

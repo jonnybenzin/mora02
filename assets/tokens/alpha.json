@@ -1,7 +1,7 @@
 {
   "alpha": {
-    "disabled": {
-      "$value": "0.4",
+    "zero": {
+      "$value": "0",
       "$type": "opacity",
       "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
     },
@@ -12,18 +12,18 @@
         "$description": "the select-pulldown joins the global disabled alpha"
       }
     },
+    "select-radio": {
+      "disabled": {
+        "$value": "{alpha.disabled}",
+        "$type": "opacity",
+        "$description": "the select-radio joins the global disabled alpha"
+      }
+    },
     "toggle": {
       "disabled": {
         "$value": "{alpha.disabled}",
         "$type": "opacity",
         "$description": "the toggle joins the global disabled alpha"
-      }
-    },
-    "trigger": {
-      "disabled": {
-        "$value": "{alpha.disabled}",
-        "$type": "opacity",
-        "$description": "the trigger joins the global disabled alpha"
       }
     },
     "select-check": {
@@ -33,20 +33,27 @@
         "$description": "the select-check joins the global disabled alpha"
       }
     },
-    "select-radio": {
+    "static-dot": {
+      "pulse": {
+        "$value": "{alpha.semi}",
+        "$type": "opacity",
+        "$description": "static-dot pulse: the low point of the breath"
+      }
+    },
+    "disabled": {
+      "$value": "0.4",
+      "$type": "opacity",
+      "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
+    },
+    "trigger": {
       "disabled": {
         "$value": "{alpha.disabled}",
         "$type": "opacity",
-        "$description": "the select-radio joins the global disabled alpha"
+        "$description": "the trigger joins the global disabled alpha"
       }
     },
     "semi": {
       "$value": "0.6",
-      "$type": "opacity",
-      "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
-    },
-    "zero": {
-      "$value": "0",
       "$type": "opacity",
       "$description": "the one disabled look: a primitive keeps its default and fades to this alpha"
     }

@@ -109,5 +109,24 @@
       "$type": "sizing",
       "$description": "icons beside small text and inside fields"
     }
+  },
+  "width": {
+    "page": {
+      "read": {
+        "$value": "760",
+        "$type": "sizing",
+        "$description": "Max W of content on reading pages (Kompendium, docs)"
+      },
+      "chat": {
+        "$value": "880",
+        "$type": "sizing",
+        "$description": "Max W of the chat column"
+      },
+      "board": {
+        "$value": "1600",
+        "$type": "sizing",
+        "$description": "Max W of board pages (runs, pipelines, dashboard)"
+      }
+    }
   }
 }
