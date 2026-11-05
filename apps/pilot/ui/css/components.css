@@ -2568,10 +2568,13 @@
 .sidebar--collapsed > .menu > .list > .secondary {
   display: none;
 }
-.sidebar--collapsed > .menu > .list > .static-divider {
+.sidebar--collapsed > .menu > .list > .static-divider:nth-child(5) {
   display: none;
 }
 .sidebar--collapsed > .menu > .list > .tertiary {
+  display: none;
+}
+.sidebar--collapsed > .menu > .list > .static-divider:nth-child(7) {
   display: none;
 }
 .sidebar--collapsed > .menu > .footer > .item {

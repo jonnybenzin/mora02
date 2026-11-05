@@ -2166,15 +2166,24 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # A copy's own choice below its root: the eye switched off on one of its parts
             # (the `secondary` block of the menu list in the folded sidebar). The part itself
             # comes from the main (the compiler never reads a copy's structure), the copy
-            # only says "not here" - a placement rule on the part, display: none. One role
-            # per rule, so twins that differ (two of four dividers off) need a wrapper frame
-            for kid in sorted_children(rd, ch, with_hidden=True):
+            # only says "not here" - a placement rule on the part, display: none. Twins that
+            # differ (two of the menu list's four dividers off in the folded sidebar) are
+            # told apart by their position: the markup renders the main's children in this
+            # same order, hidden ones included, so `role@n` becomes `.role:nth-child(n)`
+            kids = sorted_children(rd, ch, with_hidden=True)
+
+            def kid_role(k):
+                kinst = instance_of(k)
+                return kinst[0] if kinst else (typename(k.get("name")) or k["type"])
+            roles = [kid_role(k) for k in kids]
+            for index, kid in enumerate(kids):
                 # the main hiding the same layer (a closed expander's content) is the
                 # main's state, not this copy's choice: the state rule keeps it switchable
                 main_kid = rd.all.get(kid.get("shapeRef")) if kid.get("hidden") else None
                 if kid.get("hidden") and not (main_kid and main_kid.get("hidden")) and not norm(kid.get("name", "")).startswith("ico/"):
-                    kinst = instance_of(kid)
-                    krole = kinst[0] if kinst else (typename(kid.get("name")) or kid["type"])
+                    krole = roles[index]
+                    if roles.count(krole) > 1:
+                        krole = f"{krole}@{index + 1}"
                     out[p + (krole,)] = {"kind": "hidden", "css": {"display": "none"}, "shape": kid}
         elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
             icon = mark_of(rd, frame, plabel, ico=ch) or {}
@@ -2425,10 +2434,12 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         both classes, so the variant's placement rule outranks the type's (`> .trigger`),
         which matches the variant's box as well."""
         def seg(r):
+            r, _, nth = r.partition("@")   # `static-divider@5`: the fifth child, one of several of its role
             t, _, v = r.partition(".")
             variant, *tones = v.split(".") if v else [""]   # `trigger.iconbox.green`: variant class + tone class
             out = f".{css_class(t)}" + (f".{css_class(t)}--{css_class(variant)}" if variant else "")
-            return out + "".join(f".tone-{css_class(x)}" for x in tones)
+            out += "".join(f".tone-{css_class(x)}" for x in tones)
+            return out + (f":nth-child({nth})" if nth else "")
         return "".join(f" > {seg(r)}" for r in path)
 
     # a component that holds one control (toggle, check, radio) is "selected" when that
