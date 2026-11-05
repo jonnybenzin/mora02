@@ -2102,7 +2102,12 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                     css[f"margin-{side}"] = var(tok[key])
                 elif margin.get(key):
                     css[f"margin-{side}"] = f"{round(margin[key])}px"
-                    rd.findings.append(f"{plabel}: margin-{side} {round(margin[key])}px without a token")
+                if round(margin.get(key) or 0):
+                    # A copy is placed, never styled (user 2026-11-05): Penpot drops a copy's
+                    # token links when the main syncs (penpot/penpot#12294), the bare number
+                    # stays and the token is gone. Rhythm belongs to the container (gap,
+                    # padding) or to a hull frame of its own; the CSS is still emitted
+                    rd.findings.append(f"{plabel}: margin-{side} {round(margin[key])}px on a copy; move it to the container's gap/padding or a hull frame")
             # a copy may override its padding (a message indented in a thread by p4) or its
             # opacity (a loader faded by alpha.zero until a state shows it): only a token that
             # differs from the drawn state frame's is an override and goes on the placement rule
