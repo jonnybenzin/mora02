@@ -777,6 +777,61 @@ def plan_rerun(
     return plan
 
 
+def _step_kinds(spec: "PipelineSpec") -> dict[str, "str | None"]:
+    """Every id a flow defines -> the op it runs, or None for a gate/review.
+
+    A review also defines its generated ``<id>_send`` step (op notify). Order
+    is not encoded here; "is it earlier" stays with the callers' running set.
+    """
+    kinds: dict[str, str | None] = {}
+    for st in spec.steps:
+        if isinstance(st, OpStep):
+            kinds[st.id] = st.op
+        else:
+            kinds[st.id] = None
+            if isinstance(st, ReviewStep):
+                kinds[f"{st.id}_send"] = "notify"
+    return kinds
+
+
+def _ref_problem(src: Any, kinds: dict[str, "str | None"]) -> "str | None":
+    """Why a ``{"from": src}`` can never resolve from the run bucket, or None.
+
+    Only the two shapes the bucket cannot serve are named here; whether the
+    target is an EARLIER step is the callers' question, they know the order.
+
+    - The ref names an OP, not a step id: ``{"from": "llm.complete"}`` where
+      the step running llm.complete is called ``llm``. The dot-leniency for
+      gate fields read that as "step llm, field complete" and let it through
+      both doors, and the run then failed at the music step with "no output in
+      the run bucket" - the bucket holds ``llm``, nothing else. The flow-author
+      agent makes this mistake naturally: the op name is the key the step is
+      written under, so it looks like the step's name.
+    - A dotted ref into an op step. Only a gate/review answer is stored field
+      by field (``<gate>.feedback``); an op's output is one value under its id,
+      so there is no field to read and the ref has to be the bare id.
+    """
+    if not isinstance(src, str) or not src:
+        return None  # the callers' own "must be a step id string" check
+    running = sorted(sid for sid, op in kinds.items() if op == src)
+    if running:
+        ids = ", ".join(repr(sid) for sid in running)
+        return (
+            f"refers to {src!r}, which is the name of an op, not of a step - "
+            f'the step running it is {ids}, so write {{"from": "{running[0]}"}}'
+        )
+    if "." in src:
+        head, field = src.split(".", 1)
+        op = kinds.get(head)
+        if op is not None:
+            return (
+                f"reads field {field!r} of step {head!r}, but {head!r} is an op "
+                f'step ({op}) whose output is one value - write {{"from": "{head}"}}; '
+                'only a gate or review answer has fields ("<gate>.feedback")'
+            )
+    return None
+
+
 def check_references(spec: Union["PipelineSpec", dict, str, Path]) -> None:
     """Refuse wiring that points at a step which does not exist yet.
 
@@ -789,6 +844,7 @@ def check_references(spec: Union["PipelineSpec", dict, str, Path]) -> None:
     Raises PipelineError naming the step and the reference. Pure.
     """
     parsed = load_spec(spec)
+    kinds = _step_kinds(parsed)
     defined: set[str] = set()
     for step in parsed.steps:
         if isinstance(step, OpStep):
@@ -799,7 +855,13 @@ def check_references(spec: Union["PipelineSpec", dict, str, Path]) -> None:
                 wanted += [("in-list", cid) for cid in step.in_]
             for pname, value in step.params.items():
                 if _is_ref(value):
-                    # A dotted reference reads a field of an earlier step's answer.
+                    # An op name where a step id belongs, or a field read from
+                    # an op step: both pass the dot-split below and fail at run
+                    # time, so they are refused here, by name, with the fix.
+                    problem = _ref_problem(value["from"], kinds)
+                    if problem:
+                        raise PipelineError(f"step {step.id!r}: {pname} {problem}")
+                    # A dotted reference reads a field of an earlier gate's answer.
                     wanted.append((pname, str(value["from"]).split(".", 1)[0]))
             for label, target in wanted:
                 if target not in defined:
@@ -941,6 +1003,7 @@ def compile_to_lobster(
 
     out_steps: list[dict[str, Any]] = []
     defined_ids: set[str] = set()
+    kinds = _step_kinds(spec)  # id -> op, None for gate/review (see _ref_problem)
 
     for step in spec.steps:
         if isinstance(step, GateStep):
@@ -1041,6 +1104,11 @@ def compile_to_lobster(
             # human wrote, while "<gate>" alone yields the whole answer. Only the
             # part before the first dot has to name a step; the field is resolved
             # from the bucket at run time, the same way an args.<name> ref is.
+            # That leniency must not swallow an op name ("llm.complete" for the
+            # step "llm") or a field read from an op step: see _ref_problem.
+            problem = _ref_problem(src, kinds)
+            if problem:
+                raise PipelineError(f"step {step.id!r}: param {pname!r} {problem}")
             head = src.split(".", 1)[0]
             if head not in defined_ids:
                 raise PipelineError(

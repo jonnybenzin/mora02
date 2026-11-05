@@ -325,9 +325,64 @@ function _flSetId(i, value){
     _flRenderFlow();
     return;
   }
+  var prev = raw[key].id || (_flOpsCache.byName[key] || {}).default_id || key.split('.')[0];
   raw[key].id = v;
+  if (prev !== v) _flRenameRefs(prev, v);
   _flState.dirty = true;
   _flRenderFlow();
+}
+
+// A renamed step keeps its wires. Before this, renaming "llm" to "songtext" left
+// every {"from": "llm"} and "in": "llm" behind, and the flow could not be saved
+// ("refers to 'llm', which is not an earlier step") with nothing in the UI
+// saying where. Dotted refs ("<id>.feedback") keep their field.
+function _flRenameRefs(oldId, newId){
+  function swap(v){
+    if (v === oldId) return newId;
+    if (typeof v === 'string' && v.indexOf(oldId + '.') === 0) return newId + v.slice(oldId.length);
+    return v;
+  }
+  _flSteps().forEach(function(raw){
+    var s = _flStepShape(raw);
+    if (s.kind !== 'op') return;
+    Object.keys(s.params).forEach(function(k){
+      var val = s.params[k];
+      if (k === 'in'){
+        s.params[k] = Array.isArray(val) ? val.map(swap) : swap(val);
+      } else if (_flIsRef(val)){
+        val.from = swap(val.from);
+      }
+    });
+  });
+}
+
+// The option a saved reference gets when no earlier step carries its id, or
+// null when it is fine. A gate/review answer ("<gate>" or "<gate>.feedback") is
+// a valid target the step list does not show, so it is named, not flagged.
+function _flStaleRef(i, ref, earlier){
+  if (!ref) return null;
+  if (earlier.some(function(e){ return e.id === ref; })) return null;
+  var head = String(ref).split('.')[0];
+  if (_flGateIds(i).indexOf(head) >= 0) return { v: ref, l: ref + ' — answer of a gate/review' };
+  return { v: ref, l: ref + ' — no such earlier step', bad: true };
+}
+
+// Ids of the gates/reviews before index i, named the way the library names them
+// when the flow carries no explicit id: one of a kind is "gate"/"review",
+// several are gate1, gate2, … (mora02_core.pipeline.spec).
+function _flGateIds(i){
+  var all = _flSteps(), out = [];
+  ['gate', 'review'].forEach(function(kind){
+    var same = all.filter(function(raw){ return Object.keys(raw)[0] === kind; });
+    var n = 0;
+    all.forEach(function(raw, k){
+      if (Object.keys(raw)[0] !== kind) return;
+      n++;
+      var val = raw[kind], explicit = (val && typeof val === 'object' && val.id) || '';
+      if (k < i) out.push(explicit || (same.length > 1 ? kind + n : kind));
+    });
+  });
+  return out;
 }
 
 // ---- save ----------------------------------------------------------------
@@ -749,11 +804,20 @@ function _flParamRow(i, p, value){
     var earlier = _flEarlier(i);
     // Types are shown, not filtered: the vocabulary declares an asset type per
     // STEP, not per param — so the human judges the fit, the UI just informs.
-    field = earlier.length
-      ? '<select class="flw-pin ref" data-fl-pval="' + key + '">' +
-          _flOptions(earlier.map(function(e){
-            return { v: e.id, l: e.id + ' — ' + e.op + ' (' + _flTy(e.type) + ')' };
-          }), value.from) + '</select>'
+    var opts = earlier.map(function(e){
+      return { v: e.id, l: e.id + ' — ' + e.op + ' (' + _flTy(e.type) + ')' };
+    });
+    // The saved value must be VISIBLE even when it fits no option. A <select>
+    // whose value matches nothing shows its first entry, so a flow saved with
+    // {"from": "llm.complete"} (an op name, written by the flow-author agent)
+    // looked like it pointed at step "llm" — and with a single option there was
+    // no way to even move it. What the file holds is what the field shows; a
+    // reference nobody can serve is marked, and picking a real step replaces it.
+    var stale = _flStaleRef(i, value.from, earlier);
+    if (stale) opts.unshift(stale);
+    field = opts.length
+      ? '<select class="flw-pin ref' + (stale && stale.bad ? ' bad' : '') + '" data-fl-pval="' + key + '">' +
+          _flOptions(opts, value.from) + '</select>'
       : '<div class="flw-p-d">No earlier step available.</div>';
   } else if (mode === 'arg'){
     field = '<input class="flw-pin ref" data-fl-pval="' + key + '" value="' + _flEsc(value.arg || '') +
@@ -793,11 +857,18 @@ function _flParamsHtml(i, op, params){
     });
     var cur = params['in'];
     var curStr = Array.isArray(cur) ? cur.join(',') : (cur == null ? '' : String(cur));
+    var inOpts = [{ v: '', l: '(previous step)' }, { v: 'none', l: 'no input' }]
+      .concat(fit.map(function(e){ return { v: e.id, l: e.id + ' — ' + e.op + ' (' + _flTy(e.type) + ')' }; }));
+    // An `in` naming a step that is not there would read as "(previous step)";
+    // show it as what it is instead (see _flStaleRef on the param side).
+    var inStale = null;
+    if (curStr && curStr !== 'none' && !Array.isArray(cur) && !fit.some(function(e){ return e.id === curStr; })){
+      inStale = _flStaleRef(i, curStr, _flEarlier(i));
+      if (inStale) inOpts.unshift(inStale);
+    }
     h += '<div class="flw-p flw-instep"><div class="flw-p-h"><span class="flw-p-n">Input</span></div>' +
-           '<select class="flw-pin" data-fl-in="' + i + '"' + (op.consumes === 'many' ? ' multiple size="4"' : '') + '>' +
-             _flOptions([{ v: '', l: '(previous step)' }, { v: 'none', l: 'no input' }]
-               .concat(fit.map(function(e){ return { v: e.id, l: e.id + ' — ' + e.op + ' (' + _flTy(e.type) + ')' }; })),
-               curStr) + '</select>' +
+           '<select class="flw-pin' + (inStale && inStale.bad ? ' bad' : '') + '" data-fl-in="' + i + '"' + (op.consumes === 'many' ? ' multiple size="4"' : '') + '>' +
+             _flOptions(inOpts, curStr) + '</select>' +
            '<div class="flw-p-d">Expects ' + _flEsc(_flTy(op.input_type)) +
              (op.consumes === 'many' ? ' (several selectable)' : '') + '.</div></div>';
   }

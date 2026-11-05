@@ -906,11 +906,21 @@ _PAUSES = [
 
 def _flow_ops(after: str | None) -> dict:
     ops = pipeline_vocab.slim(after)
+    # <id> is spelled out on purpose: the op name is the key a step is written
+    # under, so a model reads it as the step's name and writes
+    # {"from": "llm.complete"} for the step "llm". The library refuses that now
+    # (spec._ref_problem), but the rule belongs where the agent reads it.
     out: dict = {"ops": ops, "count": len(ops), "pauses": _PAUSES,
-                 "wiring": "A step takes the previous step's output. `\"in\": \"<id>\"` takes another "
-                           "step's; `\"in\": \"none\"` takes nothing; a parameter may be "
-                           "`{\"from\": \"<id>\"}` (an earlier step's output) or "
-                           "`{\"arg\": \"<name>\", \"default\": ...}` (a value the person gives when running)."}
+                 "wiring": "Every step has an `\"id\"` you choose (short, lowercase, e.g. `\"text\"`); "
+                           "<id> below ALWAYS means that id field, never the op name the step "
+                           "is written under. A step takes the previous step's output. "
+                           "`\"in\": \"<id>\"` takes another step's; `\"in\": \"none\"` takes nothing; "
+                           "a parameter may be `{\"from\": \"<id>\"}` (an earlier step's whole output) or "
+                           "`{\"arg\": \"<name>\", \"default\": ...}` (a value the person gives when running). "
+                           "Example: `{\"llm.complete\": {\"id\": \"caption\", \"prompt\": {\"arg\": \"topic\"}}}` "
+                           "then `{\"image.generate\": {\"id\": \"picture\", \"in\": \"none\", "
+                           "\"prompt\": {\"from\": \"caption\"}}}` - from \"caption\", not from \"llm.complete\". "
+                           "Only a gate or review answer has fields: `{\"from\": \"<gate id>.feedback\"}`."}
     if after and pipeline_vocab.get_op(after) is None:
         # An unknown name would silently come back as the whole list, and a
         # model reads "everything fits" where it should read "no such op".

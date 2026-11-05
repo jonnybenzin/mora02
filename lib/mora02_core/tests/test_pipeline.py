@@ -10,7 +10,9 @@ from mora02_core.pipeline import (
     run_pipeline,
 )
 from mora02_core.pipeline.lobster import _parse_envelope, _to_result
-from mora02_core.pipeline.spec import compile_to_lobster, plan_rerun, resolve_wiring
+from mora02_core.pipeline.spec import (
+    check_references, compile_to_lobster, plan_rerun, resolve_wiring,
+)
 
 # A real "needs_input" envelope captured from `lobster run --mode tool`.
 _RUN_PAUSED = json.dumps(
@@ -304,6 +306,43 @@ def test_a_dotted_ref_depends_on_the_step_not_the_field():
     assert "review" in w["fix"].depends_on
     # ...so changing the answer makes the step that consumes it stale
     assert plan_rerun(_FEEDBACK_SPEC, ["review"]).redo == ["review_send", "review", "fix"]
+
+
+def test_an_op_name_where_a_step_id_belongs_is_refused_with_the_fix():
+    # The flow-author agent wrote {"from": "llm.complete"} for the step "llm":
+    # the op key looks like the step's name. The dot-leniency for gate fields
+    # read it as "step llm, field complete" and both doors let it through; the
+    # run then died at the consumer with "no output in the run bucket".
+    spec = {
+        "name": "op-name-ref",
+        "steps": [
+            {"llm.complete": {"id": "llm", "prompt": "x"}},
+            {"music.generate": {"id": "music", "in": "none",
+                                "prompt": "p", "lyrics": {"from": "llm.complete"}}},
+        ],
+    }
+    with pytest.raises(PipelineError, match="name of an op, not of a step") as e:
+        check_references(spec)
+    assert '{"from": "llm"}' in str(e.value)
+    with pytest.raises(PipelineError, match="name of an op, not of a step"):
+        compile_to_lobster(spec)
+
+
+def test_a_field_read_from_an_op_step_is_refused():
+    # Only a gate/review answer is stored field by field; an op's output is one
+    # value under its id, so "<op step>.<anything>" can never resolve.
+    spec = {
+        "name": "field-of-op",
+        "steps": [
+            {"llm.complete": {"id": "llm", "prompt": "x"}},
+            {"music.generate": {"id": "music", "in": "none",
+                                "prompt": "p", "lyrics": {"from": "llm.text"}}},
+        ],
+    }
+    with pytest.raises(PipelineError, match="is an op step"):
+        check_references(spec)
+    with pytest.raises(PipelineError, match="is an op step"):
+        compile_to_lobster(spec)
 
 
 def test_a_ref_to_an_unknown_step_is_still_refused_when_dotted():
