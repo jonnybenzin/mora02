@@ -45,17 +45,17 @@
   --stroke-medium: 2px;
   --stroke-large: 4px;
   --stroke-null: 0;
-  --glow-blue: 0px 0px var(--glow-blur) 0px var(--color-blue-60);
+  --glow-blue: 0px 0px var(--glow-blur) 3px var(--color-blue-60);
   --glow-blue-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-blue-60));
-  --glow-purple: 0px 0px var(--glow-blur) 0px var(--color-purple-60);
+  --glow-purple: 0px 0px var(--glow-blur) 3px var(--color-purple-60);
   --glow-purple-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-purple-60));
-  --glow-orange: 0px 0px var(--glow-blur) 0px var(--color-orange-60);
+  --glow-orange: 0px 0px var(--glow-blur) 3px var(--color-orange-60);
   --glow-orange-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-orange-60));
-  --glow-pink: 0px 0px var(--glow-blur) 0px var(--color-pink-60);
+  --glow-pink: 0px 0px var(--glow-blur) 3px var(--color-pink-60);
   --glow-pink-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-pink-60));
-  --glow-green: 0px 0px var(--glow-blur) 0px var(--color-green-60);
+  --glow-green: 0px 0px var(--glow-blur) 3px var(--color-green-60);
   --glow-green-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-green-60));
-  --glow-red: 0px 0px var(--glow-blur) 0px var(--color-red-60);
+  --glow-red: 0px 0px var(--glow-blur) 3px var(--color-red-60);
   --glow-red-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-red-60));
   --glow-black: 0px 4px var(--glow-blurlarge) 0px var(--color-gray-00);
   --glow-black-filter: drop-shadow(0px 4px calc(var(--glow-blurlarge) / 2) var(--color-gray-00));
@@ -105,6 +105,7 @@
   --icon-md: 20px;
   --icon-lg: 24px;
   --icon-esm: 10px;
+  --icon-dot: 6px;
   --width-page-read: 760px;
   --width-page-chat: 880px;
   --width-page-board: 1600px;
@@ -146,8 +147,8 @@
   --ink-inverse: var(--color-gray-15);
   --ink-accent: var(--color-blue-90);
   --ink-on-media: var(--color-gray-85);
-  --surface-page: var(--color-gray-15);
-  --surface-panel: var(--color-gray-10);
+  --surface-page: var(--color-gray-10);
+  --surface-panel: var(--color-gray-15);
   --surface-scrim: var(--color-black-60);
   /* set: motion */
   --motion-card-media-outline: var(--motion-base);
@@ -158,9 +159,10 @@
   --motion-card-teaser-scale: var(--motion-fast);
   --motion-card-teaser-outline: var(--motion-base);
   --motion-card-teaser-background: var(--motion-base);
+  --motion-sidebar-width: var(--motion-slow);
   --motion-slow: 500ms;
   --motion-base: 300ms;
-  --motion-breath: 1800ms;
+  --motion-breath: 1000ms;
   --motion-view-tabs-highlighter: var(--motion-base);
   --motion-chat-user-show: var(--motion-base);
   --motion-view-expander-color: var(--motion-base);
@@ -171,7 +173,7 @@
   --motion-card-tile-background: var(--motion-base);
   --motion-nav-link-color: var(--motion-base);
   --motion-view-tooltip-show: var(--motion-fast);
-  --motion-fast: 120ms;
+  --motion-fast: 60ms;
   --motion-input-color: var(--motion-base);
   --motion-input-label: var(--motion-fast);
   --motion-select-radio-color: var(--motion-base);
@@ -186,6 +188,7 @@
   --motion-select-check-mark: var(--motion-fast);
   --motion-static-dot-pulse: var(--motion-breath);
   --motion-trigger-scale: var(--motion-fast);
+  --motion-trigger-mark: var(--motion-base);
   /* set: alpha */
   --alpha-zero: 0;
   --alpha-select-pulldown-disabled: var(--alpha-disabled);
@@ -201,6 +204,8 @@
   --scale-trigger-active: var(--scale-lg-active);
   --scale-trigger-icon-hover: var(--scale-none);
   --scale-trigger-icon-active: var(--scale-none);
+  --scale-trigger-iconbox-hover: var(--scale-none);
+  --scale-trigger-iconbox-active: var(--scale-none);
   --scale-lg-hover: 1.1;
   --scale-lg-active: 0.9;
   --scale-card-teaser-hover: var(--scale-sm-hover);

@@ -22,6 +22,18 @@
           "$type": "number",
           "$description": "the bare icon does not shrink when pressed"
         }
+      },
+      "iconbox": {
+        "hover": {
+          "$value": "{scale.none}",
+          "$type": "number",
+          "$description": "the boxed icon does not grow for now (user 2026-11-05); flip back to {scale.lg.hover} to re-enable"
+        },
+        "active": {
+          "$value": "{scale.none}",
+          "$type": "number",
+          "$description": "the boxed icon does not give way for now (user 2026-11-05)"
+        }
       }
     },
     "lg": {

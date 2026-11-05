@@ -33,12 +33,12 @@
   },
   "surface": {
     "page": {
-      "$value": "{color.gray.15}",
+      "$value": "{color.gray.10}",
       "$type": "color",
       "$description": "page background (dark: same as panel, by decision)"
     },
     "panel": {
-      "$value": "{color.gray.10}",
+      "$value": "{color.gray.15}",
       "$type": "color",
       "$description": "boards, cards, panels (dark: one step below the page)"
     },

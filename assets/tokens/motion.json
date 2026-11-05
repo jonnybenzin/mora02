@@ -48,6 +48,13 @@
         "$description": "soft background change of the card-teaser between states"
       }
     },
+    "sidebar": {
+      "width": {
+        "$value": "{motion.slow}",
+        "$type": "number",
+        "$description": "sidebar: the width glides between open and collapsed"
+      }
+    },
     "slow": {
       "$value": "500",
       "$type": "number",
@@ -59,7 +66,7 @@
       "$description": "the default fade"
     },
     "breath": {
-      "$value": "1800",
+      "$value": "1000",
       "$type": "number",
       "$description": "one breath of a pulsing indicator: slow enough to notice, not to distract"
     },
@@ -128,7 +135,7 @@
       }
     },
     "fast": {
-      "$value": "120",
+      "$value": "60",
       "$type": "number",
       "$description": "state flips that should feel instant"
     },
@@ -218,6 +225,11 @@
         "$value": "{motion.fast}",
         "$type": "number",
         "$description": "the scale follows the pointer: fast"
+      },
+      "mark": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "trigger: the mark turns (a chevron pointing the other way in a collapsed shell)"
       }
     }
   }

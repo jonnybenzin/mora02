@@ -246,7 +246,7 @@
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
-          "spread": "0",
+          "spread": "3",
           "color": "{color.blue.60}",
           "inset": false
         }
@@ -260,7 +260,7 @@
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
-          "spread": "0",
+          "spread": "3",
           "color": "{color.purple.60}",
           "inset": false
         }
@@ -274,7 +274,7 @@
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
-          "spread": "0",
+          "spread": "3",
           "color": "{color.orange.60}",
           "inset": false
         }
@@ -288,7 +288,7 @@
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
-          "spread": "0",
+          "spread": "3",
           "color": "{color.pink.60}",
           "inset": false
         }
@@ -302,7 +302,7 @@
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
-          "spread": "0",
+          "spread": "3",
           "color": "{color.green.60}",
           "inset": false
         }
@@ -316,7 +316,7 @@
           "offsetX": "0",
           "offsetY": "0",
           "blur": "{glow.blur}",
-          "spread": "0",
+          "spread": "3",
           "color": "{color.red.60}",
           "inset": false
         }
