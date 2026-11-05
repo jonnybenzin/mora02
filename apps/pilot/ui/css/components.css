@@ -2029,13 +2029,11 @@
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
   position: absolute;
   z-index: 2;
   margin: 0;
-  left: 0;
-  top: 0;
+  left: 3px;
+  top: 3px;
 }
 .notify > .trigger {
   min-width: 0;

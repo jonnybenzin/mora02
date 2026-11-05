@@ -57,6 +57,7 @@
 }
 }
 .trigger--compact.is-active, .trigger--compact:active {
+  outline: 0 solid transparent;
   color: var(--color-gray-100);
   transform: scale(var(--scale-trigger-active));
 }
@@ -107,6 +108,7 @@
   color: var(--color-gray-100);
 }
 .trigger--icon.is-active, .trigger--icon:active {
+  outline: 0 solid transparent;
   transform: none;
 }
 .trigger--icon.is-focus > .ico, .trigger--icon:focus-visible > .ico {
@@ -157,6 +159,7 @@
   color: var(--color-gray-100);
 }
 .trigger--iconbox.is-active, .trigger--iconbox:active {
+  outline: 0 solid transparent;
   transform: none;
 }
 .trigger--iconbox.is-focus > .ico, .trigger--iconbox:focus-visible > .ico {
@@ -181,6 +184,8 @@
 }
 }
 .trigger--secondary.is-active, .trigger--secondary:active {
+  outline: var(--stroke-medium) solid var(--color-gray-00);
+  outline-offset: calc(-1 * var(--stroke-medium));
   color: var(--color-gray-100);
   transform: scale(var(--scale-trigger-active));
 }

@@ -506,7 +506,18 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
             if st is None and not scale:
                 continue
             d = {**diff(st or default, default), **scale}
-            css.extend(state_rules(cls, d, diff(mark_decl(st or default), mark_decl(default)), state))
+            md = diff(mark_decl(st or default), mark_decl(default))
+            if variant and st is not None and ("", state) in styles:
+                # the type's state rule (`.trigger:active`) has the specificity of the variant's
+                # base rule (`.trigger--secondary`) and comes later, so what the type's state
+                # changes shadows the variant's base: the secondary trigger lost its outline
+                # while pressed (trigger.active sets stroke.null). The variant's state restates
+                # every property the type's state touches where its own drawn value differs
+                ts = styles[("", state)]
+                d = {**{k: st[k] for k in diff(ts, base) if k in st and st[k] != ts.get(k)}, **d}
+                mts, mst = mark_decl(ts), mark_decl(st)
+                md = {**{k: mst[k] for k in diff(mts, mark_decl(base)) if k in mst and mst[k] != mts.get(k)}, **md}
+            css.extend(state_rules(cls, d, md, state))
     for base_variant, tone_list in tones.items():
         vcls = f".{ptype}" + (f"--{base_variant}" if base_variant else "")
         against_default = styles.get((base_variant, "default"), base)
@@ -2488,7 +2499,20 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         variant, state = key
         against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
         real, forced = sel(variant, state)
-        rules = [("", {**diff(roots[key], roots[against]), **scale_of(ptype, state, lookup), **MEANING.get(state, {})})]
+        # The type's own state rule (`.trigger:active`) has the specificity of a variant's
+        # base rule (`.trigger--secondary`) and comes later in the file, so whatever the
+        # type's state changes shadows the variant's base (the secondary trigger lost its
+        # outline while pressed: trigger.active sets stroke.null). A variant's state
+        # therefore restates every property the type's state touches, where its own
+        # drawn value differs from the type's
+        type_state = ("", state)
+
+        def shadow(v_css, t_state_css, t_base_css):
+            if not variant or state == "default" or t_state_css is None or t_base_css is None:
+                return {}
+            return {k: v_css[k] for k in diff(t_state_css, t_base_css) if k in v_css and v_css[k] != t_state_css.get(k)}
+        rules = [("", {**shadow(roots[key], roots.get(type_state), roots.get(base_key)),
+                       **diff(roots[key], roots[against]), **scale_of(ptype, state, lookup), **MEANING.get(state, {})})]
         # a root's width is the container's business (item_sizing), except when a variant
         # is drawn NARROWER at a fixed width (sidebar.default.collapsed: 70 instead of 220):
         # a compact variant means its width, and it must beat the placement rule of the
@@ -2505,6 +2529,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 d = clean(part["css"])
             else:
                 d = diff(clean(part["css"]), clean(base_part["css"]))
+            t_part, t_base = parts.get(type_state, {}).get(path), parts[base_key].get(path)
+            d = {**shadow(clean(part["css"]), clean(t_part["css"]) if t_part else None, clean(t_base["css"]) if t_base else None), **d}
             rules.append((path_sel(path), d))
         for suffix, d in rules:
             if not d:
