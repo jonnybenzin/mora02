@@ -102,8 +102,12 @@ MOTION = {
     "content": ["grid-template-rows", "margin-top", "margin-bottom", "opacity"],
     "highlighter": ["left", "width", "transform"],
     "show": ["opacity", "transform", "visibility"],
+    "width": ["width"],   # a shell variant drawn narrower (the folded sidebar) glides there
 }
 
+
+# types whose primitive turns its mark by var(--mark-turn) when a copy rotates the icon (read_tree)
+MARK_TURN = {"trigger"}
 
 # which motion aspect a changing CSS property of a component part belongs to
 PART_ASPECT = {"color": "color", "background-color": "background", "background": "background", "opacity": "show",
@@ -258,6 +262,7 @@ class Reader:
     def __init__(self, objs: dict, kids: dict, findings: list):
         self.objs, self.kids, self.findings = objs, kids, findings
         self.samples = {}     # (type, variant, state) -> [(tag, frame)]: content samples of a state
+        self.all = objs       # every object of the file, for shape-ref lookups across pages (set by main)
         self.stages = []      # frames of another family on this board (`list.default` on comp/setting-row)
         self.staged = set()   # types whose frames sit inside another frame: the container shows them
 
@@ -454,6 +459,11 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
         for k in ("width", "height"):   # a copy in a component may set --mark-size (see read_tree)
             if k in out:
                 out[k] = f"var(--mark-size, {out[k]})"
+        # a copy may turn the mark (the collapse chevron pointing the other way once the
+        # sidebar is folded): the placement rule sets --mark-turn, 0 when nobody does.
+        # Stated on every mark rule so the state diffs cancel it out; motion.trigger.mark
+        # is how long the turn takes
+        out["transform"] = "rotate(var(--mark-turn, 0deg))"
         return out
 
     def state_rules(cls: str, decl: dict, mdecl: dict, state: str):
@@ -472,7 +482,7 @@ def emit_trigger(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings:
         return out
 
     base = styles.get(("", "default"), {})
-    mark_transition = transition(ptype, lookup, ["color"])
+    mark_transition = transition(ptype, lookup, ["color", "mark"])
     for variant in variants:
         if variant in {f"{b}.{t}" if b else t for b, ts in tones.items() for t in ts}:
             continue   # tones come after every state rule, so they win in every state
@@ -2117,6 +2127,14 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             ico = rd.find(ch, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
             if ico and (ico.get("appliedTokens") or {}).get("width"):
                 css["--mark-size"] = var(ico["appliedTokens"]["width"])
+            # a copy may turn the mark (rotation on the icon copy: the collapse chevron at 180
+            # in the folded sidebar): the primitive reads rotate(var(--mark-turn, 0deg)), so
+            # the placement rule sets the variable and the variant's diff carries the change
+            # Only for types whose primitive reads the variable (the trigger); an expander's or
+            # pulldown's turned chevron is that emitter's own business (@rotation)
+            turn = round(float(ico.get("rotation") or 0)) % 360 if ico and inst[0] in MARK_TURN else 0
+            if turn:
+                css["--mark-turn"] = f"{turn}deg"
             # a list repeats one instance (rows between dividers): same type, same placement,
             # one selector - only a differently placed twin is a clash; a twin of another
             # variant (an input next to an input.textarea) is its own box under its variant class
@@ -2140,6 +2158,19 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 if p in out and out[p]["css"] != css:
                     rd.findings.append(f"{plabel}: two {role} instances are placed differently; one selector cannot hold both")
             out[p] = {"kind": "instance", "css": css, "shape": ch}
+            # A copy's own choice below its root: the eye switched off on one of its parts
+            # (the `secondary` block of the menu list in the folded sidebar). The part itself
+            # comes from the main (the compiler never reads a copy's structure), the copy
+            # only says "not here" - a placement rule on the part, display: none. One role
+            # per rule, so twins that differ (two of four dividers off) need a wrapper frame
+            for kid in sorted_children(rd, ch, with_hidden=True):
+                # the main hiding the same layer (a closed expander's content) is the
+                # main's state, not this copy's choice: the state rule keeps it switchable
+                main_kid = rd.all.get(kid.get("shapeRef")) if kid.get("hidden") else None
+                if kid.get("hidden") and not (main_kid and main_kid.get("hidden")) and not norm(kid.get("name", "")).startswith("ico/"):
+                    kinst = instance_of(kid)
+                    krole = kinst[0] if kinst else (typename(kid.get("name")) or kid["type"])
+                    out[p + (krole,)] = {"kind": "hidden", "css": {"display": "none"}, "shape": kid}
         elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
             icon = mark_of(rd, frame, plabel, ico=ch) or {}
             # display stated, so a variant that switches the eye on (logo-small in the
@@ -2420,7 +2451,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
 
     base_root = roots[base_key]
     pulsed = set()   # types that already got their keyframes (pulse_of)
-    t = transition(ptype, lookup, ["background", "outline", "shadow", "scale"])
+    t = transition(ptype, lookup, ["background", "outline", "shadow", "scale", "width"])
     if t:
         base_root["transition"] = t
     css.append(block(root, base_root))
@@ -2548,9 +2579,7 @@ h3 { margin: %(s24)s 0 %(s8)s; color: var(--text-h3-color); }
 .row { display: flex; flex-wrap: wrap; gap: %(s24)s; align-items: flex-start; }
 .cell { display: flex; flex-direction: column; gap: %(s8)s; align-items: flex-start; }
 .cell .cap { color: var(--text-meta-color); }
-.on-page, .on-panel { padding: %(s16)s; border-radius: var(--radius-md); margin-top: %(s8)s; position: relative; }
-.on-page { background: var(--surface-page); }
-.on-panel { background: var(--surface-panel); }
+.on-page { padding: %(s16)s; border-radius: var(--radius-md); margin-top: %(s8)s; position: relative; background: var(--surface-page); }
 .ground { position: absolute; right: %(s8)s; top: %(s4)s; color: var(--text-meta-color); }
 .findings { color: var(--text-small-color); max-width: 90ch; }
 .findings li { margin-bottom: %(s4)s; }
@@ -2584,7 +2613,7 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
              "onclick=\"var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'\">"
              "toggle light / dark</button></div>",
              "<p class=\"lead typo-small\">Compiled from the prim/* and comp/* boards in Penpot. Every element is live: the states you "
-             "draw there appear here when you hover, press, Tab or click. Each row once on the page ground, once in a panel.</p>"]
+             "draw there appear here when you hover, press, Tab or click.</p>"]
     for i, (title, sections) in enumerate(pages):
         if i:
             parts.append(f"<h1 class=\"typo-h1\" style=\"margin-top:{space_var(lookup, 40)}\">{html.escape(title)}</h1>")
@@ -2594,14 +2623,12 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
                 if ptype == "page":   # the shell once, on its own ground, live: fold the menu, scroll
                     parts.append(f"<div class=\"row on-page\">{inner}</div>")
                     continue
-                # every row twice: on the page ground and inside a panel, because an
-                # element may sit directly on the page or in a box, and must work on both
+                # every row once, on the page ground: surface.page is the one base (gray.10,
+                # user 2026-11-05); boxes on it (forms, teasers) are gray.00 with alpha, so a
+                # second ground row per element showed nothing the first did not
                 if subtitle:
                     parts.append(f"<h3 class=\"typo-h3\">{html.escape(subtitle)}</h3>")
-                # radio groups are per document: the panel copy needs its own group name
-                panel = re.sub(r'name="([^"]+)"', r'name="\1-panel"', inner)
-                parts.append(f"<div class=\"row on-page\">{inner}<span class=\"ground typo-meta\">on surface.page</span></div>"
-                             f"<div class=\"row on-panel\">{panel}<span class=\"ground typo-meta\">on surface.panel</span></div>")
+                parts.append(f"<div class=\"row on-page\">{inner}<span class=\"ground typo-meta\">on surface.page</span></div>")
     sprite_path = os.path.join(UI, "icons", "icons.svg")
     if os.path.exists(sprite_path):
         names = re.findall(r'<symbol id="([^"]+)"', open(sprite_path).read())
@@ -2710,6 +2737,9 @@ def main():
         objs = page["objects"]
         rd = Reader(objs, children_index(objs), findings)
         rd.lookup = lookup   # gradient stops are matched to colour tokens by value
+        # a copy's main usually lives on another page (prim/* for a comp/* copy): shape-ref
+        # lookups need the whole file, the page index alone found nothing (2026-11-05)
+        rd.all = {oid: o for pg in file["data"]["pagesIndex"].values() for oid, o in pg["objects"].items()}
         css, sections, boards = [HEADER % f"{prefix}*"], [], []
         for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
             board = objs[k]

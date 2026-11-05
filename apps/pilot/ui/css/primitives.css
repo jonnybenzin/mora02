@@ -84,7 +84,8 @@
   width: var(--mark-size, var(--icon-lg));
   height: var(--mark-size, var(--icon-lg));
   color: var(--ink-secondary);
-  transition: color var(--motion-trigger-color);
+  transform: rotate(var(--mark-turn, 0deg));
+  transition: color var(--motion-trigger-color), opacity var(--motion-trigger-mark), max-width var(--motion-trigger-mark), margin-left var(--motion-trigger-mark), transform var(--motion-trigger-mark);
 }
 .trigger--icon.is-hover > .ico {
   color: var(--ink-primary);
@@ -133,7 +134,8 @@
   width: var(--mark-size, var(--icon-lg));
   height: var(--mark-size, var(--icon-lg));
   color: var(--ink-secondary);
-  transition: color var(--motion-trigger-color);
+  transform: rotate(var(--mark-turn, 0deg));
+  transition: color var(--motion-trigger-color), opacity var(--motion-trigger-mark), max-width var(--motion-trigger-mark), margin-left var(--motion-trigger-mark), transform var(--motion-trigger-mark);
 }
 .trigger--iconbox.is-hover > .ico {
   color: var(--ink-primary);
@@ -144,18 +146,18 @@
 }
 }
 .trigger--iconbox.is-hover {
-  transform: scale(var(--scale-trigger-hover));
+  transform: none;
 }
 @media (hover: hover) {
 .trigger--iconbox:hover:where(:not(.is-settled)):where(:not(:disabled)) {
-  transform: scale(var(--scale-trigger-hover));
+  transform: none;
 }
 }
 .trigger--iconbox.is-active > .ico, .trigger--iconbox:active > .ico {
   color: var(--color-gray-100);
 }
 .trigger--iconbox.is-active, .trigger--iconbox:active {
-  transform: scale(var(--scale-trigger-active));
+  transform: none;
 }
 .trigger--iconbox.is-focus > .ico, .trigger--iconbox:focus-visible > .ico {
   color: var(--color-gray-100);
@@ -1462,14 +1464,15 @@
 
 /* static-dot */
 .static-dot {
+  background: var(--ink-muted);
   padding-top: var(--space-000);
   padding-right: var(--space-000);
   padding-bottom: var(--space-000);
   padding-left: var(--space-000);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
+  border-top-left-radius: var(--radius-full);
+  border-top-right-radius: var(--radius-full);
+  border-bottom-right-radius: var(--radius-full);
+  border-bottom-left-radius: var(--radius-full);
   box-shadow: none;
   outline: 0 solid transparent;
   display: inline-flex;
@@ -1481,22 +1484,12 @@
   box-sizing: border-box;
   overflow: hidden;
   vertical-align: middle;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-.static-dot > .ico-dot {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 100%;
-  height: 100%;
-  color: var(--ink-muted);
+  width: var(--icon-dot);
+  height: var(--icon-dot);
 }
 .static-dot--blue.is-active {
-  filter: var(--glow-blue-filter);
-}
-.static-dot--blue.is-active > .ico-dot {
-  color: var(--color-blue-90);
+  background: var(--color-blue-90);
+  box-shadow: var(--glow-blue);
 }
 @keyframes static-dot-pulse {
   from { opacity: 1; }
@@ -1506,66 +1499,60 @@
   .static-dot.is-pulse { animation: none; }
 }
 .static-dot--blue.is-pulse {
-  filter: var(--glow-blue-filter);
+  background: var(--color-blue-90);
+  box-shadow: var(--glow-blue);
   --pulse-low: var(--alpha-static-dot-pulse);
   animation: static-dot-pulse var(--motion-static-dot-pulse) ease-in-out infinite alternate;
-}
-.static-dot--blue.is-pulse > .ico-dot {
-  color: var(--color-blue-90);
 }
 .static-dot--green.is-active {
-  filter: var(--glow-green-filter);
-}
-.static-dot--green.is-active > .ico-dot {
-  color: var(--color-green-90);
+  background: var(--color-green-90);
+  box-shadow: var(--glow-green);
 }
 .static-dot--green.is-pulse {
-  filter: var(--glow-green-filter);
+  background: var(--color-green-90);
+  box-shadow: var(--glow-green);
   --pulse-low: var(--alpha-static-dot-pulse);
   animation: static-dot-pulse var(--motion-static-dot-pulse) ease-in-out infinite alternate;
-}
-.static-dot--green.is-pulse > .ico-dot {
-  color: var(--color-green-90);
 }
 .static-dot--orange.is-active {
-  filter: var(--glow-orange-filter);
+  background: var(--color-orange-90);
+  box-shadow: var(--glow-orange);
 }
-.static-dot--orange.is-active > .ico-dot {
-  color: var(--color-orange-90);
+.static-dot--orange.is-pulse {
+  background: var(--color-orange-90);
+  box-shadow: var(--glow-orange);
+  --pulse-low: var(--alpha-static-dot-pulse);
+  animation: static-dot-pulse var(--motion-static-dot-pulse) ease-in-out infinite alternate;
 }
 .static-dot--pink.is-active {
-  filter: var(--glow-pink-filter);
-}
-.static-dot--pink.is-active > .ico-dot {
-  color: var(--color-pink-90);
+  background: var(--color-pink-90);
+  box-shadow: var(--glow-pink);
 }
 .static-dot--pink.is-pulse {
-  filter: var(--glow-pink-filter);
+  background: var(--color-pink-90);
+  box-shadow: var(--glow-pink);
   --pulse-low: var(--alpha-static-dot-pulse);
   animation: static-dot-pulse var(--motion-static-dot-pulse) ease-in-out infinite alternate;
-}
-.static-dot--pink.is-pulse > .ico-dot {
-  color: var(--color-pink-90);
 }
 .static-dot--purple.is-active {
-  filter: var(--glow-purple-filter);
+  background: var(--color-purple-90);
+  box-shadow: var(--glow-purple);
 }
-.static-dot--purple.is-active > .ico-dot {
-  color: var(--color-purple-90);
-}
-.static-dot--red.is-active {
-  filter: var(--glow-red-filter);
-}
-.static-dot--red.is-active > .ico-dot {
-  color: var(--color-red-90);
-}
-.static-dot--red.is-pulse {
-  filter: var(--glow-red-filter);
+.static-dot--purple.is-pulse {
+  background: var(--color-purple-90);
+  box-shadow: var(--glow-purple);
   --pulse-low: var(--alpha-static-dot-pulse);
   animation: static-dot-pulse var(--motion-static-dot-pulse) ease-in-out infinite alternate;
 }
-.static-dot--red.is-pulse > .ico-dot {
-  color: var(--color-red-90);
+.static-dot--red.is-active {
+  background: var(--color-red-90);
+  box-shadow: var(--glow-red);
+}
+.static-dot--red.is-pulse {
+  background: var(--color-red-90);
+  box-shadow: var(--glow-red);
+  --pulse-low: var(--alpha-static-dot-pulse);
+  animation: static-dot-pulse var(--motion-static-dot-pulse) ease-in-out infinite alternate;
 }
 
 /* static-divider */
