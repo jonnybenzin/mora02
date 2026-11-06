@@ -108,6 +108,9 @@ MOTION = {
 
 # types whose primitive turns its mark by var(--mark-turn) when a copy rotates the icon (read_tree)
 MARK_TURN = {"trigger"}
+# nav types: the side the main draws its icon on (-1 before the label, 1 after); a copy drawn
+# the other way round gets --mark-order on its placement rule (read_tree)
+MARK_ORDER = {}
 
 # which motion aspect a changing CSS property of a component part belongs to
 PART_ASPECT = {"color": "color", "background-color": "background", "background": "background", "opacity": "show",
@@ -1494,9 +1497,20 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
         holds is its body (a list of setting rows), its header text is its label."""
         content_ = rd_.part(shape, "content")
         header_ = rd_.part(shape, "header")
-        label_t = rd_.find(header_, lambda c: c["type"] == "text") if header_ else None
-        body = render_tree(rd_, content_) if content_ and any(instance_of(c) for c in rd_.children(content_)) else None
-        return markup(variant == "open", state == "disabled", body if body is not None else markup.__defaults__[2], raw=body is not None,
+        # the text NAMED label, before any text: a header may carry another control with
+        # its own text (the "All" trigger beside "Sessions"), and depth-first found that first
+        label_t = (rd_.part(header_, "label") or rd_.find(header_, lambda c: c["type"] == "text")) if header_ else None
+        if label_t is not None and label_t.get("type") != "text":
+            label_t = rd_.find(label_t, lambda c: c["type"] == "text")
+        if content_ and any(instance_of(c) for c in rd_.children(content_)):
+            body, raw = render_tree(rd_, content_), True
+        elif content_ and not rd_.children(content_):
+            # drawn empty: the copy reserves the room its content will take (the sessions
+            # list), so the placeholder sentence would be wrong; the drawn height stands in
+            body, raw = f"<div style=\"min-height:{round(content_['height'])}px\"></div>", True
+        else:
+            body, raw = markup.__defaults__[2], False
+        return markup(variant == "open", state == "disabled", body, raw=raw,
                       label=text_of(label_t.get("content")) if label_t else None)
     INSTANCE_MARKUP[ptype] = as_instance
     # two in a row, touching: the gallery cell has a gap, so the stack gets its own box
@@ -1670,7 +1684,10 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
             b["@width"] = frame["width"]   # the list sample is as wide as the drawing
             icon = mark_of(rd, frame, label_) or {}
             if ico and text:
-                icon["order"] = "-1" if ico["x"] < text["x"] else "1"
+                drawn = "-1" if ico["x"] < text["x"] else "1"
+                icon["order"] = f"var(--mark-order, {drawn})"
+                if state == "default":
+                    MARK_ORDER[(ptype, variant)] = drawn
             # a variant drawn without the label (nav-menu.default.icon, the entry of a collapsed
             # menu) hides it; the base always has one, so the diff is the one rule
             lab = rd.text(text, f"{label_}/label") if text else {"display": "none"}
@@ -1751,9 +1768,19 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
                       icon=norm(ico["name"])[4:] if ico else None, no_icon=not ico)
     INSTANCE_MARKUP[ptype] = copy_markup
     if ptype == "nav-menu":
-        col = "".join(markup(n, selected=s_, disabled=d_, icon=i) for n, s_, d_, i in
-                      ((text, False, False, "menu1"), ("Pipelines", True, False, "menu2"), ("Agents", False, False, "menu3"), ("Archive", False, True, "menu3")))
-        live = f"<div class=\"cell\"><span style=\"display:inline-flex;flex-direction:column;gap:{space_var(lookup, 8)}\">{col}</span><span class=\"cap typo-meta\">hover; one selected, one disabled</span></div>"
+        # the sample icons are the drawn ones (default, hover, selected, disabled frames), so the
+        # gallery never names a symbol the sprite no longer has (menu1..3 vanished 2026-11-06)
+        def icons_of(variant):
+            drawn = [(pick(parts, variant, st) or {}).get("icon", {}).get("@icon") for st in ("default", "selected", "hover", "disabled")]
+            fallback = next((i for i in drawn if i), None)
+            return [i or fallback for i in drawn]
+
+        def column(variant=""):
+            ic = icons_of(variant)
+            col = "".join(markup(n, variant, selected=s_, disabled=d_, icon=i) for n, s_, d_, i in
+                          ((text, False, False, ic[0]), ("Pipelines", True, False, ic[1]), ("Agents", False, False, ic[2]), ("Archive", False, True, ic[3])))
+            return f"<div class=\"cell\"><span style=\"display:inline-flex;flex-direction:column;gap:{space_var(lookup, 8)}\">{col}</span><span class=\"cap typo-meta\">{variant + ': ' if variant else ''}hover; one selected, one disabled</span></div>"
+        live = column() + "".join(column(v) for v in variants if v and v != "icon" and variants[v].get("default"))
     elif ptype == "nav-breadcrumb":
         row = markup("Home", no_icon=True) + markup("Pipelines") + markup(text, selected=True)   # the first crumb has no separator
         live = f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{row}</span><span class=\"cap typo-meta\">hover; last one is the page</span></div>"
@@ -1838,6 +1865,24 @@ def instance_of(shape: dict):
     if seg[0] not in KNOWN_TYPES or len(seg) < 2:
         return None
     return seg[0], seg[1], ".".join(seg[2:])
+
+
+def name_icon_copies(file: dict) -> None:
+    """An icon copy is told by its component, not by its name.
+
+    The compiler finds a mark by the name `ico/<name>`; that is the main's name on
+    page 04 icons. A copy keeps the name it had when it was placed, and Penpot does
+    not rename copies when the main moves into the `ico` folder or is renamed - so a
+    `library` placed before its main became `ico / library` stayed `library`, and the
+    Library entry of the sidebar lost its icon (2026-11-06). Every copy of a component
+    whose path is `ico` is renamed here, in memory, before any page is read."""
+    comps = file.get("data", {}).get("components") or {}
+    icons = {cid: c["name"] for cid, c in comps.items() if c.get("path") == "ico" and c.get("name")}
+    for pg in file["data"]["pagesIndex"].values():
+        for o in pg["objects"].values():
+            cname = icons.get(o.get("componentId"))
+            if cname and not norm(o.get("name", "")).startswith("ico/"):
+                o["name"] = f"ico/{cname}"
 
 
 def instance_text(rd, shape: dict, *roles: str) -> str | None:
@@ -2151,6 +2196,15 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             turn = round(float(ico.get("rotation") or 0)) % 360 if ico and inst[0] in MARK_TURN else 0
             if turn:
                 css["--mark-turn"] = f"{turn}deg"
+            # a copy may put the mark on the other side of the label (the Settings entry at the
+            # sidebar's foot: label left, icon right, while nav-menu draws icon then label): the
+            # nav primitive reads order: var(--mark-order, <drawn>), the placement rule sets it
+            if ico and (inst[0], inst[2]) in MARK_ORDER:
+                label_t = rd.find(ch, lambda c: c["type"] == "text")
+                if label_t:
+                    side = "-1" if ico["x"] < label_t["x"] else "1"
+                    if side != MARK_ORDER[(inst[0], inst[2])]:
+                        css["--mark-order"] = side
             # a list repeats one instance (rows between dividers): same type, same placement,
             # one selector - only a differently placed twin is a clash; a twin of another
             # variant (an input next to an input.textarea) is its own box under its variant class
@@ -2770,6 +2824,7 @@ def main():
     API = Penpot()
     file = API.file(args.file)
     lookup = token_lookup(file)
+    name_icon_copies(file)
     findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
     for page_name, prefix, title in PAGES:
         page = page_by_name(file, page_name)
