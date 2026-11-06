@@ -266,9 +266,9 @@
 }
 .select-pulldown .field {
   background: var(--color-gray-00);
-  padding-top: 0;
+  padding-top: var(--space-008);
   padding-right: var(--space-004);
-  padding-bottom: 0;
+  padding-bottom: var(--space-008);
   padding-left: var(--space-012);
   border-top-left-radius: var(--radius-sm);
   border-top-right-radius: var(--radius-sm);
@@ -276,7 +276,7 @@
   border-bottom-left-radius: var(--radius-sm);
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 30px;
+  min-height: 32px;
   min-width: 216px;
   display: flex;
   align-items: center;
@@ -299,10 +299,9 @@
   width: var(--icon-sm);
   height: var(--icon-sm);
   transition: transform var(--motion-select-pulldown-chevron);
-  transform: rotate(270deg);
 }
 .select-pulldown.is-open .chevron {
-  transform: rotate(360deg);
+  transform: rotate(90deg);
 }
 @media (hover: hover) {
 .select-pulldown:hover:where(:not(.is-settled)) .field:where(:not(:disabled)) .value {
@@ -327,9 +326,9 @@
 }
 .select-pulldown .menu {
   background: var(--color-gray-00);
-  padding-top: var(--space-004);
+  padding-top: var(--space-008);
   padding-right: var(--space-008);
-  padding-bottom: var(--space-004);
+  padding-bottom: var(--space-008);
   padding-left: var(--space-012);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -364,7 +363,7 @@
   border-bottom-left-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 30px;
+  min-height: 16px;
   color: var(--ink-secondary);
   display: flex;
   align-items: center;
@@ -381,6 +380,131 @@
 .select-pulldown .option.is-disabled {
   color: var(--ink-muted);
   cursor: not-allowed;
+}
+.select-pulldown--compact {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: top;
+}
+.select-pulldown--compact .field {
+  padding-top: 0;
+  padding-right: var(--space-000);
+  padding-bottom: 0;
+  padding-left: var(--space-000);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  min-height: 13px;
+  gap: var(--space-002);
+  min-width: 56px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  box-sizing: border-box;
+  transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background), outline-width var(--motion-select-pulldown-outline), outline-color var(--motion-select-pulldown-outline), outline-offset var(--motion-select-pulldown-outline);
+  background: none;
+}
+.select-pulldown--compact .value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  margin-right: var(--space-000);
+}
+.select-pulldown--compact .chevron {
+  flex: none;
+  width: var(--icon-esm);
+  height: var(--icon-esm);
+  order: -1;
+  transition: transform var(--motion-select-pulldown-chevron);
+}
+.select-pulldown--compact.is-open .chevron {
+  transform: rotate(90deg);
+}
+@media (hover: hover) {
+.select-pulldown--compact:hover:where(:not(.is-settled)) .field:where(:not(:disabled)) .value {
+  color: var(--ink-primary);
+}
+}
+.select-pulldown--compact .field:focus-visible .value {
+  color: var(--ink-primary);
+}
+.select-pulldown--compact:has(.field:disabled), .select-pulldown--compact.is-disabled {
+  opacity: var(--alpha-disabled);
+}
+.select-pulldown--compact .field:disabled .value {
+  color: var(--ink-primary);
+}
+.select-pulldown--compact.is-filled .field .value {
+  color: var(--ink-primary);
+}
+.select-pulldown--compact.is-open .field {
+  background: var(--surface-page);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.select-pulldown--compact.is-open .field .value {
+  color: var(--ink-secondary);
+}
+.select-pulldown--compact .menu {
+  background: var(--surface-page);
+  padding-top: 0;
+  padding-right: var(--space-008);
+  padding-bottom: 0;
+  padding-left: var(--space-000);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  outline: 0 solid transparent;
+  position: relative;
+  min-width: 100%;
+  width: max-content;
+  margin: 0;
+  list-style: none;
+  z-index: 10;
+  box-sizing: border-box;
+}
+.select-pulldown--compact .menu-slot {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.select-pulldown--compact.is-open .menu-slot {
+  overflow: visible;
+  visibility: visible;
+}
+.select-pulldown--compact .option {
+  padding-top: 0;
+  padding-right: var(--space-000);
+  padding-bottom: 0;
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  min-height: 13px;
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background);
+}
+.select-pulldown--compact .option:hover:where(:not(.is-disabled)), .select-pulldown--compact .option.is-focus {
+  color: var(--ink-primary);
+}
+.select-pulldown--compact .option.is-selected {
+  color: var(--ink-primary);
 }
 
 /* select-check */
