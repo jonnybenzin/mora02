@@ -504,16 +504,16 @@
   width: auto;
   --mark-size: var(--icon-sm);
 }
-.list.list--menu {
+.list.list--menutext {
   width: 253px;
 }
-.list--menu {
+.list--menutext {
   padding-bottom: var(--space-012);
   row-gap: var(--space-012);
   justify-content: flex-start;
   overflow: hidden;
 }
-.list--menu > .primary {
+.list--menutext > .primary {
   padding-top: 0;
   padding-right: 0;
   padding-bottom: 0;
@@ -540,7 +540,7 @@
   width: auto;
   box-sizing: border-box;
 }
-.list--menu > .primary > .nav-menu {
+.list--menutext > .primary > .nav-menu {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
@@ -549,7 +549,7 @@
   height: 24px;
   --mark-size: var(--icon-md);
 }
-.list--menu > .secondary {
+.list--menutext > .secondary {
   padding-top: 0;
   padding-right: 0;
   padding-bottom: 0;
@@ -574,12 +574,26 @@
   width: auto;
   box-sizing: border-box;
 }
-.list--menu > .secondary > .view-expander {
+.list--menutext > .secondary > .view-expander {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
   width: auto;
   --mark-size: var(--icon-sm);
+}
+.list.list--nav-text {
+  width: 173px;
+}
+.list--nav-text {
+  padding-bottom: var(--space-000);
+  row-gap: var(--space-012);
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.list--nav-text > .nav-text {
+  min-width: 0;
+  flex: 0 0 auto;
+  width: 142px;
 }
 
 /* list-row */

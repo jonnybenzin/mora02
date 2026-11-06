@@ -103,7 +103,8 @@ def declaration(name: str, tok: dict) -> str | None:
         unit = "" if str(v).startswith("{") else "ms"
         return f"{var_name(name)}: {ref_or_value(v, unit)};"
     if t in PX_TYPES:
-        unit = "" if str(v).startswith("{") or str(v) == "0" else "px"
+        # a zero keeps its unit: `calc(var(--space-000) + 12px)` is invalid with a bare 0
+        unit = "" if str(v).startswith("{") else "px"
         return f"{var_name(name)}: {ref_or_value(v, unit)};"
     return f"{var_name(name)}: {ref_or_value(v)};"
 

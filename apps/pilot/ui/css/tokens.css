@@ -44,7 +44,7 @@
   --shadow-2-filter: drop-shadow(0px 0px calc(16px / 2) rgba(0, 0, 0, 0.50));
   --stroke-medium: 2px;
   --stroke-large: 4px;
-  --stroke-null: 0;
+  --stroke-null: 0px;
   --glow-blue: 0px 0px var(--glow-blur) 3px var(--color-blue-60);
   --glow-blue-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-blue-60));
   --glow-purple: 0px 0px var(--glow-blur) 3px var(--color-purple-60);
@@ -94,7 +94,7 @@
   --space-024: 24px;
   --space-080: 80px;
   --space-120: 120px;
-  --space-000: 0;
+  --space-000: 0px;
   --space-016: 16px;
   --space-001: 1px;
   --radius-sm: 4px;
@@ -177,7 +177,7 @@
   --motion-input-color: var(--motion-base);
   --motion-input-label: var(--motion-fast);
   --motion-select-radio-color: var(--motion-base);
-  --motion-select-radio-mark: var(--motion-fast);
+  --motion-select-radio-mark: var(--motion-base);
   --motion-view-tab-color: var(--motion-base);
   --motion-list-row-background: var(--motion-base);
   --motion-list-row-shadow: var(--motion-base);
@@ -185,7 +185,7 @@
   --motion-nav-menu-color: var(--motion-base);
   --motion-nav-breadcrumb-color: var(--motion-base);
   --motion-select-check-color: var(--motion-base);
-  --motion-select-check-mark: var(--motion-fast);
+  --motion-select-check-mark: var(--motion-base);
   --motion-static-dot-pulse: var(--motion-breath);
   --motion-trigger-scale: var(--motion-fast);
   --motion-trigger-mark: var(--motion-base);

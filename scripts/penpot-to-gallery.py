@@ -856,6 +856,36 @@ def _pulldown_rules(ptype: str, variant: str, states: dict, opt_states: dict, rd
             st = spacer.get("appliedTokens") or {}
             mbox["padding-top"] = var(st["m1"]) if st.get("m1") else f"{round((spacer.get('layoutItemMargin') or {}).get('m1', 0))}px"
             mbox["padding-bottom"] = var(st["m3"]) if st.get("m3") else f"{round((spacer.get('layoutItemMargin') or {}).get('m3', 0))}px"
+        # the drawn list is a column with a row gap: the options keep that gap in code. The field
+        # row is a row of the same column, so the room between it and the first option is the
+        # frame's gap minus what the field's own bottom padding already gives.
+        otok = open_frame.get("appliedTokens") or {}
+        gap_px = round((open_frame.get("layoutGap") or {}).get("rowGap", 0) or 0)
+        if (open_frame.get("layoutFlexDir") or "").startswith("column") and (otok.get("rowGap") or gap_px):
+            gap = var(otok["rowGap"]) if otok.get("rowGap") else f"{gap_px}px"
+            if not otok.get("rowGap"):
+                rd.findings.append(f"{open_frame['name']}: row-gap {gap_px}px without a space.* token")
+            mbox.update({"display": "flex", "flex-direction": "column", "row-gap": gap})
+            below = parts["default"][0].get("padding-bottom", "0")
+            mbox["padding-top"] = "0" if below == gap else gap if below == "0" else f"max(0px, calc({gap} - {below}))"
+        # the rows may sit in a hull (a group with a margin) inside the open frame: that margin
+        # indents the list, and the menu's padding takes it in code (the compact list stands
+        # flush with the title text, to the right of the chevron)
+        row = rd.find(open_frame, lambda c: c.get("name", "").startswith(f"{ptype}-option"))
+        hull = rd.objs.get(row["parentId"]) if row else None
+        while hull and hull["id"] != open_frame["id"]:
+            htok = hull.get("appliedTokens") or {}
+            hm = hull.get("layoutItemMargin") or {}
+            for key, side in MARGINS.items():
+                value = round(hm.get(key, 0) or 0)
+                if not (htok.get(key) or value):
+                    continue
+                add = var(htok[key]) if htok.get(key) else f"{value}px"
+                if not htok.get(key):
+                    rd.findings.append(f"{open_frame['name']}/{hull['name']}: margin-{side} {value}px without a space.* token")
+                have = mbox.get(f"padding-{side}", "0")
+                mbox[f"padding-{side}"] = add if have in ("0", "0px") else f"calc({have} + {add})"
+            hull = rd.objs.get(hull.get("parentId"))
         mbox.update({"position": "relative", "min-width": "100%", "width": "max-content", "margin": "0",
                      "list-style": "none", "z-index": "10", "box-sizing": "border-box",
                      "border-top-left-radius": "0", "border-top-right-radius": "0"})

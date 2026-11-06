@@ -326,7 +326,7 @@
 }
 .select-pulldown .menu {
   background: var(--color-gray-00);
-  padding-top: var(--space-008);
+  padding-top: 0;
   padding-right: var(--space-008);
   padding-bottom: var(--space-008);
   padding-left: var(--space-012);
@@ -335,6 +335,9 @@
   border-bottom-right-radius: var(--radius-sm);
   border-bottom-left-radius: var(--radius-sm);
   outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
   position: relative;
   min-width: 100%;
   width: max-content;
@@ -455,15 +458,18 @@
 }
 .select-pulldown--compact .menu {
   background: var(--surface-page);
-  padding-top: 0;
+  padding-top: var(--space-008);
   padding-right: var(--space-008);
   padding-bottom: 0;
-  padding-left: var(--space-000);
+  padding-left: calc(var(--space-000) + var(--space-012));
   border-top-left-radius: 0;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
   outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
   position: relative;
   min-width: 100%;
   width: max-content;
