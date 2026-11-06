@@ -704,13 +704,61 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     """A pulldown is <div.select-pulldown><button.field><span.value/><svg.chevron/></button><ul.menu><li.option/>…</ul></div>.
     Field states come from select-pulldown.<state>, option rows from select-pulldown-option.<state>
     on the same board. The drawn `open` frame is one box (field + list); in code the menu is a
-    second box glued under the field with the same fill and stroke."""
-    css = []
-    root = f".{ptype}"
-    states = variants.get("", {})
-    if "default" not in states:
+    second box glued under the field with the same fill and stroke.
+    A variant (select-pulldown.<state>.compact, with its own option rows or the base's) is the
+    same build under its own class: its base rules are stated in full, its state rules are the
+    diff against its own default plus whatever the type's state rule would otherwise leak in
+    (the base hover sets a background; the compact hover must say its own)."""
+    if "default" not in variants.get("", {}):
         rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
         return "", []
+    css, stills, markups = [], [], {}
+    base_rules = {}
+    for variant in sorted(variants, key=lambda v: (v != "", v)):
+        states = variants[variant]
+        if "default" not in states:
+            rd.findings.append(f"{ptype}: variant {variant!r} needs a {ptype}.default.{variant} frame")
+            continue
+        opt_states = siblings.get(f"{ptype}-option", {}).get(variant) or siblings.get(f"{ptype}-option", {}).get("", {})
+        rules, markup, live = _pulldown_rules(ptype, variant, states, opt_states, rd, lookup)
+        markups[variant] = markup
+        stills.append((variant, live))
+        if not variant:
+            base_rules = {k: (d, full) for k, _, d, full, _ in rules}
+            css.extend(hover_media(block(sel, d)) if h else block(sel, d) for _, sel, d, full, h in rules if d)
+            continue
+        for key, sel, d, full, h in rules:
+            if key.split(":")[0] in ("root", "field", "value", "chevron", "menu", "menu-slot", "option") and ":" not in key:
+                decl = dict(full)   # a variant's base rule: stated in full, it sits on the type's rule
+                for prop, off in RESET.items():   # what the type draws and the variant does not (a fill) is switched off
+                    if prop in base_rules.get(key, ({}, {}))[1] and prop not in decl:
+                        decl[prop] = off
+            else:
+                decl = dict(d)
+                leak = base_rules.get(key, ({}, {}))[0]
+                for prop in leak:   # the type's state rule reaches the variant too: say our own value
+                    if prop not in decl and prop in full:
+                        decl[prop] = full[prop]
+            if decl:
+                css.append(hover_media(block(sel, decl)) if h else block(sel, decl))
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A pulldown placed in a component: the real field with its menu; the copy's own
+        value text replaces the placeholder."""
+        return markups.get(variant or "", markups[""])(state == "disabled", instance_text(rd_, shape, "value") if shape else None)
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(c for c in css if c), stills
+
+
+def _pulldown_rules(ptype: str, variant: str, states: dict, opt_states: dict, rd: Reader, lookup: dict):
+    """The rules of one pulldown build (the base or a variant) as (key, selector, diff, full, is_hover),
+    its markup(disabled, value) and the gallery cell. `key` names the rule so a variant can be
+    matched against the base; `full` is the whole declaration, `diff` what the rule emits."""
+    rules = []
+    root = f".{ptype}" + (f"--{variant}" if variant else "")
+
+    def rule(key, sel, decl, full=None, hover=False):
+        rules.append((key, sel, decl, full if full is not None else decl, hover))
 
     def field_parts(frame):
         box = rd.box(frame, frame["name"])
@@ -727,8 +775,17 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
             ch["height"] = var(t["height"]) if t.get("height") else ch["width"]   # square; the lock keeps it so
             ch["@icon"] = chevron["name"][4:]
             ch["@rotation"] = float(chevron.get("rotation") or 0)  # Penpot and CSS both turn clockwise
+            if value and chevron["x"] < value["x"]:
+                ch["order"] = "-1"   # drawn before the value (the compact pulldown: the arrow does not jump with the word)
             if not t.get("width") or not (t.get("height") or chevron.get("proportionLock")):
                 rd.findings.append(f"{frame['name']}: chevron size needs an icon.* token on the width (and the proportion lock or a height token)")
+        # the gap between value and chevron is the row's own
+        gap = (frame.get("layoutGap") or {}).get("columnGap")
+        tok = frame.get("appliedTokens") or {}
+        if tok.get("columnGap"):
+            box["gap"] = var(tok["columnGap"])
+        elif gap:
+            box["gap"] = f"{round(gap)}px"
         return box, (rd.text(value, f"{frame['name']}/value") if value else {}), ch
 
     parts = {st: field_parts(fr) for st, fr in states.items()}
@@ -743,27 +800,26 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     t = transition(ptype, lookup, ["scale"])
     if t:
         root_decl["transition"] = t
-    css.append(block(root, root_decl))
-    css.append(block(f"{root} .field", base_box))
+    rule("root", root, root_decl)
+    rule("field", f"{root} .field", base_box)
     # a place may give the pulldown a fixed width; then the value truncates, the list stays full
-    css.append(block(f"{root} .value", {"flex": "1", "min-width": "0", "overflow": "hidden",
-                                         "text-overflow": "ellipsis", "white-space": "nowrap", **base_val}))
+    rule("value", f"{root} .value", {"flex": "1", "min-width": "0", "overflow": "hidden",
+                                      "text-overflow": "ellipsis", "white-space": "nowrap", **base_val})
     ch_decl = {"flex": "none", **{k: v for k, v in base_ch.items() if not k.startswith("@")}}
     t = transition(ptype, lookup, ["chevron"])
     if t:
         ch_decl["transition"] = t
-    css.append(block(f"{root} .chevron", ch_decl))
     # chevron direction: the designer rotates the instance per state; the open
     # angle is taken the short way round from the closed one so the turn never spins
     r0 = base_ch.get("@rotation", 0.0)
     if r0:
         ch_decl["transform"] = f"rotate({r0:g}deg)"
-        css[-1] = block(f"{root} .chevron", ch_decl)
+    rule("chevron", f"{root} .chevron", ch_decl)
     if "open" in parts and parts["open"][2]:
         r1 = parts["open"][2].get("@rotation", 0.0)
         r1 = min((r1 + k * 360 for k in (-1, 0, 1)), key=lambda r: abs(r - r0))
         if r1 != r0:
-            css.append(block(f"{root}.is-open .chevron", {"transform": f"rotate({r1:g}deg)"}))
+            rule("chevron:open", f"{root}.is-open .chevron", {"transform": f"rotate({r1:g}deg)"})
         elif parts["open"][2].get("@icon") != base_ch.get("@icon"):
             rd.findings.append(f"{ptype}: open uses another icon than default; rotate the instance instead, the code turns one icon")
     sel = {"hover": (f"{root}:hover:where(:not(.is-settled)) .field:where(:not(:disabled))", True),
@@ -773,6 +829,7 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
         if state not in parts:
             continue
         box, val, ch = parts[state]
+        full_box = {**parts["default"][0], **box}
         d = diff(box, parts["default"][0])
         d.pop("min-height", None)
         if state == "open":  # the open frame is the whole list box; only fill/stroke/radius belong to the field
@@ -784,14 +841,10 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
             root_sel = {"hover": f"{root}:hover:where(:not(.is-settled)):has(.field:where(:not(:disabled)))",
                         "focus": f"{root}:has(.field:focus-visible)", "disabled": f"{root}:has(.field:disabled), {root}.is-disabled",
                         "filled": f"{root}.is-filled", "open": f"{root}.is-open"}[state]
-            rrule = block(root_sel, rdecl)
-            css.append(hover_media(rrule) if is_hover else rrule)
-        rule = block(selector, d)
-        css.append(hover_media(rule) if is_hover else rule)
+            rule(f"root:{state}", root_sel, rdecl, rdecl, is_hover)
+        rule(f"field:{state}", selector, d, {**full_box, **d}, is_hover)
         vd = diff(val, base_val)
-        if vd:
-            vsel = selector + " .value"  # the value sits inside the field, so the field's state selector prefixes it
-            css.append(hover_media(block(vsel, vd)) if is_hover else block(vsel, vd))
+        rule(f"value:{state}", selector + " .value", vd, {**base_val, **val}, is_hover)  # the value sits inside the field
     # the menu: the open frame's box, glued under the field
     if "open" in states:
         open_frame = states["open"]
@@ -809,13 +862,12 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
         stroke = mbox.get("outline", "").split(" ")[0]
         if stroke and stroke != "0":
             mbox["margin-top"] = f"calc(-1 * {stroke})"  # one continuous stroke around field + menu
-        css.append(block(f"{root} .menu", mbox))
+        rule("menu", f"{root} .menu", mbox)
         # closed: zero height but still in flow, so its width sizes the whole pulldown
         # (like a native select). open: the same zero-height box overflows below.
-        css.append(block(f"{root} .menu-slot", {"height": "0", "overflow": "hidden", "visibility": "hidden"}))
-        css.append(block(f"{root}.is-open .menu-slot", {"overflow": "visible", "visibility": "visible"}))
+        rule("menu-slot", f"{root} .menu-slot", {"height": "0", "overflow": "hidden", "visibility": "hidden"})
+        rule("menu-slot:open", f"{root}.is-open .menu-slot", {"overflow": "visible", "visibility": "visible"})
     # options
-    opt_states = siblings.get(f"{ptype}-option", {}).get("", {})
     if opt_states.get("default"):
         def opt(frame):
             box = rd.box(frame, frame["name"])
@@ -827,7 +879,7 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
         t = transition(ptype, lookup, ["color", "background"])
         if t:
             obase["transition"] = t
-        css.append(block(f"{root} .option", obase))
+        rule("option", f"{root} .option", obase)
         osel = {"hover": f"{root} .option:hover:where(:not(.is-disabled)), {root} .option.is-focus",
                 "focus": f"{root} .option.is-focus", "selected": f"{root} .option.is-selected",
                 "disabled": f"{root} .option.is-disabled", "active": f"{root} .option:active"}
@@ -838,7 +890,7 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
             d = {**diff(b, obase_box), **diff(tx, obase_txt)}
             if state == "disabled":
                 d["cursor"] = "not-allowed"
-            css.append(block(selector, d))
+            rule(f"option:{state}", selector, d, {**obase_box, **obase_txt, **b, **tx, **d})
         option_typo = obase_txt.get("@typo")
     else:
         rd.findings.append(f"{ptype}: no {ptype}-option.default frame; the menu has no rows")
@@ -862,26 +914,18 @@ def emit_select_pulldown(ptype: str, variants: dict, rd: Reader, lookup: dict, s
     icon = base_ch.get("@icon", "chevron-down")
     vtypo = f" {base_val['@typo'].replace('.', '-')}" if base_val.get("@typo") else ""
     otypo = f" {option_typo.replace('.', '-')}" if option_typo else ""
+    cls = ptype + (f" {ptype}--{variant}" if variant else "")
 
-    def markup(disabled=False):
+    def markup(disabled=False, value=None):
         opts = "".join(f"<li class=\"option{otypo}\" role=\"option\" aria-selected=\"false\">{html.escape(lab)}</li>" for lab in labels)
-        return (f"<div class=\"{ptype}\"><button type=\"button\" class=\"prim-reset field\" aria-haspopup=\"listbox\" aria-expanded=\"false\""
-                f"{' disabled' if disabled else ''}><span class=\"value{vtypo}\">{placeholder}</span>"
+        return (f"<div class=\"{cls}\"><button type=\"button\" class=\"prim-reset field\" aria-haspopup=\"listbox\" aria-expanded=\"false\""
+                f"{' disabled' if disabled else ''}><span class=\"value{vtypo}\">{html.escape(value) if value else placeholder}</span>"
                 f"<svg class=\"chevron ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></button>"
                 f"<div class=\"menu-slot\"><ul class=\"menu\" role=\"listbox\">{opts}</ul></div></div>")
 
-    live = (f"<div class=\"cell\">{markup()}<span class=\"cap typo-meta\">click, arrows, Enter, Esc</span></div>"
+    live = (f"<div class=\"cell\">{markup()}<span class=\"cap typo-meta\">{variant + ': ' if variant else ''}click, arrows, Enter, Esc</span></div>"
             f"<div class=\"cell\">{markup(True)}<span class=\"cap typo-meta\">disabled</span></div>")
-
-    def as_instance(variant, state="default", shape=None, rd_=None):
-        """A pulldown placed in a component: the real field with its menu; the copy's own
-        value text replaces the placeholder."""
-        m = markup(state == "disabled")
-        v = instance_text(rd_, shape, "value") if shape else None
-        return m.replace(f">{placeholder}</span>", f">{html.escape(v)}</span>", 1) if v else m
-    INSTANCE_MARKUP[ptype] = as_instance
-    return "\n".join(c for c in css if c), [("", live)]
-
+    return rules, markup, live
 
 def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dict | None:
     """The mark inside a state frame: the first ico/* instance - its icon name, size,
@@ -2589,6 +2633,15 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 d = clean(part["css"])
             else:
                 d = diff(clean(part["css"]), clean(base_part["css"]))
+                # a placed copy drawn hug in this variant (the folded sidebar's Settings
+                # entry, 24 px) where the base sized it fixed (168 px): item_sizing states no
+                # size for hug, so the fixed size survived into the variant and the entry
+                # overflowed its 44 px footer with the icon at the left edge (2026-11-06).
+                # A missing size against a fixed one means "own content": auto
+                if part["kind"] == "instance" and base_part["kind"] == "instance":
+                    for k in ("width", "height"):
+                        if k in base_part["css"] and k not in part["css"]:
+                            d[k] = "auto"
             t_part, t_base = parts.get(type_state, {}).get(path), parts[base_key].get(path)
             d = {**shadow(clean(part["css"]), clean(t_part["css"]) if t_part else None, clean(t_base["css"]) if t_base else None), **d}
             rules.append((path_sel(path), d))

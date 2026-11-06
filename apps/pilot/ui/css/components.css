@@ -2113,6 +2113,30 @@
   overflow: hidden;
   position: relative;
 }
+.page > .main > .row > .body > .gradient.gradient--gray10 {
+  background: linear-gradient(180deg, var(--color-gray-10) 0%, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 100%);
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 960px;
+  height: 80px;
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  left: 0;
+  top: 0;
+}
 .page > .main > .row > .body > .header {
   padding-top: var(--space-004);
   padding-right: 0;
@@ -2141,7 +2165,7 @@
   box-sizing: border-box;
   overflow: hidden;
   position: absolute;
-  z-index: 3;
+  z-index: 2;
   margin: 0;
   left: 40px;
   right: 40px;
@@ -2152,7 +2176,69 @@
   flex: 0 0 auto;
   min-height: auto;
   height: 24px;
+  padding-right: var(--space-016);
   --mark-size: var(--icon-sm);
+}
+.page > .main > .row > .body > .header > .llm-switcher.llm-switcher--local {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  column-gap: var(--space-000);
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 349px;
+  height: 30px;
+  box-sizing: border-box;
+}
+.page > .main > .row > .body > .header > .llm-switcher.llm-switcher--local > .static-badge {
+  min-width: 0;
+  flex: 0 0 auto;
+  margin-right: var(--space-016);
+  margin-left: var(--space-016);
+}
+.page > .main > .row > .body > .header > .llm-switcher.llm-switcher--local > .static-badge.static-badge--pink {
+  min-width: 0;
+  flex: 0 0 auto;
+  margin-right: 16px;
+  margin-left: 16px;
+}
+.page > .main > .row > .body > .header > .llm-switcher.llm-switcher--local > .ico-chevron-down {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: var(--icon-esm);
+  height: var(--icon-esm);
+  color: var(--color-pink-60);
+  margin-right: var(--space-004);
+}
+.page > .main > .row > .body > .header > .llm-switcher.llm-switcher--local > .title {
+  color: var(--ink-muted);
+  opacity: var(--alpha-disabled);
+  margin-top: var(--space-008);
+  margin-right: var(--space-000);
+  margin-bottom: var(--space-008);
+  margin-left: var(--space-000);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
 }
 .page > .main > .row > .body > .header > .breadcrumb {
   padding-top: 0;
@@ -2165,6 +2251,7 @@
   border-bottom-left-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
+  margin-right: var(--space-016);
   display: none;
   flex-direction: row;
   column-gap: var(--space-004);
@@ -2184,8 +2271,7 @@
   height: 24px;
   --mark-size: var(--icon-esm);
 }
-.page > .main > .row > .body > .gradient.gradient--gray10 {
-  background: linear-gradient(180deg, var(--color-gray-10) 0%, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 100%);
+.page > .main > .row > .body > .header > .spacer {
   padding-top: 0;
   padding-right: 0;
   padding-bottom: 0;
@@ -2197,17 +2283,14 @@
   box-shadow: none;
   outline: 0 solid transparent;
   min-width: 0;
-  flex: 0 0 auto;
+  flex: 1 1 0;
   min-height: auto;
   width: auto;
-  height: 80px;
+  align-self: stretch;
+  height: auto;
   box-sizing: border-box;
-  position: absolute;
-  z-index: 2;
-  margin: 0;
-  left: 0;
-  right: 0;
-  top: 0;
+  overflow: hidden;
+  display: none;
 }
 .page > .main > .row > .body > .content {
   padding-top: var(--space-080);
@@ -2517,6 +2600,9 @@
 .sidebar--collapsed > .menu > .footer {
   padding-right: 0;
   padding-left: 0;
+}
+.sidebar--collapsed > .menu > .footer > .nav-menu {
+  width: auto;
 }
 .sidebar--collapsed > .collapse > .trigger {
   --mark-turn: 180deg;
