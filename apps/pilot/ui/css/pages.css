@@ -287,6 +287,8 @@
 .run-badge.live{color:#eb4;border:1px solid #a83}
 .run-badge.done{color:#8ec;border:1px solid #4a7}
 .run-badge.fail{color:#e88;border:1px solid #a55}
+.run-badge.wait{color:#c9f;border:1px solid #96c}
+.run-badge.stale{color:#aaa;border:1px solid #666}
 .run-badge.type{color:#8ec}
 
 /* detail */

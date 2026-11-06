@@ -2008,6 +2008,12 @@ async def pipeline_step(op: str, request: Request):
                 f"step {op}: collect source {e} has no output in the run bucket",
             )
     started = time.monotonic()
+    # The step's beginning is a fact of its own. Without it the log held only
+    # ends, so a step that was WORKING for three minutes and a step whose worker
+    # had died looked the same from outside - no event either way - and the Runs
+    # view had to guess from the log file's mtime (review of the run view,
+    # 2026-11-06). runstate.summarize() reads this to say "running since".
+    pipeline_runlog.log_event(run_id, "step_start", step_id=step_id, op=op)
 
     # A border thirty verbs each have to remember is not a border, so it is
     # held here: inside this block a library ref outside the project's folder

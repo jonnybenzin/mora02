@@ -27,15 +27,20 @@ async function _runsList(){
   catch(e){ el.innerHTML = '<div class="run-err">Runs unreachable: ' + _runEsc(e.message) + '</div>'; return; }
   if (!runs.length){ el.innerHTML = '<div class="run-note">No runs yet. Start one with <code>/flow &lt;name&gt;</code>.</div>'; return; }
   el.innerHTML = runs.map(function(r){
-    var badge = r.failed ? '<span class="run-badge fail">failed</span>'
-              : (r.active ? '<span class="run-badge live">running</span>' : '<span class="run-badge done">done</span>');
+    // The badge says what the log says (r.state), not what the mtime guessed.
+    var badge = r.state === 'failed' ? '<span class="run-badge fail">failed</span>'
+              : r.state === 'paused' ? '<span class="run-badge wait">waiting' + (r.waiting_gate ? ' · ' + _runEsc(r.waiting_gate.id) : '') + '</span>'
+              : r.state === 'stale' ? '<span class="run-badge stale">stale</span>'
+              : r.state === 'running' ? '<span class="run-badge live">running' + (r.current ? ' · ' + _runEsc(r.current.id) : '') + '</span>'
+              : '<span class="run-badge done">done</span>';
+    var count = (r.steps_total ? r.steps_done + '/' + r.steps_total : r.steps_done) + ' steps';
     var subj = (r.args && r.args.subject) ? ' · "' + _runEsc(r.args.subject) + '"' : '';
     // One recipe, many argument sets: the card says where in the batch this run sits.
     var batch = (r.batch && r.batch.id) ? ' · batch ' + _runEsc(String(r.batch.index)) + '/' + _runEsc(String(r.batch.size)) : '';
     var test = r.trigger === 'test' ? ' · test' : '';
     return '<div class="run-card" data-run="' + _runEsc(r.run_id) + '"><div class="run-card-h">' +
            '<span class="run-name">' + _runEsc(r.pipeline) + '</span>' + badge + '</div>' +
-           '<div class="run-card-meta">' + r.steps_done + ' steps · last ' + _runEsc(r.last_op || '—') + subj + batch + test + '</div>' +
+           '<div class="run-card-meta">' + count + ' · last ' + _runEsc(r.last_op || '—') + subj + batch + test + '</div>' +
            '<div class="run-card-meta" style="opacity:.65">' + _runEsc(r.run_id) + '</div></div>';
   }).join('');
 }

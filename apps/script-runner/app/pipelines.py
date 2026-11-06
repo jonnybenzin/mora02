@@ -15,7 +15,6 @@ import asyncio
 import json
 import os
 import shutil
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -25,6 +24,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from mora02_core import assets as asset_refs
+from mora02_core.pipeline import runstate as pipeline_runstate
 from mora02_core.pipeline import (
     PipelineError,
     is_failure,
@@ -470,21 +470,24 @@ async def pipeline_runs():
         steps = [e for e in events if e.get("kind") == "step"]
         result = pipeline_runlog.last_result(events)
         last = steps[-1] if steps else None
-        try:
-            active = (time.time() - p.stat().st_mtime) < 90  # log touched recently
-        except OSError:
-            active = False
+        # State comes from the events, not from the file's mtime: the old
+        # "touched in the last 90 s" guess called a three-minute image step
+        # inactive and a dead worker active (2026-11-06).
+        state = pipeline_runstate.summarize(events)
         runs.append({
             "run_id": p.stem,
             "pipeline": start.get("pipeline") or p.stem,
             "args": start.get("args"),
             "ts": start.get("ts"),
             "steps_done": len(steps),
+            "steps_total": state["steps_total"],
             "last_op": last.get("op") if last else None,
             "last_status": last.get("status") if last else None,
-            "failed": any(s.get("status") == "failed" for s in steps)
-                      or (bool(result) and is_failure(result.get("status"), result.get("ok"))),
-            "active": active,
+            "failed": state["state"] == "failed",
+            "active": state["state"] == "running",
+            "state": state["state"],
+            "current": state["current"],
+            "waiting_gate": state["waiting_gate"],
             "result": result.get("status") if result else None,
             "trigger": start.get("trigger"),
             "batch": start.get("batch"),
@@ -532,6 +535,11 @@ async def pipeline_run_detail(run_id: str):
         entry.update({k: v for k, v in e.items()
                       if k not in entry and k not in _RUN_VIEW_SKIP})
         steps.append(entry)
+    # The plan and the state answer what the step list alone could not: where
+    # the run stands (plan with a status per entry, incl. gates), whether it is
+    # working, waiting or dead, and which gate it waits at. The step list stays
+    # as it was for the current view; the new fields are additive.
+    state = pipeline_runstate.summarize(events)
     return {
         "run_id": run_id,
         "pipeline": start.get("pipeline"),
@@ -539,6 +547,13 @@ async def pipeline_run_detail(run_id: str):
         "ts": start.get("ts"),
         "steps": steps,
         "result": result.get("status") if result else None,
+        "state": state["state"],
+        "plan": state["plan"],
+        "current": state["current"],
+        "waiting_gate": state["waiting_gate"],
+        "is_paused": state["is_paused"],
+        "steps_total": state["steps_total"],
+        "steps_done": state["steps_done"],
     }
 
 
