@@ -1693,6 +1693,9 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
             lab = rd.text(text, f"{label_}/label") if text else {"display": "none"}
             lab.setdefault("text-decoration", "none")   # explicit, so a variant can take the underline away again
             lab["@wraps"] = bool(text) and text.get("growType") == "auto-height"
+            # a label drawn as FLEX ELEMENT fill (the reverse menu entry: text fills the row,
+            # the icon sits at its far edge) grows; a fixed-width label hugs its text
+            lab["flex"] = "1 1 0" if text and text.get("layoutItemHSizing") == "fill" else "none"
             parts[(variant, state)] = {"box": b, "label": lab, "icon": icon}
     base = pick(parts, "", "default")
     if not base:
@@ -1779,7 +1782,10 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
             ic = icons_of(variant)
             col = "".join(markup(n, variant, selected=s_, disabled=d_, icon=i) for n, s_, d_, i in
                           ((text, False, False, ic[0]), ("Pipelines", True, False, ic[1]), ("Agents", False, False, ic[2]), ("Archive", False, True, ic[3])))
-            return f"<div class=\"cell\"><span style=\"display:inline-flex;flex-direction:column;gap:{space_var(lookup, 8)}\">{col}</span><span class=\"cap typo-meta\">{variant + ': ' if variant else ''}hover; one selected, one disabled</span></div>"
+            # the column is as wide as the drawing, so a filling label has an edge to fill to
+            w = round((pick(parts, variant, "default") or base)["box"]["@width"])
+            return (f"<div class=\"cell\"><span style=\"display:flex;flex-direction:column;align-items:stretch;width:{w}px;gap:{space_var(lookup, 8)}\">{col}</span>"
+                    f"<span class=\"cap typo-meta\">{variant + ': ' if variant else ''}hover; one selected, one disabled</span></div>")
         live = column() + "".join(column(v) for v in variants if v and v != "icon" and variants[v].get("default"))
     elif ptype == "nav-breadcrumb":
         row = markup("Home", no_icon=True) + markup("Pipelines") + markup(text, selected=True)   # the first crumb has no separator

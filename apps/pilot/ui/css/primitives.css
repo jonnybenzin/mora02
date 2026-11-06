@@ -1102,6 +1102,7 @@
   color: var(--ink-secondary);
   margin-left: var(--space-008);
   text-decoration: none;
+  flex: none;
   transition: color var(--motion-nav-menu-color);
 }
 .nav-menu .icon {
@@ -1151,6 +1152,7 @@
 .nav-menu--reverse .label, .nav-menu--reverse .label {
   margin-right: var(--space-000);
   margin-left: var(--space-000);
+  flex: 1 1 0;
 }
 .nav-menu--reverse .icon, .nav-menu--reverse .icon {
   order: var(--mark-order, 1);
@@ -1209,6 +1211,7 @@
   text-decoration: var(--decoration-underline);
   margin-right: var(--space-000);
   margin-left: var(--space-000);
+  flex: none;
   transition: color var(--motion-nav-link-color);
 }
 .nav-link .icon {
@@ -1276,6 +1279,7 @@
   overflow-wrap: anywhere;
   color: var(--ink-secondary);
   text-decoration: none;
+  flex: 1 1 0;
 }
 .nav-text .icon {
   flex: none;
@@ -1326,6 +1330,7 @@
   margin-right: var(--space-000);
   margin-left: var(--space-000);
   text-decoration: none;
+  flex: none;
   transition: color var(--motion-nav-breadcrumb-color);
 }
 .nav-breadcrumb .icon {
