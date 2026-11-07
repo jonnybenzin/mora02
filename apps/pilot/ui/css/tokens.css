@@ -156,6 +156,9 @@
   --motion-list-reorder: var(--motion-base);
   --motion-select-chip-color: var(--motion-base);
   --motion-select-chip-mark: var(--motion-fast);
+  --motion-select-switch-lamp: var(--motion-base);
+  --motion-select-switch-afterglow: var(--motion-slow);
+  --motion-select-switch-label: 540ms;
   --motion-card-teaser-scale: var(--motion-fast);
   --motion-card-teaser-outline: var(--motion-base);
   --motion-card-teaser-background: var(--motion-base);

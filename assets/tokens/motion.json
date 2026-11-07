@@ -31,6 +31,23 @@
         "$description": "select-chip: the mark appears and disappears (opacity, width)"
       }
     },
+    "select-switch": {
+      "lamp": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "select-switch: the lamp of the chosen option lights (fill, ink, glow blooms)"
+      },
+      "afterglow": {
+        "$value": "{motion.slow}",
+        "$type": "number",
+        "$description": "select-switch: the lamp that was on dims"
+      },
+      "label": {
+        "$value": "540",
+        "$type": "number",
+        "$description": "select-switch: the label comes in along the switch direction"
+      }
+    },
     "card-teaser": {
       "scale": {
         "$value": "{motion.fast}",
@@ -158,7 +175,7 @@
         "$description": "select-radio: ink of text and mark between states"
       },
       "mark": {
-        "$value": "{motion.fast}",
+        "$value": "{motion.base}",
         "$type": "number",
         "$description": "select-radio: the mark appears and disappears (opacity, width)"
       }
@@ -208,7 +225,7 @@
         "$description": "select-check: ink of text and mark between states"
       },
       "mark": {
-        "$value": "{motion.fast}",
+        "$value": "{motion.base}",
         "$type": "number",
         "$description": "select-check: the mark appears and disappears (opacity, width)"
       }
