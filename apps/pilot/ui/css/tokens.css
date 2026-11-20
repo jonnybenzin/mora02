@@ -101,11 +101,14 @@
   --radius-md: 8px;
   --radius-full: 999px;
   --radius-lg: 12px;
+  --radius-delg: 24px;
   --icon-sm: 16px;
   --icon-md: 20px;
   --icon-lg: 24px;
   --icon-esm: 10px;
   --icon-dot: 6px;
+  --icon-xxl: 100px;
+  --icon-xl: 60px;
   --width-page-read: 760px;
   --width-page-chat: 880px;
   --width-page-board: 1600px;
@@ -165,7 +168,7 @@
   --motion-sidebar-width: var(--motion-slow);
   --motion-slow: 500ms;
   --motion-base: 300ms;
-  --motion-breath: 1000ms;
+  --motion-breath: 500ms;
   --motion-view-tabs-highlighter: var(--motion-base);
   --motion-chat-user-show: var(--motion-base);
   --motion-view-expander-color: var(--motion-base);
@@ -223,7 +226,7 @@
   --space-prose-body-below: var(--space-016);
   --space-prose-code-below: var(--space-016);
   --space-prose-h-above: var(--space-024);
-  --space-prose-h-below: var(--space-008);
+  --space-prose-h-below: var(--space-012);
   --space-prose-table-below: var(--space-016);
 }
 
@@ -296,7 +299,7 @@
 }
 .typo-prose-code {
   font-family: var(--font-family-brand);
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-12);
   font-weight: var(--font-weight-regular);
   font-style: normal;
   line-height: 1.5;

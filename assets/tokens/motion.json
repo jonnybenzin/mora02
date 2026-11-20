@@ -83,7 +83,7 @@
       "$description": "the default fade"
     },
     "breath": {
-      "$value": "1000",
+      "$value": "500",
       "$type": "number",
       "$description": "one breath of a pulsing indicator: slow enough to notice, not to distract"
     },

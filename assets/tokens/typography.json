@@ -90,7 +90,7 @@
           "fontFamilies": [
             "{font.family.brand}"
           ],
-          "fontSizes": "{font.size.14}",
+          "fontSizes": "{font.size.12}",
           "fontWeights": "{font.weight.regular}",
           "lineHeights": "1.5",
           "letterSpacing": "0",

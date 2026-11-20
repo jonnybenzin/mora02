@@ -22,7 +22,7 @@
           "$description": "flow context only: room above a prose heading"
         },
         "below": {
-          "$value": "{space.008}",
+          "$value": "{space.012}",
           "$type": "spacing",
           "$description": "flow context only: heading sticks to its paragraph"
         }
