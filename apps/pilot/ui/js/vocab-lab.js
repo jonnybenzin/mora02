@@ -1,0 +1,650 @@
+/* The vocabulary lab (vocab-lab.html): carry and drop, open a step.
+ *
+ * A vocabulary is carried out of the sidebar (a pill there, a step with ports while it
+ * is carried and in the chain), dropped into the chain, reordered inside it and pulled
+ * out of it again. A step in the chain opens to its large face on a click and closes on
+ * its header. While a step is carried, the neighbours of its slot whose ports fit its
+ * own show is-matching; a fitting neighbour pulls the carried step towards the slot, and
+ * ports that do not fit draw back from each other (the magnet). The Runner key plays a
+ * run: one step after the other goes busy and done, or fails.
+ *
+ * Nothing here draws. The pill, the step and the sidebar's sections are the samples the
+ * designer drew in Penpot, cloned from the compiled gallery; this file only moves them
+ * and sets the classes the drawing knows (is-dragging, is-matching, is-busy, is-done with its tone). The vocabulary itself is the
+ * live one (GET /sr/pipeline/ops through the pilot), so the port types are the real ones.
+ *
+ * The part that decides where a carried step lands (indexAt, the slot, the drop) is
+ * what the builder screen will keep; the scaffolding around it stays in the lab.
+ */
+(function () {
+  'use strict';
+  var lab = document.querySelector('.lab');
+  if (!lab) return;
+  var q = function (s, el) { return (el || document).querySelector(s); };
+  var qa = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+  var chain = q('.lab-chain'), canvas = q('.lab-canvas'), sidebarBox = q('.lab-vocabs'), sidebar = q('.lab-vocabs-body');
+  var TPL = {};    // drawn samples, cloned from the compiled gallery
+  var OPS = {};    // op name -> op
+
+  /* When the API cannot be reached the lab still has to move something. These are
+     stand-ins with made-up names, marked as such in the sidebar - not the vocabulary. */
+  var STAND_INS = [
+    { name: 'sample.source', bucket: 'sample', consumes: 'none', input_type: 'any', output_type: 'text', runs_on: 'local-cpu' },
+    { name: 'sample.text-to-image', bucket: 'sample', consumes: 'one', input_type: 'text', output_type: 'image', runs_on: 'local-gpu' },
+    { name: 'sample.image-to-image', bucket: 'sample', consumes: 'one', input_type: 'image', output_type: 'image', runs_on: 'cloud' },
+    { name: 'sample.images-to-video', bucket: 'sample', consumes: 'many', input_type: 'image', output_type: 'video', runs_on: 'local-gpu' },
+    { name: 'sample.any-to-text', bucket: 'sample', consumes: 'one', input_type: 'any', output_type: 'text', runs_on: 'local-cpu' }
+  ];
+
+  /* ── the drawn samples ─────────────────────────────────────────────────── */
+
+  function loadTemplates() {
+    return fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      var exact = function (cls) { return qa('.vocab', doc).filter(function (e) { return e.className === cls; })[0]; };
+      TPL.small = exact('vocab vocab--small');
+      TPL.medium = exact('vocab vocab--medium');
+      TPL.large = exact('vocab vocab--large');
+      // the large face has parts of its own per state (loader and cancel, error message)
+      TPL.largeBy = { busy: exact('vocab vocab--large is-busy'), done: exact('vocab vocab--large tone-green is-done'),
+                      failed: exact('vocab vocab--large tone-red is-done') };
+      TPL.expander = q('.view-expander', doc);
+      TPL.trigger = q('button.trigger.trigger--compact', doc);
+      ['small', 'medium', 'large', 'expander', 'trigger'].forEach(function (k) {
+        if (!TPL[k]) throw new Error('the gallery has no sample for "' + k + '"');
+      });
+    });
+  }
+
+  function loadOps() {
+    return fetch(API_BASE + '/sr/pipeline/ops').then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (d) { return { ops: d.ops || [], live: true }; })
+      .catch(function () { return { ops: STAND_INS, live: false }; });
+  }
+
+  /* The ports of an op as the drawing names them. No input = no socket; every type is
+     its own symbol. An op that may collect several images shows the plain image socket
+     too (user 2026-11-20: "an image input", one or many) - a single image from the step
+     above is a valid wire, and only one symbol can meet the image output. */
+  function portIn(op) {
+    if (op.consumes === 'none') return null;
+    return op.input_type || 'any';
+  }
+  function portOut(op) { return op.output_type || 'any'; }
+
+  function setPort(root, side, type) {
+    var port = q('.static-port-' + side, root);
+    if (!port) return;
+    if (!type) { port.classList.add('is-hidden'); return; }
+    port.className = 'static-port-' + side + ' static-port-' + side + '--' + type;
+    var svg = q('svg', port), use = q('use', port);
+    svg.setAttribute('class', 'ico-port-' + side + '-' + type + ' ico');
+    use.setAttribute('href', 'icons/icons.svg#port-' + side + '-' + type);
+  }
+
+  function makePill(op) {
+    var el = TPL.small.cloneNode(true);
+    q('.name', el).textContent = op.name;
+    el.dataset.op = op.name;
+    return el;
+  }
+
+  /* The step: the drawn medium vocabulary with this op's name, ports and tone. The tone
+     says where the step runs (green = on this machine, pink = an API that costs money);
+     the dot stays in its "off" look until a run lights it. */
+  function dress(el, op) {
+    q('.name', el).textContent = op.name;
+    el.dataset.op = op.name;
+    setPort(el, 'in', portIn(op));
+    setPort(el, 'out', portOut(op));
+    var dot = q('.static-dot', el);
+    if (dot && op.runs_on) {
+      dot.className = 'static-dot static-dot--' + (op.runs_on === 'cloud' ? 'pink' : op.runs_on.indexOf('local') === 0 ? 'green' : 'gray');
+    }
+    return el;
+  }
+  function makeStep(op) { return dress(TPL.medium.cloneNode(true), op); }
+
+  /* A pill is as wide as its name. With an odd width its edges fall on half pixels around
+     the chain's axis; the browser then moves the pill to whole pixels but not the ports
+     (SVG), and the two stand one pixel apart. So a step in the page gets an even width,
+     at most two pixels more than drawn. Called once the step is in the document, and
+     again when a font arrives (the name's font loads with the first step that shows it
+     and changes the width); a minimum, so a name that grows is never squeezed. The
+     builder's chain will need this as a rule of its own. */
+  function evenWidth(step) {
+    var body = q(':scope > .body', step);
+    if (!body) return step;
+    body.style.minWidth = '';
+    var w = body.getBoundingClientRect().width, even = 2 * Math.ceil(w / 2 - 0.01);
+    if (even !== w) body.style.minWidth = (parseFloat(getComputedStyle(body).width) + even - w) + 'px';
+    return step;
+  }
+  if (document.fonts) document.fonts.addEventListener('loadingdone', function () { qa('.vocab--medium').forEach(evenWidth); });
+
+  /* The large face is the drawn sample as it is, and that sample is the form of one op
+     (image.generate). Only that op opens in the lab (user 2026-11-18); building a form
+     from any op's own parameters is the builder's work. Radios are grouped by their
+     name attribute, so every clone needs names of its own, or two open steps would
+     share one choice. */
+  var OPENS = { 'image.generate': true };
+  var serial = 0;
+  function makeLarge(op, state) {
+    var el = dress((TPL.largeBy[state] || TPL.large).cloneNode(true), op), n = ++serial;
+    qa('input[name]', el).forEach(function (i) { i.name = i.name + '-' + n; });
+    qa('[id]', el).forEach(function (i) {
+      qa('[for="' + i.id + '"]', el).forEach(function (l) { l.setAttribute('for', i.id + '-' + n); });
+      i.id = i.id + '-' + n;
+    });
+    return el;
+  }
+
+  /* Open or close a step in its place. The swap grows or shrinks from the old height to
+     the new one, so the chain below follows instead of jumping; how the real change
+     should look is not drawn yet. */
+  function swapFace(step, large) {
+    // the step keeps its state through the change of face, also in the middle of a run
+    var op = OPS[step.dataset.op], state = step.dataset.state || 'idle';
+    var next = setLook(large ? makeLarge(op, state) : makeStep(op), state);
+    var from = step.getBoundingClientRect().height;
+    chain.replaceChild(next, step);
+    evenWidth(next);
+    settle();
+    var to = next.getBoundingClientRect().height;
+    next.style.height = from + 'px';
+    next.style.overflow = 'hidden';
+    void next.offsetHeight;
+    next.style.transition = 'height var(--motion-base)';
+    next.style.height = to + 'px';
+    var done = function () { next.style.height = ''; next.style.overflow = ''; next.style.transition = ''; };
+    next.addEventListener('transitionend', done, { once: true });
+    setTimeout(done, 600);
+    return next;
+  }
+
+  /* ── the sidebar: one section per bucket, the ops as pills ─────────────── */
+
+  function fillSidebar(ops, live) {
+    sidebar.textContent = '';
+    if (!live) {
+      var note = document.createElement('p');
+      note.className = 'lab-note typo-meta';
+      note.textContent = 'Stand-ins: the vocabulary API did not answer.';
+      sidebar.appendChild(note);
+    }
+    var buckets = {};
+    ops.forEach(function (op) { OPS[op.name] = op; (buckets[op.bucket] = buckets[op.bucket] || []).push(op); });
+    Object.keys(buckets).sort().forEach(function (bucket) {
+      var sec = TPL.expander.cloneNode(true);
+      sec.classList.add('is-open');
+      q('.header', sec).setAttribute('aria-expanded', 'true');
+      q('.label', sec).textContent = bucket;
+      var inner = q('.content-inner', sec);
+      inner.textContent = '';
+      var pills = document.createElement('div');
+      pills.className = 'lab-pills';
+      buckets[bucket].sort(function (a, b) { return a.name.localeCompare(b.name); })
+        .forEach(function (op) { pills.appendChild(makePill(op)); });
+      inner.appendChild(pills);
+      sidebar.appendChild(sec);
+    });
+  }
+
+  /* ── the lab's own switches ────────────────────────────────────────────── */
+
+  function button(label, onClick) {
+    var b = TPL.trigger.cloneNode(true);
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function wireControls() {
+    var slot = q('[data-lab=buttons]');
+    slot.appendChild(button('Menu', function () { lab.dataset.menu = lab.dataset.menu === 'open' ? 'closed' : 'open'; }));
+    slot.appendChild(button('Vocabulary', function () { lab.dataset.vocabs = lab.dataset.vocabs === 'open' ? 'closed' : 'open'; }));
+    // a long chain at a click, to see it scroll: the live vocabulary in its own order
+    slot.appendChild(button('Add 8 steps', function () {
+      var names = Object.keys(OPS), at = steps().length;
+      for (var i = 0; i < 8; i++) evenWidth(chain.appendChild(makeStep(OPS[names[(at + i) % names.length]])));
+      settle();
+    }));
+    slot.appendChild(button('Clear', function () { chain.textContent = ''; }));
+    q('[data-lab=mode]').addEventListener('change', function (e) { lab.dataset.mode = e.target.checked ? 'space' : 'over'; });
+    q('[data-lab=foot]').addEventListener('change', function (e) { lab.dataset.foot = e.target.checked ? 'on' : 'off'; });
+    // the page's scrollbar is always there (stable gutter); the header, the foot and the
+    // sidebar stop left of it, as the float icons of the real screens do
+    lab.style.setProperty('--lab-scrollbar-w', (canvas.offsetWidth - canvas.clientWidth) + 'px');
+    q('[data-lab=joint]').addEventListener('input', function (e) {
+      lab.style.setProperty('--lab-joint', e.target.value + 'px');
+      q('[data-lab=joint-out]').textContent = e.target.value;
+      setShy();
+    });
+    q('[data-lab=attract]').addEventListener('input', function (e) {
+      lab.style.setProperty('--lab-attract', e.target.value / 100);
+      q('[data-lab=attract-out]').textContent = e.target.value;
+    });
+    q('[data-lab=repel]').addEventListener('input', function (e) {
+      lab.style.setProperty('--lab-repel', e.target.value + 'px');
+      q('[data-lab=repel-out]').textContent = e.target.value;
+      setShy();
+    });
+  }
+
+  /* ── the sidebar's width ───────────────────────────────────────────────────
+     The left edge is pulled. Wider, the pills of a section find room next to each other
+     (they wrap, as drawn) and the sidebar gets shorter; narrower than its widest pill
+     plus padding it has no useful width left and folds to the rail. Pulling the rail
+     open past that width unfolds it again. */
+
+  var minWidth = 0, resizing = false, openWidth = 214, pulled = 0;
+
+  function measureMin() {
+    var widest = qa('.lab-pills > .vocab').reduce(function (w, el) { return Math.max(w, el.offsetWidth); }, 0);
+    var cs = getComputedStyle(sidebar);
+    minWidth = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
+    q('[data-lab=min-out]').textContent = minWidth;
+  }
+  function setWidth(w) {
+    lab.style.setProperty('--lab-vocabs-w', Math.round(w) + 'px');
+    q('[data-lab=width-out]').textContent = Math.round(w);
+  }
+  function wireResize() {
+    var grip = q('.lab-grip');
+    grip.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      resizing = true;
+      // the width to come back to if this pull ends in a fold: the one it started from
+      if (lab.dataset.vocabs === 'open') openWidth = q('.lab-vocabs').getBoundingClientRect().width;
+      lab.classList.add('is-resizing');
+      grip.setPointerCapture(e.pointerId);
+    });
+    // While it is pulled the sidebar follows the pointer, also below its smallest useful
+    // width (dimmed there, as the sign that letting go folds it); the decision falls on
+    // release (user 2026-11-18), and a folded sidebar comes back at its last open width.
+    grip.addEventListener('pointermove', function (e) {
+      if (!resizing) return;
+      var main = q('.lab-main').getBoundingClientRect();
+      var rail = parseFloat(getComputedStyle(lab).getPropertyValue('--lab-rail-w')) || 0;
+      pulled = Math.max(rail, Math.min(main.right - e.clientX, main.width * 0.6));
+      lab.dataset.vocabs = 'open';
+      lab.classList.toggle('is-folding', pulled < minWidth);
+      setWidth(pulled);
+    });
+    var stop = function () {
+      if (!resizing) return;
+      resizing = false;
+      lab.classList.remove('is-resizing', 'is-folding');
+      if (pulled && pulled < minWidth) { lab.dataset.vocabs = 'closed'; setWidth(openWidth); }
+      else if (pulled) openWidth = pulled;
+      pulled = 0;
+    };
+    grip.addEventListener('pointerup', stop);
+    grip.addEventListener('pointercancel', stop);
+    q('.lab-rail').addEventListener('click', function () { lab.dataset.vocabs = 'open'; });
+  }
+
+  /* ── carrying ──────────────────────────────────────────────────────────── */
+
+  var drag = null;
+  var START = 4;   // px the pointer travels before a press becomes a carry
+
+  function steps() { return qa('.lab-chain > .vocab'); }
+  function joint() { return parseFloat(getComputedStyle(lab).getPropertyValue('--lab-joint')) || 0; }
+  function inside(r, x, y) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+
+  /* Where the carried step would land: before the first step whose middle lies below
+     the carried one's middle. */
+  function indexAt(y) {
+    var list = steps();
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) return i;
+    }
+    return list.length;
+  }
+
+  /* The pointer is over the chain's ground when it is over the canvas and not over the
+     sidebar (open or folded to its rail) lying on top of it. */
+  function overCanvas(x, y) {
+    if (!inside(canvas.getBoundingClientRect(), x, y)) return false;
+    return !inside(sidebarBox.getBoundingClientRect(), x, y);
+  }
+
+  /* The slot is the room the chain makes for the carried step. Closed it is as high as
+     the joint overlap, so it adds nothing; open it is as high as the step. */
+  function makeSlot(height) {
+    var s = document.createElement('div');
+    s.className = 'lab-slot';
+    s.style.height = height + 'px';
+    return s;
+  }
+  function closeSlot() {
+    var s = drag.slot;
+    if (!s) return;
+    drag.slot = null;
+    s.style.height = joint() + 'px';
+    s.addEventListener('transitionend', function () { s.remove(); }, { once: true });
+    setTimeout(function () { s.remove(); }, 600);   // a transition that never runs must not leave the slot behind
+  }
+  function placeSlot(index) {
+    var list = steps(), before = list[index] || null;
+    // a slot that has to move does not jump: the old one closes while a new one opens,
+    // so the chain flows from one place to the other (slots still closing are skipped)
+    if (drag.slot && (neighbour(drag.slot, 'nextElementSibling') || null) !== before) closeSlot();
+    if (!drag.slot) {
+      drag.slot = makeSlot(joint());
+      chain.insertBefore(drag.slot, before);
+      void drag.slot.offsetHeight;                // the closed height has to be painted before it opens
+      drag.slot.style.height = drag.h + 'px';
+    }
+  }
+
+  /* ── matching ──────────────────────────────────────────────────────────────
+     An output fits an input of the same type; "any" fits on either side - the engine's
+     own rule (check_wire_types). A step without an input (consumes none) connects to
+     nothing above it. */
+  function fits(out, inp) {
+    return !!inp && (inp === 'any' || out === 'any' || inp === out);
+  }
+  // the next step in a direction, past slots that are still closing
+  function neighbour(el, dir) {
+    do { el = el[dir]; } while (el && !el.classList.contains('vocab'));
+    return el;
+  }
+  /* The steps above and below the open slot show is-matching when the carried step's
+     ports fit theirs: its input to the upper one's output, its output to the lower one's
+     input. Without a slot nothing matches. */
+  // how an output meets an input: 'fit', 'miss', or null where there is nothing to connect
+  function relation(out, inp) { return inp ? (fits(out, inp) ? 'fit' : 'miss') : null; }
+  function markMatches() {
+    var hit = [], rel = { up: null, down: null };
+    if (drag && drag.slot) {
+      var op = OPS[drag.el.dataset.op];
+      var up = neighbour(drag.slot, 'previousElementSibling'), down = neighbour(drag.slot, 'nextElementSibling');
+      if (up) rel.up = relation(portOut(OPS[up.dataset.op]), portIn(op));
+      if (down) rel.down = relation(portOut(op), portIn(OPS[down.dataset.op]));
+      if (rel.up === 'fit') hit.push(up);
+      if (rel.down === 'fit') hit.push(down);
+    }
+    qa('.lab-chain > .is-matching').forEach(function (el) { if (hit.indexOf(el) < 0) el.classList.remove('is-matching'); });
+    hit.forEach(function (el) { el.classList.add('is-matching'); });
+    return rel;
+  }
+
+  /* ── the magnet ────────────────────────────────────────────────────────────
+     The pills keep their distance; only the port symbols act, like a magnetic rubber
+     band (user 2026-11-20):
+
+     ports that do not fit   slide back into their own pill (lab-shy), both of them, so
+                             a gap stands between the two symbols - in the chain as it
+                             lies and against a step that is carried over its slot. The
+                             engine would refuse that wire anyway (check_wire_types); the
+                             step may lie there, it is just not connected.
+     ports that fit          meet as drawn (the joint overlap). While a step is carried
+                             and no side objects, it is drawn a part of the way from the
+                             pointer to its slot inside REACH, more the closer it is
+                             (attract = that part right at the slot, 0 to 1).
+
+     "repel" is the gap between the two symbols. Both values are the lab's sliders until
+     they become tokens. */
+  var REACH = 160, PORT = 25;   // PORT: the drawn height of a port symbol, the most it can slide in
+  function knob(name) { return parseFloat(getComputedStyle(lab).getPropertyValue(name)) || 0; }
+
+  /* How far a shy port moves into its pill: two ports overlap by the joint; to leave
+     "repel" between them each gives up half of joint + repel. The symbol keeps its
+     shape, it slides in (user 2026-11-20: not squeezed). */
+  function setShy() {
+    var d = Math.min(PORT, (joint() + knob('--lab-repel')) / 2);
+    // on the document: a carried step hangs on the body, outside the lab's box
+    document.documentElement.style.setProperty('--lab-shy', d + 'px');
+  }
+
+  /* Every joint of the chain, the carried step counted in where its slot is open. */
+  function settle() {
+    var row = [];
+    qa(':scope > *', chain).forEach(function (el) {
+      if (drag && drag.slot && el === drag.slot) row.push(drag.el);
+      else if (el.classList.contains('vocab')) row.push(el);
+    });
+    var shy = [];
+    for (var i = 1; i < row.length; i++) {
+      if (relation(portOut(OPS[row[i - 1].dataset.op]), portIn(OPS[row[i].dataset.op])) !== 'miss') continue;
+      shy.push(q(':scope > .static-port-out', row[i - 1]), q(':scope > .static-port-in', row[i]));
+    }
+    qa('.lab-shy').forEach(function (port) { if (shy.indexOf(port) < 0) port.classList.remove('lab-shy'); });
+    shy.forEach(function (port) { if (port) port.classList.add('lab-shy'); });
+  }
+
+  function magnet(rel, x, y) {
+    var slot = drag.slot;
+    drag.pull = [0, 0];
+    if (!slot) return [x, y];
+    if (rel.up === 'miss' || rel.down === 'miss' || (rel.up !== 'fit' && rel.down !== 'fit')) return [x, y];
+    var r = slot.getBoundingClientRect(), w = drag.el.getBoundingClientRect().width;
+    var tx = r.left + r.width / 2 - w / 2, ty = r.top, d = Math.hypot(tx - x, ty - y);
+    var part = knob('--lab-attract') * Math.max(0, 1 - d / REACH);
+    drag.pull = [(tx - x) * part, (ty - y) * part];
+    return [x + drag.pull[0], y + drag.pull[1]];
+  }
+
+  function start(e) {
+    var src = drag.src, r;
+    if (drag.fromChain) {
+      r = src.getBoundingClientRect();
+      drag.el = src;
+      drag.h = r.height;
+      drag.dx = e.clientX - r.left; drag.dy = e.clientY - r.top;
+      drag.slot = makeSlot(r.height);             // its place stays open, nothing jumps when it lifts
+      chain.insertBefore(drag.slot, src);
+      document.body.appendChild(src);
+    } else {
+      drag.el = makeStep(OPS[src.dataset.op]);
+      document.body.appendChild(drag.el);
+      evenWidth(drag.el);
+      r = drag.el.getBoundingClientRect();
+      drag.h = r.height;
+      drag.dx = r.width / 2; drag.dy = r.height / 2;   // a new step is held by its middle
+    }
+    drag.el.classList.add('lab-carried', 'is-dragging');
+    document.body.classList.add('lab-dragging');
+    drag.started = true;
+    drag.last = e;
+    drag.raf = requestAnimationFrame(edgeScroll);
+  }
+
+  /* Near the canvas's upper or lower edge a carried step scrolls the chain, faster the
+     closer it gets, so a long chain can be reached without letting go. */
+  var EDGE = 90, SPEED = 14;
+  function edgeScroll() {
+    if (!drag || !drag.started) return;
+    var r = canvas.getBoundingClientRect(), y = drag.last.clientY, v = 0;
+    if (y < r.top + EDGE) v = -SPEED * Math.min(1, (r.top + EDGE - y) / EDGE);
+    else if (y > r.bottom - EDGE) v = SPEED * Math.min(1, (y - (r.bottom - EDGE)) / EDGE);
+    if (v && overCanvas(drag.last.clientX, Math.max(r.top + 1, Math.min(r.bottom - 1, y)))) {
+      var before = canvas.scrollTop;
+      canvas.scrollTop += v;
+      if (canvas.scrollTop !== before) move(drag.last);   // the chain moved under a still pointer
+    }
+    drag.raf = requestAnimationFrame(edgeScroll);
+  }
+
+  function move(e) {
+    drag.last = e;
+    var x = e.clientX - drag.dx, y = e.clientY - drag.dy;
+    if (overCanvas(e.clientX, e.clientY)) {
+      placeSlot(indexAt(y + drag.h / 2));
+    } else {
+      closeSlot();
+    }
+    // the slot follows the pointer; only where the step is drawn follows the magnet
+    settle();
+    var at = magnet(markMatches(), x, y);
+    drag.el.style.translate = at[0] + 'px ' + at[1] + 'px';
+  }
+
+  /* Drop: into the open slot (the step glides the last bit from where it was let go),
+     or nowhere (the step fades; one carried out of the chain is thereby removed). */
+  function drop() {
+    var el = drag.el, slot = drag.slot;
+    cancelAnimationFrame(drag.raf);
+    document.body.classList.remove('lab-dragging');
+    qa('.lab-chain > .is-matching').forEach(function (m) { m.classList.remove('is-matching'); });
+    if (!slot) {
+      drag.slot = null; settle();
+      el.style.transition = 'opacity var(--motion-base)';
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 400);
+      return;
+    }
+    var from = el.getBoundingClientRect();
+    el.classList.remove('lab-carried', 'is-dragging');
+    el.style.translate = '';
+    chain.insertBefore(el, slot);
+    slot.remove();
+    drag.slot = null;
+    settle();
+    var to = el.getBoundingClientRect();
+    el.style.transition = 'none';
+    el.style.translate = (from.left - to.left) + 'px ' + (from.top - to.top) + 'px';
+    void el.offsetWidth;
+    el.style.transition = 'translate var(--motion-base)';
+    el.style.translate = '0px 0px';
+    var done = function () { el.style.transition = ''; el.style.translate = ''; };
+    el.addEventListener('transitionend', done, { once: true });
+    setTimeout(done, 600);
+  }
+
+  /* ── the run (played) ──────────────────────────────────────────────────────
+     Nothing runs: the Runner key walks down the chain and sets the states as they are
+     drawn, so their look and pace can be judged before a real run exists.
+
+     busy    is-busy, the dot pulses in the step's own tone
+     done    is-done in the tone of where it ran (green = this machine, pink = an API)
+     failed  is-done in red; nothing below it runs. A step below an open joint fails
+             without running: the engine refuses a wire of the wrong type.
+
+     In the Runner the chain is not rebuilt (no carrying), but every step opens and
+     closes whatever its state (user 2026-11-20); the Builder key gives every step its
+     resting look back. The large face has parts of its own per state, so an open step
+     that changes state is exchanged for the drawn sample of that state. */
+  var STEP_MS = 1400, run = 0;
+  function toneOf(op) { return op.runs_on === 'cloud' ? 'pink' : 'green'; }
+  function setLook(el, state) {
+    var op = OPS[el.dataset.op], dot = q('.static-dot', el), rest = dot ? dot.dataset.rest || (dot.dataset.rest = dot.className) : '';
+    el.classList.remove('is-busy', 'is-done', 'tone-green', 'tone-pink', 'tone-red');
+    el.dataset.state = state;
+    if (state === 'busy') el.classList.add('is-busy');
+    if (state === 'done') el.classList.add('is-done', 'tone-' + toneOf(op));
+    if (state === 'failed') el.classList.add('is-done', 'tone-red');
+    if (dot) {
+      dot.className = state === 'busy' ? 'static-dot static-dot--' + toneOf(op) + ' is-pulse'
+        : state === 'done' ? 'static-dot static-dot--' + toneOf(op) + ' is-active'
+        : state === 'failed' ? 'static-dot static-dot--red is-active' : rest;
+    }
+    return el;
+  }
+  function setState(el, state) {
+    if ((el.dataset.state || 'idle') === state) return el;
+    if (!el.classList.contains('vocab--large')) return setLook(el, state);
+    var next = setLook(makeLarge(OPS[el.dataset.op], state), state);
+    chain.replaceChild(next, el);
+    settle();
+    return next;
+  }
+  function stopRun() {
+    run++;
+    steps().forEach(function (el) { setState(el, 'idle'); });
+  }
+  function startRun() {
+    var mine = ++run, failAt = parseInt(q('[data-lab=fail]').value, 10) || 0;
+    steps().forEach(function (el) { setState(el, 'idle'); });
+    // by position, not by element: an open step is exchanged when its state changes
+    (function next(i) {
+      var el = steps()[i];
+      if (mine !== run || !el) return;
+      if (q(':scope > .static-port-in.lab-shy', el)) { setState(el, 'failed'); return; }   // an open joint above
+      setState(el, 'busy');
+      setTimeout(function () {
+        if (mine !== run || !steps()[i]) return;
+        if (i + 1 === failAt) { setState(steps()[i], 'failed'); return; }
+        setState(steps()[i], 'done');
+        next(i + 1);
+      }, STEP_MS);
+    })(0);
+  }
+  function setMode(mode) {
+    lab.dataset.run = mode === 'runner' ? 'on' : 'off';
+    if (mode !== 'runner') { stopRun(); return; }
+    startRun();
+  }
+  document.addEventListener('switch-change', function (e) {
+    if (e.target.closest('.lab-head')) setMode(e.detail.value);
+  });
+
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || drag) return;
+    // an open step is a form: its controls keep their pointer, it is not carried
+    var pill = e.target.closest('.lab-pills > .vocab'), step = e.target.closest('.lab-chain > .vocab--medium');
+    if (!pill && !step) return;
+    e.preventDefault();
+    drag = { src: pill || step, fromChain: !!step, x0: e.clientX, y0: e.clientY, started: false, slot: null };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    if (!drag.started) {
+      if (lab.dataset.run === 'on') return;   // the Runner shows the chain, it does not rebuild it: a press stays a click
+      if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < START) return;
+      start(e);
+    }
+    move(e);
+  });
+  function end() {
+    if (!drag) return;
+    if (drag.started) drop();
+    else if (drag.fromChain && OPENS[drag.src.dataset.op]) swapFace(drag.src, true);   // a press that went nowhere is a click: open the step
+    drag = null;
+  }
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+
+  // an open step closes on its header (the name row), never on its form
+  document.addEventListener('click', function (e) {
+    var head = e.target.closest('.lab-chain > .vocab--large > .panel > .header');
+    if (head) swapFace(head.closest('.vocab'), false);
+  });
+
+  /* What the chain holds, for a test or the console: [{op, in, out, open, matching, shyIn, shyOut, state}, …] (shy: that port has
+     drawn back; state: idle, busy, done or failed). */
+  window.vocabLab = {
+    chain: function () {
+      return steps().map(function (el) {
+        var op = OPS[el.dataset.op];
+        return { op: op.name, in: portIn(op), out: portOut(op), open: el.classList.contains('vocab--large'),
+          matching: el.classList.contains('is-matching'),
+          shyIn: !!q(':scope > .static-port-in.lab-shy', el), shyOut: !!q(':scope > .static-port-out.lab-shy', el),
+          state: el.dataset.state || 'idle' };
+      });
+    },
+    // while a step is carried: how far the magnet draws it from the pointer, and
+    // whether its own ports have drawn back from the neighbours of its slot
+    magnet: function () {
+      if (!drag || !drag.started) return null;
+      return { pull: drag.pull || [0, 0], shyIn: !!q(':scope > .static-port-in.lab-shy', drag.el), shyOut: !!q(':scope > .static-port-out.lab-shy', drag.el) };
+    }
+  };
+
+  Promise.all([loadTemplates(), loadOps()]).then(function (res) {
+    wireControls();
+    setShy();
+    fillSidebar(res[1].ops, res[1].live);
+    measureMin();
+    wireResize();
+    lab.dataset.ready = 'true';
+  }).catch(function (err) {
+    sidebar.textContent = 'The lab could not start: ' + err.message;
+  });
+})();

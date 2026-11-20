@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vocab lab</title>
+<!-- Throwaway lab for the behaviour of vocabularies in a chain (js/vocab-lab.js): carry
+     one out of the sidebar, drop it, reorder, pull it out again, open it, scroll a long
+     chain. Not a product screen: the look of every vocabulary is the compiled drawing
+     (css/components.css), the layout around it is scaffolding that follows the sketch
+     `page.flows.builder` and goes away when the builder screen is drawn and compiled. -->
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/primitives.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+  /* Scaffolding only. Sizes come from the sketch: menu 220, header 80, footer 120,
+     vocabulary sidebar 214 wide, 182 below the top (under the float icons). The folded
+     sidebar is a rail as wide as the float icon column (40) until its closed look is drawn. */
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--surface-page); color: var(--ink-primary); overflow: hidden; }
+  .lab { --lab-vocabs-w: 214px; --lab-rail-w: 40px; --lab-joint: 10px; --lab-attract: 0.6; --lab-repel: 8px; --lab-scrollbar-w: 0px; --lab-head-h: 80px;
+         display: flex; height: 100vh; }
+
+  .lab-menu { flex: none; width: 220px; overflow: hidden; background: var(--color-gray-00);
+              transition: width var(--motion-base); box-sizing: border-box; padding: var(--space-016); color: var(--ink-muted); }
+  .lab[data-menu=closed] .lab-menu { width: 56px; }
+
+  .lab-main { position: relative; flex: 1 1 0; min-width: 0; }
+
+  /* The page's own behaviour, as the real screens have it (css/screen.css): the scroll
+     box spans the whole body and its bar sits at the page's edge, always there (stable
+     gutter), so nothing shifts when a chain grows past the window. The chain scrolls
+     under the header, which stays put and fades it out; the foot's fade can be switched. */
+  .lab-canvas { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+                scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent;
+                display: flex; flex-direction: column; align-items: center;
+                padding: calc(var(--lab-head-h) + var(--space-040)) 0 200px; box-sizing: border-box;
+                transition: padding-right var(--motion-base); }
+  .lab[data-mode=space][data-vocabs=open] .lab-canvas { padding-right: var(--lab-vocabs-w); }
+  .lab[data-mode=space][data-vocabs=closed] .lab-canvas { padding-right: var(--lab-rail-w); }
+  .lab-head, .lab-foot { position: absolute; left: 0; right: var(--lab-scrollbar-w); pointer-events: none; z-index: 2;
+                         transition: padding-right var(--motion-base); box-sizing: border-box; }
+  .lab-head { top: 0; height: var(--lab-head-h); display: flex; align-items: center; justify-content: center; }
+  /* the fade reaches 40 below the header and stays solid down to 60, so the switch
+     (24 to 56) stands on a closed ground and the chain fades out underneath it */
+  .lab-head::before { content: ""; position: absolute; inset: 0 0 -40px 0; z-index: -1;
+              background: linear-gradient(180deg, var(--surface-page) 50%, color-mix(in srgb, var(--surface-page) 0%, transparent) 100%); }
+  .lab-head > * { pointer-events: auto; }
+  .lab-foot { bottom: 0; height: 60px; display: none;
+              background: linear-gradient(0deg, var(--surface-page) 15%, color-mix(in srgb, var(--surface-page) 0%, transparent) 100%); }
+  .lab[data-foot=on] .lab-foot { display: block; }
+  /* the switch stands in the middle of the same room the chain is centred in */
+  .lab[data-mode=space][data-vocabs=open] .lab-head { padding-right: var(--lab-vocabs-w); }
+  .lab[data-mode=space][data-vocabs=closed] .lab-head { padding-right: var(--lab-rail-w); }
+
+  /* an even width, starting at the canvas's edge instead of being centred in it, keeps
+     the chain's axis on a whole pixel (see evenWidth in vocab-lab.js) */
+  .lab-chain { display: flex; flex-direction: column; align-items: center; min-width: 260px;
+               align-self: flex-start; width: round(down, 100%, 2px); }
+  .lab-chain > :not(:first-child) { margin-top: calc(-1 * var(--lab-joint)); }
+  /* ports that do not fit slide back into their own pill, like a magnetic rubber band
+     (see settle in vocab-lab.js): the symbol moves towards the pill and is cut off at
+     the pill's edge, so it keeps its shape. The spring is a stand-in until the motion
+     is drawn. */
+  .lab-chain .static-port-in, .lab-chain .static-port-out, .lab-carried .static-port-in, .lab-carried .static-port-out {
+    clip-path: inset(0); transition: transform 280ms cubic-bezier(.3, 1.6, .5, 1), clip-path 280ms cubic-bezier(.3, 1.6, .5, 1); }
+  .static-port-out.lab-shy { transform: translateY(calc(-1 * var(--lab-shy, 10px))); clip-path: inset(var(--lab-shy, 10px) 0 0 0); }
+  .static-port-in.lab-shy { transform: translateY(var(--lab-shy, 10px)); clip-path: inset(0 0 var(--lab-shy, 10px) 0); }
+  /* a hug root says align-self: start (it must not stretch in a row of cards); in the
+     chain every step sits on the axis, or the ports of neighbours miss each other */
+  .lab-chain > .vocab { align-self: center; }
+  .lab-chain > .vocab--medium { cursor: grab; touch-action: none; }
+  .lab[data-run=on] .lab-chain > .vocab--medium { cursor: default; }
+  /* every change of colour fades (user 2026-11-20): states of a run, matching, carrying.
+     A stand-in on motion.base until the vocabulary has a motion token of its own. */
+  .lab-chain .vocab > .body, .lab-chain .vocab > .panel, .lab-chain .vocab .name, .lab-chain .vocab .static-dot,
+  .lab-chain .vocab > [class*=static-port] > .ico, .lab-carried > .body, .lab-carried .name, .lab-carried > [class*=static-port] > .ico {
+    transition: color var(--motion-base), background-color var(--motion-base), outline-color var(--motion-base), box-shadow var(--motion-base); }
+  /* a fix root takes its width from its container; the chain has none to give, so the
+     open step gets its drawn 500 here */
+  .lab-chain > .vocab--large { width: 500px; }
+  .lab-chain > .vocab--large > .panel > .header { cursor: pointer; }
+  .lab-slot { flex: none; width: 1px; transition: height var(--motion-base); }
+  .lab-hint { color: var(--ink-muted); margin: var(--space-040) 0 0; max-width: 46ch; text-align: center; }
+  .lab-chain:not(:empty) + .lab-hint { display: none; }
+
+  /* left of the page's scrollbar, like the float icons of the real screens */
+  .lab-vocabs { position: absolute; right: var(--lab-scrollbar-w); top: 182px; bottom: 0; width: var(--lab-vocabs-w); box-sizing: border-box;
+                background: var(--surface-panel); transition: width var(--motion-base); z-index: 3; }
+  .lab[data-vocabs=closed] .lab-vocabs { width: var(--lab-rail-w); }
+  .lab-vocabs-body { position: absolute; inset: 0; overflow-y: auto; padding: var(--space-016); box-sizing: border-box;
+                     scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+  .lab[data-vocabs=closed] .lab-vocabs-body { display: none; }
+  /* the grip: the sidebar's left edge is pulled to size it; narrower than its smallest
+     useful width it folds to the rail on release, and the rail is pulled open the same way */
+  .lab-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 1; }
+  .lab-rail { display: none; position: absolute; inset: 0; border: 0; background: none; color: var(--ink-secondary); cursor: pointer;
+              writing-mode: vertical-rl; padding: var(--space-016) 0; font: inherit; text-align: start; }
+  .lab[data-vocabs=closed] .lab-rail { display: block; }
+  .lab.is-resizing .lab-vocabs, .lab.is-resizing .lab-canvas, .lab.is-resizing .lab-head { transition: none; }
+  .lab.is-folding .lab-vocabs-body { opacity: .3; }
+  .lab.is-resizing, .lab.is-resizing * { cursor: ew-resize !important; user-select: none; }
+  .lab-pills { display: flex; flex-wrap: wrap; gap: var(--space-008); }
+  .lab-pills > .vocab { cursor: grab; touch-action: none; }
+  .lab-note { color: var(--ink-muted); margin: 0 0 var(--space-016); }
+
+  /* the lab's own switches: a panel in the corner, always reachable, never part of the page */
+  .lab-tools { position: fixed; left: 0; bottom: 0; width: 220px; box-sizing: border-box; z-index: 20; padding: var(--space-016);
+               display: flex; flex-direction: column; gap: var(--space-008); background: var(--color-gray-00); color: var(--ink-secondary); }
+  .lab-tools label { display: flex; align-items: center; gap: var(--space-008); }
+  .lab-tools input[type=range] { width: 80px; }
+  .lab-tools [data-lab=buttons] { display: flex; flex-wrap: wrap; gap: var(--space-008); }
+
+  /* the carried vocabulary follows the pointer above everything; where it lands is
+     decided by the pointer, so it must not catch the pointer itself */
+  .lab-carried { position: fixed !important; left: 0; top: 0; margin: 0 !important; pointer-events: none; z-index: 10; }
+  body.lab-dragging, body.lab-dragging * { cursor: grabbing !important; user-select: none; }
+</style>
+<script src="js/auth.js" defer></script>
+<script src="js/base.js" defer></script>
+<script src="js/vocab-lab.js" defer></script>
+</head>
+<body class="typo-body">
+<div class="lab" data-menu="open" data-vocabs="open" data-mode="space" data-foot="off">
+  <aside class="lab-menu typo-small">menu sidebar (stand-in)</aside>
+  <main class="lab-main">
+    <section class="lab-canvas">
+      <div class="lab-chain"></div>
+      <p class="lab-hint typo-small">Drag a vocabulary from the right into the chain. Drag a step out of the chain to remove it. Click an image.generate step to open it, click its name to close it.</p>
+    </section>
+    <!-- the compiled select-switch, written out so base.js finds it when the page loads -->
+    <header class="lab-head">
+      <div class="select-switch" role="radiogroup"><button type="button" role="radio" class="prim-reset select-switch-option typo-btn" aria-checked="true" data-value="builder"><span class="label">Builder</span></button><button type="button" role="radio" class="prim-reset select-switch-option typo-btn" aria-checked="false" data-value="runner"><span class="label">Runner</span></button></div>
+    </header>
+    <div class="lab-foot"></div>
+    <aside class="lab-vocabs">
+      <div class="lab-vocabs-body"></div>
+      <button type="button" class="lab-rail typo-small">vocabulary</button>
+      <div class="lab-grip"></div>
+    </aside>
+  </main>
+  <div class="lab-tools typo-small">
+    <span data-lab="buttons"></span>
+    <label><input type="checkbox" data-lab="mode" checked> sidebar takes space</label>
+    <label><input type="checkbox" data-lab="foot"> fade at the bottom</label>
+    <label>joint <input type="range" data-lab="joint" min="0" max="25" step="1" value="10"><output data-lab="joint-out">10</output> px</label>
+    <label>attract <input type="range" data-lab="attract" min="0" max="95" step="5" value="60"><output data-lab="attract-out">60</output> %</label>
+    <label>fail at step <input type="number" data-lab="fail" min="0" max="99" value="0" style="width:4ch"> (0 = none)</label>
+    <label>repel <input type="range" data-lab="repel" min="0" max="30" step="1" value="8"><output data-lab="repel-out">8</output> px</label>
+    <span>sidebar <output data-lab="width-out">214</output> px, folds below <output data-lab="min-out">–</output></span>
+  </div>
+</div>
+</body>
+</html>
