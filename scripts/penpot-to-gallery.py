@@ -50,6 +50,7 @@ Usage: penpot-to-gallery.py FILE [--out-css PATH] [--out-html PATH] [--out-compo
 
 import argparse
 import html
+import json
 import os
 import re
 import sys
@@ -61,7 +62,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
 PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "Components")]
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w -]+)\)\s*$")    # `card-tile.default (long)`, `(no media)` -> name, sample tag
-STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "open", "filled", "selected", "dragging"]
+# `done` (a step that has run) follows `busy`; `matching` (a carried piece fits its
+# neighbour) follows `dragging`, so a piece that is both carried and matching shows the match.
+# Neither has a real trigger: the script sets `.is-done` / `.is-matching`.
+STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "done", "open", "filled", "selected",
+          "dragging", "matching"]
 # states a live card reaches by typing, with the caption that says how (no still is drawn)
 TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
 TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
@@ -103,6 +108,8 @@ MOTION = {
     "highlighter": ["left", "width", "transform"],
     "show": ["opacity", "transform", "visibility"],
     "width": ["width"],   # a shell variant drawn narrower (the folded sidebar) glides there
+    "lamp": ["background-color", "color", "box-shadow"],       # select-switch: the chosen option lights
+    "afterglow": ["background-color", "color", "box-shadow"],  # select-switch: the option that was on dims
 }
 
 
@@ -361,6 +368,16 @@ class Reader:
         else:
             css["outline"] = "0 solid transparent"
         css.update(self.opacity(frame, label))
+        # A leaf that is nothing but a fill (a divider) carries its opacity in the colour.
+        # `opacity` makes a stacking context, and the browser paints that ABOVE the parent's
+        # outline, while Penpot paints an inner stroke above the children: the vocab's faint
+        # dividers ran across the panel's contour (user 2026-11-13, proven by counter-test
+        # 2026-11-18). The look of the leaf itself is the same either way. A scaled or
+        # glowing child at the edge still paints over the contour - the full answer is the
+        # inner stroke as a layer of its own (notizen: compiler review).
+        if (css.get("opacity") and css.get("background") and "gradient" not in css["background"] and not self.children(frame)
+                and css["outline"] == "0 solid transparent" and css["box-shadow"] == "none"):
+            css["background"] = f"color-mix(in srgb, {css['background']} calc({css.pop('opacity')} * 100%), transparent)"
         if sized:  # fixed-size parts (a toggle track) keep their drawn size; sizes are geometry, not tokens
             css["width"] = f"{round(frame['width'])}px"
             css["height"] = f"{round(frame['height'])}px"
@@ -1001,6 +1018,16 @@ def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dic
     return out
 
 
+def mark_fill_token(rd: Reader, ico: dict, touched: bool = False) -> str | None:
+    """The fill token of a mark's first painted shape, None when it has none: what a
+    copy's mark colour is compared by (read_tree). With `touched` only a fill that
+    Penpot records as changed on this very copy counts."""
+    shape = rd.find(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and color_of(c.get("fills") or []))
+    if not shape or (touched and "fill-group" not in (shape.get("touched") or [])):
+        return None
+    return (shape.get("appliedTokens") or {}).get("fill")
+
+
 def pick(d: dict, variant: str, state: str):
     """A state drawn without a variant (`select-check.hover`) applies to on and off alike."""
     return d.get((variant, state), d.get(("", state)))
@@ -1093,7 +1120,11 @@ def emit_select_mark(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
         attrs = (" checked" if variant == "on" else "") + (" disabled" if state == "disabled" else "") + (f" name=\"{name}\"" if name else "")
         return (f"<label class=\"{ptype}\"><input type=\"{kind}\" class=\"{ptype}-input\"{attrs}><span class=\"box\">"
                 f"<svg class=\"mark ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{icon}\"/></svg></span></label>")
-    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(variant or "off", state)
+    # radios placed side by side in one hull (the format row of an open vocab) are one
+    # group: they share a name from their parent, so checking one unchecks the others
+    # (three nameless radios all stayed on, 2026-11-11)
+    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(
+        variant or "off", state, name=f"{ptype}-{shape['parentId'][-12:]}" if kind == "radio" and shape and shape.get("parentId") else "")
     if kind == "radio":
         group = "".join(markup("on" if i == 0 else "off", name="demo") for i in range(3))
         live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{group}</span><span class=\"cap typo-meta\">click, hover, Tab + arrows</span></div>")
@@ -1198,8 +1229,13 @@ def emit_select_chip(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
         rem = f"<svg class=\"remove ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{removable['@icon']}\"/></svg>" if variant == "removable" and removable else ""
         return (f"<button type=\"button\" class=\"prim-reset {cls}{tcls}\" aria-pressed=\"{'true' if on else 'false'}\""
                 f"{' disabled' if disabled else ''}>{html.escape(text)}{mark}{rem}</button>")
-    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup(
-        (instance_text(rd_, shape) if shape else None) or label, state == "selected", state == "disabled", variant or "")
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A chip placed in a row or a composer: its own words; `on`/`off` in the copy's
+        name is the pressed state (select-chip.default.on), any other variant a modifier."""
+        on = state == "selected" or variant == "on"
+        return markup((instance_text(rd_, shape) if shape else None) or label, on, state == "disabled",
+                      "" if variant in ("on", "off") else (variant or ""))
+    INSTANCE_MARKUP[ptype] = as_instance
     row = "".join(markup(t, on) for t, on in (("Läuft", False), ("Fertig", True), ("Fehlgeschlagen", False), ("Wartet", False)))
     live = (f"<div class=\"cell\"><span style=\"display:inline-flex;gap:{space_var(lookup, 8)}\">{row}</span><span class=\"cap typo-meta\">click toggles, hover, Tab + Space</span></div>"
             f"<div class=\"cell\">{markup(label, False, True)}<span class=\"cap typo-meta\">disabled off</span></div>"
@@ -1207,6 +1243,46 @@ def emit_select_chip(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
     if removable:
         live += f"<div class=\"cell\">{markup(label, True, variant='removable')}<span class=\"cap typo-meta\">removable</span></div>"
     return "\n".join(c for c in css if c), [("", live)]
+
+
+def emit_select_chip_row(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict):
+    """A row of chips, each pressed on its own (filters: several may be on at once, user
+    2026-11-07): <div class=select-chip-row role=group> holding select-chip buttons. The
+    row only places: direction, gap and alignment are the drawn frame's, the chips are
+    their own emitter's. A copy brings its own chips, words and which are on, in the
+    order they are drawn."""
+    states = variants.get("", {})
+    if "default" not in states:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    frame = states["default"]
+    lay = frame_layout(rd, frame, frame["name"])
+    lay.setdefault("display", "flex")
+    if frame.get("layoutItemHSizing") == "fix":   # the drawn width is the board's, a row is as wide as its chips
+        rd.findings.append(f"{frame['name']}: drawn {round(frame['width'])}px wide (fix); a row hugs its chips, set it to hug")
+    css = [block(f".{ptype}", lay)]
+    if "select-chip" not in INSTANCE_MARKUP:
+        rd.findings.append(f"{ptype}: select-chip is not compiled yet; the row stays empty")
+
+    def chips_of(row, r):
+        out = []
+        for ch in sorted_children(r, row):
+            inst = instance_of(ch)
+            if inst and inst[0] == "select-chip" and "select-chip" in INSTANCE_MARKUP:
+                out.append(INSTANCE_MARKUP["select-chip"](inst[2], inst[1], ch, r))
+        return out
+
+    def row_markup(chips):
+        return f"<div class=\"{ptype}\" role=\"group\">{''.join(chips)}</div>"
+
+    live = (f"<div class=\"cell\">{row_markup(chips_of(frame, rd))}"
+            f"<span class=\"cap typo-meta\">each chip on its own: click toggles, several may be on</span></div>")
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        chips = chips_of(shape, rd_) if shape and rd_ else []
+        return row_markup(chips or chips_of(frame, rd))
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(css), [("", live)]
 
 
 def typo_props(name: str, lookup: dict) -> dict:
@@ -1370,6 +1446,9 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
         if variant == "textarea":
             grows.add(variant)
             GROWING.add((ptype, variant))
+            # a copy drawn hug in height (the prompt of an open vocab: one line) sets
+            # --field-min on its placement rule; the drawn height stays the default
+            vdecl["min-height"] = fd["min-height"] = f"var(--field-min, {vh}px)"
             # field-sizing: content sizes both axes; the box takes its width from the
             # container, never from the longest line (contain: inline-size breaks the loop)
             vdecl["contain"] = "inline-size"
@@ -1569,14 +1648,21 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
     def as_instance(variant, state, shape, rd_):
         """An expander placed in a component or on a stage: what the copy's `content`
         holds is its body (a list of setting rows), its header text is its label."""
-        content_ = rd_.part(shape, "content")
-        header_ = rd_.part(shape, "header")
+        # the copy's OWN content and header first: a row inside the content may carry a
+        # `header` hull of its own (the batch row of an open vocab), and depth-first found
+        # that one when the layer order put content before header (2026-11-11)
+        own = {c.get("name"): c for c in rd_.children(shape)}
+        content_ = own.get("content") or rd_.part(shape, "content")
+        header_ = own.get("header") or rd_.part(shape, "header")
         # the text NAMED label, before any text: a header may carry another control with
         # its own text (the "All" trigger beside "Sessions"), and depth-first found that first
         label_t = (rd_.part(header_, "label") or rd_.find(header_, lambda c: c["type"] == "text")) if header_ else None
         if label_t is not None and label_t.get("type") != "text":
             label_t = rd_.find(label_t, lambda c: c["type"] == "text")
-        if content_ and any(instance_of(c) for c in rd_.children(content_)):
+        if content_ and rd_.children(content_):
+            # whatever the copy holds is its body: setting rows (copies) or the plain
+            # frames of a form (testrun, batch); the placeholder sentence is for an
+            # expander drawn with the library's own dummy only
             body, raw = render_tree(rd_, content_), True
         elif content_ and not rd_.children(content_):
             # drawn empty: the copy reserves the room its content will take (the sessions
@@ -1728,13 +1814,264 @@ def emit_view_tabs(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     ttyp = ((text or {}).get("appliedTokens") or {}).get("typography")
     tcls = f" {ttyp.replace('.', '-')}" if ttyp else ""
 
-    def tab(name, selected=False, disabled=False):
-        return (f"<button type=\"button\" role=\"tab\" class=\"prim-reset view-tab\" aria-selected=\"{'true' if selected else 'false'}\""
-                f"{' disabled' if disabled else ''}><span class=\"label{tcls}\">{name}</span><span class=\"highlighter\"></span></button>")
-    bar = (f"<div class=\"{ptype}\" style=\"width:100%\"><div class=\"header\" role=\"tablist\">{tab(label, True)}{tab(label + ' 2')}{tab(label + ' 3')}"
-           f"{tab(label + ' 4', disabled=True)}<span class=\"indicator\"></span></div>{div_el}</div>")
+    def tab(name, selected=False, disabled=False, value=None):
+        val = f" data-value=\"{html.escape(value)}\"" if value else ""
+        return (f"<button type=\"button\" role=\"tab\" class=\"prim-reset view-tab\" aria-selected=\"{'true' if selected else 'false'}\"{val}"
+                f"{' disabled' if disabled else ''}><span class=\"label{tcls}\">{html.escape(name)}</span><span class=\"highlighter\"></span></button>")
+
+    def tabs_of(bar_frame, r):
+        """[(label, selected, disabled)] from the tab copies drawn inside the bar's header
+        (`view-tab.selected`, `view-tab.default`, ...), in visual order; hidden ones skipped.
+        The bar's main carries them as a whole component, a placed copy overrides the words."""
+        head = r.find(bar_frame, lambda c: c["type"] == "frame" and c.get("name") == "header")
+        out = []
+        for ch in (sorted_children(r, head) if head else []):
+            seg = typename(ch.get("name", "")).split(".")
+            if ch["type"] != "frame" or seg[0] != "view-tab" or len(seg) < 2:
+                continue
+            out.append((instance_text(r, ch) or "Tab", seg[1] == "selected", seg[1] == "disabled"))
+        return out
+
+    def bar_markup(tabs, width="100%"):
+        if not tabs:   # nothing drawn in the header: a sample bar with the drawn label
+            tabs = [(label, True, False), (label + " 2", False, False), (label + " 3", False, False), (label + " 4", False, True)]
+        if not any(t[1] for t in tabs):   # one tab is selected, or the indicator has nowhere to go
+            tabs = [(tabs[0][0], True, tabs[0][2])] + tabs[1:]
+        inner = "".join(tab(n, sel, dis, n.strip().lower()) for n, sel, dis in tabs)
+        style = f" style=\"width:{width}\"" if width else ""
+        return f"<div class=\"{ptype}\"{style}><div class=\"header\" role=\"tablist\">{inner}<span class=\"indicator\"></span></div>{div_el}</div>"
+
+    bar = bar_markup(tabs_of(frame, rd))
     live = f"<div class=\"cell\" style=\"width:100%\">{bar}<span class=\"cap typo-meta\">click, hover, Tab + arrows; the highlighter slides</span></div>"
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A tab bar placed in a component or a screen: its own tabs and words from the copy."""
+        tabs = tabs_of(shape, rd_) if shape and rd_ else []
+        return bar_markup(tabs or tabs_of(frame, rd), width="")
+    INSTANCE_MARKUP[ptype] = as_instance
     return "\n".join(c for c in css if c), [("", live)]
+
+def emit_select_switch_option(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """One key of a switch: <button role=radio class=select-switch-option><span class=label/></button>.
+    Every key has its own lamp: the `selected` frame is the lit key (fill, ink, glow), the
+    base is the dark one. Lighting takes motion.select-switch.lamp, going dark takes
+    .afterglow, so the two lamps overlap for a moment and the eye reads the hand-over
+    without anything travelling. The label comes in along the switch direction
+    (.label, keyframes, --switch-dir set by base.js). Tones (`.selected.green`) colour the
+    lit lamp only and hold across size variants; a variant (`compact`) is a modifier class."""
+    css, styles, tones = [], {}, {}
+    hue_names = hues(lookup)
+    for variant, states in variants.items():
+        base_variant, tone = variant, ""
+        if variant and variant.rsplit(".", 1)[-1] in hue_names:
+            base_variant, _, tone = variant.rpartition(".")
+            tones.setdefault(base_variant, []).append(tone)
+        for state, frame in states.items():
+            st = rd.box(frame, frame["name"])
+            for k in list(st):                 # the frame's margins are its place on the board
+                if k.startswith("margin-"):
+                    st.pop(k)
+            text = rd.find(frame, lambda c: c["type"] == "text")
+            if text:
+                st.update(rd.text(text, f"{frame['name']}/label"))
+            styles[(variant, state)] = st
+    base = styles.get(("", "default"))
+    if base is None:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    root = f".{ptype}"
+    tone_keys = {f"{b}.{t}" if b else t for b, ts in tones.items() for t in ts}
+
+    def clean(d):
+        return {k: v for k, v in d.items() if not k.startswith("@")}
+
+    def sel(cls, state):
+        """(real, forced) selectors of a state; hover and focus never touch a lit key."""
+        off = ":where(:not([aria-checked=true]))"
+        real = {"selected": f"{cls}[aria-checked=true]",
+                "hover": f"{cls}:hover:where(:not(.is-settled)):where(:not(:disabled)){off}",
+                "focus": f"{cls}:focus-visible{off}", "active": f"{cls}:active{off}",
+                "disabled": f"{cls}:disabled"}.get(state)
+        return real, f"{cls}.is-{state}"
+
+    def state_rules(cls, d, state, extra=None):
+        d = {**d, **(extra or {})}
+        if not d:
+            return []
+        real, forced = sel(cls, state)
+        if state == "hover":
+            return [block(forced, d), hover_media(block(real, d))]
+        return [block(f"{real}, {forced}" if real else forced, d)]
+
+    lamp = transition("select-switch", lookup, ["lamp"])
+    afterglow = transition("select-switch", lookup, ["afterglow"])
+    decl = {**clean(base), "position": "relative", "display": "inline-flex", "align-items": "center", "justify-content": "center",
+            "box-sizing": "border-box", "cursor": "pointer", "white-space": "nowrap"}
+    if afterglow:
+        decl["transition"] = afterglow      # the way back to dark
+    css.append(block(root, decl))
+    css.append(block(f"{root} > .label", {"display": "block"}))
+    css.append(block(f"{root}:disabled", {"cursor": "not-allowed"}))
+    for variant in variants:
+        if variant in tone_keys:
+            continue
+        cls = root + (f"--{variant}" if variant else "")
+        default = styles.get((variant, "default"), base)
+        if variant:
+            css.append(block(cls, diff(clean(default), clean(base))))
+        for state in STATES[1:]:
+            st = styles.get((variant, state))
+            if st is None:
+                continue
+            d = diff(clean(st), clean(default))
+            if variant and ("", state) in styles:
+                ts = styles[("", state)]
+                if d == diff(clean(ts), clean(base)):
+                    continue   # the variant's state is the type's state: that rule already matches it
+                # the type's state rule has the variant's specificity and comes later: restate
+                # what it touches where the variant's own drawn value differs (see emit_trigger)
+                d = {**{k: st[k] for k in diff(clean(ts), clean(base)) if k in st and st[k] != ts.get(k)}, **d}
+            extra = {"transition": lamp} if state == "selected" and lamp and not variant else None
+            css.extend(state_rules(cls, d, state, extra))
+    # tones: the lit lamp in another colour; drawn once in the base size, they hold for
+    # every variant because the diff is colour only. A tone drawn in a variant too is a
+    # closer rule for that size
+    for base_variant, tone_list in tones.items():
+        vcls = root + (f"--{base_variant}" if base_variant else "")
+        for tone in tone_list:
+            key = f"{base_variant}.{tone}" if base_variant else tone
+            for state in STATES:
+                st = styles.get((key, state))
+                if st is None:
+                    continue
+                against = styles.get((base_variant, state)) or styles.get(("", state))
+                if against is None:
+                    rd.findings.append(f"{ptype}: tone {key!r} draws {state}, but no {state} frame exists to differ from")
+                    continue
+                d = diff(clean(st), clean(against))
+                tcls = f"{vcls}.tone-{tone}"
+                css.extend(state_rules(tcls, d, state) if state != "default" else [block(tcls, d)])
+    # motion that Penpot cannot draw: the lamp blooms once when lit, the label slides in
+    # along the switch direction (--switch-dir: -1 from the left, 1 from the right); the
+    # key that goes dark only dims (afterglow), its label stays put (user, 2026-11-07)
+    shift = space_var(lookup, 16)
+    label_t = var("motion.select-switch.label") if "motion.select-switch.label" in lookup else var("motion.base")
+    lamp_t = var("motion.select-switch.lamp") if "motion.select-switch.lamp" in lookup else var("motion.base")
+    css.append(block(f"{root}.is-in", {"animation": f"select-switch-lamp calc({lamp_t} * 1.2) both"}))
+    css.append(block(f"{root}.is-in > .label", {"animation": f"select-switch-label-in {label_t} cubic-bezier(.2,.8,.2,1) both"}))
+    css.append("@keyframes select-switch-lamp {\n  0% { filter: brightness(.7); }\n  45% { filter: brightness(1.5); }\n  100% { filter: brightness(1); }\n}")
+    css.append(f"@keyframes select-switch-label-in {{\n  from {{ transform: translateX(calc(var(--switch-dir, -1) * {shift})); opacity: 0; }}\n"
+               f"  60% {{ opacity: 1; }}\n  to {{ transform: none; opacity: 1; }}\n}}")
+    return "\n".join(c for c in css if c), []   # the switch shows its keys
+
+
+def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict):
+    """The switch: <div class=select-switch role=radiogroup> keys… </div>. One key is lit
+    (aria-checked); a click or the arrow keys light another and base.js fires
+    `switch-change` with the key's value. Exclusive by nature (a mode of one thing:
+    LOCAL | CLOUD, Builder | Runner), unlike chips, and no panels, unlike tabs. The rail
+    (fill, radius, gap) is the frame's own look; the keys come from select-switch-option.*
+    on the same board, their words from the copies placed inside the frame."""
+    css, stills = [], []
+    hue_names = hues(lookup)
+    states = {v: st for v, st in variants.items() if "default" in st}
+    if "" not in states:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    root = f".{ptype}"
+
+    def rail(frame):
+        b = rd.box(frame, frame["name"])
+        for k in list(b):
+            if k.startswith("margin-") or k == "min-height":
+                b.pop(k)
+        tok = frame.get("appliedTokens") or {}
+        gap = (frame.get("layoutGap") or {}).get("columnGap")
+        if tok.get("columnGap"):
+            b["gap"] = var(tok["columnGap"])
+        elif gap:
+            b["gap"] = f"{round(gap)}px"
+            rd.findings.append(f"{frame['name']}: gap {round(gap)}px without a token")
+        else:
+            b["gap"] = "0"
+        return b
+
+    base = rail(states[""]["default"])
+    css.append(block(root, {"display": "inline-flex", "align-items": "center", "box-sizing": "border-box", **base}))
+    for variant, st in states.items():
+        if variant:
+            css.append(block(f"{root}--{variant}", diff(rail(st["default"]), base)))
+
+    def keys_of(frame, r=None):
+        """[(label, lit, tone)] from the option copies inside a switch frame, in visual order.
+        `r` is the reader of the page the frame is on (a copy in a component lives on
+        another page than the board); the board's own reader is the default.
+        The tone is read from the lit key's fill token (color.<hue>.*): the colour the designer
+        chose is the truth, a name that says another hue is reported."""
+        r = r or rd
+        out = []
+        for ch in sorted_children(r, frame):
+            if ch["type"] != "frame":
+                continue
+            seg = typename(ch.get("name", "")).split(".")
+            if seg[0] != "select-switch-option" or len(seg) < 2:
+                continue
+            named = seg[-1] if seg[-1] in hue_names else ""
+            fill = ((ch.get("appliedTokens") or {}).get("fill") or "").split(".")
+            drawn = fill[1] if len(fill) == 3 and fill[0] == "color" and fill[1] in hue_names else ""
+            if named and drawn and named != drawn:
+                r.findings.append(f"{frame['name']}/{ch['name']}: named {named} but filled {drawn}; the fill wins - rename the copy")
+            tone = drawn or named
+            out.append((instance_text(r, ch) or "Key", seg[1] == "selected", "" if tone == base_hue else tone))
+        return out
+
+    opt_styles = siblings.get("select-switch-option", {})
+    # the hue of the base's lit key: a key drawn in that colour carries no tone class
+    base_sel = (opt_styles.get("") or {}).get("selected")
+    base_fill = ((base_sel or {}).get("appliedTokens") or {}).get("fill", "").split(".")
+    base_hue = base_fill[1] if len(base_fill) == 3 and base_fill[0] == "color" else ""
+    typo = next((rd.text(t, "")["@typo"] for v in opt_styles.values() for fr in v.values()
+                 if (t := rd.find(fr, lambda c: c["type"] == "text")) and rd.text(t, "").get("@typo")), None)
+    typo_of = {}
+    for v, sts in opt_styles.items():
+        fr = sts.get("default") or next(iter(sts.values()))
+        t = rd.find(fr, lambda c: c["type"] == "text")
+        if t and rd.text(t, "").get("@typo"):
+            typo_of[v] = rd.text(t, "")["@typo"]
+
+    def key(label, lit=False, tone="", variant="", disabled=False, value=None):
+        tcls = typo_of.get(variant) or typo
+        cls = "select-switch-option" + (f" select-switch-option--{variant}" if variant else "") + (f" tone-{tone}" if tone else "")
+        cls += f" {tcls.replace('.', '-')}" if tcls else ""
+        val = html.escape(value if value is not None else label.strip().lower())
+        return (f"<button type=\"button\" role=\"radio\" class=\"prim-reset {cls}\" aria-checked=\"{'true' if lit else 'false'}\""
+                f" data-value=\"{val}\"{' disabled' if disabled else ''}><span class=\"label\">{html.escape(label)}</span></button>")
+
+    def switch(keys, variant="", disabled=False):
+        cls = ptype + (f" {ptype}--{variant}" if variant else "")
+        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, tone, variant, disabled) for label, lit, tone, *_ in keys) + "</div>")
+
+    for variant, st in states.items():
+        keys = keys_of(st["default"])
+        if len(keys) < 2:
+            rd.findings.append(f"{st['default']['name']}: a switch needs at least two select-switch-option copies inside it")
+            continue
+        live = (f"<div class=\"cell\">{switch(keys, variant)}<span class=\"cap typo-meta\">click, hover, Tab + arrows; the lamp hands over</span></div>"
+                f"<div class=\"cell\">{switch(keys, variant, disabled=True)}<span class=\"cap typo-meta\">disabled</span></div>")
+        tones = sorted({t for v in opt_styles for t in [v.rsplit('.', 1)[-1]] if t in hue_names})
+        if tones:   # the tones, one key each, so the hand-over between colours can be seen
+            toned = [(k[0], k[1], tones[i % len(tones)]) for i, k in enumerate(keys)]
+            live += f"<div class=\"cell\">{switch(toned, variant)}<span class=\"cap typo-meta\">tones {', '.join(tones)}</span></div>"
+        stills.append((variant or "base", live))
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A switch placed in a component: its own keys, words and tones from the copy."""
+        keys = keys_of(shape, rd_) if shape and rd_ else []
+        if len(keys) < 2:
+            keys = keys_of(states.get(variant, states[""])["default"])
+        return switch(keys, variant, disabled=state == "disabled")
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(c for c in css if c), stills
 
 
 def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
@@ -1924,6 +2261,7 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
 KNOWN_TYPES = set()   # every type parsed so far (primitives, then components); see main()
 GROWING = set()  # (type, variant) whose box grows with its text: a drawn height is its minimum
 MAIN_TOKENS = {}  # (type, state, variant) -> applied tokens of the drawn state frame; a copy's token counts as an override only when it differs
+OVERRIDES = []    # every "styled on a copy" finding with ids, for a reset script (dumped when PENPOT_OVERRIDES_JSON is set)
 INSTANCE_MARKUP = {}  # type -> markup(variant, state): a control placed inside a component is the
                       # real thing (toggle with its <input>), not a copy of its drawn spans
 INSTANCE_TAG = {"static": "span", "trigger": "button", "nav": "a"}
@@ -1987,7 +2325,7 @@ def instance_markup(shape: dict, inner: str, disabled: bool = False, rd: "Reader
         return INSTANCE_MARKUP[ptype](variant, "disabled" if disabled else state, shape, rd)
     cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if state != "default" else "")
     tag = INSTANCE_TAG.get(ptype.split("-")[0], "div")
-    return f'<{tag} class="{cls}">{inner}</{tag}>'
+    return f'<{tag} class="{cls}"{slot_attrs(rd, shape)}>{inner}</{tag}>'
 
 
 ALIGN = {"start": "flex-start", "end": "flex-end", "center": "center", "stretch": "stretch",
@@ -2059,7 +2397,39 @@ def item_sizing(shape: dict, parent: dict, root: bool = False) -> dict:
         css.update({"flex": "1 1 auto", "min-height": "0"} if column else {"align-self": "stretch", "height": "auto"})
     elif vs == "fix" and shape["type"] == "frame":
         css["height"] = f"{round(shape['height'])}px"
+        if not column:
+            # a fixed height in a row cannot stretch: the parent's align-items places it
+            # (a 17 px switcher centred in an 80 px header), so the type's own
+            # `align-self: stretch` (a fix root) must not pin it to the top
+            css["align-self"] = "auto"
+    if hs == "fix" and shape["type"] == "frame" and column and "align-self" not in css:
+        css["align-self"] = "auto"   # the same across a column: a fixed width sits where align-items says
+    # the flex element's limits (Penpot: min/max width and height) are geometry, like a
+    # fixed size: a content column that fills but never grows past 760 px
+    for key, prop in (("layoutItemMaxW", "max-width"), ("layoutItemMinW", "min-width"), ("layoutItemMaxH", "max-height"), ("layoutItemMinH", "min-height")):
+        if shape.get(key):
+            css[prop] = f"{round(shape[key])}px"
+    if shape.get("layoutItemMaxW") and hs == "fill":
+        css["width"] = "100%"   # fill up to the limit; `auto` would shrink a centred item to its content
+    # the element's own alignment across the axis (Penpot: align self) beats the parent's -
+    # unless the element fills that axis with no limit: a fill stretches in Penpot whatever
+    # the alignment says, and `align-self: center` on an auto width would shrink it to its
+    # content (the flows' runs view read 760 instead of 956, 2026-11-11). With a limit the
+    # width is 100% up to it (above), and the alignment places the box.
+    own = shape.get("layoutItemAlignSelf")
+    cross_fill = (hs == "fill" and not shape.get("layoutItemMaxW")) if column else (vs == "fill" and not shape.get("layoutItemMaxH"))
+    if own and own != "auto" and not cross_fill:
+        css["align-self"] = ALIGN.get(own, own)
     return css
+
+
+def text_align(shape: dict) -> str | None:
+    """The alignment of a text's first paragraph (root > paragraph-set > paragraph)."""
+    node = shape.get("content") or {}
+    while isinstance(node, dict) and node.get("type") != "paragraph":
+        kids = node.get("children") or []
+        node = kids[0] if kids else None
+    return node.get("textAlign") if isinstance(node, dict) else None
 
 
 def text_flow(rd: Reader, shape: dict, parent: dict, label: str, lookup: dict) -> dict:
@@ -2068,10 +2438,33 @@ def text_flow(rd: Reader, shape: dict, parent: dict, label: str, lookup: dict) -
     grow = shape.get("growType")
     mode = "fill" if shape.get("layoutItemVSizing") == "fill" else {"auto-height": "grow", "auto-width": "line"}.get(grow, "budget")
     css = item_sizing(shape, parent)
+    # the paragraph's alignment is the drawn one (the leaf below it keeps a stale `left`).
+    # Only a non-left alignment is written: left stays unsaid, because texts inside a
+    # button inherit their place today and the gallery check measures boxes, not where
+    # the glyphs sit - a blanket `left` could move labels unseen. The price: a state
+    # cannot switch a centred text back to left by diff.
+    # An auto-width text has no room to align in: Penpot draws it from its left edge
+    # whatever the paragraph says (the vocab's header name: `center`, drawn left).
+    align = text_align(shape) if grow != "auto-width" else None
+    if align in ("center", "right", "justify"):
+        css["text-align"] = align
     neutral = {"display": "block", "overflow": "visible", "white-space": "normal", "text-overflow": "clip",
                "-webkit-box-orient": "vertical", "-webkit-line-clamp": "none"}
     if mode == "grow":
         css.update(neutral)
+        # a text that grows in height has a width to wrap at: the container's (fill) or
+        # the drawn one. item_sizing leaves a text's "fix" alone - on an auto-width text
+        # it means nothing - but here it is the column the text was drawn in (the 50 px
+        # key column of the vocab's settings table, which else hugs each label)
+        # It is written as the least width, not the width: a box that sits tight on its
+        # text (a list title, 54 px around 53 px of glyphs) would wrap in a browser whose
+        # font runs one pixel wider, and telling tight from roomy needs Penpot's text
+        # measures (position-data), which the file does not carry while the editor
+        # re-measures (seen 2026-11-18: the rule came and went between two runs). Never
+        # wider than the container, so a narrow screen can still shrink it (in a parent
+        # that hugs, the percentage has nothing to refer to and the text hugs as before).
+        if (shape.get("layoutItemHSizing") or "fix") == "fix":
+            css["min-width"] = f"min({round(shape['width'])}px, 100%)"
         return css
     lines = 1
     if mode in ("fill", "budget"):
@@ -2157,9 +2550,51 @@ def image_slot(css: dict, frame: dict) -> bool:
     application drops its <img> in (object-fit: cover). Children are laid over it."""
     if not any(x.get("fillImage") for x in (frame.get("fills") or [])):
         return False
-    css.update({"background": var("surface.panel"), "aspect-ratio": f"{round(frame['width'])} / {round(frame['height'])}",
-                "overflow": "hidden", "position": "relative"})
+    ratio = f"{round(frame['width'])} / {round(frame['height'])}"
+    css.update({"background": var("surface.panel"), "aspect-ratio": ratio, "overflow": "hidden", "position": "relative"})
+    fit = slot_fit(frame)
+    if fit == "ratio":
+        # the slot takes the shape of what it shows (user 2026-11-18: generated media is
+        # never cropped and never reshaped): the application sets --media-ratio from the
+        # medium, the drawn ratio is the placeholder; the height follows the width
+        css["aspect-ratio"] = f"var(--media-ratio, {ratio})"
+        css["height"] = "auto"
     return True
+
+
+def slot_fit(frame: dict) -> str:
+    """How a media slot holds its picture, as drawn: the proportion lock on the slot =
+    the slot follows the medium's ratio; else the picture fills the box and is cropped
+    (a card). The third way - the whole picture inside a fixed box - is drawn as a box
+    around a ratio slot (fitted_slot)."""
+    return "ratio" if frame.get("proportionLock") else "cover"
+
+
+def fitted_slot(rd: "Reader", frame: dict) -> dict | None:
+    """The picture a box fits into itself, or None. A frame fixed in both axes whose one
+    visible child is a ratio slot (image fill + proportion lock) is drawn as "the whole
+    picture inside this box, the rest in the box's colour" (static-thumb: a square on
+    color.gray.00, user 2026-11-18). The box itself becomes the slot - data-fit=contain,
+    its own fill behind the picture - and the inner frame is not compiled: a box of the
+    medium's ratio cannot be fitted into another box by CSS alone without knowing which
+    side binds. A box that hugs (the vocab's stage) follows its slot instead."""
+    if frame.get("type") != "frame" or (frame.get("layoutItemHSizing") or "fix") != "fix" or (frame.get("layoutItemVSizing") or "fix") != "fix":
+        return None
+    kids = [c for c in rd.children(frame) if not c.get("hidden")]
+    if len(kids) == 1 and kids[0]["type"] == "frame" and kids[0].get("proportionLock") and any(x.get("fillImage") for x in kids[0].get("fills") or []):
+        return kids[0]
+    return None
+
+
+def slot_attrs(rd: "Reader", frame: dict) -> str:
+    """The attributes of a box that fits its picture (fitted_slot), with the sample picture
+    standing in for the application's <img>; empty for any other frame."""
+    slot = fitted_slot(rd, frame) if rd is not None else None
+    if slot is None:
+        return ""
+    pic = sample_picture(API, slot)
+    style = f' style="background-image:url({pic});background-size:contain;background-repeat:no-repeat;background-position:center"' if pic else ""
+    return f' data-slot="image" data-fit="contain"{style}'
 
 
 def absolute_of(child: dict, parent: dict, z: int) -> dict:
@@ -2186,8 +2621,14 @@ def absolute_of(child: dict, parent: dict, z: int) -> dict:
         css.update({"left": "50%", "margin-left": px(-child["width"] / 2)})
     else:
         css["left"] = px(x)
-    if v == "bottom":
+    if v == "bottom" and round(y + child["height"]) == 0:
+        # drawn to end exactly on the parent's top edge: it hangs above the parent and
+        # follows it when the parent grows (the fade over a composer that gets taller)
+        css["bottom"] = "100%"
+    elif v == "bottom":
         css["bottom"] = px(bottom)
+    elif v == "top" and round(y) == round(parent["height"]):
+        css["top"] = "100%"   # the mirror: drawn to start on the parent's bottom edge
     elif v == "topbottom":
         css.update({"top": px(y), "bottom": px(bottom), "height": "auto"})
     elif v == "center":
@@ -2200,6 +2641,8 @@ def absolute_of(child: dict, parent: dict, z: int) -> dict:
 def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
+    if fitted_slot(rd, frame) is not None:   # the box is the slot; its inner frame is not compiled
+        return out
     for ch in sorted_children(rd, frame, with_hidden=True):
         role = typename(ch.get("name")) or ch["type"]
         inst = instance_of(ch)
@@ -2213,6 +2656,11 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # a part named like its component shares the root's class: the root's fill and
             # frame would land on the part (seen on form/form, 2026-10-31)
             rd.findings.append(f"{plabel}: part is named like its component and inherits the root's rules; name it by its role (body, columns, ...)")
+        elif not inst and role in KNOWN_TYPES:
+            # a part named like ANOTHER type carries that type's class: its rules reach in
+            # (`.form > .header` clipped the glow of the dot in a vocab's `form` part,
+            # 2026-11-18; `card-media` as a vocab's picture field took the card's rules)
+            rd.findings.append(f"{plabel}: part is named like the type '{role}' and takes that type's rules; name it by its role (panel, stage, ...)")
         if ch["type"] == "text":
             css = rd.text(ch, plabel)
             if role.strip() == css.get("@label", "").strip():
@@ -2261,13 +2709,38 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                     css.pop(k, None)   # the primitive's own rule sizes it; a drawn px here would freeze the token
                     if tok.get(k) and tok.get(k) != main.get(k):
                         css[k] = var(tok[k])
+            # With the proportion lock a new width token is the whole size, as for an icon
+            # (mark_of): Penpot scales the height along but leaves the old height token on
+            # the copy (a thumb set to icon.xl in a list row stayed icon.xxl high, 60 x 100)
+            if ch.get("proportionLock") and "width" in css and "height" not in css and main.get("width") and main.get("width") == main.get("height"):
+                css["height"] = css["width"]
             if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
                 css["min-height"] = css.pop("height")
+            elif (inst[0], inst[2]) in GROWING and ch.get("layoutItemVSizing") == "auto":
+                # drawn hug: as tall as its text, one line to start with, not the primitive's
+                # drawn minimum (the prompt field of an open vocab, 2026-11-11)
+                css["--field-min"] = "0px"
             # a copy may resize the mark (icon.sm in a message's actions): the primitive reads
             # its mark size as var(--mark-size, <own>), so the placement rule sets the variable
             ico = rd.find(ch, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/"))
             if ico and (ico.get("appliedTokens") or {}).get("width"):
                 css["--mark-size"] = var(ico["appliedTokens"]["width"])
+            # a copy may colour the mark (user 2026-11-18): the ports of a vocab are muted
+            # while it lies there, bright while it matches - the colour says something about
+            # the vocab, not about the port, so it is the placement's and not a port state.
+            # Only a token counts, and only on the copy's own mark (the icon directly below
+            # its root). It is a rule on that one icon, not a variable on the copy: a custom
+            # property inherits, and a first try with --mark-color recoloured the icons of
+            # everything nested in a copy (sidebar, page, chat; pixel diff 2026-11-18)
+            mark_colour = None
+            main_ico = rd.all.get(ico.get("shapeRef")) if ico and ico.get("shapeRef") and ico.get("parentId") == ch["id"] else None
+            if main_ico is not None:
+                # Penpot's own record of "changed on this copy" decides (`touched`): an icon
+                # SWAPPED on a copy brings its master's colour along, and that is no
+                # recolouring (the action triggers of a chat message)
+                own, drawn = mark_fill_token(rd, ico, touched=True), mark_fill_token(rd, main_ico)
+                if own and own != drawn:
+                    mark_colour = var(own)
             # a copy may turn the mark (rotation on the icon copy: the collapse chevron at 180
             # in the folded sidebar): the primitive reads rotate(var(--mark-turn, 0deg)), so
             # the placement rule sets the variable and the variant's diff carries the change
@@ -2308,6 +2781,72 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 if p in out and out[p]["css"] != css:
                     rd.findings.append(f"{plabel}: two {role} instances are placed differently; one selector cannot hold both")
             out[p] = {"kind": "instance", "css": css, "shape": ch}
+            if mark_colour:   # `.vocab > .static-port-out > .ico`: outranks the primitive's own icon rule
+                out[p + ("ico",)] = {"kind": "mark", "css": {"color": mark_colour}, "shape": ico}
+            # Anything STYLED on a copy is not compiled: a copy is placed, not styled (CLAUDE.md,
+            # Penpot-Writes rule 2; user 2026-11-11: "primitives stay primitives"). Placement is
+            # the Flex-element panel (sizing, alignment, margins) plus, at the copy's root, its
+            # padding and opacity tokens; everything else (fill, stroke, radius, shadow, type,
+            # a margin or padding on an inner part) comes from the main. Penpot shows such an
+            # override as if it counted, so each one is a finding that names the way out.
+            # The expander's content slot is the copy's own and is read, not compared
+            slot_name = "content" if inst[0] == "view-expander" else None
+            FLEX_ITEM = {"layoutItemMaxW", "layoutItemMinW", "layoutItemMaxH", "layoutItemMinH"}   # the Flex-element panel
+            ROOT_OWN = set(MARGINS) | set(SIDES) | {"opacity", "width", "height"} | FLEX_ITEM
+            # a copy nested in a copy (the dot in a list row placed on a screen) owns its size and
+            # padding like a root, but its margins are not compiled: nothing reads a nested copy
+            NESTED_OWN = set(SIDES) | {"opacity", "width", "height"} | FLEX_ITEM
+
+            def styled(node, main_node, root, mark=False):
+                kt, mt = node.get("appliedTokens") or {}, main_node.get("appliedTokens") or {}
+                own = ROOT_OWN if root else NESTED_OWN if node.get("componentId") else ({"width", "height"} if norm(node.get("name", "")).startswith("ico/") else set())
+                found = []
+                for key in sorted(set(kt) | set(mt)):
+                    if key in own or kt.get(key) == mt.get(key):
+                        continue
+                    if mt.get(key) and not kt.get(key):
+                        # Penpot drops a copy's token link when the main syncs (penpot#12294); the
+                        # main's token still compiles, so a lost link is no override
+                        continue
+                    found.append(f"{key} {kt.get(key) or 'no token'} (main: {mt.get(key) or 'no token'})")
+                if not root:   # an inner part's margin, drawn without a token
+                    km, mm = node.get("layoutItemMargin") or {}, main_node.get("layoutItemMargin") or {}
+                    for key, side in MARGINS.items():
+                        if not kt.get(key) and round(km.get(key) or 0) != round(mm.get(key) or 0):
+                            found.append(f"margin-{side} {round(km.get(key) or 0)}px")
+
+                def paint(x):   # the drawn values behind the tokens, for an override drawn by hand
+                    return (tuple((f.get("fillColor"), f.get("fillOpacity")) for f in x.get("fills") or [] if not f.get("fillImage")),
+                            tuple((s_.get("strokeColor"), s_.get("strokeWidth"), s_.get("strokeStyle")) for s_ in x.get("strokes") or []),
+                            tuple(round(x.get(k) or 0) for k in ("r1", "r2", "r3", "r4")),
+                            len(x.get("shadow") or []), x.get("layoutFlexDir"))
+                if node["type"] != "text" and paint(node) != paint(main_node):
+                    labels = ("fill", "stroke", "radius", "shadow", "layout direction")
+                    found.extend(what for what, a, b in zip(labels, paint(node), paint(main_node)) if a != b)
+                if mark and kt.get("fill"):
+                    # a shape of the copy's own mark recoloured with a token is the mark colour
+                    # compiled above; a colour drawn by hand stays a finding
+                    found = [x for x in found if not x.startswith("fill")]
+                if found:
+                    where = "root" if root else node.get("name")
+                    OVERRIDES.append({"id": node["id"], "main": main_node["id"], "name": node.get("name"), "root": root,
+                                      "where": f"{plabel}/{where}", "found": found})
+                    rd.findings.append(f"{plabel}/{where}: styled on a copy ({', '.join(found)}) - not compiled; a copy is placed, "
+                                       "not styled: colour = a tone of the main, anything else = a variant, rhythm = the container's gap or padding")
+
+            def overrides(node):
+                for k in rd.children(node):
+                    if k.get("name") == slot_name:
+                        continue
+                    main_k = rd.all.get(k.get("shapeRef")) if k.get("shapeRef") else None
+                    if main_k is not None:
+                        styled(k, main_k, root=False, mark=bool(mark_colour) and node["id"] == ico["id"])
+                    if k["type"] == "frame":
+                        overrides(k)
+            main_root = rd.all.get(ch.get("shapeRef")) if ch.get("shapeRef") else None
+            if main_root is not None:
+                styled(ch, main_root, root=True)
+            overrides(ch)
             # A copy's own choice below its root: the eye switched off on one of its parts
             # (the `secondary` block of the menu list in the folded sidebar). The part itself
             # comes from the main (the compiler never reads a copy's structure), the copy
@@ -2330,6 +2869,25 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                     if roles.count(krole) > 1:
                         krole = f"{krole}@{index + 1}"
                     out[p + (krole,)] = {"kind": "hidden", "css": {"display": "none"}, "shape": kid}
+            if inst[0] == "view-expander":
+                # A container copy's slot is transparent: what the component draws inside the
+                # expander's `content` is its own and is styled by path like any plain frame,
+                # no new variant of anything (the Advanced rows of an open vocab lay unstyled
+                # on each other, 2026-11-11). The copy's markup wraps the slot in
+                # .content > .content-inner (as_instance), so the path does too
+                slot = next((k for k in rd.children(ch) if k.get("name") == "content"), None)
+                if slot and rd.children(slot):
+                    inner = p + ("content", "content-inner")
+                    # the slot's own flex (direction, gap, alignment) lands on the inner box that
+                    # holds the children; margins and padding stay the primitive's (it animates
+                    # the fold with them). Without this the rows sat glued together (2026-11-11)
+                    lay = frame_layout(rd, slot, f"{plabel}/content")
+                    # the slot's padding is the copy's too (room between the fold and its
+                    # rows); margins are not, the primitive animates the fold with them
+                    lay.update({k: v for k, v in rd.box(slot, f"{plabel}/content").items() if k.startswith("padding-")})
+                    if lay:
+                        out[inner] = {"kind": "frame", "css": lay, "shape": slot}
+                    out.update(read_tree(rd, slot, label, lookup, inner))
         elif norm(role).startswith("ico/"):   # an icon instance: a sprite symbol, coloured by its fill token
             icon = mark_of(rd, frame, plabel, ico=ch) or {}
             # display stated, so a variant that switches the eye on (logo-small in the
@@ -2361,9 +2919,21 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             out[p] = {"kind": kind, "css": css, "shape": ch}
             out.update(read_tree(rd, ch, label, lookup, p))
         if ch.get("layoutItemAbsolute") and p in out:   # out of the flow, pinned to its parent's edges
-            out[p]["css"].update(absolute_of(ch, frame, [c["id"] for c in rd.children(frame)].index(ch["id"]) + 1))
+            # z from the layer order, except a fade (gradient.*): it dims the content that
+            # scrolls under a zone and never the zone itself - whichever layer it sits on,
+            # it lies above the flow and below every other absolute child (the header
+            # vanished behind it twice, 2026-11-07)
+            # ... unless the designer set the flex item's Z in Penpot: that number IS the z-index
+            idx = [c["id"] for c in rd.children(frame)].index(ch["id"])
+            zi = ch.get("layoutItemZIndex")
+            z = int(zi) if zi is not None else (1 if typename(ch.get("name", "")).startswith("gradient") else idx + 2)
+            out[p]["css"].update(absolute_of(ch, frame, z))
             # the parent is made the containing block where its own rule is built: a part in
             # the frame branch above, a state frame in its emitter (this call only sees its children)
+        elif ch.get("layoutItemZIndex") is not None and p in out:
+            # a child in the flow with a Z: it takes part in the stacking (a composer above the
+            # plate drawn behind it)
+            out[p]["css"].update({"position": "relative", "z-index": str(int(ch["layoutItemZIndex"]))})
         if same_role is not None and p in out and {k: v for k, v in same_role["css"].items() if not k.startswith("@")} != {k: v for k, v in out[p]["css"].items() if not k.startswith("@")}:
             rd.findings.append(f"{plabel}: two parts share this role and differ; the second one overrides the first - name them apart")
         if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
@@ -2389,6 +2959,8 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
     this copy's own choice (a row without a picture) and gets `is-hidden`; in a state
     frame's own markup the state rule decides, so the element stays switchable."""
     inner = []
+    if fitted_slot(rd, shape) is not None:   # the box is the slot (slot_attrs on its own tag)
+        return ""
     for ch in sorted_children(rd, shape, with_hidden=True):
         role = part_classes(typename(ch.get("name")) or ch["type"])
         # a hidden layer in a copy is the copy's own choice (a row without a picture) unless
@@ -2396,7 +2968,10 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
         # variant rule decides, and the markup must stay switchable
         main_part = rd.objs.get(ch.get("shapeRef")) if copy and ch.get("hidden") else None
         own_choice = copy and ch.get("hidden") and not (main_part and main_part.get("hidden"))
-        hid = " is-hidden" if own_choice else ""
+        # a layer pulled to zero width or height shows nothing in Penpot (the shell's h1
+        # placeholder collapsed in a screen copy): nothing here either
+        zero = not round(ch.get("width") or 0) or not round(ch.get("height") or 0)
+        hid = " is-hidden" if own_choice or zero else ""
         if ch["type"] == "text":
             typo = (ch.get("appliedTokens") or {}).get("typography")
             tcls = f" {typo.replace('.', '-')}" if typo else ""
@@ -2415,10 +2990,19 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
             inner.append(f'<svg class="{role} ico{hid}" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
         elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
             pic = sample_picture(API, ch)
-            style = f' style="background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
-            inner.append(f'<div class="{role}{hid}" data-slot="image"{style}>{render_tree(rd, ch, disabled, copy)}</div>')
+            fit = slot_fit(ch)
+            img = next(x["fillImage"] for x in ch["fills"] if x.get("fillImage"))
+            # the sample stands in for the application's <img>: a ratio slot gets the
+            # sample's own ratio
+            own = f"--media-ratio:{img['width']} / {img['height']};" if fit == "ratio" and img.get("width") and img.get("height") else ""
+            style = f' style="{own}background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
+            inner.append(f'<div class="{role}{hid}" data-slot="image" data-fit="{fit}"{style}>{render_tree(rd, ch, disabled, copy)}</div>')
         else:
-            inner.append(f'<div class="{role}{hid}">{render_tree(rd, ch, disabled, copy, in_field=role == "field", filled=filled)}</div>')
+            view = VIEW_SLOTS.get(ch["id"])   # a screen's content as one view of several (compile_screens)
+            attr = f' data-view="{html.escape(view)}"' if view else ""
+            attr += slot_attrs(rd, ch)
+            inner.append(f'<div class="{role}{hid}"{attr}>{render_tree(rd, ch, disabled, copy, in_field=role == "field", filled=filled)}</div>'
+                         + (VIEW_MARK if view else ""))
     return "".join(inner)
 
 
@@ -2435,7 +3019,10 @@ def stage_still(rd: Reader, frame: dict, families: set) -> tuple[str, str, str]:
             inst = instance_of(c) if c["type"] == "frame" else None
             if inst:
                 found.append(inst[0])
-                if ntype and (ntype, inst[0]) not in seen:   # how a copy sits in the copy around it
+                # how a copy sits in the copy around it - unless both are one family (a switch
+                # and its keys): that pairing is the family's own, drawn on its board, and a
+                # compact stage must not reset the base's sizing for every switch (2026-11-07)
+                if ntype and (ntype, inst[0]) not in seen and not inst[0].startswith(ntype + "-"):
                     seen.add((ntype, inst[0]))
                     css.append(block(f".{ntype} > .{inst[0]}", item_sizing(c, node)))
                 walk(c, inst[0])
@@ -2533,6 +3120,11 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     When every frame carries a variant (colour as variant: static-badge.default.blue)
     the first variant's default is the base and that variant's own rule is empty."""
     css, parts, roots = [], {}, {}
+    # a root drawn "hug" in the width is as wide as its content (the pill of a small
+    # vocab), whatever the container offers; any other root takes the container's width.
+    # Inline statics hug by nature. Where a type mixes both, the others say `auto` so a
+    # variant switches by diff (2026-11-13)
+    hugs = {id(f): f.get("layoutItemHSizing") == "auto" for sts in variants.values() for f in sts.values()} if tag != "span" else {}
     for variant, states in variants.items():
         for state, frame in states.items():
             label_ = frame["name"]
@@ -2542,6 +3134,10 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     r.pop(k)
             r.update(frame_layout(rd, frame, label_))
             r.update(item_sizing(frame, frame, root=True))
+            if hugs.get(id(frame)):
+                r["width"] = "fit-content"
+            elif any(hugs.values()):
+                r["width"] = "auto"
             r["box-sizing"] = "border-box"
             if any(c.get("layoutItemAbsolute") for c in rd.children(frame)):
                 r["position"] = "relative"   # containing block of its absolute children (absolute_of)
@@ -2562,6 +3158,18 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     r["height"] = f"{round(frame['height'])}px"
             roots[(variant, state)] = r
             parts[(variant, state)] = read_tree(rd, frame, label_, lookup)
+    # "Clip content" is written only where it is ticked. Where the frames of one part
+    # disagree, the unticked ones must say so, or a state cannot undo the base's clip by
+    # diff: the vocab's `meta` clips in the default frame and not in busy, and the Cancel
+    # trigger there was cut off when it scaled on hover (user 2026-11-18)
+    for path in {q for tree in parts.values() for q in tree}:
+        frames = [tree[path] for tree in parts.values() if path in tree and tree[path]["kind"] == "frame"]
+        if any(f["css"].get("overflow") == "hidden" for f in frames):
+            for f in frames:
+                f["css"].setdefault("overflow", "visible")
+    if any(r.get("overflow") == "hidden" for r in roots.values()):
+        for r in roots.values():
+            r.setdefault("overflow", "visible")
     base_key = ("", "default")
     if base_key not in parts:
         defaults = sorted(k for k in parts if k[1] == "default")
@@ -2591,9 +3199,17 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     # control is checked: the setting row with its switch on
     has_control = sum(1 for p in parts[base_key].values() if p["kind"] == "instance" and instance_of(p["shape"])[0] in INSTANCE_MARKUP) == 1
     selected_sel = ":is([aria-selected=true], :has(:checked))" if has_control else "[aria-selected=true]"
+    # `filled` follows the typing only where the component types itself: a `field` part of
+    # its own (the composer). A placed input copy inside it (the prompt of an open vocab)
+    # is a setting, and typing there must not flip the form into its result face (2026-11-11)
+    own_field = any("field" in path for path in parts[base_key])
 
     def sel(variant, state):
-        mod = f"{root}--{variant}" if variant else root
+        # `medium.green`: the size is the variant class, the colour a tone class, as every
+        # placed copy and the prim emitters spell it (`.vocab--medium.tone-green`); one
+        # class with a dot in its name matches nothing (2026-11-11)
+        base_variant, *tones = variant.split(".") if variant else [""]
+        mod = (f"{root}--{base_variant}" if base_variant else root) + "".join(f".tone-{t}" for t in tones)
         forced = mod + (f".is-{state}" if state != "default" else "")
         if not interactive:
             return forced, forced
@@ -2603,7 +3219,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 "disabled": f"{mod}[aria-disabled=true]", "busy": f"{mod}[aria-busy=true]",
                 "dragging": f"{mod}.is-dragging",   # the script sets is-dragging while a row is carried
                 "open": f"{mod}[aria-expanded=true]",   # the script expands a composer when `/` is typed
-                "filled": f"{mod}:has(textarea:not(:placeholder-shown))"}.get(state, forced)   # a state without a real trigger is forced only
+                "filled": f"{mod}:has(textarea:not(:placeholder-shown))" if own_field else forced}.get(state, forced)   # a state without a real trigger is forced only
         return real, forced
 
     # what a state means beyond its drawing (like disabled's cursor): a carried row
@@ -2640,12 +3256,20 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         # therefore restates every property the type's state touches, where its own
         # drawn value differs from the type's
         type_state = ("", state)
+        # The same holds one level down: a tone (`medium.red`) carries its variant's class,
+        # so the variant's own state rule (`.vocab--medium.is-done`) matches the toned
+        # element too. What that rule changes and the tone draws differently has to be
+        # restated, or the plain state shows through - the failed step's output port was
+        # lit like a finished one, although it is drawn in its resting ink (2026-11-20)
+        parent = variant.split(".")[0] if "." in variant else None
+        parent_state, parent_base = (parent, state), (parent, "default")
 
         def shadow(v_css, t_state_css, t_base_css):
             if not variant or state == "default" or t_state_css is None or t_base_css is None:
                 return {}
             return {k: v_css[k] for k in diff(t_state_css, t_base_css) if k in v_css and v_css[k] != t_state_css.get(k)}
         rules = [("", {**shadow(roots[key], roots.get(type_state), roots.get(base_key)),
+                       **(shadow(roots[key], roots.get(parent_state), roots.get(parent_base)) if parent else {}),
                        **diff(roots[key], roots[against]), **scale_of(ptype, state, lookup), **MEANING.get(state, {})})]
         # a root's width is the container's business (item_sizing), except when a variant
         # is drawn NARROWER at a fixed width (sidebar.default.collapsed: 70 instead of 220):
@@ -2674,6 +3298,9 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                             d[k] = "auto"
             t_part, t_base = parts.get(type_state, {}).get(path), parts[base_key].get(path)
             d = {**shadow(clean(part["css"]), clean(t_part["css"]) if t_part else None, clean(t_base["css"]) if t_base else None), **d}
+            if parent:
+                p_part, p_base = parts.get(parent_state, {}).get(path), parts.get(parent_base, {}).get(path)
+                d = {**shadow(clean(part["css"]), clean(p_part["css"]) if p_part else None, clean(p_base["css"]) if p_base else None), **d}
             rules.append((path_sel(path), d))
         for suffix, d in rules:
             if not d:
@@ -2698,10 +3325,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     has_states = any(st != "default" for sts in variants.values() for st in sts)
 
     def markup(frame, variant, state, forced=False):
-        cls = ptype + (f" {ptype}--{variant}" if variant else "") + (f" is-{state}" if (forced or not interactive) and state != "default" else "")
+        base_variant, *tones = variant.split(".") if variant else [""]
+        cls = ptype + (f" {ptype}--{base_variant}" if base_variant else "") + "".join(f" tone-{t}" for t in tones)
+        cls += f" is-{state}" if (forced or not interactive) and state != "default" else ""
         attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
         attrs += ' tabindex="0"' if interactive and has_states else ""
 
+        attrs += slot_attrs(rd, frame)
         return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled", filled=state == "filled")}</{tag}>'
 
     stills = []
@@ -2716,13 +3346,19 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         cards = ([markup(states["default"], variant, "default")] if "default" in states and not staged else []) + [markup(f, variant, "default") for _, f in samples]
         # a state the live card reaches by typing (`/` opens, text fills) needs no still of
         # its own: one working composer instead of three frozen ones (user, 2026-11-01)
-        typed = {s for s in TYPED_STATES if s in states} if interactive else set()
+        typed = {s for s in TYPED_STATES if s in states and (s != "filled" or own_field)} if interactive else set()
         cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default" and s not in typed and not staged]
         caps = (["default"] if "default" in states and not staged else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default" and s not in typed and not staged]
         if not cards:
             continue
         if interactive:
-            grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,{width}px),1fr))">'
+            # the track is the drawn width, not a share of the row: a root takes its width
+            # from the container, and a stretching track showed every component wider than
+            # Penpot draws it (a 500 px vocab at 563, user 2026-11-13)
+            # ... except the shell: a page is the viewport, it takes the row it is given and
+            # was shown small at its drawn 1257 px (user 2026-11-18)
+            track = f"minmax(min(100%,{width}px),1fr)" if ptype == "page" else f"min(100%,{width}px)"
+            grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,{track})">'
                     + "".join(cards) + "</div>")
             cap = (f'{html.escape(" · ".join(caps))}; live: hover, Tab' + "".join(f", {TYPED_STATES[s]}" for s in STATES if s in typed)
                    + "".join(f", {TYPED_VARIANTS[v]}" for v in variants if v in TYPED_VARIANTS and not variant))
@@ -2743,10 +3379,194 @@ def emit_static(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
+            "select-chip-row": emit_select_chip_row,
             "input": emit_input, "view-expander": emit_view_expander,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
+            "select-switch": emit_select_switch, "select-switch-option": emit_select_switch_option,
             "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "nav-text": emit_nav,
             "view-tooltip": emit_view_tooltip}
+
+
+# --- screens --------------------------------------------------------------------
+
+SCREENS_PAGE = "03 screens"
+VIEW_SLOTS = {}              # content frame id -> view name, while a screen with views is rendered
+VIEW_MARK = "<!--views-->"   # where the other views' content boxes go, after the first one
+
+
+def screen_path_sel(path) -> str:
+    """The selector of a part by its path, as emit_component builds it (type and variant
+    class of an instance, nth-child for a repeated role)."""
+    def seg(r):
+        r, _, nth = r.partition("@")
+        t, _, v = r.partition(".")
+        variant, *tones = v.split(".") if v else [""]
+        out = f".{css_class(t)}" + (f".{css_class(t)}--{css_class(variant)}" if variant else "")
+        out += "".join(f".tone-{css_class(x)}" for x in tones)
+        return out + (f":nth-child({nth})" if nth else "")
+    return "".join(f" > {seg(r)}" for r in path)
+
+
+def screen_css(rd: Reader, shell: dict, name: str, state: str, main, lookup: dict, findings: list,
+               views: list = (), contents: dict = None) -> str:
+    """The placements a screen adds to the shell: every part of the copy that the shell's
+    main does not have (a thread in the content, a composer in the footer) gets its rule,
+    a part both have gets the diff. Scoped to this screen, so screens never leak into
+    each other or into the gallery. With views, each view's content is its own box
+    (`.content[data-view=<view>]`): the hull's rules come from the first copy, every
+    copy's content rules are scoped to its box, and the boxes of the other views are
+    hidden by the body's data-view."""
+    base = read_tree(main[0], main[1], "page.default", lookup) if main else {}
+    scope = f"body[data-screen=\"{name}\"][data-state=\"{state}\"] > .page"
+    out = [f"/* GENERATED by scripts/penpot-to-gallery.py from screen/{name}.{state} - do not edit. */"]
+    hull_path = None
+
+    def emit(copy, view=None, content_only=False):
+        nonlocal hull_path
+        parts = read_tree(rd, copy, f"screen/{name}", lookup)
+        cpath = next((p for p, part in parts.items() if view and part["shape"] is (contents or {}).get(view)), None)
+        if cpath and hull_path is None:
+            hull_path = cpath[:-1]
+        for path, part in parts.items():
+            in_content = bool(cpath) and path[:len(cpath)] == cpath
+            if content_only and not in_content:
+                continue
+            css = {k: v for k, v in part["css"].items() if not k.startswith("@")}
+            against = base.get(path)
+            d = diff(css, {k: v for k, v in against["css"].items() if not k.startswith("@")}) if against else css
+            if not d:
+                continue
+            if in_content:   # the content segment carries the view: the rule reaches only this view's box
+                i = len(cpath)
+                sel = screen_path_sel(path[:i - 1]) + f' > .content[data-view="{view}"]' + screen_path_sel(path[i:])
+            else:
+                sel = screen_path_sel(path)
+            out.append(block(scope + sel, d))
+
+    if views:
+        for n, (view, copy) in enumerate(views):
+            emit(copy, view, content_only=n > 0)
+        if hull_path is not None:
+            for view, _ in views:   # what the body says is shown, the other boxes are not
+                out.append(block(f"body[data-screen=\"{name}\"][data-state=\"{state}\"][data-view=\"{view}\"] > .page"
+                                 + screen_path_sel(hull_path) + f' > .content:not([data-view="{view}"])', {"display": "none"}))
+    else:
+        emit(shell)
+    return "\n".join(c for c in out if c) + "\n"
+
+
+def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, own_css: str = "", view: str = "") -> str:
+    """One compiled screen: the shell copy as the whole page. The stylesheets are the
+    gallery's; screen.css holds what Penpot cannot draw (the viewport, the scrolling
+    content under its zones) and reads the drawn zone heights from the root."""
+    style = "".join(f"--shell-{k}-h:{v}px;" for k, v in heights.items())
+    title = f"{name}" + (f" · {state}" if state != "default" else "")
+    return "\n".join([
+        "<!doctype html>", "<html lang=\"en\" data-theme=\"dark\">", "<head>", "<meta charset=\"utf-8\">",
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        f"<title>{html.escape(title)}</title>",
+        "<base href=\"../\">",   # the markup is the gallery's: icons/, css/, js/ relative to the ui folder
+        "<link rel=\"stylesheet\" href=\"css/fonts.css\">", "<link rel=\"stylesheet\" href=\"css/base.css\">",
+        "<link rel=\"stylesheet\" href=\"css/tokens.css\">", "<link rel=\"stylesheet\" href=\"css/primitives.css\">",
+        "<link rel=\"stylesheet\" href=\"css/components.css\">",
+        *([f"<link rel=\"stylesheet\" href=\"next/{own_css}\">"] if own_css else []),   # the screen's own placements
+        "<link rel=\"stylesheet\" href=\"css/screen.css\">",   # mechanics last: the viewport and the scroll win
+        "<script src=\"js/auth.js\" defer></script>",   # API_BASE and the token wrapper, before any script that calls the API
+        "<script src=\"js/vendor/highlight.min.js\" defer></script>", "<script src=\"js/marked.min.js\" defer></script>",
+        "<script src=\"js/base.js\" defer></script>",
+        # the screen's own behaviour, when the code has one (js/screen-<name>.js: data in and out of the markup)
+        *([f"<script src=\"js/screen-{name}.js\" defer></script>"] if os.path.exists(os.path.join(UI, "js", f"screen-{name}.js")) else []),
+        "</head>", f"<body class=\"screen typo-body\" data-screen=\"{html.escape(name)}\" data-state=\"{html.escape(state)}\""
+        + (f" data-view=\"{html.escape(view)}\"" if view else "") + f" style=\"{style}\">",
+        inner, "</body>", "</html>", ""])
+
+
+def compile_screens(file: dict, lookup: dict, findings: list, out_dir: str) -> None:
+    """Page `03 screens`: every board `screen/<name>.<state>` holds one copy of the shell
+    (page.default) with the screen's own content, footer and header. The copy's markup
+    is the component's live markup, so the shell's CSS applies, and it is written as a
+    whole page to <out_dir>/<name>.html (<name>.<state>.html for other states). Nothing
+    is compiled from the board itself: a screen composes, it does not define."""
+    page = page_by_name(file, SCREENS_PAGE)
+    if page is None:
+        return
+    objs = page["objects"]
+    rd = Reader(objs, children_index(objs), findings)
+    rd.lookup = lookup
+    rd.all = {oid: o for pg in file["data"]["pagesIndex"].values() for oid, o in pg["objects"].items()}
+    # the shell's main, for the diff: a screen only states what its copy places differently
+    comp = page_by_name(file, "02 components")
+    main = None
+    if comp:
+        crd = Reader(comp["objects"], children_index(comp["objects"]), findings)
+        crd.lookup, crd.all = lookup, rd.all
+        pm = next((o for o in comp["objects"].values() if o["type"] == "frame" and typename(o.get("name", "")) == "page.default"), None)
+        main = (crd, pm) if pm else None
+    written = []
+    for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
+        board = objs[k]
+        if board["type"] != "frame" or not norm(board["name"]).startswith("screen/"):
+            continue
+        seg = typename(norm(board["name"])[7:]).split(".")
+        if len(seg) > 1 and seg[1] not in STATES:
+            findings.append(f"screens: board {board['name']!r} ignored (expected screen/<name>[.<state>])")
+            continue
+        name, state = seg[0], (seg[1] if len(seg) > 1 else "default")   # a screen without a state is its default
+        shells = [c for c in sorted_children(rd, board) if c["type"] == "frame" and (instance_of(c) or ("",))[0] == "page"]
+        if not shells:
+            findings.append(f"screen/{name}: no copy of page.* on the board; a screen is the shell with content")
+            continue
+        # several copies `page.<screen>.view.<view>` are the views of ONE page (flows: catalogue,
+        # apps, runs): the hull is the first copy's, every copy's content is one view, and the
+        # tab whose label (lowercased) is the view's name shows it. Drawn order = reading order.
+        views = [(typename(norm(c["name"])).split(".")[3], c) for c in shells
+                 if len(typename(norm(c["name"])).split(".")) >= 4 and typename(norm(c["name"])).split(".")[2] == "view"]
+        if views:
+            for c in shells:
+                if all(c is not v for _, v in views):
+                    findings.append(f"screen/{name}: copy {c['name']!r} is neither the first shell nor a view "
+                                    f"(page.{name}.view.<view>); ignored - a screen of its own wants its own board")
+        elif len(shells) > 1:
+            findings.append(f"screen/{name}: {len(shells)} shell copies; the first is the screen, views are named page.{name}.view.<view>")
+        shell = views[0][1] if views else shells[0]
+        contents = {}
+        for view, c in views:
+            vb = rd.find(c, lambda x: x["type"] == "frame" and x.get("name") == "body")
+            ct = next((x for x in rd.children(vb) if x["type"] == "frame" and x.get("name") == "content"), None) if vb else None
+            if ct is None:
+                findings.append(f"screen/{name}: view {view!r} has no body > content frame; skipped")
+                continue
+            contents[view] = ct
+        views = [(v, c) for v, c in views if v in contents]
+        heights = {}
+        body = rd.find(shell, lambda c: c["type"] == "frame" and c.get("name") == "body")
+        for zone in ("header", "footer"):   # the body's own zones, not a message's header
+            z = next((c for c in rd.children(body) if c["type"] == "frame" and c.get("name") == zone), None) if body else None
+            if z:
+                heights[zone] = round(z["height"])
+        VIEW_SLOTS.clear()
+        if views:
+            VIEW_SLOTS[contents[views[0][0]]["id"]] = views[0][0]
+        inner = instance_markup(shell, render_tree(rd, shell, copy=True), False, rd)
+        VIEW_SLOTS.clear()
+        if views:   # the other views' content boxes follow the first, each rendered from its own copy
+            others = "".join(f'<div class="{part_classes("content")}" data-view="{html.escape(v)}">{render_tree(rd, contents[v], copy=True)}</div>'
+                             for v, _ in views[1:])
+            inner = inner.replace(VIEW_MARK, others, 1)
+        os.makedirs(out_dir, exist_ok=True)
+        stem = f"{name}" if state == "default" else f"{name}.{state}"
+        fn = os.path.join(out_dir, f"{stem}.html")
+        try:
+            with open(fn, "w") as fh:
+                fh.write(screen_html(name, state, inner, heights, lookup, f"{stem}.css", views[0][0] if views else ""))
+            with open(os.path.join(out_dir, f"{stem}.css"), "w") as fh:
+                fh.write(screen_css(rd, shell, name, state, main, lookup, findings, views, contents))
+        except PermissionError as exc:   # one locked screen must not take the others down (two users compile)
+            findings.append(f"NOT WRITTEN: {exc.filename} (permission); the screen keeps its old file")
+            continue
+        written.append(fn)
+    if written:
+        print("screens:", " ".join(written))
 
 
 # --- page ---------------------------------------------------------------------
@@ -2823,6 +3643,11 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
                 row = "".join(f"<span class=\"ico-cell {cap}\"><svg class=\"ico\" style=\"width:{var(size)};height:{var(size)}\">"
                               f"<use href=\"icons/icons.svg#{n}\"/></svg>{html.escape(n)}</span>" for n in names)
                 parts.append(f"<div class=\"row on-page\">{row}<span class=\"ground typo-meta\">{size} beside {cap[5:]}</span></div>")
+        # an icon copy whose component was deleted or renamed still names its old symbol and
+        # shows nothing (the bucket of the page's float trigger pointed at a deleted
+        # `bucketx`, 2026-11-18): say so instead of leaving a silent hole
+        for missing in sorted(set(re.findall(r'icons/icons\.svg#([^"]+)"', "".join(parts))) - set(names)):
+            findings.append(f"icon '{missing}' is used but 04 icons has no board ico/{missing} (component deleted or renamed?); swap the icon on the copy")
     if findings:
         parts.append("<h2 class=\"typo-h2\">Findings</h2><ul class=\"findings typo-small\">")
         parts += [f"<li>{html.escape(f)}</li>" for f in findings]
@@ -2892,7 +3717,12 @@ def parse_states(board: dict, rd: Reader) -> dict:
     # that container; the gallery needs no cards of its own for it. An absolute child
     # is not staged: it is pinned onto its container (the dot on a notify), a
     # decoration, and its own cards stay
+    # A `playground` frame is the user's look sketch, not a container of the family: a
+    # vocab sidebar sketched there must not hide every vocab card from the gallery
+    # (the whole family vanished without a word, 2026-11-11)
     for o in tops:
+        if typename(o["name"]).startswith("playground"):
+            continue
         for ch in rd.children(o):
             seg = typename(ch.get("name", "")).split(".")
             if (ch["type"] == "frame" and len(seg) >= 2 and seg[0] in out and seg[0] != typename(o["name"]).split(".")[0]
@@ -2907,6 +3737,7 @@ def main():
     ap.add_argument("--out-css", default=os.path.join(UI, "css", "primitives.css"))
     ap.add_argument("--out-html", default=os.path.join(UI, "gallery.html"))
     ap.add_argument("--out-components-css", default=os.path.join(UI, "css", "components.css"))
+    ap.add_argument("--out-screens", default=os.path.join(UI, "next"), help="folder of the compiled screens (03 screens)")
     args = ap.parse_args()
 
     global API
@@ -2934,7 +3765,10 @@ def main():
             boards.append(parse_states(board, rd))
             KNOWN_TYPES.update(boards[-1])   # before emitting: `list` holds `list-row` instances, whichever board comes first
         for types in boards:
-            for ptype, variants in types.items():
+            # a kind that extends another kind of the board (select-chip-row, select-chip) is
+            # emitted after it: its markup is built from the other's
+            for ptype in sorted(types, key=lambda t: sum(1 for u in types if t.startswith(u + "-"))):
+                variants = types[ptype]
                 emitter = EMITTERS.get(ptype) or (emit_component if prefix == "comp/" else emit_static if ptype.startswith("static-") else None)
                 if emitter is None:
                     findings.append(f"{ptype}: drawn, but the compiler has no emitter for this type yet")
@@ -2964,6 +3798,7 @@ def main():
         except PermissionError as exc:   # one locked file must not take the whole gallery down
             findings.append(f"NOT WRITTEN: {exc.filename} (permission); the gallery shows the old css of this page")
         pages.append((title, sections))
+    compile_screens(file, lookup, findings, args.out_screens)
     with open(args.out_html, "w") as fh:
         fh.write(gallery_html(pages, findings, lookup))
     print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])
@@ -2973,3 +3808,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    if os.environ.get("PENPOT_OVERRIDES_JSON"):   # the reset script reads the compiler's own judgement
+        with open(os.environ["PENPOT_OVERRIDES_JSON"], "w") as fh:
+            json.dump(OVERRIDES, fh, indent=1)

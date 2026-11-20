@@ -422,3 +422,111 @@ def add(obj: dict, page_id: str) -> dict:
     """Wrap a built shape as an add-obj change."""
     return {"type": "add-obj", "id": obj["id"], "pageId": page_id,
             "frameId": obj["frameId"], "parentId": obj["parentId"], "obj": obj}
+
+
+# --- transit shape builders -----------------------------------------------
+# Shapes with a flex layout, keyword-valued attributes (grow-type, sizing, layout
+# settings) or a map with keyword keys (applied-tokens, layout-gap) can only be
+# added through the transit channel: in the JSON channel the keywords arrive as
+# strings and the map keys keep their camelCase spelling (see update() above).
+# These builders produce transit-ready dicts for update_transit(). Proven on
+# 2026-11-07 (prim/select: 33 shapes, one probe first). Recipe: .claude/skills/penpot-write.
+
+T_MATRIX = ("TAG", "matrix", {"~:a": 1.0, "~:b": 0.0, "~:c": 0.0, "~:d": 1.0, "~:e": 0.0, "~:f": 0.0})
+
+
+def t_uuid() -> str:
+    return f"~u{uuid.uuid4()}"
+
+
+def t_geom(x, y, w, h) -> dict:
+    """Geometry of a shape in transit terms: selrect and points as records."""
+    return {"~:x": x, "~:y": y, "~:width": w, "~:height": h, "~:rotation": 0,
+            "~:selrect": ("TAG", "rect", {"~:x": x, "~:y": y, "~:width": w, "~:height": h, "~:x1": x, "~:y1": y, "~:x2": x + w, "~:y2": y + h}),
+            "~:points": [("TAG", "point", {"~:x": x, "~:y": y}), ("TAG", "point", {"~:x": x + w, "~:y": y}),
+                         ("TAG", "point", {"~:x": x + w, "~:y": y + h}), ("TAG", "point", {"~:x": x, "~:y": y + h})],
+            "~:transform": T_MATRIX, "~:transform-inverse": T_MATRIX}
+
+
+def t_frame(name, x, y, w, h, parent, *, fill=None, pad=(0, 0, 0, 0), gap=0, radius=0, tokens=None,
+            shadow=None, opacity=None, h_sizing="auto", v_sizing="fix", direction="row") -> dict:
+    """A flex frame (a board child or a nested frame) that hugs its children.
+
+    fill    hex colour or None (no fill)
+    pad     (top, right, bottom, left) in px
+    gap     column gap in px (row layout), row gap for a column
+    radius  px for all four corners
+    tokens  {attr: token name} with plain attribute names (fill, p1..p4, r1..r4,
+            shadow, opacity, column-gap, row-gap); written as applied-tokens
+    shadow  (hex colour, blur, spread) for one drop shadow
+    opacity 0..1 layer opacity
+    parent  transit uuid of the board or frame this one sits in
+    Children are attached by listing their ids in frame["~:shapes"]. Penpot lays a flex
+    frame out from the END of that list: the last id is the first item (left / top),
+    as the layers panel reads top-down. Build the list in visual order and reverse it."""
+    o = {"~:id": t_uuid(), "~:name": name, "~:type": "~:frame", **t_geom(x, y, w, h), "~:parent-id": parent, "~:frame-id": parent,
+         "~:hide-fill-on-export": False, "~:hide-in-viewer": False, "~:proportion-lock": False, "~:proportion": w / h if h else 1,
+         "~:strokes": [], "~:shadow": [], "~:shapes": [], "~:fills": [],
+         "~:layout": "~:flex", "~:layout-flex-dir": f"~:{direction}", "~:layout-wrap-type": "~:nowrap",
+         "~:layout-gap": {"~:row-gap": gap if direction == "column" else 0, "~:column-gap": gap if direction == "row" else 0},
+         "~:layout-gap-type": "~:multiple",
+         "~:layout-padding": {"~:p1": pad[0], "~:p2": pad[1], "~:p3": pad[2], "~:p4": pad[3]}, "~:layout-padding-type": "~:simple",
+         "~:layout-align-items": "~:center", "~:layout-justify-content": "~:center", "~:layout-align-content": "~:stretch",
+         "~:layout-item-h-sizing": f"~:{h_sizing}", "~:layout-item-v-sizing": f"~:{v_sizing}", "~:grow-type": "~:fixed",
+         "~:r1": radius, "~:r2": radius, "~:r3": radius, "~:r4": radius}
+    if fill:
+        o["~:fills"] = [{"~:fill-color": fill, "~:fill-opacity": 1}]
+    if shadow:
+        color, blur, spread = shadow
+        o["~:shadow"] = [{"~:id": t_uuid(), "~:hidden": False, "~:offset-x": 0, "~:offset-y": 0, "~:blur": blur, "~:spread": spread,
+                          "~:style": "~:drop-shadow", "~:color": {"~:color": color, "~:opacity": 1}}]
+    if opacity is not None:
+        o["~:opacity"] = opacity
+    o["~:applied-tokens"] = {f"~:{k}": v for k, v in (tokens or {}).items()}
+    return o
+
+
+def t_text(name, content, x, y, parent, *, font_id, family, size, weight, line_height=1.3, letter_spacing="0",
+           transform="none", fill="#000000", tokens=None, align="center", chars_per_em=0.58) -> dict:
+    """A one-line text that hugs its content (auto-width), in transit terms.
+
+    weight is the CSS weight as a string ("700"); the variant id follows from it.
+    tokens: {"typography": "typo.btn", "fill": "ink.primary"} become applied-tokens.
+    Width is estimated from the glyph count; the editor re-measures on first touch
+    and fills position-data itself."""
+    w = math.ceil(len(content) * size * chars_per_em)
+    h = math.ceil(size * line_height)
+    run = {"~:font-id": font_id, "~:font-family": family, "~:font-variant-id": f"normal-{weight}", "~:font-size": str(size),
+           "~:font-weight": str(weight), "~:weight": str(weight), "~:font-style": "normal", "~:line-height": line_height,
+           "~:letter-spacing": str(letter_spacing), "~:text-transform": transform, "~:text-decoration": "none", "~:text-align": align,
+           "~:text-direction": "ltr", "~:fills": [{"~:fill-color": fill, "~:fill-opacity": 1}]}
+    para = {**run, "~:type": "paragraph", "~:key": uuid.uuid4().hex[:5], "~:children": [{**run, "~:text": content}]}
+    return {"~:id": t_uuid(), "~:name": name, "~:type": "~:text", **t_geom(x, y, w, h), "~:parent-id": parent, "~:frame-id": parent,
+            "~:grow-type": "~:auto-width", "~:layout-item-h-sizing": "~:fix", "~:layout-item-v-sizing": "~:fix",
+            "~:hide-in-viewer": False, "~:strokes": [], "~:fills": [],
+            "~:content": {"~:type": "root", "~:children": [{"~:type": "paragraph-set", "~:children": [para]}]},
+            "~:applied-tokens": {f"~:{k}": v for k, v in (tokens or {}).items()}}
+
+
+def t_add(shapes: list[dict], page_id: str) -> list[dict]:
+    """add-obj changes for transit shapes; parents must come before their children."""
+    return [{"~:type": "~:add-obj", "~:id": o["~:id"], "~:page-id": f"~u{page_id}", "~:frame-id": o["~:frame-id"],
+             "~:parent-id": o["~:parent-id"], "~:obj": o} for o in shapes]
+
+
+def t_set(shape_id: str, page_id: str, **attrs) -> dict:
+    """One mod-obj change setting attributes by their transit name: t_set(id, page, shapes=[...], height=40).
+    Underscores in a keyword argument become hyphens (layout_gap -> ~:layout-gap). Geometry
+    attributes must carry records: pass t_geom(...) values for selrect and points."""
+    ops = [{"~:type": "~:set", "~:attr": f"~:{k.replace('_', '-')}", "~:val": v} for k, v in attrs.items()]
+    return {"~:type": "~:mod-obj", "~:id": shape_id if shape_id.startswith("~u") else f"~u{shape_id}",
+            "~:page-id": f"~u{page_id}", "~:operations": ops}
+
+
+def transit_objects(api: "Penpot", file_id: str, page_name: str) -> dict:
+    """{id: shape} of one page as transit_decode() returns it: the truth for keyword
+    values and map keys. Read this after a write, never the JSON view."""
+    data = transit_body(api.file_transit(file_id))["~:data"]
+    pages_t = transit_body(data["~:pages-index"])
+    page = next(transit_body(v) for v in pages_t.values() if transit_body(v)["~:name"] == page_name)
+    return {k: transit_body(v) for k, v in page["~:objects"].items()}
