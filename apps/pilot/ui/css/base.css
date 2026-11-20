@@ -36,3 +36,11 @@ svg.ico { width: 1em; height: 1em; flex: none; }
 textarea.field, .field > textarea { appearance: none; background: none; border: 0; outline: none; resize: none; padding: 0; margin: 0;
   font: inherit; color: inherit; width: 100%; min-height: 1lh; field-sizing: content; }
 textarea.field::placeholder, .field > textarea::placeholder { color: var(--ink-muted); }
+
+/* A media slot ([data-slot=image], compiled from a frame with an image fill) takes the
+   application's <img>. How the picture sits is drawn in Penpot and compiled into data-fit:
+   cover = fills the box and is cropped (cards), contain = the whole picture between bars
+   of the slot's colour (list thumbnails), ratio = the slot itself takes the medium's shape
+   through --media-ratio, so cover and contain are the same there. */
+[data-slot=image] > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+[data-slot=image][data-fit=contain] > img { object-fit: contain; }

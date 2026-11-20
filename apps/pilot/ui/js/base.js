@@ -76,6 +76,111 @@
   });
 })();
 
+/* screen zones: on a compiled screen (next/<name>.html) the header and the footer float
+ * over the one scrolling content box (css/screen.css). The content keeps its first and
+ * last line clear of them by padding of the zones' height; the drawing gives the start
+ * value (--shell-header-h / --shell-footer-h on <body>), this keeps it true when a zone
+ * grows - a composer that gets taller as one types. */
+(function () {
+  if (!document.body || !document.body.classList.contains('screen') || !('ResizeObserver' in window)) return;
+  function watch(zone, prop) {
+    var el = document.querySelector('.page > .main > .row > .body > .' + zone); if (!el) return;
+    new ResizeObserver(function () { document.body.style.setProperty(prop, el.offsetHeight + 'px'); }).observe(el);
+  }
+  watch('header', '--shell-header-h'); watch('footer', '--shell-footer-h');
+  // the floating icon column: how far from the row's right edge the content must stop
+  var row = document.querySelector('.page > .main > .row'), icons = row && row.querySelector(':scope > .iconsright');
+  if (icons) {
+    var measure = function () { document.body.style.setProperty('--shell-icons-w', Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left)) + 'px'); };
+    new ResizeObserver(measure).observe(icons); new ResizeObserver(measure).observe(row); measure();
+  }
+})();
+
+/* masonry: a frame named `masonry` holds columns named `column` with cards in them.
+ * The drawing gives the column width (a token on the column), the gap (a token on the
+ * frame) and the picture; this gives the behaviour Penpot cannot: as many columns as
+ * fit the frame's inner width (never fewer than one), fixed width, the group centred by
+ * the drawn justify, every card in document order into the shortest column (Pinterest),
+ * again after every resize. A page adds a card by appending it to any column or to the
+ * frame itself and calling window.masonryLayout(frame); cards keep their width. */
+(function () {
+  function px(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  var seq = 0;
+  function cards(m) {   // every card, in the order it was first seen (the drawing's, then as pages append)
+    var list = Array.prototype.filter.call(m.querySelectorAll(':scope > .column > *, :scope > :not(.column)'), function (e) { return !e.classList.contains('column'); });
+    list.forEach(function (e) { if (!e.dataset.masonryIndex) e.dataset.masonryIndex = String(++seq); });
+    return list.sort(function (a, b) { return a.dataset.masonryIndex - b.dataset.masonryIndex; });
+  }
+  function layout(m) {
+    var cols = Array.prototype.slice.call(m.querySelectorAll(':scope > .column')); if (!cols.length) return;
+    if (!m.clientWidth) return;   // hidden (a view out of sight) measures 0: keep the columns it had
+    var cs = getComputedStyle(m), inner = m.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+    var gap = px(cs.columnGap) || px(cs.gap) || 0;
+    var colW = px(m.dataset.columnWidth) || cols[0].getBoundingClientRect().width || 1;
+    m.dataset.columnWidth = colW;   // the drawn width, remembered before any column is cloned or removed
+    var n = Math.max(1, Math.floor((inner + gap) / (colW + gap)));
+    var items = cards(m);
+    while (cols.length < n) { var c = cols[0].cloneNode(false); m.appendChild(c); cols.push(c); }
+    while (cols.length > n) { var gone = cols.pop(); m.removeChild(gone); }
+    var rowGap = px(getComputedStyle(cols[0]).rowGap) || 0, heights = cols.map(function () { return 0; });
+    items.forEach(function (card) {
+      var j = 0; for (var i = 1; i < n; i++) { if (heights[i] < heights[j]) j = i; }
+      if (card.parentNode !== cols[j] || cols[j].lastElementChild !== card) cols[j].appendChild(card);
+      heights[j] += card.getBoundingClientRect().height + rowGap;
+    });
+    m.dataset.columns = n;
+  }
+  function all() { document.querySelectorAll('.masonry').forEach(layout); }
+  window.masonryLayout = layout;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
+  if ('ResizeObserver' in window) {
+    var ro = new ResizeObserver(function (entries) { entries.forEach(function (e) { layout(e.target); }); });
+    var watch = function () { document.querySelectorAll('.masonry').forEach(function (m) { ro.observe(m); }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+  } else window.addEventListener('resize', all);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
+})();
+
+/* select-switch: keys with a lamp each, one lit (aria-checked). A click or the arrow
+ * keys light another key: the compiled CSS lights it (motion.select-switch.lamp) and
+ * dims the old one (.afterglow); this only flips the attribute, tells the label which
+ * way the hand went (--switch-dir, is-in for the label keyframes) and fires
+ * `switch-change` {value, key} on the switch, so the place that shows it can act
+ * (the session's model mode, a flow's build / run mode). Exclusive by nature. */
+(function () {
+  function keys(sw) { return Array.prototype.slice.call(sw.querySelectorAll(':scope > .select-switch-option')); }
+  function choose(key, byUser) {
+    var sw = key.closest('.select-switch'), all = keys(sw);
+    var old = all.filter(function (k) { return k.getAttribute('aria-checked') === 'true'; })[0] || null;
+    if (key === old) return;
+    var dir = old && all.indexOf(key) < all.indexOf(old) ? 1 : -1;   // the hand comes from the old key's side
+    all.forEach(function (k) {
+      k.setAttribute('aria-checked', String(k === key)); k.setAttribute('tabindex', k === key ? '0' : '-1');
+      k.classList.remove('is-in'); k.style.setProperty('--switch-dir', dir);
+    });
+    void key.offsetWidth;   // restart the keyframes
+    key.classList.add('is-in');
+    if (byUser) sw.dispatchEvent(new CustomEvent('switch-change', { bubbles: true, detail: { value: key.dataset.value, key: key } }));
+  }
+  document.addEventListener('click', function (e) {
+    var key = e.target.closest('.select-switch > .select-switch-option'); if (key && !key.disabled) choose(key, true);
+  });
+  document.addEventListener('keydown', function (e) {
+    var key = e.target.closest && e.target.closest('.select-switch > .select-switch-option'); if (!key) return;
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var all = keys(key.closest('.select-switch')).filter(function (k) { return !k.disabled; });
+    var i = all.indexOf(key) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (all[i]) { all[i].focus(); choose(all[i], true); e.preventDefault(); }
+  });
+  function roving() {   // one tab stop per switch: the lit key
+    document.querySelectorAll('.select-switch').forEach(function (sw) {
+      keys(sw).forEach(function (k) { k.setAttribute('tabindex', k.getAttribute('aria-checked') === 'true' ? '0' : '-1'); });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', roving); else roving();
+  window.selectSwitchChoose = function (key) { choose(key, false); };   // a page sets the mode without firing the event
+})();
+
 /* view-expander: the header toggles .is-open on the root; the compiled CSS turns the
  * chevron and folds the content. aria-expanded follows for assistive tech. */
 (function () {
@@ -102,6 +207,8 @@
     var bar = tab.closest('.view-tabs');
     bar.querySelectorAll('.view-tab').forEach(function (t) { t.setAttribute('aria-selected', 'false'); });
     tab.setAttribute('aria-selected', 'true'); place(bar, true);
+    // the page hears which tab was chosen (its value = the label, lowercased) and acts
+    bar.dispatchEvent(new CustomEvent('tab-change', { bubbles: true, detail: { value: tab.dataset.value, tab: tab } }));
   }
   document.addEventListener('click', function (e) {
     var tab = e.target.closest('.view-tabs .view-tab'); if (tab && !tab.disabled) select(tab);
@@ -118,6 +225,26 @@
   else placeAll(false);
   window.addEventListener('resize', function () { placeAll(false); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { placeAll(false); });
+  window.viewTabsPlace = placeAll;   // a view that comes into sight places its bars' indicators
+})();
+
+/* views: a screen compiled from several shell copies (page.<screen>.view.<view>) holds one
+ * content box per view; <body data-view> says which one is shown, the screen's own CSS
+ * hides the others. A tab whose value names a view switches to it; the bars that come into
+ * sight get their indicator placed, a masonry there its columns (hidden boxes measure 0). */
+(function () {
+  document.addEventListener('tab-change', function (e) {
+    var v = e.detail && e.detail.value; if (!v || !('view' in document.body.dataset)) return;
+    var box = document.querySelector('.content[data-view="' + v + '"]'); if (!box) return;
+    document.body.dataset.view = v;
+    // every view carries its own bar; all of them show the same choice, or the view one comes
+    // back to would still point at the tab that led away from it
+    document.querySelectorAll('.content[data-view] .view-tabs .view-tab').forEach(function (t) {
+      t.setAttribute('aria-selected', String(t.dataset.value === v));
+    });
+    if (window.viewTabsPlace) window.viewTabsPlace(false);
+    if (window.masonryLayout) box.querySelectorAll('.masonry').forEach(window.masonryLayout);
+  });
 })();
 
 /* A link that is disabled (aria-disabled) looks it and must act it: no navigation,

@@ -1,0 +1,54 @@
+/* The shell at runtime: what Penpot cannot draw. A compiled screen (next/<name>.html,
+   from scripts/penpot-to-gallery.py) is one copy of the shell filling the viewport. The
+   header and the footer are zones that float over the content; the content alone
+   scrolls, under both, and the fades (gradient.*) dim it on its way under a zone. The
+   zone heights come from the drawing (--shell-header-h, --shell-footer-h on <body>);
+   everything else here is mechanics, not look. Hand-written, not generated. The
+   selectors repeat the compiled path so they win on specificity, not on order. */
+
+html, body.screen { height: 100%; margin: 0; }
+body.screen { overflow: hidden; background: var(--surface-page); }
+
+/* the shell fills the viewport; the drawn board size is a frame, not a rule */
+body.screen > .page { width: 100%; height: 100dvh; min-height: 0; }
+body.screen > .page > .sidebar { height: auto; align-self: stretch; }
+body.screen > .page > .main { height: 100%; }
+body.screen > .page > .main > .row { height: 100%; }
+body.screen > .page > .main > .row > .body { height: 100%; position: relative; overflow: hidden; }
+
+/* the content is the one scrolling box; it starts under the header and ends under the
+   footer, so the first and the last line are reachable past the zones */
+body.screen .page > .main > .row > .body > .content {
+  position: absolute; inset: 0; margin-inline: auto; overflow-y: auto; overflow-x: hidden; min-height: 0;   /* a drawn max-width centres */
+  align-self: auto;   /* the drawn align-self (center) would let an absolute box grow to its children in Chrome */
+  /* the scroll box always spans the body, so the scrollbar sits at the page's edge (user rule
+     2026-11-07); a reading width belongs to what is read, a frame inside, never to the box */
+  max-width: none; width: auto; scrollbar-gutter: stable;
+  padding-top: var(--shell-header-h, 80px); padding-bottom: var(--shell-footer-h, 0px);
+  scroll-padding-top: var(--shell-header-h, 80px); scroll-padding-bottom: var(--shell-footer-h, 0px);
+  scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent;
+}
+/* the content is a flex column in the drawing; its children keep their own height
+   instead of shrinking into the box, so there is something to scroll */
+body.screen .page > .main > .row > .body > .content > * { flex: 0 0 auto !important; min-height: auto !important; height: auto !important; overflow: visible !important; }
+/* !important on purpose: a screen's own placement rules (next/<name>.css) are more specific and
+   may say "fill" for the frame inside the scroll box, which is right in Penpot's picture and
+   wrong for scrolling; the mechanics win, the look stays */
+
+/* the zones float: the header pinned to the top, the footer to the bottom, both above
+   the fades (z 1) and the content (z 0). In the drawing the body ends where the icon column
+   begins; here the body spans the row (scrollbar rule below), so the zones stop short of the
+   column by its measured width (--shell-icons-w, base.js) and the content pads by it: what is
+   read never lies under the icons, the scrollbar still sits at the page's edge */
+body.screen .page > .main > .row > .body > .header { position: absolute; top: 0; left: 0; right: var(--shell-icons-w, 0px); z-index: 3; height: var(--shell-header-h, 80px); }
+body.screen .page > .main > .row > .body > .footer { position: absolute; bottom: 0; left: 0; right: var(--shell-icons-w, 0px); z-index: 3; height: auto; }
+body.screen .page > .main > .row > .body > .content { padding-right: var(--shell-icons-w, 0px); }
+/* the footer hugs what it holds (a composer that grows while typing); base.js feeds the
+   measured height back into --shell-footer-h for the content's padding */
+body.screen .page > .main > .row > .body > [class*="gradient"] { pointer-events: none; z-index: 1; }
+
+/* the scrollbar sits at the page's edge, right of the floating icons (user rule 2026-11-07):
+   the body spans the whole row and the icon column floats over it, kept clear of the bar */
+body.screen .page > .main > .row { position: relative; }
+body.screen .page > .main > .row > .body { flex: 1 1 auto; width: 100%; min-width: 0; }
+body.screen .page > .main > .row > .iconsright { position: absolute; top: 0; right: var(--scrollbar-w, 12px); z-index: 4; }
