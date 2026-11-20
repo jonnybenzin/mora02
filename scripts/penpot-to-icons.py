@@ -79,11 +79,16 @@ def compile_icons(file: dict, findings: list) -> dict[str, str]:
     objs = page["objects"]
     kids = children_index(objs)
     symbols = {}
+    mains = {}   # icon -> whether the board that gave the symbol is a main component
 
     def paths_of(shape_id):
         for k in kids.get(shape_id, []):
             o = objs[k]
             if o["type"] == "path":
+                yield o
+            elif o["type"] == "bool" and o.get("content"):
+                # a boolean shape carries its computed result as path data; its children are
+                # the operands (the subtracted one would be drawn as a shape of its own)
                 yield o
             elif o["type"] in ("group", "frame", "bool"):
                 yield from paths_of(k)
@@ -113,19 +118,28 @@ def compile_icons(file: dict, findings: list) -> dict[str, str]:
             if any(s.get("strokeWidth") for s in (p.get("strokes") or [])) and not p.get("fills"):
                 findings.append(f"{name}: {p['type']} {p.get('name')!r} is stroked, not filled: outline it first")
                 continue
-            if p["type"] == "path":  # rotation is already baked into Penpot's path data
+            if p["type"] in ("path", "bool"):  # rotation is already baked into Penpot's path data
                 elements.append(f'<path d="{transform_d(path_string(p.get("content")), board["x"], board["y"], scale)}"/>')
             else:
-                if p.get("rotation"):
-                    findings.append(f"{name}: {p['type']} {p.get('name')!r} is rotated; convert it to a path")
                 x, y = (p["x"] - board["x"]) * scale, (p["y"] - board["y"]) * scale
                 w, h = p["width"] * scale, p["height"] * scale
+                # Penpot stores a rotated rect as its unrotated box plus an angle around the
+                # box centre (clockwise, like SVG): the angle travels as a transform
+                rot = f' transform="rotate({p["rotation"]:g} {x + w / 2:.3f} {y + h / 2:.3f})"' if p.get("rotation") else ""
                 if p["type"] == "rect":
                     rx = (p.get("r1") or 0) * scale
-                    elements.append(f'<rect x="{x:.3f}" y="{y:.3f}" width="{w:.3f}" height="{h:.3f}"' + (f' rx="{rx:.3f}"' if rx else "") + "/>")
+                    elements.append(f'<rect x="{x:.3f}" y="{y:.3f}" width="{w:.3f}" height="{h:.3f}"' + (f' rx="{rx:.3f}"' if rx else "") + rot + "/>")
                 else:
-                    elements.append(f'<ellipse cx="{x + w / 2:.3f}" cy="{y + h / 2:.3f}" rx="{w / 2:.3f}" ry="{h / 2:.3f}"/>')
+                    elements.append(f'<ellipse cx="{x + w / 2:.3f}" cy="{y + h / 2:.3f}" rx="{w / 2:.3f}" ry="{h / 2:.3f}"' + rot + "/>")
         if elements:
+            # Two boards with one name: the library's main component is the icon, a loose
+            # board of the same name is a leftover. Without this the last one read won - a
+            # stray single stroke replaced the arrow of port-out-text (2026-11-18)
+            if icon in symbols:
+                findings.append(f"{name}: two boards carry this name; the main component is used - rename or remove the other one")
+                if mains.get(icon) and not board.get("mainInstance"):
+                    continue
+            mains[icon] = bool(board.get("mainInstance"))
             symbols[icon] = (viewbox, "".join(elements))
     return symbols
 
