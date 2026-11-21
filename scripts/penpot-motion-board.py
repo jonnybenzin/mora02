@@ -7,8 +7,12 @@ or a hover scale, so a token works for a type because of its NAME
 (motion.<type>.<aspect>, scale.<type>.<state>, alpha.<type>.<state>) and the
 compiler reads it from there. Nothing in the Design panel shows them; whoever
 clicks a trigger cannot see that it has a motion token at all. This board is the
-place to look: one block per type, each line naming the token, what it points to
-and the value that comes out.
+place to look: one block per type with everything that type has - how far it
+scales or fades (scale.*, alpha.*) and how long each change takes (motion.*) -
+each line naming the token, what it points to and the value that comes out. Under
+a type, `motion not set` lists the aspects the compiler would listen to and no
+token names yet: the free places. They come from the last compile
+(output/_default/gallery/motion-slots.json, written by penpot-to-gallery.py).
 
 The table is a transcript, not a binding - a text layer cannot show a token's
 value. So it is generated, never typed, and the gallery compiler reports when a
@@ -19,8 +23,9 @@ What it writes, and nothing else:
   first run   a copy of the template board (`tok / radius`: header, body with
               content and copy) named `tok / motion`, below the lowest token
               board, with its own headline and description
-  every run   the frame `token list` inside `content`, replaced as a whole;
-              each line is a text layer named `row <token>`
+  every run   the frame `token list` inside `content`, replaced as a whole
+              (each token's line is a text layer named `row <token>`), and the
+              words of the description
 
 Every write takes a snapshot first (Penpot history panel).
 
@@ -31,6 +36,7 @@ Usage:
 
 import argparse
 import copy
+import json
 import os
 import random
 import sys
@@ -43,26 +49,88 @@ BOARD = "tok / motion"
 TEMPLATE = "tok / radius"      # a board in the style-guide layout to copy the furniture from
 LIST = "token list"
 LABEL_FROM = ("tok / spacing", "label space.000")   # a small label whose text style the rows take
-HEADS = {"motion": " ms", "scale": "", "alpha": ""}   # token family -> unit behind the value
+HEADS = {"motion": " ms", "delay": " ms", "curve": "", "scale": "", "alpha": ""}   # token family -> unit behind the value
 PITCH, COL_W, COLS, INDENT = 18, 300, 4, 12
 ROOT = "~u00000000-0000-0000-0000-000000000000"
+SLOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "output", "_default", "gallery", "motion-slots.json")
 
+# Written for the designer who owns the file, not for a developer: plain sentences,
+# numbered steps, one example played through. Longer is fine; a reader who has to
+# guess the unspoken part (a token belongs to a thing through its NAME, and only the
+# compile makes the connection) is not helped by a short text.
+# A command stands where it is needed, written out: the reader does not scroll for it
+# and is never told to ask somebody.
 COPY = [   # (subhead, paragraphs) in visual order
     ("What is on this page", [
-        "Every motion, scale and alpha token, by the type it belongs to. None of them has a field in the Design panel: "
-        "a token works for a type because of its name, motion.<type>.<aspect>."]),
+        "Everything that moves: how long a change takes, how it moves, how long it waits, how far something grows or fades.",
+        "You will not find these settings on the object itself. Click a button in Penpot and the Design panel shows colour and size, "
+        "but nothing about movement. Movement lives in tokens, and a token belongs to a thing only through its name.",
+        "How to read a name. motion.view-tabs.highlighter has three parts: the family (motion), the thing (view-tabs, the title of "
+        "its block on this page) and the part that changes (highlighter, the bar under the tabs).",
+        "The five families.",
+        "motion = how long a change takes, in milliseconds. 300 is a third of a second.",
+        "curve = how it moves: soft, fast, or with a little spring.",
+        "delay = how long it waits before it starts, in milliseconds.",
+        "scale = how much bigger or smaller. 1 is unchanged, 1.1 is ten percent bigger.",
+        "alpha = how see-through. 1 is solid, 0 is invisible.",
+        "How to read a line. motion.color  ·  motion.base  ·  300 ms means: the colour change of this thing takes as long as the "
+        "base value motion.base, and that is 300 ms right now."]),
     ("What can be edited and how", [
-        "Edit the values in the Tokens tab, in the sets motion, scale and alpha. A type's line points to a base value; "
-        "change the base to change every type at once, or point the line to another base.",
-        "This table is a transcript. After changing a token, run scripts/penpot-motion-board.py again; "
-        "until then the compiler reports the lines that no longer match."]),
+        "You edit everything in the Tokens tab on the left, in the set called motion. (scale and alpha have sets of their own.) "
+        "You cannot type into the table on this page: it is a printout.",
+        "MAKE SOMETHING FASTER OR SLOWER. Example: the card teaser should change its background more slowly.",
+        "1. Open the Tokens tab and pick the set motion.",
+        "2. Open the group motion, then card-teaser.",
+        "3. Click the token background.",
+        "4. Replace {motion.base} with {motion.slow}. Keep the curly brackets.",
+        "5. Save.",
+        "GIVE A MOVEMENT A SPRING (or another curve). Example: the bar under the tabs. In the block view-tabs its line starts with "
+        "motion.highlighter, so its full name is motion.view-tabs.highlighter.",
+        "1. Open the Tokens tab and pick the set motion.",
+        "2. Add a new token of the kind Number.",
+        "3. Name it curve.view-tabs.highlighter. That is the same name, only starting with curve instead of motion.",
+        "4. As its value type {curve.spring.x1}, with the curly brackets. The .x1 has to be there. It still means the whole spring curve.",
+        "5. Save.",
+        "MAKE A MOVEMENT WAIT. The same five steps. The name starts with delay, and the value is one of the delays: "
+        "delay.view-tabs.highlighter with the value {delay.short}.",
+        "HOW DOES THE THING KNOW ABOUT ITS TOKEN? In Penpot it does not. Nothing connects the frame view-tabs and the token; only the "
+        "name does. When the design is compiled into the website, the compiler looks for exactly these names and writes what it finds "
+        "into the website. So the name has to be exact, and you only see the result in the browser, never in Penpot.",
+        "IF A NAME HAS A TYPO, nothing breaks and nothing moves differently. The compile report tells you: it lists every curve and "
+        "delay token that belongs to no movement, and says which names would have worked.",
+        "WHERE IT WORKS. A curve or a delay only works for a movement that already exists: a line starting with motion. in the same "
+        "block. A new movement is a new token motion.<thing>.<part>; which parts a thing can take is listed in its block under "
+        "'motion not set'. The things under 'no motion token yet' can take background, outline, shadow, scale and width.",
+        "A NEW SPEED TO CHOOSE FROM. Add a Number token in the set motion, for example motion.slower with the value 800. "
+        "Every line can then point to {motion.slower}.",
+        "A NEW CURVE. Add four Number tokens: curve.<name>.x1, curve.<name>.y1, curve.<name>.x2, curve.<name>.y2. "
+        "The four numbers are the two handles of the curve, the same ones a curve editor for cubic-bezier shows. "
+        "To bend an existing curve, change its four numbers.",
+        "AFTER ANY CHANGE, run these two commands in a terminal, one after the other. "
+        "The first puts your change into the browser, the second reprints this table.",
+        "python3 /opt/mora02/scripts/gallery-sync.py mora02_UI",
+        "python3 -I /opt/mora02/scripts/penpot-motion-board.py mora02_UI",
+        "Until you do, the report of the first command lists the lines here that are out of date."]),
     ("Which code it edits", [
-        "apps/pilot/ui/css/tokens.css", "search for: --motion-", "search for: --scale-", "search for: --alpha-",
-        "Written by scripts/tokens-to-css.py and never edited by hand."]),
+        "You never have to open these files. They are named so that a developer can find where your change ends up.",
+        "apps/pilot/ui/css/tokens.css", "search for: --motion-", "search for: --curve-", "search for: --delay-",
+        "search for: --scale-", "search for: --alpha-"]),
     ("Where to find it in the gallery", [
         "http://mora02.local:8092/pilot/gallery.html",
-        "Hover, press and switch the primitives there to see the timings."]),
+        "Hover, press and switch things there. Movement only shows in the browser.",
+        "The tabs from the example: http://mora02.local:8092/pilot/gallery.html#view-tabs"]),
 ]
+
+
+def copy_height(base: float, gap: float = 12) -> float:
+    """A guess at how tall the copy column gets: the editor lays the texts out when the
+    file is opened, but until then the board has to be tall enough for them. 430 px of
+    body text hold about 52 characters a line; a guess that errs on the tall side."""
+    h = 0
+    for subhead, paras in COPY:
+        lines = sum(-(-len(p) // 52) for p in paras)
+        h += 12 + 24 + gap + lines * 21 + gap
+    return max(base, h)
 
 
 def number(v) -> str:
@@ -70,9 +138,10 @@ def number(v) -> str:
     return f"{float(v):g}"
 
 
-def table(lookup: dict) -> list[tuple[str, list[tuple[str, str]]]]:
-    """[(block title, [(layer name, text)])]: base values first, then one block per type."""
-    blocks = []
+def table(lookup: dict, slots: dict) -> list[tuple[str, list[tuple[str, str]]]]:
+    """[(block title, [(layer name, text)])]: the base values of each family, then one
+    block per type with its motion, scale and alpha lines and its free places."""
+    blocks, types = [], {}
     for head, unit in HEADS.items():
         groups = {}
         for name in lookup:
@@ -82,15 +151,24 @@ def table(lookup: dict) -> list[tuple[str, list[tuple[str, str]]]]:
         literal = lambda n: not str(lookup[n]["$value"]).startswith("{")   # noqa: E731
         # a group of plain numbers is a ladder of base values (scale.lg.*), not a type
         base = sorted(n for g, names in groups.items() if g == "" or all(literal(n) for n in names) for n in names)
-        rows = [(f"row {n}", f"{n.split('.', 1)[1]}  ·  {number(lookup[n]['$value'])}{unit}") for n in base]
-        blocks.append((f"{head}: base values", rows))
+        blocks.append((f"base values: {head}", [(f"row {n}", f"{n.split('.', 1)[1]}  ·  {number(lookup[n]['$value'])}{unit}") for n in base]))
         for g in sorted(g for g, names in groups.items() if g and not all(literal(n) for n in names)):
-            rows = []
             for n in sorted(groups[g]):
                 raw = str(lookup[n]["$value"])
                 points_to = f"{raw[1:-1]}  ·  " if raw.startswith("{") else ""
-                rows.append((f"row {n}", f"{n.split('.', 2)[2]}  ·  {points_to}{number(P.resolve(raw, lookup))}{unit}"))
-            blocks.append((f"{head}.{g}", rows))
+                inside = raw[1:-1].split(".") if raw.startswith("{") else []
+                if head == "curve" and len(inside) == 3 and inside[0] == "curve":
+                    # points into a curve group: the line names the curve, not one of its numbers
+                    types.setdefault(g, []).append((f"row {n}", f"curve.{n.split('.', 2)[2]}  ·  {inside[1]}"))
+                    continue
+                types.setdefault(g, []).append(
+                    (f"row {n}", f"{head}.{n.split('.', 2)[2]}  ·  {points_to}{number(P.resolve(raw, lookup))}{unit}"))
+    for g in sorted(types):
+        free = sorted(a for a in slots.get(g, []) if f"motion.{g}.{a}" not in lookup)
+        blocks.append((g, types[g] + ([(f"free {g}", "motion not set: " + ", ".join(free))] if free else [])))
+    rest = sorted(g for g in slots if g not in types)
+    if rest:
+        blocks.append(("no motion token yet", [(f"free {g}", g) for g in rest]))
     return blocks
 
 
@@ -188,7 +266,13 @@ def main():
     fid = api.resolve_file(args.file)
     file = api.file(fid)
     lookup = P.token_lookup(file)
-    cols = columns(table(lookup))
+    try:
+        with open(SLOTS) as fh:
+            slots = json.load(fh)
+    except OSError:
+        slots = {}
+        print(f"note: {os.path.normpath(SLOTS)} missing - compile once (gallery-sync.py) and the free places appear")
+    cols = columns(table(lookup, slots))
     rows_high = max(sum(len(rows) + 2 for _, rows in col) for col in cols) - 1
     if args.dry:
         for i, col in enumerate(cols):
@@ -196,7 +280,7 @@ def main():
                 print(f"[{i}] {title}")
                 for name, text in rows:
                     print(f"[{i}]     {text:<44} <- {name}")
-        print(f"{sum(len(r) for c in cols for _, r in c)} tokens, {len(cols)} columns, {rows_high} lines high")
+        print(f"{sum(1 for c in cols for _, r in c for n, _ in r if n.startswith('row '))} tokens, {len(cols)} columns, {rows_high} lines high")
         return
 
     page = P.page_by_name(file, PAGE)
@@ -244,6 +328,14 @@ def main():
         if old:                            # the list is this script's own: children first, then the frame
             changes += [{"~:type": "~:del-obj", "~:id": c, "~:page-id": f"~u{pid}"} for c in old.get("~:shapes") or []]
             changes.append({"~:type": "~:del-obj", "~:id": old["~:id"], "~:page-id": f"~u{pid}"})
+        # the description is this script's too: the same words on every run
+        layers = [t[c] for c in reversed(find(t, body, "copy")["~:shapes"])]
+        if len(layers) == 8:
+            for i, (subhead, paras) in enumerate(COPY):
+                for layer, lines in ((layers[i * 2], [subhead]), (layers[i * 2 + 1], paras)):
+                    new = copy.deepcopy(layer)
+                    set_text(new, lines)
+                    changes.append(P.t_set(layer["~:id"], pid, content=new["~:content"], position_data=None))
         fresh = False
 
     # the list: a plain frame, every line where it is put
@@ -275,7 +367,7 @@ def main():
 
     # the containers hug their content: a longer list makes content, body and board taller
     content_h = pad["~:p1"] + height + pad["~:p3"]
-    copy_h = (kids(body, "copy") if fresh else find(t, body, "copy"))["~:height"]
+    copy_h = copy_height((kids(body, "copy") if fresh else find(t, body, "copy"))["~:height"])
     bpad = body["~:layout-padding"]
     body_h = bpad["~:p1"] + max(content_h, copy_h) + bpad["~:p3"]
     board_h = board["~:height"] + (body_h - body["~:height"])
