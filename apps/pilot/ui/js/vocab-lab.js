@@ -50,7 +50,8 @@
                       failed: exact('vocab vocab--large tone-red is-done') };
       TPL.expander = q('.view-expander', doc);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
-      ['small', 'medium', 'large', 'expander', 'trigger'].forEach(function (k) {
+      TPL.input = qa('label.input', doc).filter(function (e) { return e.className === 'input'; })[0];
+      ['small', 'medium', 'large', 'expander', 'trigger', 'input'].forEach(function (k) {
         if (!TPL[k]) throw new Error('the gallery has no sample for "' + k + '"');
       });
     });
@@ -88,6 +89,8 @@
     var el = TPL.small.cloneNode(true);
     q('.name', el).textContent = op.name;
     el.dataset.op = op.name;
+    // what the vocabulary does, in plain words: the page's tooltip (base.js) shows it
+    if (op.plain) el.dataset.tooltip = op.plain;
     return el;
   }
 
@@ -166,8 +169,33 @@
 
   /* ── the sidebar: one section per bucket, the ops as pills ─────────────── */
 
+  /* The search is a filter: every letter typed leaves the pills whose name (or whose
+     section's name) contains the text, and the sections that still hold one. */
+  function filterPills(text) {
+    var term = text.trim().toLowerCase(), any = false;
+    qa('.view-expander', sidebar).forEach(function (sec) {
+      var bucket = q('.label', sec).textContent.toLowerCase(), left = 0;
+      qa('.lab-pills > .vocab', sec).forEach(function (pill) {
+        var hit = !term || pill.dataset.op.toLowerCase().indexOf(term) >= 0 || bucket.indexOf(term) >= 0;
+        pill.classList.toggle('lab-out', !hit);
+        if (hit) left++;
+      });
+      sec.classList.toggle('lab-out', !left);
+      any = any || !!left;
+    });
+    q('.lab-none', sidebar).classList.toggle('lab-out', any);
+  }
+
   function fillSidebar(ops, live) {
     sidebar.textContent = '';
+    var search = TPL.input.cloneNode(true), none = document.createElement('p');
+    search.classList.add('lab-search');
+    q('.label', search).textContent = 'Search';
+    q('input', search).addEventListener('input', function (e) { filterPills(e.target.value); });
+    sidebar.appendChild(search);
+    none.className = 'lab-none lab-out lab-note typo-meta';
+    none.textContent = 'No vocabulary matches.';
+    sidebar.appendChild(none);
     if (!live) {
       var note = document.createElement('p');
       note.className = 'lab-note typo-meta';
@@ -450,6 +478,8 @@
       drag.dx = r.width / 2; drag.dy = r.height / 2;   // a new step is held by its middle
     }
     drag.el.classList.add('lab-carried', 'is-dragging');
+    // the pill's tooltip leaves with the carry (a prevented press sends no mouseout itself)
+    src.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
     document.body.classList.add('lab-dragging');
     drag.started = true;
     drag.last = e;
