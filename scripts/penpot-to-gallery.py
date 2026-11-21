@@ -257,12 +257,37 @@ def hover_media(rule: str) -> str:
     return f"@media (hover: hover) {{\n{rule}\n}}" if rule else ""
 
 
+# {type: {aspect}}: every motion.<type>.<aspect> this run looked for, whether the token
+# exists or not. The board `tok / motion` shows the ones without a token as free
+# places - a designer cannot guess which names the compiler would listen to.
+MOTION_ASKED = {}
+
+
+def curve_of(lookup: dict, name: str) -> str | None:
+    """The curve a token like curve.trigger.scale names, or None: its value is a reference
+    into a curve group, `{curve.<curve>.x1}` (any of the four numbers will do)."""
+    raw = str((lookup.get(name) or {}).get("$value", ""))
+    parts = raw[1:-1].split(".") if raw.startswith("{") and raw.endswith("}") else []
+    if len(parts) == 3 and parts[0] == "curve" and all(f"curve.{parts[1]}.{k}" in lookup for k in ("x1", "y1", "x2", "y2")):
+        return parts[1]
+    return None
+
+
 def transition(ptype: str, lookup: dict, aspects: list[str]) -> str | None:
     parts = []
     for aspect in aspects:
+        MOTION_ASKED.setdefault(ptype, set()).add(aspect)
         name = f"motion.{ptype}.{aspect}"
         if name in lookup:
-            parts += [f"{p} {var(name)}" for p in MOTION[aspect]]
+            # how long comes first; a wait is only ever the wait of a change that has a
+            # duration, so delay.<type>.<aspect> without its motion token does nothing
+            # ... then how it moves: curve.<type>.<aspect> points to one number of a curve
+            # ({curve.spring.x1}) because a token cannot point to a group; it means the
+            # whole curve, --curve-spring (tokens-to-css.py builds that from the four)
+            bend = curve_of(lookup, f"curve.{ptype}.{aspect}")
+            wait = f"delay.{ptype}.{aspect}"
+            tail = (f" var(--curve-{bend})" if bend else "") + (f" {var(wait)}" if wait in lookup else "")
+            parts += [f"{p} {var(name)}{tail}" for p in MOTION[aspect]]
     return ", ".join(parts) if parts else None
 
 
@@ -3695,7 +3720,7 @@ def board_frames(board: dict, rd: Reader) -> list[dict]:
 COPY_PLACEHOLDERS = ("HIER EIN JUMPMARK", "ich will hier die links", "2-3 Sätze", "1-3 Sätze")
 COPY_PATH = re.compile(r"\b(?:apps|scripts|assets|packages|docker)/[\w./-]+\.\w+")
 COPY_ANCHOR = re.compile(r"gallery\.html#([\w-]+)")
-COPY_TOKENS = re.compile(r"\b((?:motion|scale|alpha)\.[\w-]+)\.\*")   # a token group named in the copy: motion.trigger.*
+COPY_TOKENS = re.compile(r"\b((?:motion|delay|curve|scale|alpha)\.[\w-]+)\.\*")   # a token group named in the copy: motion.trigger.*
 
 
 def copy_findings(board: dict, rd: Reader, sections: set[str]) -> list[str]:
@@ -3786,14 +3811,18 @@ def motion_board_findings(file: dict, lookup: dict) -> list[str]:
                 walk(ch)
 
     walk(board)
-    tokens = {n: t for n, t in lookup.items() if n.split(".")[0] in ("motion", "scale", "alpha")}
+    tokens = {n: t for n, t in lookup.items() if n.split(".")[0] in ("motion", "delay", "curve", "scale", "alpha")}
     wrong = []
     for name, tok in tokens.items():
         fields = [f.strip() for f in rows.get(name, "").split("·")]
         raw = str(tok["$value"])
+        bend = curve_of(lookup, name)
         value = f"{float(resolve(raw, lookup)):g}"
         if name not in rows:
             wrong.append(f"{name} (no line)")
+        elif bend:                      # a line that names a curve ends in the curve, not in a number
+            if fields[-1] != bend:
+                wrong.append(f"{name} (is the curve {bend})")
         elif fields[-1].removesuffix("ms").strip() != value or (raw.startswith("{") and raw[1:-1] not in fields):
             wrong.append(f"{name} (is {raw.strip('{}')} = {value})")
     wrong += [f"{name} (no such token)" for name in rows if name not in tokens]
@@ -3801,6 +3830,33 @@ def motion_board_findings(file: dict, lookup: dict) -> list[str]:
         return []
     return [f"tok/motion: {len(wrong)} line(s) out of date: {', '.join(sorted(wrong)[:6])}{' ...' if len(wrong) > 6 else ''}"
             f" - run scripts/penpot-motion-board.py"]
+
+
+def motion_token_findings(lookup: dict) -> list[str]:
+    """Curve and delay tokens that change nothing. A token belongs to a type through its
+    name alone, so a slip in the name is silent: curve.view-tab.highlighter (no s) is a
+    valid token that no movement ever reads. Reported: a curve.* or delay.* assignment
+    whose motion token does not exist or is one the compiler does not turn into a
+    transition, and a curve assignment that points to no curve."""
+    out = []
+    for name in sorted(lookup):
+        parts = name.split(".")
+        if parts[0] not in ("curve", "delay") or len(parts) < 3:
+            continue                                    # delay.short: a base value
+        if parts[0] == "curve" and len(parts) == 3 and all(f"curve.{parts[1]}.{k}" in lookup for k in ("x1", "y1", "x2", "y2")):
+            continue                                    # curve.spring.x1: one number of a curve
+        ptype, aspect = parts[1], ".".join(parts[2:])
+        motion = f"motion.{ptype}.{aspect}"
+        if motion not in lookup:
+            known = sorted(n for n in lookup if n.startswith(f"motion.{ptype}."))
+            hint = f"; {ptype} has {', '.join(known)}" if known else f"; nothing is called motion.{ptype}.* - check the type's name"
+            out.append(f"{name}: does nothing, there is no {motion}{hint}")
+        elif aspect not in MOTION_ASKED.get(ptype, ()):
+            out.append(f"{name}: does nothing, {motion} is not a transition the compiler builds (an animation or script reads it)")
+        elif parts[0] == "curve" and curve_of(lookup, name) is None:
+            out.append(f"{name}: does nothing, its value {lookup[name]['$value']!r} points to no curve; "
+                       f"use one number of a curve, e.g. {{curve.spring.x1}}")
+    return out
 
 
 def parse_states(board: dict, rd: Reader) -> dict:
@@ -3950,6 +4006,15 @@ def main():
     for board, brd in described:
         findings.extend(copy_findings(board, brd, section_ids))
     findings.extend(motion_board_findings(file, lookup))
+    findings.extend(motion_token_findings(lookup))   # after every emitter ran: MOTION_ASKED is complete
+    # read by scripts/penpot-motion-board.py; generated, so it lives with the other output
+    slots = os.path.join(HERE, "..", "output", "_default", "gallery", "motion-slots.json")
+    try:
+        os.makedirs(os.path.dirname(slots), exist_ok=True)
+        with open(slots, "w") as fh:
+            json.dump({t: sorted(a) for t, a in sorted(MOTION_ASKED.items())}, fh, indent=1)
+    except OSError as exc:
+        findings.append(f"NOT WRITTEN: {slots} ({exc.strerror}); tok / motion cannot show the free places")
     with open(args.out_html, "w") as fh:
         fh.write(gallery_html(pages, findings, lookup))
     print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])

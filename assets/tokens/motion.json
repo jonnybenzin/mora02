@@ -298,5 +298,119 @@
         "$description": "trigger outline: width and colour"
       }
     }
+  },
+  "delay": {
+    "short": {
+      "$value": "60",
+      "$type": "number",
+      "$description": "a beat: the second of two things that follow each other"
+    },
+    "base": {
+      "$value": "120",
+      "$type": "number",
+      "$description": "a clear pause before something answers"
+    },
+    "long": {
+      "$value": "300",
+      "$type": "number",
+      "$description": "waits until the change before it has finished (motion.base)"
+    }
+  },
+  "curve": {
+    "standard": {
+      "x1": {
+        "$value": "0.4",
+        "$type": "number",
+        "$description": "leaves gently, arrives gently: the default for a change in place"
+      },
+      "y1": {
+        "$value": "0",
+        "$type": "number",
+        "$description": ""
+      },
+      "x2": {
+        "$value": "0.2",
+        "$type": "number",
+        "$description": ""
+      },
+      "y2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      }
+    },
+    "enter": {
+      "x1": {
+        "$value": "0",
+        "$type": "number",
+        "$description": "comes in fast and brakes: something appears"
+      },
+      "y1": {
+        "$value": "0",
+        "$type": "number",
+        "$description": ""
+      },
+      "x2": {
+        "$value": "0.2",
+        "$type": "number",
+        "$description": ""
+      },
+      "y2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      }
+    },
+    "exit": {
+      "x1": {
+        "$value": "0.4",
+        "$type": "number",
+        "$description": "starts slowly and leaves fast: something goes away"
+      },
+      "y1": {
+        "$value": "0",
+        "$type": "number",
+        "$description": ""
+      },
+      "x2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      },
+      "y2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      }
+    },
+    "spring": {
+      "x1": {
+        "$value": "0.34",
+        "$type": "number",
+        "$description": "overshoots a little and settles: a playful confirm"
+      },
+      "y1": {
+        "$value": "1.56",
+        "$type": "number",
+        "$description": ""
+      },
+      "x2": {
+        "$value": "0.64",
+        "$type": "number",
+        "$description": ""
+      },
+      "y2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      }
+    },
+    "view-tabs": {
+      "highlighter": {
+        "$value": "{curve.spring.x1}",
+        "$type": "number",
+        "$description": ""
+      }
+    }
   }
 }

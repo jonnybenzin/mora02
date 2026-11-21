@@ -1844,7 +1844,7 @@
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
   height: 8px;
-  transition: left var(--motion-view-tabs-highlighter), width var(--motion-view-tabs-highlighter), transform var(--motion-view-tabs-highlighter);
+  transition: left var(--motion-view-tabs-highlighter) var(--curve-spring), width var(--motion-view-tabs-highlighter) var(--curve-spring), transform var(--motion-view-tabs-highlighter) var(--curve-spring);
 }
 
 /* view-tooltip */
