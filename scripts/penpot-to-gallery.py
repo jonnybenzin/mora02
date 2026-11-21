@@ -3348,6 +3348,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         # its own: one working composer instead of three frozen ones (user, 2026-11-01)
         typed = {s for s in TYPED_STATES if s in states and (s != "filled" or own_field)} if interactive else set()
         cards += [markup(states[s], variant, s, forced=True) for s in STATES if s in states and s != "default" and s not in typed and not staged]
+        shown = (([states["default"]] if "default" in states and not staged else []) + [f for _, f in samples]
+                 + [states[s] for s in STATES if s in states and s != "default" and s not in typed and not staged])
         caps = (["default"] if "default" in states and not staged else []) + [f"({t})" for t, _ in samples] + [s for s in STATES if s in states and s != "default" and s not in typed and not staged]
         if not cards:
             continue
@@ -3358,7 +3360,19 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             # ... except the shell: a page is the viewport, it takes the row it is given and
             # was shown small at its drawn 1257 px (user 2026-11-18)
             track = f"minmax(min(100%,{width}px),1fr)" if ptype == "page" else f"min(100%,{width}px)"
-            grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,{track})">'
+            # ... and the row is the drawn height where every frame of the card is drawn at
+            # one height that is not hug: a root takes its height from the container too, and without
+            # one the folded vocab sidebar (40 x 642 in Penpot) stood there 48 px high beside
+            # an open one of 464 (user 2026-11-21). On the grid, not on the root: the lab
+            # clones these roots and must not inherit a height. `minmax(.., auto)`, so a
+            # card whose content outgrows the drawing still pushes the caption down
+            # A root drawn "fill" has no height of its own either (sidebar.default fills the
+            # page): its drawn height stands in for the container. Only a hug root is left
+            # alone, its content is its height
+            sized = [f for f in shown if f.get("layoutItemVSizing") != "auto"]
+            heights = {round(f["height"]) for f in sized}
+            rows = f";grid-auto-rows:minmax({heights.pop()}px,auto)" if len(heights) == 1 and len(sized) == len(shown) else ""
+            grid = (f'<div class="comp-grid" style="grid-template-columns:repeat(auto-fill,{track}){rows}">'
                     + "".join(cards) + "</div>")
             cap = (f'{html.escape(" · ".join(caps))}; live: hover, Tab' + "".join(f", {TYPED_STATES[s]}" for s in STATES if s in typed)
                    + "".join(f", {TYPED_VARIANTS[v]}" for v in variants if v in TYPED_VARIANTS and not variant))
