@@ -1094,7 +1094,7 @@
   width: 100%;
   min-width: 252px;
   min-height: 50px;
-  background: var(--color-black-20);
+  background: var(--color-black-40);
   border-top-left-radius: var(--radius-sm);
   border-top-right-radius: var(--radius-sm);
   border-bottom-right-radius: var(--radius-sm);
@@ -1146,11 +1146,6 @@
   color: var(--ink-primary);
 }
 }
-@media (hover: hover) {
-.input:hover:where(:not(.is-settled)):has(.input-field:placeholder-shown:where(:not(:focus)):where(:not(:disabled))) {
-  background: var(--color-black-40);
-}
-}
 .input-field:focus ~ .label, .input-field:not(:placeholder-shown) ~ .label, .input.is-focus .label, .input.is-filled .label {
   top: 4px;
   font-size: var(--font-size-10);
@@ -1166,6 +1161,7 @@
   outline-offset: 0;
 }
 .input:has(.input-field:disabled), .input.is-disabled {
+  background: var(--color-black-20);
   opacity: var(--alpha-disabled);
   cursor: not-allowed;
 }
@@ -1173,6 +1169,7 @@
   cursor: not-allowed;
 }
 .input--textarea {
+  background: var(--color-black-20);
   min-height: var(--field-min, 85px);
   contain: inline-size;
 }
