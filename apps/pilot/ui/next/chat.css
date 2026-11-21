@@ -114,6 +114,5 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   min-width: 0;
   flex: 1 1 0;
   width: auto;
-  margin-right: var(--space-016);
   --mark-size: var(--icon-md);
 }
