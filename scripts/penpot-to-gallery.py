@@ -3637,7 +3637,9 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
         if i:
             parts.append(f"<h1 class=\"typo-h1\" style=\"margin-top:{space_var(lookup, 40)}\">{html.escape(title)}</h1>")
         for ptype, stills in sections:
-            parts.append(f"<h2 class=\"typo-h2\">{html.escape(ptype)}</h2>")
+            # the id is the section's address: the copy on a Penpot board points here
+            # (gallery.html#notify), so a change is checked where it lands
+            parts.append(f"<h2 id=\"{html.escape(ptype)}\" class=\"typo-h2\">{html.escape(ptype)}</h2>")
             for subtitle, inner in stills:
                 if ptype == "page":   # the shell once, on its own ground, live: fold the menu, scroll
                     parts.append(f"<div class=\"row on-page\">{inner}</div>")
@@ -3652,7 +3654,7 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
     if os.path.exists(sprite_path):
         names = re.findall(r'<symbol id="([^"]+)"', open(sprite_path).read())
         if names:
-            parts.append("<h2 class=\"typo-h2\">icons</h2>")
+            parts.append("<h2 id=\"icons\" class=\"typo-h2\">icons</h2>")
             for size, cap in (("icon.sm", "typo-small"), ("icon.md", "typo-body"), ("icon.lg", "typo-h3")):
                 row = "".join(f"<span class=\"ico-cell {cap}\"><svg class=\"ico\" style=\"width:{var(size)};height:{var(size)}\">"
                               f"<use href=\"icons/icons.svg#{n}\"/></svg>{html.escape(n)}</span>" for n in names)
@@ -3672,6 +3674,133 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
                  ".catch(function(){});},2000);})();</script>")
     parts += ["</body>", "</html>"]
     return "\n".join(parts) + "\n"
+
+
+def board_frames(board: dict, rd: Reader) -> list[dict]:
+    """The frames a board holds for the compiler.
+
+    A board may be laid out as a style-guide page: `header` (the headline), `body` with
+    `content` (the drawn frames) and `copy` (the description for whoever opens the
+    file). That furniture is for the reader in Penpot and no part of the family: where
+    a board has `body > content`, the children of `content` are the board's frames, as
+    if they stood on the board itself. A board without it is read as before."""
+    kids = [o for o in rd.children(board) if o["type"] == "frame"]
+    body = next((o for o in kids if norm(o["name"]) == "body"), None)
+    content = next((o for o in rd.children(body) if o["type"] == "frame" and norm(o["name"]) == "content"), None) if body else None
+    return [o for o in rd.children(content) if o["type"] == "frame"] if content else kids
+
+
+# Words of the board template the user clones (99 scratch): a board that still carries
+# one of them has no copy of its own yet.
+COPY_PLACEHOLDERS = ("HIER EIN JUMPMARK", "ich will hier die links", "2-3 Sätze", "1-3 Sätze")
+COPY_PATH = re.compile(r"\b(?:apps|scripts|assets|packages|docker)/[\w./-]+\.\w+")
+COPY_ANCHOR = re.compile(r"gallery\.html#([\w-]+)")
+COPY_TOKENS = re.compile(r"\b((?:motion|scale|alpha)\.[\w-]+)\.\*")   # a token group named in the copy: motion.trigger.*
+
+
+def copy_findings(board: dict, rd: Reader, sections: set[str]) -> list[str]:
+    """What the description on a style-guide board promises and the repository no longer
+    keeps. The copy tells the reader which files a board compiles into and where the
+    gallery shows it; nobody rereads it, so it is checked on every compile instead:
+    a named file must exist, a `search for:` marker must occur in the file named
+    before it, a gallery anchor must be a section of this run, and the headline must be
+    the board's own name. Whether a describing sentence is still true is not checked -
+    those are kept short for that reason."""
+    kids = [o for o in rd.children(board) if o["type"] == "frame"]
+    body = next((o for o in kids if norm(o["name"]) == "body"), None)
+    if not body or not any(norm(o["name"]) == "content" for o in rd.children(body)):
+        return []
+    label = norm(board["name"])
+    out = []
+
+    def paragraphs(shape):
+        sets = ((shape.get("content") or {}).get("children") or [])
+        return ["".join(leaf.get("text", "") for leaf in para.get("children") or []).strip()
+                for pset in sets for para in pset.get("children") or []]
+
+    def texts(frame):
+        for ch in rd.children(frame):
+            if ch["type"] == "text":
+                yield ch
+            elif ch["type"] in ("frame", "group"):
+                yield from texts(ch)
+
+    header = next((o for o in kids if norm(o["name"]) == "header"), None)
+    headline = " ".join(t for sh in (texts(header) if header else []) for t in paragraphs(sh))
+    # The headline is the designer's wording (`navigation` on prim/nav). Only what the
+    # cloned template left behind is reported: no headline, or another board's address
+    stale = re.fullmatch(r"\w+\s*/\s*[\w-]+", headline.strip()) and norm(headline.strip()) != label
+    if header and (not headline.strip() or stale):
+        out.append(f"{label}: the headline reads {headline!r}; it is still the template's, name the board")
+    copy = next((o for o in rd.children(body) if o["type"] == "frame" and norm(o["name"]) == "copy"), None)
+    if copy is None:
+        return out
+    root = os.path.join(HERE, "..")
+    placeholder = False
+    for shape in texts(copy):
+        last = None   # the file a following `search for:` line refers to
+        for para in paragraphs(shape):
+            placeholder = placeholder or any(w in para for w in COPY_PLACEHOLDERS)
+            for path in COPY_PATH.findall(para):
+                last = path if os.path.isfile(os.path.join(root, path)) else None
+                if last is None:
+                    out.append(f"{label}: the copy names {path}, which does not exist")
+            if para.lower().startswith("search for:") and last:
+                marker = para.split(":", 1)[1].strip()
+                with open(os.path.join(root, last), errors="replace") as fh:
+                    if marker not in fh.read():
+                        out.append(f"{label}: the copy says to search {last} for {marker!r}; it is not in the file")
+            for sec in COPY_ANCHOR.findall(para):
+                if sec not in sections:
+                    out.append(f"{label}: the copy links to gallery.html#{sec}; the gallery has no such section")
+            for group in COPY_TOKENS.findall(para):
+                if not any(name.startswith(group + ".") for name in getattr(rd, "lookup", {})):
+                    out.append(f"{label}: the copy names the tokens {group}.*; no token of that group exists")
+    if placeholder:
+        out.append(f"{label}: the copy still holds the template's placeholder text")
+    return out
+
+
+def motion_board_findings(file: dict, lookup: dict) -> list[str]:
+    """Lines of the board `tok / motion` (page 00 tokens) that no longer say what their
+    token says. Motion, scale and alpha tokens sit on no shape, so that board is where
+    the designer reads them; it is a transcript written by penpot-motion-board.py, and
+    a transcript goes stale the moment a token changes. Each line is a text layer
+    `row <token>` ending in the value; a line pointing to another token names it."""
+    page = page_by_name(file, "00 tokens")
+    if page is None:
+        return []
+    objs = page["objects"]
+    kids = children_index(objs)
+    board = next((o for o in objs.values() if o["type"] == "frame" and norm(o.get("name", "")) == "tok/motion"), None)
+    if board is None:
+        return []
+    rows = {}
+
+    def walk(o):
+        for k in kids.get(o["id"], []):
+            ch = objs[k]
+            if ch["type"] == "text" and ch.get("name", "").startswith("row "):
+                rows[ch["name"][4:]] = text_of(ch.get("content") or {})
+            elif ch["type"] in ("frame", "group"):
+                walk(ch)
+
+    walk(board)
+    tokens = {n: t for n, t in lookup.items() if n.split(".")[0] in ("motion", "scale", "alpha")}
+    wrong = []
+    for name, tok in tokens.items():
+        fields = [f.strip() for f in rows.get(name, "").split("·")]
+        raw = str(tok["$value"])
+        value = f"{float(resolve(raw, lookup)):g}"
+        if name not in rows:
+            wrong.append(f"{name} (no line)")
+        elif fields[-1].removesuffix("ms").strip() != value or (raw.startswith("{") and raw[1:-1] not in fields):
+            wrong.append(f"{name} (is {raw.strip('{}')} = {value})")
+    wrong += [f"{name} (no such token)" for name in rows if name not in tokens]
+    if not wrong:
+        return []
+    return [f"tok/motion: {len(wrong)} line(s) out of date: {', '.join(sorted(wrong)[:6])}{' ...' if len(wrong) > 6 else ''}"
+            f" - run scripts/penpot-motion-board.py"]
 
 
 def parse_states(board: dict, rd: Reader) -> dict:
@@ -3714,7 +3843,7 @@ def parse_states(board: dict, rd: Reader) -> dict:
         variants[variant][state] = o
         MAIN_TOKENS.setdefault((ptype, state, variant), o.get("appliedTokens") or {})
 
-    tops = [o for o in rd.children(board) if o["type"] == "frame"]
+    tops = board_frames(board, rd)
     for o in tops:
         register(o)
     # The states of one type may be drawn inside a container of the family (the rows
@@ -3760,6 +3889,7 @@ def main():
     lookup = token_lookup(file)
     name_icon_copies(file)
     findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
+    described = []   # (board, its page's reader): style-guide boards, their copy is checked at the end
     for page_name, prefix, title in PAGES:
         page = page_by_name(file, page_name)
         if page is None:
@@ -3777,6 +3907,7 @@ def main():
             if board["type"] != "frame" or not norm(board["name"]).startswith(prefix):
                 continue
             boards.append(parse_states(board, rd))
+            described.append((board, rd))
             KNOWN_TYPES.update(boards[-1])   # before emitting: `list` holds `list-row` instances, whichever board comes first
         for types in boards:
             # a kind that extends another kind of the board (select-chip-row, select-chip) is
@@ -3813,6 +3944,12 @@ def main():
             findings.append(f"NOT WRITTEN: {exc.filename} (permission); the gallery shows the old css of this page")
         pages.append((title, sections))
     compile_screens(file, lookup, findings, args.out_screens)
+    # after every page: a board's copy may point at a section of the other page, and the
+    # files it names are the ones written just above
+    section_ids = {t for _, secs in pages for t, _ in secs} | {"icons"}
+    for board, brd in described:
+        findings.extend(copy_findings(board, brd, section_ids))
+    findings.extend(motion_board_findings(file, lookup))
     with open(args.out_html, "w") as fh:
         fh.write(gallery_html(pages, findings, lookup))
     print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])
