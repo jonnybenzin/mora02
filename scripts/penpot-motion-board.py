@@ -60,30 +60,38 @@ SLOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "output",
 # compile makes the connection) is not helped by a short text.
 # A command stands where it is needed, written out: the reader does not scroll for it
 # and is never told to ask somebody.
+# An empty string is an empty line: one between two thoughts, none inside a list of
+# steps or between a lead-in and its command. The owner set the texts this way by hand.
 COPY = [   # (subhead, paragraphs) in visual order
     ("What is on this page", [
         "Everything that moves: how long a change takes, how it moves, how long it waits, how far something grows or fades.",
+        "",
         "You will not find these settings on the object itself. Click a button in Penpot and the Design panel shows colour and size, "
         "but nothing about movement. Movement lives in tokens, and a token belongs to a thing only through its name.",
+        "",
         "How to read a name. motion.view-tabs.highlighter has three parts: the family (motion), the thing (view-tabs, the title of "
         "its block on this page) and the part that changes (highlighter, the bar under the tabs).",
+        "",
         "The five families.",
         "motion = how long a change takes, in milliseconds. 300 is a third of a second.",
         "curve = how it moves: soft, fast, or with a little spring.",
         "delay = how long it waits before it starts, in milliseconds.",
         "scale = how much bigger or smaller. 1 is unchanged, 1.1 is ten percent bigger.",
         "alpha = how see-through. 1 is solid, 0 is invisible.",
+        "",
         "How to read a line. motion.color  ·  motion.base  ·  300 ms means: the colour change of this thing takes as long as the "
         "base value motion.base, and that is 300 ms right now."]),
     ("What can be edited and how", [
         "You edit everything in the Tokens tab on the left, in the set called motion. (scale and alpha have sets of their own.) "
         "You cannot type into the table on this page: it is a printout.",
+        "",
         "MAKE SOMETHING FASTER OR SLOWER. Example: the card teaser should change its background more slowly.",
         "1. Open the Tokens tab and pick the set motion.",
         "2. Open the group motion, then card-teaser.",
         "3. Click the token background.",
         "4. Replace {motion.base} with {motion.slow}. Keep the curly brackets.",
         "5. Save.",
+        "",
         "GIVE A MOVEMENT A SPRING (or another curve). Example: the bar under the tabs. In the block view-tabs its line starts with "
         "motion.highlighter, so its full name is motion.view-tabs.highlighter.",
         "1. Open the Tokens tab and pick the set motion.",
@@ -91,32 +99,42 @@ COPY = [   # (subhead, paragraphs) in visual order
         "3. Name it curve.view-tabs.highlighter. That is the same name, only starting with curve instead of motion.",
         "4. As its value type {curve.spring.x1}, with the curly brackets. The .x1 has to be there. It still means the whole spring curve.",
         "5. Save.",
+        "",
         "MAKE A MOVEMENT WAIT. The same five steps. The name starts with delay, and the value is one of the delays: "
         "delay.view-tabs.highlighter with the value {delay.short}.",
+        "",
         "HOW DOES THE THING KNOW ABOUT ITS TOKEN? In Penpot it does not. Nothing connects the frame view-tabs and the token; only the "
         "name does. When the design is compiled into the website, the compiler looks for exactly these names and writes what it finds "
         "into the website. So the name has to be exact, and you only see the result in the browser, never in Penpot.",
+        "",
         "IF A NAME HAS A TYPO, nothing breaks and nothing moves differently. The compile report tells you: it lists every curve and "
         "delay token that belongs to no movement, and says which names would have worked.",
+        "",
         "WHERE IT WORKS. A curve or a delay only works for a movement that already exists: a line starting with motion. in the same "
         "block. A new movement is a new token motion.<thing>.<part>; which parts a thing can take is listed in its block under "
         "'motion not set'. The things under 'no motion token yet' can take background, outline, shadow, scale and width.",
+        "",
         "A NEW SPEED TO CHOOSE FROM. Add a Number token in the set motion, for example motion.slower with the value 800. "
         "Every line can then point to {motion.slower}.",
+        "",
         "A NEW CURVE. Add four Number tokens: curve.<name>.x1, curve.<name>.y1, curve.<name>.x2, curve.<name>.y2. "
         "The four numbers are the two handles of the curve, the same ones a curve editor for cubic-bezier shows. "
         "To bend an existing curve, change its four numbers.",
+        "",
         "AFTER ANY CHANGE, run these two commands in a terminal, one after the other. "
         "The first puts your change into the browser, the second reprints this table.",
         "python3 /opt/mora02/scripts/gallery-sync.py mora02_UI",
         "python3 -I /opt/mora02/scripts/penpot-motion-board.py mora02_UI",
+        "",
         "Until you do, the report of the first command lists the lines here that are out of date."]),
     ("Which code it edits", [
         "You never have to open these files. They are named so that a developer can find where your change ends up.",
+        "",
         "apps/pilot/ui/css/tokens.css", "search for: --motion-", "search for: --curve-", "search for: --delay-",
         "search for: --scale-", "search for: --alpha-"]),
     ("Where to find it in the gallery", [
         "http://mora02.local:8092/pilot/gallery.html",
+        "",
         "Hover, press and switch things there. Movement only shows in the browser.",
         "The tabs from the example: http://mora02.local:8092/pilot/gallery.html#view-tabs"]),
 ]
@@ -128,7 +146,7 @@ def copy_height(base: float, gap: float = 12) -> float:
     body text hold about 52 characters a line; a guess that errs on the tall side."""
     h = 0
     for subhead, paras in COPY:
-        lines = sum(-(-len(p) // 52) for p in paras)
+        lines = sum(max(1, -(-len(p) // 52)) for p in paras)
         h += 12 + 24 + gap + lines * 21 + gap
     return max(base, h)
 
