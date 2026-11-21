@@ -3564,48 +3564,6 @@
   display: none;
 }
 
-/* notify */
-.notify {
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  justify-content: flex-end;
-  min-width: 0;
-  align-self: stretch;
-  box-sizing: border-box;
-  position: relative;
-}
-.notify > .static-dot {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  align-self: auto;
-  position: absolute;
-  z-index: 3;
-  margin: 0;
-  left: 3px;
-  top: 3px;
-}
-.notify > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  width: 40px;
-  height: 40px;
-  align-self: auto;
-  --mark-size: var(--icon-lg);
-}
-
 /* page */
 .page {
   background: var(--surface-page);
@@ -4121,6 +4079,48 @@
 }
 .sidebar--collapsed > .collapse > .trigger {
   --mark-turn: 180deg;
+}
+
+/* notify */
+.notify {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+  position: relative;
+}
+.notify > .static-dot {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: auto;
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  left: 3px;
+  top: 3px;
+}
+.notify > .trigger {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 40px;
+  height: 40px;
+  align-self: auto;
+  --mark-size: var(--icon-lg);
 }
 
 /* view-expander.default.open staged on this board */

@@ -134,15 +134,6 @@
   --text-code-string-color: var(--color-green-60);
   --text-code-number-color: var(--color-orange-60);
   --text-code-comment-color: var(--ink-muted);
-  --motion-trigger-color: var(--motion-base);
-  --motion-trigger-outline: var(--motion-fast);
-  --motion-trigger-background: var(--motion-slow);
-  --motion-toggle-knob: var(--motion-base);
-  --motion-toggle-background: var(--motion-base);
-  --motion-select-pulldown-chevron: var(--motion-base);
-  --motion-select-pulldown-color: var(--motion-base);
-  --motion-select-pulldown-background: var(--motion-fast);
-  --motion-select-pulldown-outline: var(--motion-base);
   /* set: theme/dark */
   --ink-primary: var(--color-gray-85);
   --ink-secondary: var(--color-gray-60);
@@ -170,6 +161,10 @@
   --motion-base: 300ms;
   --motion-breath: 500ms;
   --motion-view-tabs-highlighter: var(--motion-base);
+  --motion-select-pulldown-background: var(--motion-fast);
+  --motion-select-pulldown-chevron: var(--motion-base);
+  --motion-select-pulldown-color: var(--motion-base);
+  --motion-select-pulldown-outline: var(--motion-base);
   --motion-chat-user-show: var(--motion-base);
   --motion-view-expander-color: var(--motion-base);
   --motion-view-expander-chevron: var(--motion-base);
@@ -188,6 +183,8 @@
   --motion-list-row-background: var(--motion-base);
   --motion-list-row-shadow: var(--motion-base);
   --motion-list-row-scale: var(--motion-fast);
+  --motion-toggle-knob: var(--motion-base);
+  --motion-toggle-background: var(--motion-base);
   --motion-nav-menu-color: var(--motion-base);
   --motion-nav-breadcrumb-color: var(--motion-base);
   --motion-select-check-color: var(--motion-base);
@@ -195,6 +192,9 @@
   --motion-static-dot-pulse: var(--motion-breath);
   --motion-trigger-scale: var(--motion-fast);
   --motion-trigger-mark: var(--motion-base);
+  --motion-trigger-background: var(--motion-slow);
+  --motion-trigger-color: var(--motion-base);
+  --motion-trigger-outline: var(--motion-fast);
   /* set: alpha */
   --alpha-zero: 0;
   --alpha-select-pulldown-disabled: var(--alpha-disabled);

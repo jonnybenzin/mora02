@@ -149,58 +149,5 @@
         }
       }
     }
-  },
-  "motion": {
-    "trigger": {
-      "color": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "trigger text colour fade"
-      },
-      "outline": {
-        "$value": "{motion.fast}",
-        "$type": "number",
-        "$description": "trigger outline: width and colour"
-      },
-      "background": {
-        "$value": "{motion.slow}",
-        "$type": "number",
-        "$description": "trigger fill"
-      }
-    },
-    "toggle": {
-      "knob": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "knob slide (margin) and knob colour"
-      },
-      "background": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "track fill"
-      }
-    },
-    "select-pulldown": {
-      "chevron": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "chevron turn when the list opens"
-      },
-      "color": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "field value and option text"
-      },
-      "background": {
-        "$value": "{motion.fast}",
-        "$type": "number",
-        "$description": "field and option fill"
-      },
-      "outline": {
-        "$value": "{motion.base}",
-        "$type": "number",
-        "$description": "field stroke"
-      }
-    }
   }
 }

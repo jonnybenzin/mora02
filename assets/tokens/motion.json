@@ -94,6 +94,28 @@
         "$description": "tab bar: the highlighter slides under the selected tab"
       }
     },
+    "select-pulldown": {
+      "background": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "field and option fill"
+      },
+      "chevron": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "chevron turn when the list opens"
+      },
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "field value and option text"
+      },
+      "outline": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "field stroke"
+      }
+    },
     "chat-user": {
       "show": {
         "$value": "{motion.base}",
@@ -204,6 +226,18 @@
         "$description": "the carried row comes forward"
       }
     },
+    "toggle": {
+      "knob": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "knob slide (margin) and knob colour"
+      },
+      "background": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "track fill"
+      }
+    },
     "nav-menu": {
       "color": {
         "$value": "{motion.base}",
@@ -247,6 +281,21 @@
         "$value": "{motion.base}",
         "$type": "number",
         "$description": "trigger: the mark turns (a chevron pointing the other way in a collapsed shell)"
+      },
+      "background": {
+        "$value": "{motion.slow}",
+        "$type": "number",
+        "$description": "trigger fill"
+      },
+      "color": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "trigger text colour fade"
+      },
+      "outline": {
+        "$value": "{motion.fast}",
+        "$type": "number",
+        "$description": "trigger outline: width and colour"
       }
     }
   }
