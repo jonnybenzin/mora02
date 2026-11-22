@@ -614,6 +614,7 @@
   width: var(--icon-md);
   height: var(--icon-md);
   color: var(--ink-muted);
+  align-self: center;
 }
 .drop-zone > .main > .label {
   color: var(--ink-muted);
@@ -691,6 +692,7 @@
   width: 50px;
   height: 25px;
   color: var(--ink-muted);
+  align-self: center;
 }
 .gate > .panel {
   background: var(--color-black-60);
@@ -959,6 +961,7 @@
   width: 50px;
   height: 25px;
   color: var(--ink-muted);
+  align-self: center;
 }
 .gate--large[aria-busy=true] > .panel, .gate--large.is-busy > .panel {
   outline: var(--stroke-large) solid var(--color-blue-60);

@@ -2958,6 +2958,11 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # display stated, so a variant that switches the eye on (logo-small in the
             # collapsed sidebar) has a value to diff against the base's display: none
             css = {"flex": "none", "fill": "currentColor", "display": "block", **icon}
+            # the icon's own place across the axis (Penpot: align self), as for any other
+            # part: the gate's port symbols are bare icons centred on a left-aligned column
+            own = ch.get("layoutItemAlignSelf")
+            if own and own != "auto":
+                css["align-self"] = ALIGN.get(own, own)
             shadow_as_filter(css, ch)
             if (ch.get("appliedTokens") or {}).get("shadow"):
                 css["filter"] = var(ch["appliedTokens"]["shadow"] + "-filter")
