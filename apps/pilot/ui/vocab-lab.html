@@ -83,17 +83,10 @@
      open step gets its drawn 500 here */
   .lab-chain > .vocab--large { width: 500px; }
   .lab-chain > .vocab--large > .panel > .header { cursor: pointer; }
-  /* Not drawn yet: the name is only as wide as its text, so the header next to it stays
-     free for the click that closes the step (the dot keeps its place at the right); a
-     click on the name writes it. While it is written it may grow up to the dot. */
-  .lab-chain > .vocab--large > .panel > .header > .name { flex: 0 1 auto; }
-  .lab[data-run=off] .lab-chain > .vocab--large > .panel > .header > .name, .lab:not([data-run]) .lab-chain > .vocab--large > .panel > .header > .name { cursor: text; }
-  /* the pen (the drawn edit icon) stands right of the name and shows while the pointer is
-     over the name or over itself - in the Builder only, and not while the name is written */
-  .lab-pen { flex: none; width: var(--icon-sm); height: var(--icon-sm); margin: 0 auto 0 var(--space-008); fill: currentColor; color: var(--ink-secondary);
-             opacity: 0; transition: opacity var(--motion-fast, .12s); }
-  .lab:not([data-run=on]) .header:has(> .name:hover:not(.lab-naming)) > .lab-pen, .lab:not([data-run=on]) .lab-pen:hover { opacity: 1; }
-  .lab-chain .name.lab-naming { text-overflow: clip; min-width: 2ch; }
+  /* Not drawn: in the Runner nothing is written, so the title field's pen stays away
+     and the field does not ask for text. */
+  .lab[data-run=on] .lab-chain .input-title > .ico { opacity: 0; }
+  .lab[data-run=on] .lab-chain .input-title-field { cursor: default; }
   .lab-slot { flex: none; width: 1px; transition: height var(--motion-base); }
   .lab-hint { color: var(--ink-muted); margin: var(--space-040) 0 0; max-width: 46ch; text-align: center; }
   .lab-chain:not(:empty) + .lab-hint { display: none; }
@@ -145,7 +138,7 @@
   <main class="lab-main">
     <section class="lab-canvas">
       <div class="lab-chain"></div>
-      <p class="lab-hint typo-small">Drag a vocabulary from the right into the chain. Drag a step out of the chain to remove it. Click an image.generate step to open it, click its header to close it, click its name to rename it.</p>
+      <p class="lab-hint typo-small">Drag a vocabulary from the right into the chain. Drag a step out of the chain to remove it. Click an image.generate step to open it, click its header to close it, write in its title to name it.</p>
     </section>
     <!-- the compiled select-switch, written out so base.js finds it when the page loads -->
     <header class="lab-head">

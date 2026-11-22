@@ -3,7 +3,7 @@
  * A vocabulary is carried out of the sidebar (a pill there, a step with ports while it
  * is carried and in the chain), dropped into the chain, reordered inside it and pulled
  * out of it again. A step in the chain opens to its large face on a click and closes on
- * its header; a click on the name in that header gives the step a name of its own.
+ * its header; the title field in that header gives the step a name of its own.
  * While a step is carried, the neighbours of its slot whose ports fit its
  * own show is-matching; a fitting neighbour pulls the carried step towards the slot, and
  * ports that do not fit draw back from each other (the magnet). The Runner key plays a
@@ -112,47 +112,57 @@
   }
   function makeStep(op, label) { return dress(TPL.medium.cloneNode(true), op, label); }
 
-  /* A step can carry a name of its own (data-label). Both faces show it in place of the
-     vocabulary's name, which then moves into the tooltip; without one the step is called
-     like its vocabulary and has no tooltip. */
-  function setLabel(step, label) {
-    var name = q('.name', step), op = step.dataset.op;
+  /* A step can carry a name of its own (data-label). The closed step shows it in place
+     of the vocabulary's name, which then moves into the tooltip. The open step has the
+     drawn title field in its header: the vocabulary's name is the field's label, the
+     step's own name is what stands in the field - an empty field is a step without a
+     name of its own. */
+  function clean(label, op) {
     label = (label || '').replace(/\s+/g, ' ').trim();
-    if (!label || label === op) { delete step.dataset.label; name.textContent = op; delete name.dataset.tooltip; }
-    else { step.dataset.label = label; name.textContent = label; name.dataset.tooltip = op; }
+    return label === op ? '' : label;
+  }
+  function titleField(step) { return q(':scope > .panel > .header .input-title-field', step); }
+  function setLabel(step, label) {
+    var op = step.dataset.op, field = titleField(step);
+    label = clean(label, op);
+    if (label) step.dataset.label = label; else delete step.dataset.label;
+    if (field) {
+      q('.label', field.parentNode).textContent = op;
+      field.placeholder = op;          // unseen; it gives the empty field its width
+      field.value = label;
+      field.readOnly = lab.dataset.run === 'on';   // the Runner shows the chain, nothing is written there
+      return step;
+    }
+    var name = q('.name', step);
+    name.textContent = label || op;
+    if (label) name.dataset.tooltip = op; else delete name.dataset.tooltip;
     return step;
   }
 
-  /* Naming a step: the name in the open step's header is written in place, in its own
-     type. Enter or leaving the name keeps what stands there, Escape brings the old name
-     back, an empty name gives the step its vocabulary's name again. How a name looks
-     while it is written is not drawn yet. */
-  function editName(name) {
-    if (name.isContentEditable) return;
-    var step = name.closest('.vocab'), cancelled = false;
-    delete name.dataset.tooltip;                  // no tooltip over a name that is being written
-    name.contentEditable = 'plaintext-only';
-    name.spellcheck = false;
-    name.classList.add('lab-naming');
-    name.focus();
-    var all = document.createRange();
-    all.selectNodeContents(name);
-    getSelection().removeAllRanges();
-    getSelection().addRange(all);
-    var key = function (e) {
-      e.stopPropagation();                        // the page's keys (Enter on a trigger, Escape) stay out of it
-      if (e.key === 'Enter') { e.preventDefault(); name.blur(); }
-      if (e.key === 'Escape') { e.preventDefault(); cancelled = true; name.blur(); }
-    };
-    name.addEventListener('keydown', key);
-    name.addEventListener('blur', function () {
-      name.removeEventListener('keydown', key);
-      name.removeAttribute('contenteditable');
-      name.classList.remove('lab-naming');
-      name.scrollLeft = 0;
-      setLabel(step, cancelled ? step.dataset.label : name.textContent);
-    }, { once: true });
-  }
+  /* Writing the name: what stands in the field is the step's name, letter by letter.
+     Enter leaves the field, Escape brings back the name it had when the field was
+     entered; leaving tidies what was typed (spaces at the ends, the vocabulary's own
+     name counts as none). */
+  document.addEventListener('focusin', function (e) {
+    var step = e.target.closest('.lab-chain > .vocab--large');
+    if (step && e.target === titleField(step)) e.target.dataset.before = step.dataset.label || '';
+  });
+  document.addEventListener('input', function (e) {
+    var step = e.target.closest('.lab-chain > .vocab--large');
+    if (!step || e.target !== titleField(step)) return;
+    var label = clean(e.target.value, step.dataset.op);
+    if (label) step.dataset.label = label; else delete step.dataset.label;
+  });
+  document.addEventListener('keydown', function (e) {
+    var step = e.target.closest('.lab-chain > .vocab--large');
+    if (!step || e.target !== titleField(step)) return;
+    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Escape') { e.preventDefault(); setLabel(step, e.target.dataset.before); e.target.blur(); }
+  });
+  document.addEventListener('focusout', function (e) {
+    var step = e.target.closest('.lab-chain > .vocab--large');
+    if (step && e.target === titleField(step)) setLabel(step, e.target.value);
+  });
 
   /* A pill is as wide as its name. With an odd width its edges fall on half pixels around
      the chain's axis; the browser then moves the pill to whole pixels but not the ports
@@ -180,13 +190,6 @@
   var serial = 0;
   function makeLarge(op, state, label) {
     var el = dress((TPL.largeBy[state] || TPL.large).cloneNode(true), op, label), n = ++serial;
-    // not drawn in the header yet: the pen that shows, over the name, that it can be written
-    var pen = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    pen.setAttribute('class', 'ico lab-pen');
-    pen.setAttribute('aria-hidden', 'true');
-    use.setAttribute('href', 'icons/icons.svg#edit');
-    pen.appendChild(use);
-    q('.panel > .header > .name', el).after(pen);
     qa('input[name]', el).forEach(function (i) { i.name = i.name + '-' + n; });
     qa('[id]', el).forEach(function (i) {
       qa('[for="' + i.id + '"]', el).forEach(function (l) { l.setAttribute('for', i.id + '-' + n); });
@@ -671,6 +674,7 @@
   }
   function setMode(mode) {
     lab.dataset.run = mode === 'runner' ? 'on' : 'off';
+    qa('.lab-chain > .vocab--large').forEach(function (el) { titleField(el).readOnly = mode === 'runner'; });
     if (mode !== 'runner') { stopRun(); return; }
     startRun();
   }
@@ -704,15 +708,11 @@
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
 
-  // An open step closes on its header, never on its form - and not on the name in the
-  // header: a click there writes the step's own name (in the Runner the chain is only
-  // shown, so the name is not written there either).
+  // An open step closes on its header, never on its form - and not on the title field in
+  // the header (the field and its pen): a click there writes the step's own name.
   document.addEventListener('click', function (e) {
     var head = e.target.closest('.lab-chain > .vocab--large > .panel > .header');
-    if (!head) return;
-    // the name or the pen next to it
-    var name = e.target.closest('.name') || (e.target.closest('.lab-pen') && q('.name', head));
-    if (name) { if (lab.dataset.run !== 'on') editName(name); return; }
+    if (!head || e.target.closest('.input-title')) return;
     swapFace(head.closest('.vocab'), false);
   });
 
