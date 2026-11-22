@@ -244,6 +244,8 @@
      them below the header and the field. */
   function fillSidebar(ops, live) {
     sidebar = TPL.sidebar.cloneNode(true);
+    // the pills lie close above each other: their tooltips stand left of the sidebar (base.js)
+    sidebar.dataset.tooltipSide = 'left';
     qa('.view-expander', sidebar).forEach(function (sec) { sec.remove(); });
     q('.input input', sidebar).addEventListener('input', function (e) { filterPills(e.target.value); });
     var list = q('.sections', sidebar), none = document.createElement('p');

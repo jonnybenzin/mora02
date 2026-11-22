@@ -255,7 +255,12 @@ document.addEventListener('click', function (e) {
 
 /* view-tooltip: any element with data-tooltip gets the page's one tooltip box above it,
  * on hover, on keyboard focus, and after a long press on a touch screen. The compiled
- * CSS gives the box its look and its fade; this only fills and places it. */
+ * CSS gives the box its look and its fade; this only fills and places it.
+ *
+ * Where the elements lie close above each other (a list of pills), a box above one
+ * covers its neighbour. A container can say data-tooltip-side="left": the box then
+ * stands left of that container, at the height of the element it belongs to - beside
+ * the whole list, covering none of it. Without room there it goes above, as usual. */
 (function () {
   var box = null, timer = null, current = null;
   function el() {
@@ -269,6 +274,8 @@ document.addEventListener('click', function (e) {
     var r = target.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
     var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
     var top = r.top - h - 6; if (top < 8) top = r.bottom + 6;
+    var holder = target.closest('[data-tooltip-side=left]'), edge = holder ? holder.getBoundingClientRect().left - w - 6 : -1;
+    if (edge >= 8) { left = edge; top = Math.max(8, Math.min(window.innerHeight - h - 8, r.top + r.height / 2 - h / 2)); }
     b.style.left = left + 'px'; b.style.top = top + 'px';
     b.classList.add('is-visible'); b.setAttribute('aria-hidden', 'false');
   }
