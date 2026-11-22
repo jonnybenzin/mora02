@@ -267,6 +267,7 @@
   max-width: 760px;
   box-sizing: border-box;
   overflow: hidden;
+  overflow-y: auto;
   position: absolute;
   z-index: 0;
   margin: 0;
@@ -2128,6 +2129,7 @@
   width: auto;
   box-sizing: border-box;
   overflow: hidden;
+  overflow-y: auto;
 }
 .vocab-sidebar > .sections > .view-expander {
   min-width: 0;
@@ -4016,6 +4018,7 @@
   min-height: 0;
   box-sizing: border-box;
   overflow: visible;
+  overflow-y: auto;
   white-space: normal;
   -webkit-line-clamp: none;
 }

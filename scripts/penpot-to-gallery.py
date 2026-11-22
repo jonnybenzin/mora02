@@ -2979,6 +2979,12 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             kind = "media" if image_slot(css, ch) else "frame"
             if not ch.get("showContent"):      # Penpot "Clip content" ticked = show-content false
                 css["overflow"] = "hidden"
+                # A clipping column that takes the rest of its parent's height (Fill in a
+                # column) is a window on its content: it holds more than it shows, so what
+                # does not fit is reached by scrolling, not lost. Sideways it stays clipped.
+                if (ch.get("layoutFlexDir") == "column" and ch.get("layoutItemVSizing") == "fill"
+                        and frame.get("layoutFlexDir") == "column"):
+                    css["overflow-y"] = "auto"
             if any(c.get("layoutItemAbsolute") for c in rd.children(ch)):
                 css["position"] = "relative"   # containing block of its absolute children (absolute_of)
             out[p] = {"kind": kind, "css": css, "shape": ch}
