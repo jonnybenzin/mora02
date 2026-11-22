@@ -1351,7 +1351,7 @@ def ref_or_value(value, unit: str = "") -> str:
 def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
     """A text field: <label class=input><input class=input-field placeholder=" "><span class=label/></label>.
     Parts are named by role: placeholder (default/hover/disabled), label + value (filled),
-    label + caret (focus). The one <span class=label> rests where the placeholder is drawn
+    label + caret (focus); an ico/* copy after the text is the field's mark (input-title's pen). The one <span class=label> rests where the placeholder is drawn
     and floats to where the label is drawn once the field has focus or content; the value
     keeps the position of the drawn value. The caret is the browser's, in the caret's ink."""
     css = []
@@ -1456,6 +1456,40 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
         css.append(block(f"{field}:disabled", {"cursor": "not-allowed"}))
     text = html.escape((lab or ph).get("@label", "Label").rstrip("."))
     sample = html.escape(val.get("@label", "Value")) if val else "Value"
+    # A mark next to the text (the pen of input-title, drawn in the hover frame): the mark
+    # stands where the text ends, so the field is as wide as its text instead of as wide
+    # as its place. An empty field has no text; it takes the label as its (unseen)
+    # placeholder and is as wide as that. The mark shows in the states it is drawn
+    # visible in and never while the field is written in. A field without a drawn mark
+    # is not touched by any of this.
+    def is_ico(c):
+        return c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")
+
+    def shows_mark(state):
+        ico = rd.find(states[state], is_ico) if state in states else None
+        return bool(ico) and not ico.get("hidden")
+    mark_state = next((s for s in ("default", "hover") if shows_mark(s)), None)
+    mark = mark_of(rd, states[mark_state], f"{ptype}.{mark_state}/mark") if mark_state else None
+    if mark:
+        mframe, mico = states[mark_state], rd.find(states[mark_state], is_ico)
+        mtext = rd.part(mframe, "placeholder") or rd.part(mframe, "value")
+        if mtext and mico["x"] < mtext["x"]:
+            rd.findings.append(f"{ptype}.{mark_state}: the mark stands before the text; only a mark after the text is compiled")
+            mark = None
+    if mark:
+        mt = mframe.get("appliedTokens") or {}
+        gap = var(mt["columnGap"]) if mt.get("columnGap") else f"{round((mframe.get('layoutGap') or {}).get('columnGap') or 0)}px"
+        align = {"start": "flex-start", "end": "flex-end", "center": "center"}.get(mframe.get("layoutAlignItems"), "center")
+        css.append(block(root, {"width": "auto", "max-width": "100%", "column-gap": gap, "align-items": align}))
+        css.append(block(field, {"field-sizing": "content", "width": "auto", "min-width": "0", "max-width": "100%"}))
+        mdecl = {"flex": "none", "display": "block", "fill": "currentColor", **{k: v for k, v in mark.items() if not k.startswith("@")}}
+        if mark_state == "hover":
+            mdecl["opacity"] = "0"
+        css.append(block(f"{root} > .ico", mdecl))
+        if mark_state == "hover":
+            css.append(block(f"{root}.is-hover > .ico", {"opacity": "1"}))
+            css.append(hover_media(block(f"{root}:hover:where(:not(.is-settled)):where(:not(:has({field}:disabled))) > .ico", {"opacity": "1"})))
+        css.append(block(f"{root}:has({field}:focus) > .ico, {root}.is-focus > .ico", {"opacity": "0"}))
     # variants: `textarea` is the field that grows with its text (the drawn height is its
     # minimum, hug or fixed; a max height caps it, then it scrolls); any other variant is a
     # single-line field of its own box. States come from the base frames.
@@ -1489,8 +1523,9 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
         if variant in grows:
             el = f"<textarea class=\"{ptype}-field\" placeholder=\" \" rows=\"1\"{dis}>{html.escape(value)}</textarea>"
         else:
-            el = f"<input class=\"{ptype}-field\" type=\"text\" placeholder=\" \" value=\"{html.escape(value)}\"{dis}>"
-        return f"<label class=\"{cls}\">{el}<span class=\"label\">{text}</span></label>"
+            el = f"<input class=\"{ptype}-field\" type=\"text\" placeholder=\"{text if mark else ' '}\" value=\"{html.escape(value)}\"{dis}>"
+        svg = f"<svg class=\"ico\" aria-hidden=\"true\"><use href=\"icons/icons.svg#{mark['@icon']}\"/></svg>" if mark else ""
+        return f"<label class=\"{cls}\">{el}<span class=\"label\">{text}</span>{svg}</label>"
 
     def cells(variant=""):
         hint = "click, type, Enter: grows, hover, Tab" if variant in grows else "click, type, hover, Tab"
@@ -1505,7 +1540,12 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
         lab = instance_text(rd_, shape, "label", "placeholder") if shape else None
         val = instance_text(rd_, shape, "value") if shape else None
         m = markup(val or "", state == "disabled", variant or "")
-        return m.replace(f"<span class=\"label\">{text}</span>", f"<span class=\"label\">{html.escape(lab.rstrip('.'))}</span>") if lab else m
+        if not lab:
+            return m
+        own = html.escape(lab.rstrip('.'))
+        if mark:   # the unseen placeholder gives an empty field its width: it is the copy's label too
+            m = m.replace(f"placeholder=\"{text}\"", f"placeholder=\"{own}\"")
+        return m.replace(f"<span class=\"label\">{text}</span>", f"<span class=\"label\">{own}</span>")
     INSTANCE_MARKUP[ptype] = as_instance
     return "\n".join(c for c in css if c), stills
 

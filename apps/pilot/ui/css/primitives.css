@@ -1744,6 +1744,39 @@
   line-height: 1.2;
   color: var(--ink-secondary);
 }
+.input-title {
+  width: auto;
+  max-width: 100%;
+  column-gap: var(--space-004);
+  align-items: flex-end;
+}
+.input-title-field {
+  field-sizing: content;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.input-title > .ico {
+  flex: none;
+  display: block;
+  fill: currentColor;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--ink-primary);
+  margin-bottom: var(--space-004);
+  opacity: 0;
+}
+.input-title.is-hover > .ico {
+  opacity: 1;
+}
+@media (hover: hover) {
+.input-title:hover:where(:not(.is-settled)):where(:not(:has(.input-title-field:disabled))) > .ico {
+  opacity: 1;
+}
+}
+.input-title:has(.input-title-field:focus) > .ico, .input-title.is-focus > .ico {
+  opacity: 0;
+}
 
 /* view-expander */
 .view-expander {
