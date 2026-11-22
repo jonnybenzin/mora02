@@ -1687,6 +1687,64 @@
   overflow-y: auto;
 }
 
+/* input-title */
+.input-title {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  vertical-align: top;
+  width: 100%;
+  min-width: 38px;
+  min-height: 36px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+}
+.input-title-field {
+  appearance: none;
+  border: 0;
+  background: none;
+  outline: none;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 12px 0px 0px 0px;
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-18);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--ink-primary);
+  caret-color: var(--ink-primary);
+}
+.input-title-field::placeholder {
+  color: transparent;
+}
+.input-title .label {
+  position: absolute;
+  left: 0px;
+  top: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-18);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--ink-primary);
+}
+.input-title-field:focus ~ .label, .input-title-field:not(:placeholder-shown) ~ .label, .input-title.is-focus .label, .input-title.is-filled .label {
+  top: 2px;
+  font-size: var(--font-size-10);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.2;
+  color: var(--ink-secondary);
+}
+
 /* view-expander */
 .view-expander {
   display: flex;
