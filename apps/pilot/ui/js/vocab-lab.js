@@ -3,7 +3,8 @@
  * A vocabulary is carried out of the sidebar (a pill there, a step with ports while it
  * is carried and in the chain), dropped into the chain, reordered inside it and pulled
  * out of it again. A step in the chain opens to its large face on a click and closes on
- * its header. While a step is carried, the neighbours of its slot whose ports fit its
+ * its header; a click on the name in that header gives the step a name of its own.
+ * While a step is carried, the neighbours of its slot whose ports fit its
  * own show is-matching; a fitting neighbour pulls the carried step towards the slot, and
  * ports that do not fit draw back from each other (the magnet). The Runner key plays a
  * run: one step after the other goes busy and done, or fails.
@@ -98,9 +99,9 @@
   /* The step: the drawn medium vocabulary with this op's name, ports and tone. The tone
      says where the step runs (green = on this machine, pink = an API that costs money);
      the dot stays in its "off" look until a run lights it. */
-  function dress(el, op) {
-    q('.name', el).textContent = op.name;
+  function dress(el, op, label) {
     el.dataset.op = op.name;
+    setLabel(el, label);
     setPort(el, 'in', portIn(op));
     setPort(el, 'out', portOut(op));
     var dot = q('.static-dot', el);
@@ -109,7 +110,49 @@
     }
     return el;
   }
-  function makeStep(op) { return dress(TPL.medium.cloneNode(true), op); }
+  function makeStep(op, label) { return dress(TPL.medium.cloneNode(true), op, label); }
+
+  /* A step can carry a name of its own (data-label). Both faces show it in place of the
+     vocabulary's name, which then moves into the tooltip; without one the step is called
+     like its vocabulary and has no tooltip. */
+  function setLabel(step, label) {
+    var name = q('.name', step), op = step.dataset.op;
+    label = (label || '').replace(/\s+/g, ' ').trim();
+    if (!label || label === op) { delete step.dataset.label; name.textContent = op; delete name.dataset.tooltip; }
+    else { step.dataset.label = label; name.textContent = label; name.dataset.tooltip = op; }
+    return step;
+  }
+
+  /* Naming a step: the name in the open step's header is written in place, in its own
+     type. Enter or leaving the name keeps what stands there, Escape brings the old name
+     back, an empty name gives the step its vocabulary's name again. How a name looks
+     while it is written is not drawn yet. */
+  function editName(name) {
+    if (name.isContentEditable) return;
+    var step = name.closest('.vocab'), cancelled = false;
+    delete name.dataset.tooltip;                  // no tooltip over a name that is being written
+    name.contentEditable = 'plaintext-only';
+    name.spellcheck = false;
+    name.classList.add('lab-naming');
+    name.focus();
+    var all = document.createRange();
+    all.selectNodeContents(name);
+    getSelection().removeAllRanges();
+    getSelection().addRange(all);
+    var key = function (e) {
+      e.stopPropagation();                        // the page's keys (Enter on a trigger, Escape) stay out of it
+      if (e.key === 'Enter') { e.preventDefault(); name.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); cancelled = true; name.blur(); }
+    };
+    name.addEventListener('keydown', key);
+    name.addEventListener('blur', function () {
+      name.removeEventListener('keydown', key);
+      name.removeAttribute('contenteditable');
+      name.classList.remove('lab-naming');
+      name.scrollLeft = 0;
+      setLabel(step, cancelled ? step.dataset.label : name.textContent);
+    }, { once: true });
+  }
 
   /* A pill is as wide as its name. With an odd width its edges fall on half pixels around
      the chain's axis; the browser then moves the pill to whole pixels but not the ports
@@ -135,8 +178,15 @@
      share one choice. */
   var OPENS = { 'image.generate': true };
   var serial = 0;
-  function makeLarge(op, state) {
-    var el = dress((TPL.largeBy[state] || TPL.large).cloneNode(true), op), n = ++serial;
+  function makeLarge(op, state, label) {
+    var el = dress((TPL.largeBy[state] || TPL.large).cloneNode(true), op, label), n = ++serial;
+    // not drawn in the header yet: the pen that shows, over the name, that it can be written
+    var pen = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    pen.setAttribute('class', 'ico lab-pen');
+    pen.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', 'icons/icons.svg#edit');
+    pen.appendChild(use);
+    q('.panel > .header > .name', el).after(pen);
     qa('input[name]', el).forEach(function (i) { i.name = i.name + '-' + n; });
     qa('[id]', el).forEach(function (i) {
       qa('[for="' + i.id + '"]', el).forEach(function (l) { l.setAttribute('for', i.id + '-' + n); });
@@ -151,7 +201,8 @@
   function swapFace(step, large) {
     // the step keeps its state through the change of face, also in the middle of a run
     var op = OPS[step.dataset.op], state = step.dataset.state || 'idle';
-    var next = setLook(large ? makeLarge(op, state) : makeStep(op), state);
+    var label = step.dataset.label;       // its own name goes along
+    var next = setLook(large ? makeLarge(op, state, label) : makeStep(op, label), state);
     var from = step.getBoundingClientRect().height;
     chain.replaceChild(next, step);
     evenWidth(next);
@@ -590,7 +641,7 @@
   function setState(el, state) {
     if ((el.dataset.state || 'idle') === state) return el;
     if (!el.classList.contains('vocab--large')) return setLook(el, state);
-    var next = setLook(makeLarge(OPS[el.dataset.op], state), state);
+    var next = setLook(makeLarge(OPS[el.dataset.op], state, el.dataset.label), state);
     chain.replaceChild(next, el);
     settle();
     return next;
@@ -651,19 +702,25 @@
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
 
-  // an open step closes on its header (the name row), never on its form
+  // An open step closes on its header, never on its form - and not on the name in the
+  // header: a click there writes the step's own name (in the Runner the chain is only
+  // shown, so the name is not written there either).
   document.addEventListener('click', function (e) {
     var head = e.target.closest('.lab-chain > .vocab--large > .panel > .header');
-    if (head) swapFace(head.closest('.vocab'), false);
+    if (!head) return;
+    // the name or the pen next to it
+    var name = e.target.closest('.name') || (e.target.closest('.lab-pen') && q('.name', head));
+    if (name) { if (lab.dataset.run !== 'on') editName(name); return; }
+    swapFace(head.closest('.vocab'), false);
   });
 
-  /* What the chain holds, for a test or the console: [{op, in, out, open, matching, shyIn, shyOut, state}, …] (shy: that port has
+  /* What the chain holds, for a test or the console: [{op, label (its own name or null), in, out, open, matching, shyIn, shyOut, state}, …] (shy: that port has
      drawn back; state: idle, busy, done or failed). */
   window.vocabLab = {
     chain: function () {
       return steps().map(function (el) {
         var op = OPS[el.dataset.op];
-        return { op: op.name, in: portIn(op), out: portOut(op), open: el.classList.contains('vocab--large'),
+        return { op: op.name, label: el.dataset.label || null, in: portIn(op), out: portOut(op), open: el.classList.contains('vocab--large'),
           matching: el.classList.contains('is-matching'),
           shyIn: !!q(':scope > .static-port-in.lab-shy', el), shyOut: !!q(':scope > .static-port-out.lab-shy', el),
           state: el.dataset.state || 'idle' };
