@@ -2164,30 +2164,17 @@
 .vocab-sidebar--closed > .input {
   display: none;
 }
-.vocab-sidebar--closed > .view-expander {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  --mark-size: var(--icon-sm);
+.vocab-sidebar--closed > .sections {
   display: none;
-}
-.vocab-sidebar--closed > .view-expander > .content > .content-inner {
-  display: flex;
-  flex-direction: row;
-  row-gap: var(--space-012);
-  column-gap: var(--space-012);
-  align-items: flex-start;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-}
-.vocab-sidebar--closed > .view-expander > .content > .content-inner > .vocab {
-  min-width: 0;
   flex: 0 0 auto;
+  min-height: auto;
+  width: 28px;
+  height: 160px;
+  align-self: auto;
+  overflow: visible;
+}
+.vocab-sidebar--closed > .sections > .view-expander > .content > .content-inner {
+  row-gap: var(--space-012);
 }
 
 /* card-tile */

@@ -100,9 +100,8 @@
   .lab-vocabs > .vocab-sidebar, .lab-vocabs > .vocab-sidebar.vocab-sidebar--closed { width: 100%; height: 100%; overflow: hidden; }
   /* The drawn sidebar has a place for its sections that takes the rest of the height
      and scrolls (compiled: a clipping column that fills). Not drawn: how its scrollbar
-     looks, and that the folded sidebar hides it. */
+     looks. */
   .lab-vocabs > .vocab-sidebar > .sections { scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
-  .lab-vocabs > .vocab-sidebar--closed > .sections { display: none; }
   /* not drawn: the header opens and folds the sidebar, the folded sidebar opens on a click anywhere */
   .lab-vocabs > .vocab-sidebar > .header, .lab-vocabs > .vocab-sidebar--closed { cursor: pointer; }
   /* the grip: the sidebar's left edge is pulled to size it; narrower than its smallest
