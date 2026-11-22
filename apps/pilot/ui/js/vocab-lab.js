@@ -9,6 +9,9 @@
  * ports that do not fit draw back from each other (the magnet). The Runner key plays a
  * run: one step after the other goes busy and done, or fails.
  *
+ * The gate is the one step that is not a vocabulary: it hands on what it gets, and in a
+ * run it stops, shows what the step above made and waits for Approve or Decline.
+ *
  * Nothing here draws. The pill, the step and the sidebar's sections are the samples the
  * designer drew in Penpot, cloned from the compiled gallery; this file only moves them
  * and sets the classes the drawing knows (is-dragging, is-matching, is-busy, is-done with its tone). The vocabulary itself is the
@@ -53,6 +56,14 @@
       TPL.sidebar = qa('.vocab-sidebar', doc).filter(function (e) { return e.className === 'vocab-sidebar'; })[0];
       TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
+      // the gate: a type of its own with the same three faces
+      var gate = function (cls) { return qa('.gate', doc).filter(function (e) { return e.className === cls; })[0]; };
+      TPL.gate = { small: gate('gate gate--small'), medium: gate('gate gate--medium'), large: gate('gate gate--large') };
+      TPL.gate.largeBy = { busy: gate('gate gate--large is-busy'), done: gate('gate gate--large is-done'),
+                           failed: gate('gate gate--large tone-red is-done') };
+      ['small', 'medium', 'large'].forEach(function (k) {
+        if (!TPL.gate[k]) throw new Error('the gallery has no sample for the gate, "' + k + '"');
+      });
       ['small', 'medium', 'large', 'sidebar', 'expander', 'trigger'].forEach(function (k) {
         if (!TPL[k]) throw new Error('the gallery has no sample for "' + k + '"');
       });
@@ -71,6 +82,19 @@
      its own symbol. An op that may collect several images shows the plain image socket
      too (user 2026-11-20: "an image input", one or many) - a single image from the step
      above is a valid wire, and only one symbol can meet the image output. */
+  /* The gate is not in the vocabulary (the engine knows it as a pause). It takes whatever
+     comes and hands it on unchanged, so its output is the output of the step above. */
+  var GATE = { name: 'gate', gate: true, consumes: 'one', input_type: 'any', output_type: 'any',
+               plain: 'Stops the run, shows the result so far and waits for your approval.' };
+  var STEP = '.lab-chain > .vocab, .lab-chain > .gate';
+  var MEDIUM = '.lab-chain > .vocab--medium, .lab-chain > .gate--medium';
+  var LARGE = '.lab-chain > .vocab--large, .lab-chain > .gate--large';
+  function isStep(el) { return el.classList.contains('vocab') || el.classList.contains('gate'); }
+  function isLarge(el) { return el.classList.contains('vocab--large') || el.classList.contains('gate--large'); }
+  function tpl(op) { return op.gate ? TPL.gate : TPL; }
+  // a step's port symbol: the drawn port of a vocabulary, the bare any-symbol of a gate
+  function port(el, side) { return q(':scope > .static-port-' + side + ', :scope > .ico-port-' + side + '-any', el); }
+
   function portIn(op) {
     if (op.consumes === 'none') return null;
     return op.input_type || 'any';
@@ -88,7 +112,7 @@
   }
 
   function makePill(op) {
-    var el = TPL.small.cloneNode(true);
+    var el = tpl(op).small.cloneNode(true);
     q('.name', el).textContent = op.name;
     el.dataset.op = op.name;
     // what the vocabulary does, in plain words: the page's tooltip (base.js) shows it
@@ -110,7 +134,7 @@
     }
     return el;
   }
-  function makeStep(op, label) { return dress(TPL.medium.cloneNode(true), op, label); }
+  function makeStep(op, label) { return dress(tpl(op).medium.cloneNode(true), op, label); }
 
   /* A step can carry a name of its own (data-label). The closed step shows it in place
      of the vocabulary's name, which then moves into the tooltip. The open step has the
@@ -144,24 +168,60 @@
      entered; leaving tidies what was typed (spaces at the ends, the vocabulary's own
      name counts as none). */
   document.addEventListener('focusin', function (e) {
-    var step = e.target.closest('.lab-chain > .vocab--large');
+    var step = e.target.closest(LARGE);
     if (step && e.target === titleField(step)) e.target.dataset.before = step.dataset.label || '';
   });
   document.addEventListener('input', function (e) {
-    var step = e.target.closest('.lab-chain > .vocab--large');
+    var step = e.target.closest(LARGE);
     if (!step || e.target !== titleField(step)) return;
     var label = clean(e.target.value, step.dataset.op);
     if (label) step.dataset.label = label; else delete step.dataset.label;
   });
   document.addEventListener('keydown', function (e) {
-    var step = e.target.closest('.lab-chain > .vocab--large');
+    var step = e.target.closest(LARGE);
     if (!step || e.target !== titleField(step)) return;
     if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
     if (e.key === 'Escape') { e.preventDefault(); setLabel(step, e.target.dataset.before); e.target.blur(); }
   });
   document.addEventListener('focusout', function (e) {
-    var step = e.target.closest('.lab-chain > .vocab--large');
+    var step = e.target.closest(LARGE);
     if (step && e.target === titleField(step)) setLabel(step, e.target.value);
+  });
+
+  /* The open gate: its instruction is what the gate asks, written in the Builder right
+     where it stands (the drawn text, made writable; an empty one shows the lab's own
+     prompt). Once decided, the stamp says when. The instruction and the stamp live on
+     the step (data-instruction, data-stamp) and go along through every change of face. */
+  function fillGate(el) {
+    if (!el.classList.contains('gate--large')) return el;
+    var text = q(':scope > .panel > .instruction', el), stamp = q('.approval > .stamp', el);
+    var writable = lab.dataset.run !== 'on';
+    text.textContent = el.dataset.instruction || '';
+    if (writable) text.setAttribute('contenteditable', 'plaintext-only'); else text.removeAttribute('contenteditable');
+    if (stamp && el.dataset.stamp) stamp.textContent = el.dataset.stamp;
+    // drawn as "Cancel" on the resting gate, "Decline" on the waiting one: one word for one action
+    var no = q('.actions > .trigger:not(.tone-blue)', el);
+    if (no) no.textContent = 'Decline';
+    return el;
+  }
+  function keep(from, to) {
+    if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
+    if (from.dataset.stamp && to.dataset.state !== 'idle') to.dataset.stamp = from.dataset.stamp;   // a resting gate is undecided
+    return fillGate(to);
+  }
+  function instructionOf(e) { return e.target.closest ? e.target.closest('.lab-chain > .gate--large > .panel > .instruction') : null; }
+  document.addEventListener('input', function (e) {
+    var text = instructionOf(e);
+    if (!text) return;
+    var said = text.textContent.replace(/\s+/g, ' ').trim(), gate = text.closest('.gate');
+    if (said) gate.dataset.instruction = said; else delete gate.dataset.instruction;
+  });
+  document.addEventListener('keydown', function (e) {
+    if (instructionOf(e) && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur(); }
+  });
+  document.addEventListener('focusout', function (e) {
+    var text = instructionOf(e);
+    if (text) text.textContent = text.closest('.gate').dataset.instruction || '';   // tidy; an emptied one shows the prompt again
   });
 
   /* A pill is as wide as its name. With an odd width its edges fall on half pixels around
@@ -179,17 +239,17 @@
     if (even !== w) body.style.minWidth = (parseFloat(getComputedStyle(body).width) + even - w) + 'px';
     return step;
   }
-  if (document.fonts) document.fonts.addEventListener('loadingdone', function () { qa('.vocab--medium').forEach(evenWidth); });
+  if (document.fonts) document.fonts.addEventListener('loadingdone', function () { qa('.vocab--medium, .gate--medium').forEach(evenWidth); });
 
   /* The large face is the drawn sample as it is, and that sample is the form of one op
      (image.generate). Only that op opens in the lab (user 2026-11-18); building a form
      from any op's own parameters is the builder's work. Radios are grouped by their
      name attribute, so every clone needs names of its own, or two open steps would
-     share one choice. */
-  var OPENS = { 'image.generate': true };
+     share one choice. The gate has one form for every use, so it always opens. */
+  var OPENS = { 'image.generate': true, 'gate': true };
   var serial = 0;
   function makeLarge(op, state, label) {
-    var el = dress((TPL.largeBy[state] || TPL.large).cloneNode(true), op, label), n = ++serial;
+    var el = dress((tpl(op).largeBy[state] || tpl(op).large).cloneNode(true), op, label), n = ++serial;
     qa('input[name]', el).forEach(function (i) { i.name = i.name + '-' + n; });
     qa('[id]', el).forEach(function (i) {
       qa('[for="' + i.id + '"]', el).forEach(function (l) { l.setAttribute('for', i.id + '-' + n); });
@@ -205,7 +265,7 @@
     // the step keeps its state through the change of face, also in the middle of a run
     var op = OPS[step.dataset.op], state = step.dataset.state || 'idle';
     var label = step.dataset.label;       // its own name goes along
-    var next = setLook(large ? makeLarge(op, state, label) : makeStep(op, label), state);
+    var next = keep(step, setLook(large ? makeLarge(op, state, label) : makeStep(op, label), state));
     var from = step.getBoundingClientRect().height;
     chain.replaceChild(next, step);
     evenWidth(next);
@@ -261,6 +321,9 @@
       note.textContent = 'Stand-ins: the vocabulary API did not answer.';
       list.appendChild(note);
     }
+    // the gate stands above the sections, always there: the search does not filter it
+    OPS.gate = GATE;
+    list.insertBefore(makePill(GATE), list.firstChild);
     var buckets = {};
     ops.forEach(function (op) { OPS[op.name] = op; (buckets[op.bucket] = buckets[op.bucket] || []).push(op); });
     Object.keys(buckets).sort().forEach(function (bucket) {
@@ -302,7 +365,7 @@
     slot.appendChild(button('Vocabulary', function () { lab.dataset.vocabs = lab.dataset.vocabs === 'open' ? 'closed' : 'open'; }));
     // a long chain at a click, to see it scroll: the live vocabulary in its own order
     slot.appendChild(button('Add 8 steps', function () {
-      var names = Object.keys(OPS), at = steps().length;
+      var names = Object.keys(OPS).filter(function (n) { return !OPS[n].gate; }), at = steps().length;
       for (var i = 0; i < 8; i++) evenWidth(chain.appendChild(makeStep(OPS[names[(at + i) % names.length]])));
       settle();
     }));
@@ -386,7 +449,7 @@
   var drag = null;
   var START = 4;   // px the pointer travels before a press becomes a carry
 
-  function steps() { return qa('.lab-chain > .vocab'); }
+  function steps() { return qa(STEP); }
   function joint() { return parseFloat(getComputedStyle(lab).getPropertyValue('--lab-joint')) || 0; }
   function inside(r, x, y) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
 
@@ -446,8 +509,13 @@
   }
   // the next step in a direction, past slots that are still closing
   function neighbour(el, dir) {
-    do { el = el[dir]; } while (el && !el.classList.contains('vocab'));
+    do { el = el[dir]; } while (el && !isStep(el));
     return el;
+  }
+  // what a step in the chain hands on: a gate hands on what the step above it made
+  function outAt(el) {
+    while (el && OPS[el.dataset.op].gate) el = neighbour(el, 'previousElementSibling');
+    return el ? portOut(OPS[el.dataset.op]) : 'any';
   }
   /* The steps above and below the open slot show is-matching when the carried step's
      ports fit theirs: its input to the upper one's output, its output to the lower one's
@@ -459,8 +527,8 @@
     if (drag && drag.slot) {
       var op = OPS[drag.el.dataset.op];
       var up = neighbour(drag.slot, 'previousElementSibling'), down = neighbour(drag.slot, 'nextElementSibling');
-      if (up) rel.up = relation(portOut(OPS[up.dataset.op]), portIn(op));
-      if (down) rel.down = relation(portOut(op), portIn(OPS[down.dataset.op]));
+      if (up) rel.up = relation(outAt(up), portIn(op));
+      if (down) rel.down = relation(op.gate ? (up ? outAt(up) : 'any') : portOut(op), portIn(OPS[down.dataset.op]));
       if (rel.up === 'fit') hit.push(up);
       if (rel.down === 'fit') hit.push(down);
     }
@@ -502,15 +570,27 @@
     var row = [];
     qa(':scope > *', chain).forEach(function (el) {
       if (drag && drag.slot && el === drag.slot) row.push(drag.el);
-      else if (el.classList.contains('vocab')) row.push(el);
+      else if (isStep(el)) row.push(el);
     });
-    var shy = [];
-    for (var i = 1; i < row.length; i++) {
-      if (relation(portOut(OPS[row[i - 1].dataset.op]), portIn(OPS[row[i].dataset.op])) !== 'miss') continue;
-      shy.push(q(':scope > .static-port-out', row[i - 1]), q(':scope > .static-port-in', row[i]));
+    var shy = [], outs = [];
+    if (drag && drag.el && OPS[drag.el.dataset.op].gate && row.indexOf(drag.el) < 0) showsOut(drag.el, 'any');
+    for (var i = 0; i < row.length; i++) {
+      var op = OPS[row[i].dataset.op];
+      outs.push(op.gate ? (i ? outs[i - 1] : 'any') : portOut(op));
+      if (op.gate) showsOut(row[i], outs[i]);
+      if (!i || relation(outs[i - 1], portIn(op)) !== 'miss') continue;
+      shy.push(port(row[i - 1], 'out'), port(row[i], 'in'));
     }
     qa('.lab-shy').forEach(function (port) { if (shy.indexOf(port) < 0) port.classList.remove('lab-shy'); });
     shy.forEach(function (port) { if (port) port.classList.add('lab-shy'); });
+  }
+
+  /* The gate's output symbol says what the gate hands on: the type of the step above it,
+     "any" while it is carried outside the chain. Only the symbol changes; the port stays
+     the drawn one (its class carries size, place and colour). */
+  function showsOut(gate, type) {
+    var use = q(':scope > .ico-port-out-any > use', gate);
+    if (use) use.setAttribute('href', 'icons/icons.svg#port-out-' + type);
   }
 
   function magnet(rel, x, y) {
@@ -571,8 +651,10 @@
   function move(e) {
     drag.last = e;
     var x = e.clientX - drag.dx, y = e.clientY - drag.dy;
-    if (overCanvas(e.clientX, e.clientY)) {
-      placeSlot(indexAt(y + drag.h / 2));
+    var index = indexAt(y + drag.h / 2);
+    // a gate checks what the step above made: on top of the chain it has no place
+    if (overCanvas(e.clientX, e.clientY) && !(OPS[drag.el.dataset.op].gate && !steps()[index - 1])) {
+      placeSlot(index);
     } else {
       closeSlot();
     }
@@ -626,15 +708,22 @@
      In the Runner the chain is not rebuilt (no carrying), but every step opens and
      closes whatever its state (user 2026-11-20); the Builder key gives every step its
      resting look back. The large face has parts of its own per state, so an open step
-     that changes state is exchanged for the drawn sample of that state. */
-  var STEP_MS = 1400, run = 0;
-  function toneOf(op) { return op.runs_on === 'cloud' ? 'pink' : 'green'; }
+     that changes state is exchanged for the drawn sample of that state.
+
+     The gate: busy is waiting. It opens by itself, shows the drawn output and its two
+     actions, and the run stands until one is pressed. Approve = done (blue, no tone of
+     its own), the run goes on; Decline = done in red, nothing below it runs. A gate on
+     top of the chain has nothing to check and fails. */
+  var STEP_MS = 1400, run = 0, waiting = null;   // waiting: the decision the run stands on, a function (approved)
+  function toneOf(op) { return op.gate ? 'blue' : op.runs_on === 'cloud' ? 'pink' : 'green'; }
   function setLook(el, state) {
     var op = OPS[el.dataset.op], dot = q('.static-dot', el), rest = dot ? dot.dataset.rest || (dot.dataset.rest = dot.className) : '';
     el.classList.remove('is-busy', 'is-done', 'tone-green', 'tone-pink', 'tone-red');
     el.dataset.state = state;
+    if (state === 'idle') delete el.dataset.stamp;
     if (state === 'busy') el.classList.add('is-busy');
-    if (state === 'done') el.classList.add('is-done', 'tone-' + toneOf(op));
+    if (state === 'done') el.classList.add('is-done');
+    if (state === 'done' && !op.gate) el.classList.add('tone-' + toneOf(op));
     if (state === 'failed') el.classList.add('is-done', 'tone-red');
     if (dot) {
       dot.className = state === 'busy' ? 'static-dot static-dot--' + toneOf(op) + ' is-pulse'
@@ -645,24 +734,42 @@
   }
   function setState(el, state) {
     if ((el.dataset.state || 'idle') === state) return el;
-    if (!el.classList.contains('vocab--large')) return setLook(el, state);
-    var next = setLook(makeLarge(OPS[el.dataset.op], state, el.dataset.label), state);
+    if (!isLarge(el)) return setLook(el, state);
+    var next = keep(el, setLook(makeLarge(OPS[el.dataset.op], state, el.dataset.label), state));
     chain.replaceChild(next, el);
     settle();
     return next;
   }
   function stopRun() {
     run++;
+    waiting = null;
     steps().forEach(function (el) { setState(el, 'idle'); });
   }
   function startRun() {
     var mine = ++run, failAt = parseInt(q('[data-lab=fail]').value, 10) || 0;
+    waiting = null;
     steps().forEach(function (el) { setState(el, 'idle'); });
     // by position, not by element: an open step is exchanged when its state changes
     (function next(i) {
       var el = steps()[i];
       if (mine !== run || !el) return;
-      if (q(':scope > .static-port-in.lab-shy', el)) { setState(el, 'failed'); return; }   // an open joint above
+      var shyIn = port(el, 'in');
+      if (shyIn && shyIn.classList.contains('lab-shy')) { setState(el, 'failed'); return; }   // an open joint above
+      if (OPS[el.dataset.op].gate) {
+        if (!i) { setState(el, 'failed'); return; }
+        el = setState(el, 'busy');
+        if (!isLarge(el)) el = swapFace(el, true);
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        waiting = function (approved) {
+          var gate = steps()[i];
+          waiting = null;
+          if (mine !== run || !gate) return;
+          gate.dataset.stamp = new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' by _default';
+          setState(gate, approved ? 'done' : 'failed');
+          if (approved) next(i + 1);
+        };
+        return;
+      }
       setState(el, 'busy');
       setTimeout(function () {
         if (mine !== run || !steps()[i]) return;
@@ -674,7 +781,7 @@
   }
   function setMode(mode) {
     lab.dataset.run = mode === 'runner' ? 'on' : 'off';
-    qa('.lab-chain > .vocab--large').forEach(function (el) { titleField(el).readOnly = mode === 'runner'; });
+    qa(LARGE).forEach(function (el) { titleField(el).readOnly = mode === 'runner'; fillGate(el); });
     if (mode !== 'runner') { stopRun(); return; }
     startRun();
   }
@@ -685,7 +792,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 || drag) return;
     // an open step is a form: its controls keep their pointer, it is not carried
-    var pill = e.target.closest('.lab-vocabs .content-inner > .vocab'), step = e.target.closest('.lab-chain > .vocab--medium');
+    var pill = e.target.closest('.lab-vocabs .content-inner > .vocab, .lab-vocabs .sections > .gate'), step = e.target.closest(MEDIUM);
     if (!pill && !step) return;
     e.preventDefault();
     drag = { src: pill || step, fromChain: !!step, x0: e.clientX, y0: e.clientY, started: false, slot: null };
@@ -711,28 +818,39 @@
   // An open step closes on its header, never on its form - and not on the title field in
   // the header (the field and its pen): a click there writes the step's own name.
   document.addEventListener('click', function (e) {
-    var head = e.target.closest('.lab-chain > .vocab--large > .panel > .header');
+    var head = e.target.closest('.lab-chain > .vocab--large > .panel > .header, .lab-chain > .gate--large > .panel > .header');
     if (!head || e.target.closest('.input-title')) return;
-    swapFace(head.closest('.vocab'), false);
+    swapFace(head.parentNode.parentNode, false);
+  });
+
+  // the waiting gate's two actions decide the run
+  document.addEventListener('click', function (e) {
+    var act = e.target.closest('.lab-chain > .gate--large.is-busy .actions > .trigger');
+    if (act && waiting) waiting(act.classList.contains('tone-blue'));
   });
 
   /* What the chain holds, for a test or the console: [{op, label (its own name or null), in, out, open, matching, shyIn, shyOut, state}, …] (shy: that port has
-     drawn back; state: idle, busy, done or failed). */
+     drawn back; state: idle, busy, done or failed). A gate also says gate (its instruction, the
+     engine's {"gate": "…"}) and stamp (when it was decided, or null); waiting it is busy, declined failed. */
   window.vocabLab = {
     chain: function () {
       return steps().map(function (el) {
         var op = OPS[el.dataset.op];
-        return { op: op.name, label: el.dataset.label || null, in: portIn(op), out: portOut(op), open: el.classList.contains('vocab--large'),
+        var shy = function (side) { var p = port(el, side); return !!p && p.classList.contains('lab-shy'); };
+        var item = { op: op.name, label: el.dataset.label || null, in: portIn(op), out: op.gate ? outAt(el) : portOut(op), open: isLarge(el),
           matching: el.classList.contains('is-matching'),
-          shyIn: !!q(':scope > .static-port-in.lab-shy', el), shyOut: !!q(':scope > .static-port-out.lab-shy', el),
+          shyIn: shy('in'), shyOut: shy('out'),
           state: el.dataset.state || 'idle' };
+        if (op.gate) { item.gate = el.dataset.instruction || ''; item.stamp = el.dataset.stamp || null; }
+        return item;
       });
     },
     // while a step is carried: how far the magnet draws it from the pointer, and
     // whether its own ports have drawn back from the neighbours of its slot
     magnet: function () {
       if (!drag || !drag.started) return null;
-      return { pull: drag.pull || [0, 0], shyIn: !!q(':scope > .static-port-in.lab-shy', drag.el), shyOut: !!q(':scope > .static-port-out.lab-shy', drag.el) };
+      var shy = function (side) { var p = port(drag.el, side); return !!p && p.classList.contains('lab-shy'); };
+      return { pull: drag.pull || [0, 0], shyIn: shy('in'), shyOut: shy('out') };
     }
   };
 

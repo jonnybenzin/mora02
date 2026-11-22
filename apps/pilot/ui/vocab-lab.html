@@ -67,22 +67,34 @@
      is drawn. */
   .lab-chain .static-port-in, .lab-chain .static-port-out, .lab-carried .static-port-in, .lab-carried .static-port-out {
     clip-path: inset(0); transition: transform 280ms cubic-bezier(.3, 1.6, .5, 1), clip-path 280ms cubic-bezier(.3, 1.6, .5, 1); }
+  /* the gate's ports are the bare any-symbols, they draw back the same way */
+  .lab-chain .gate > [class*=ico-port], .lab-carried.gate > [class*=ico-port] {
+    clip-path: inset(0); transition: color var(--motion-base), transform 280ms cubic-bezier(.3, 1.6, .5, 1), clip-path 280ms cubic-bezier(.3, 1.6, .5, 1); }
+  .lab-chain .gate > .ico-port-out-any.lab-shy, .lab-carried.gate > .ico-port-out-any.lab-shy { transform: translateY(calc(-1 * var(--lab-shy, 10px))); clip-path: inset(var(--lab-shy, 10px) 0 0 0); }
+  .lab-chain .gate > .ico-port-in-any.lab-shy, .lab-carried.gate > .ico-port-in-any.lab-shy { transform: translateY(var(--lab-shy, 10px)); clip-path: inset(0 0 var(--lab-shy, 10px) 0); }
   .static-port-out.lab-shy { transform: translateY(calc(-1 * var(--lab-shy, 10px))); clip-path: inset(var(--lab-shy, 10px) 0 0 0); }
   .static-port-in.lab-shy { transform: translateY(var(--lab-shy, 10px)); clip-path: inset(0 0 var(--lab-shy, 10px) 0); }
   /* a hug root says align-self: start (it must not stretch in a row of cards); in the
      chain every step sits on the axis, or the ports of neighbours miss each other */
-  .lab-chain > .vocab { align-self: center; }
-  .lab-chain > .vocab--medium { cursor: grab; touch-action: none; }
-  .lab[data-run=on] .lab-chain > .vocab--medium { cursor: default; }
+  .lab-chain > .vocab, .lab-chain > .gate { align-self: center; }
+  .lab-chain > .vocab--medium, .lab-chain > .gate--medium { cursor: grab; touch-action: none; }
+  .lab[data-run=on] .lab-chain > .vocab--medium, .lab[data-run=on] .lab-chain > .gate--medium { cursor: default; }
   /* every change of colour fades (user 2026-11-20): states of a run, matching, carrying.
      A stand-in on motion.base until the vocabulary has a motion token of its own. */
   .lab-chain .vocab > .body, .lab-chain .vocab > .panel, .lab-chain .vocab .name, .lab-chain .vocab .static-dot,
+  .lab-chain .gate > .body, .lab-chain .gate > .panel, .lab-chain .gate .name, .lab-chain .gate .static-dot,
   .lab-chain .vocab > [class*=static-port] > .ico, .lab-carried > .body, .lab-carried .name, .lab-carried > [class*=static-port] > .ico {
     transition: color var(--motion-base), background-color var(--motion-base), outline-color var(--motion-base), box-shadow var(--motion-base); }
   /* a fix root takes its width from its container; the chain has none to give, so the
      open step gets its drawn 500 here */
-  .lab-chain > .vocab--large { width: 500px; }
-  .lab-chain > .vocab--large > .panel > .header { cursor: pointer; }
+  .lab-chain > .vocab--large, .lab-chain > .gate--large { width: 500px; }
+  .lab-chain > .vocab--large > .panel > .header, .lab-chain > .gate--large > .panel > .header { cursor: pointer; }
+  /* Not drawn: the gate's instruction while it is written (no ring of the browser's own,
+     a text cursor) and while it is still empty (the lab's prompt in its place). */
+  .lab-chain .gate .instruction[contenteditable] { cursor: text; outline: none; }
+  .lab-chain .gate .instruction[contenteditable]:empty::before { content: 'What should be checked here?'; color: var(--ink-muted); }
+  /* Not drawn: where the gate's pill sits in the sidebar (above the sections, as wide as its name). */
+  .lab-vocabs .sections > .gate { align-self: flex-start; flex: none; cursor: grab; touch-action: none; }
   /* Not drawn: in the Runner nothing is written, so the title field's pen stays away
      and the field does not ask for text. */
   .lab[data-run=on] .lab-chain .input-title > .ico { opacity: 0; }
