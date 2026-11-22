@@ -614,7 +614,7 @@
   height: var(--icon-md);
   color: var(--ink-muted);
 }
-.drop-zone > .main > .drop-file-here {
+.drop-zone > .main > .label {
   color: var(--ink-muted);
   min-width: 0;
   flex: 0 0 auto;
@@ -633,7 +633,7 @@
 .drop-zone:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .ico-plus, .drop-zone.is-active > .main > .ico-plus {
   color: var(--ink-primary);
 }
-.drop-zone:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .drop-file-here, .drop-zone.is-active > .main > .drop-file-here {
+.drop-zone:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .label, .drop-zone.is-active > .main > .label {
   color: var(--ink-primary);
 }
 .drop-zone.is-hover {
@@ -652,11 +652,11 @@
   color: var(--ink-secondary);
 }
 }
-.drop-zone.is-hover > .main > .drop-file-here {
+.drop-zone.is-hover > .main > .label {
   color: var(--ink-secondary);
 }
 @media (hover: hover) {
-.drop-zone:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .drop-file-here {
+.drop-zone:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .label {
   color: var(--ink-secondary);
 }
 }
