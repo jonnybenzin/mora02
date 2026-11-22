@@ -16,8 +16,9 @@
 <link rel="stylesheet" href="css/components.css">
 <style>
   /* Scaffolding only. Sizes come from the sketch: menu 220, header 80, footer 120,
-     vocabulary sidebar 214 wide, 182 below the top (under the float icons). The folded
-     sidebar is a rail as wide as the float icon column (40) until its closed look is drawn. */
+     vocabulary sidebar 214 wide, 182 below the top (under the float icons), 40 above the
+     bottom - until the builder screen is drawn and says so itself. The sidebar is the drawn
+     vocab-sidebar; .lab-vocabs only places it and holds its width (folded: 40, as drawn). */
   html, body { height: 100%; margin: 0; }
   body { background: var(--surface-page); color: var(--ink-primary); overflow: hidden; }
   .lab { --lab-vocabs-w: 214px; --lab-rail-w: 40px; --lab-joint: 10px; --lab-attract: 0.6; --lab-repel: 8px; --lab-scrollbar-w: 0px; --lab-head-h: 80px;
@@ -87,25 +88,28 @@
   .lab-chain:not(:empty) + .lab-hint { display: none; }
 
   /* left of the page's scrollbar, like the float icons of the real screens */
-  .lab-vocabs { position: absolute; right: var(--lab-scrollbar-w); top: 182px; bottom: 0; width: var(--lab-vocabs-w); box-sizing: border-box;
-                background: var(--surface-panel); transition: width var(--motion-base); z-index: 3; }
+  .lab-vocabs { position: absolute; right: var(--lab-scrollbar-w); top: 182px; bottom: 40px; width: var(--lab-vocabs-w); box-sizing: border-box;
+                transition: width var(--motion-base); z-index: 3; }
   .lab[data-vocabs=closed] .lab-vocabs { width: var(--lab-rail-w); }
-  .lab-vocabs-body { position: absolute; inset: 0; overflow-y: auto; padding: var(--space-016); box-sizing: border-box;
-                     scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
-  .lab[data-vocabs=closed] .lab-vocabs-body { display: none; }
+  /* the drawn sidebar fills its place: the place holds the width (also folded, so the
+     fold can glide) */
+  .lab-vocabs > .vocab-sidebar, .lab-vocabs > .vocab-sidebar.vocab-sidebar--closed { width: 100%; height: 100%; overflow: hidden; }
+  /* The drawn sidebar has a place for its sections that takes the rest of the
+     height and clips. Not drawn yet: that it scrolls, and that the folded sidebar
+     hides it. */
+  .lab-vocabs > .vocab-sidebar > .sections { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+  .lab-vocabs > .vocab-sidebar--closed > .sections { display: none; }
+  /* not drawn: the header opens and folds the sidebar, the folded sidebar opens on a click anywhere */
+  .lab-vocabs > .vocab-sidebar > .header, .lab-vocabs > .vocab-sidebar--closed { cursor: pointer; }
   /* the grip: the sidebar's left edge is pulled to size it; narrower than its smallest
-     useful width it folds to the rail on release, and the rail is pulled open the same way */
+     useful width it folds on release, and the folded sidebar is pulled open the same way */
   .lab-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 1; }
-  .lab-rail { display: none; position: absolute; inset: 0; border: 0; background: none; color: var(--ink-secondary); cursor: pointer;
-              writing-mode: vertical-rl; padding: var(--space-016) 0; font: inherit; text-align: start; }
-  .lab[data-vocabs=closed] .lab-rail { display: block; }
   .lab.is-resizing .lab-vocabs, .lab.is-resizing .lab-canvas, .lab.is-resizing .lab-head { transition: none; }
-  .lab.is-folding .lab-vocabs-body { opacity: .3; }
+  .lab.is-folding .lab-vocabs > .vocab-sidebar > * { opacity: .3; }
   .lab.is-resizing, .lab.is-resizing * { cursor: ew-resize !important; user-select: none; }
-  .lab-pills { display: flex; flex-wrap: wrap; gap: var(--space-008); }
-  .lab-pills > .vocab { cursor: grab; touch-action: none; }
-  .lab-note { color: var(--ink-muted); margin: 0 0 var(--space-016); }
-  .lab-search { display: flex; margin: 0 0 var(--space-016); }
+  .lab-vocabs .content-inner > .vocab { cursor: grab; touch-action: none; }
+  /* not drawn: what the sidebar says when it has nothing to show */
+  .lab-note { color: var(--ink-muted); margin: 0; }
   .lab-out { display: none !important; }
 
   /* the lab's own switches: a panel in the corner, always reachable, never part of the page */
@@ -138,8 +142,6 @@
     </header>
     <div class="lab-foot"></div>
     <aside class="lab-vocabs">
-      <div class="lab-vocabs-body"></div>
-      <button type="button" class="lab-rail typo-small">vocabulary</button>
       <div class="lab-grip"></div>
     </aside>
   </main>

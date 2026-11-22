@@ -22,7 +22,7 @@
   if (!lab) return;
   var q = function (s, el) { return (el || document).querySelector(s); };
   var qa = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
-  var chain = q('.lab-chain'), canvas = q('.lab-canvas'), sidebarBox = q('.lab-vocabs'), sidebar = q('.lab-vocabs-body');
+  var chain = q('.lab-chain'), canvas = q('.lab-canvas'), sidebarBox = q('.lab-vocabs'), sidebar = null;   // sidebar: the drawn vocab-sidebar, once it is cloned
   var TPL = {};    // drawn samples, cloned from the compiled gallery
   var OPS = {};    // op name -> op
 
@@ -48,10 +48,11 @@
       // the large face has parts of its own per state (loader and cancel, error message)
       TPL.largeBy = { busy: exact('vocab vocab--large is-busy'), done: exact('vocab vocab--large tone-green is-done'),
                       failed: exact('vocab vocab--large tone-red is-done') };
-      TPL.expander = q('.view-expander', doc);
+      // the sidebar as drawn (open), and one of its sections as the sample for every bucket
+      TPL.sidebar = qa('.vocab-sidebar', doc).filter(function (e) { return e.className === 'vocab-sidebar'; })[0];
+      TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
-      TPL.input = qa('label.input', doc).filter(function (e) { return e.className === 'input'; })[0];
-      ['small', 'medium', 'large', 'expander', 'trigger', 'input'].forEach(function (k) {
+      ['small', 'medium', 'large', 'sidebar', 'expander', 'trigger'].forEach(function (k) {
         if (!TPL[k]) throw new Error('the gallery has no sample for "' + k + '"');
       });
     });
@@ -175,7 +176,7 @@
     var term = text.trim().toLowerCase(), any = false;
     qa('.view-expander', sidebar).forEach(function (sec) {
       var bucket = q('.label', sec).textContent.toLowerCase(), left = 0;
-      qa('.lab-pills > .vocab', sec).forEach(function (pill) {
+      qa('.content-inner > .vocab', sec).forEach(function (pill) {
         var hit = !term || pill.dataset.op.toLowerCase().indexOf(term) >= 0 || bucket.indexOf(term) >= 0;
         pill.classList.toggle('lab-out', !hit);
         if (hit) left++;
@@ -186,21 +187,23 @@
     q('.lab-none', sidebar).classList.toggle('lab-out', any);
   }
 
+  /* The drawn sidebar keeps its header and its search field; its sample sections give
+     way to one section per bucket, the pills straight in the section's content (which
+     wraps them, as drawn). The sections lie in the sidebar's sections part, the drawn place for
+     them below the header and the field. */
   function fillSidebar(ops, live) {
-    sidebar.textContent = '';
-    var search = TPL.input.cloneNode(true), none = document.createElement('p');
-    search.classList.add('lab-search');
-    q('.label', search).textContent = 'Search';
-    q('input', search).addEventListener('input', function (e) { filterPills(e.target.value); });
-    sidebar.appendChild(search);
+    sidebar = TPL.sidebar.cloneNode(true);
+    qa('.view-expander', sidebar).forEach(function (sec) { sec.remove(); });
+    q('.input input', sidebar).addEventListener('input', function (e) { filterPills(e.target.value); });
+    var list = q('.sections', sidebar), none = document.createElement('p');
     none.className = 'lab-none lab-out lab-note typo-meta';
     none.textContent = 'No vocabulary matches.';
-    sidebar.appendChild(none);
+    list.appendChild(none);
     if (!live) {
       var note = document.createElement('p');
       note.className = 'lab-note typo-meta';
       note.textContent = 'Stand-ins: the vocabulary API did not answer.';
-      sidebar.appendChild(note);
+      list.appendChild(note);
     }
     var buckets = {};
     ops.forEach(function (op) { OPS[op.name] = op; (buckets[op.bucket] = buckets[op.bucket] || []).push(op); });
@@ -211,12 +214,20 @@
       q('.label', sec).textContent = bucket;
       var inner = q('.content-inner', sec);
       inner.textContent = '';
-      var pills = document.createElement('div');
-      pills.className = 'lab-pills';
       buckets[bucket].sort(function (a, b) { return a.name.localeCompare(b.name); })
-        .forEach(function (op) { pills.appendChild(makePill(op)); });
-      inner.appendChild(pills);
-      sidebar.appendChild(sec);
+        .forEach(function (op) { inner.appendChild(makePill(op)); });
+      list.appendChild(sec);
+    });
+    sidebarBox.insertBefore(sidebar, sidebarBox.firstChild);
+    // The drawing knows the folded sidebar as a variant; the lab's switch is data-vocabs
+    // (buttons, the grip, a test), so the variant follows it from one place.
+    var follow = function () { sidebar.classList.toggle('vocab-sidebar--closed', lab.dataset.vocabs === 'closed'); };
+    new MutationObserver(follow).observe(lab, { attributes: true, attributeFilter: ['data-vocabs'] });
+    follow();
+    // not drawn: the folded sidebar opens on a click anywhere, the open one folds on its header
+    sidebar.addEventListener('click', function (e) {
+      if (lab.dataset.vocabs === 'closed') lab.dataset.vocabs = 'open';
+      else if (e.target.closest('.vocab-sidebar > .header')) lab.dataset.vocabs = 'closed';
     });
   }
 
@@ -264,13 +275,13 @@
   /* ── the sidebar's width ───────────────────────────────────────────────────
      The left edge is pulled. Wider, the pills of a section find room next to each other
      (they wrap, as drawn) and the sidebar gets shorter; narrower than its widest pill
-     plus padding it has no useful width left and folds to the rail. Pulling the rail
+     plus padding it has no useful width left and folds. Pulling the folded sidebar
      open past that width unfolds it again. */
 
   var minWidth = 0, resizing = false, openWidth = 214, pulled = 0;
 
   function measureMin() {
-    var widest = qa('.lab-pills > .vocab').reduce(function (w, el) { return Math.max(w, el.offsetWidth); }, 0);
+    var widest = qa('.content-inner > .vocab', sidebar).reduce(function (w, el) { return Math.max(w, el.offsetWidth); }, 0);
     var cs = getComputedStyle(sidebar);
     minWidth = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
     q('[data-lab=min-out]').textContent = minWidth;
@@ -312,7 +323,6 @@
     };
     grip.addEventListener('pointerup', stop);
     grip.addEventListener('pointercancel', stop);
-    q('.lab-rail').addEventListener('click', function () { lab.dataset.vocabs = 'open'; });
   }
 
   /* ── carrying ──────────────────────────────────────────────────────────── */
@@ -618,7 +628,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 || drag) return;
     // an open step is a form: its controls keep their pointer, it is not carried
-    var pill = e.target.closest('.lab-pills > .vocab'), step = e.target.closest('.lab-chain > .vocab--medium');
+    var pill = e.target.closest('.lab-vocabs .content-inner > .vocab'), step = e.target.closest('.lab-chain > .vocab--medium');
     if (!pill && !step) return;
     e.preventDefault();
     drag = { src: pill || step, fromChain: !!step, x0: e.clientX, y0: e.clientY, started: false, slot: null };
@@ -675,6 +685,6 @@
     wireResize();
     lab.dataset.ready = 'true';
   }).catch(function (err) {
-    sidebar.textContent = 'The lab could not start: ' + err.message;
+    sidebarBox.textContent = 'The lab could not start: ' + err.message;
   });
 })();
