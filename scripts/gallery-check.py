@@ -77,7 +77,8 @@ def css_blocks() -> dict:
         if not os.path.exists(path):
             continue
         text = open(path).read()
-        for m in re.finditer(r"^/\* (.+?) \*/\n(.*?)(?=^/\* |\Z)", text, re.S | re.M):
+        # a type's header is one word (`/* gate */`); `/* from gate.busy.large */` names a board inside it
+        for m in re.finditer(r"^/\* ([\w-]+) \*/\n(.*?)(?=^/\* [\w-]+ \*/\n|\Z)", text, re.S | re.M):
             key, body = m.group(1).strip(), m.group(2).strip()
             if key.startswith("GENERATED"):
                 continue

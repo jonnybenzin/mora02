@@ -251,11 +251,28 @@ def short(decl: dict) -> dict:
     return decl
 
 
+def one_per_line(selector: str) -> str:
+    """A list of selectors, one to a line (commas inside :is(), :not() and :has() stay)."""
+    out, depth, start = [], 0, 0
+    for i, ch in enumerate(selector):
+        depth += ch == "("
+        depth -= ch == ")"
+        if ch == "," and not depth:
+            out.append(selector[start:i].strip())
+            start = i + 1
+    return ",\n".join(out + [selector[start:].strip()])
+
+
 def block(selector: str, decl: dict) -> str:
     decl = short({k: v for k, v in decl.items() if not k.startswith("@")})
     if not decl:
         return ""
-    return f"{selector} {{" + "".join(f"\n  {k}: {v};" for k, v in decl.items()) + "\n}"
+    return f"{one_per_line(selector)} {{" + "".join(f"\n  {k}: {v};" for k, v in decl.items()) + "\n}"
+
+
+def from_board(frame: dict) -> str:
+    """The comment above the rules of one board: where to go in Penpot to change them."""
+    return f"\n/* from {typename(frame.get('name', ''))} */"
 
 
 # what a frame shows when the designer took a fill, stroke or shadow AWAY in a variant or
@@ -3469,6 +3486,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale", "width"])
     if t:
         base_root["transition"] = t
+    css.append(from_board(variants[base_key[0]][base_key[1]]).lstrip("\n"))
     css.append(block(root, said(base_root, {prop for key in roots if key != base_key for prop in diff(roots[key], base_root)}, root, "frame")
                      if SAY_LESS else base_root))
     for path, part in parts[base_key].items():
@@ -3559,9 +3577,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 p_part, p_base = parts.get(parent_state, {}).get(path), parts.get(parent_base, {}).get(path)
                 d = {**shadow(clean(part["css"]), clean(p_part["css"]) if p_part else None, clean(p_base["css"]) if p_base else None), **d}
             rules.append((path_sel(path), d))
+        named = False
         for suffix, d in rules:
             if not d:
                 continue
+            if not named:   # the first rule of this board: say where it comes from
+                css.append(from_board(variants[variant][state]))
+                named = True
             if state == "pulse" and not suffix and not interactive:
                 extra = pulse_of(ptype, d, lookup, rd, f"{ptype}.{state}.{variant}")
                 if ptype not in pulsed:
