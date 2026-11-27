@@ -236,7 +236,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   outline: 0 solid transparent;
   display: flex;
   flex-direction: row;
-  row-gap: 16px;
   column-gap: var(--space-016);
   align-items: flex-start;
   justify-content: center;
@@ -454,7 +453,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   display: flex;
   flex-direction: column;
   row-gap: 16px;
-  column-gap: var(--space-016);
   align-items: flex-start;
   justify-content: center;
   min-width: 0;

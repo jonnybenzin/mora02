@@ -59,6 +59,9 @@
       // the gate: a type of its own with the same three faces
       var gate = function (cls) { return qa('.gate', doc).filter(function (e) { return e.className === cls; })[0]; };
       TPL.gate = { small: gate('gate gate--small'), medium: gate('gate gate--medium'), large: gate('gate gate--large') };
+      // the drawn settings table and its first row (the step's name): the samples for every row
+      var values = TPL.gate.large && q('.setting-expander .setting-values', TPL.gate.large);
+      TPL.settings = values && { table: q('.table', values), row: q('.table > .row', values) };
       TPL.gate.largeBy = { busy: gate('gate gate--large is-busy'), done: gate('gate gate--large is-done'),
                            failed: gate('gate gate--large tone-red is-done') };
       ['small', 'medium', 'large'].forEach(function (k) {
@@ -185,7 +188,7 @@
   });
   document.addEventListener('focusout', function (e) {
     var step = e.target.closest(LARGE);
-    if (step && e.target === titleField(step)) setLabel(step, e.target.value);
+    if (step && e.target === titleField(step)) { setLabel(step, e.target.value); settle(); }   // a gate below shows the new name
   });
 
   /* The open gate: its instruction is what the gate asks, written in the Builder right
@@ -202,6 +205,27 @@
     if (writable) text.setAttribute('contenteditable', 'plaintext-only'); else text.removeAttribute('contenteditable');
     if (stamp && el.dataset.stamp) stamp.textContent = el.dataset.stamp;
     return el;
+  }
+  /* The settings of an open gate are those of the step it checks, so that an approval can
+     be read on its own: the drawn table (setting-values), its first row the step's name,
+     then one row per parameter of the vocabulary. The lab has no form yet, so the values
+     are the vocabulary's defaults. No step above (it was taken away): no table. */
+  function fillSettings(el, source) {
+    var list = q('.setting-expander .setting-values', el);
+    if (!list) return;
+    var table = TPL.settings.table.cloneNode(false);
+    var add = function (name, value) {
+      var row = TPL.settings.row.cloneNode(true);
+      if (name) q('.name', row).textContent = name + ':';   // the first row keeps its drawn word
+      q('.value', row).textContent = value;
+      table.appendChild(row);
+    };
+    list.textContent = '';
+    if (!source) return;
+    var op = OPS[source.dataset.op];
+    add(null, source.dataset.label || op.name);
+    (op.params || []).forEach(function (p) { add(p.name, p.default == null ? '\u2013' : String(p.default)); });
+    list.appendChild(table);
   }
   function keep(from, to) {
     if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
@@ -328,8 +352,6 @@
     ops.forEach(function (op) { OPS[op.name] = op; (buckets[op.bucket] = buckets[op.bucket] || []).push(op); });
     Object.keys(buckets).sort().forEach(function (bucket) {
       var sec = TPL.expander.cloneNode(true);
-      sec.classList.add('is-open');
-      q('.header', sec).setAttribute('aria-expanded', 'true');
       q('.label', sec).textContent = bucket;
       var inner = q('.content-inner', sec);
       inner.textContent = '';
@@ -572,12 +594,13 @@
       if (drag && drag.slot && el === drag.slot) row.push(drag.el);
       else if (isStep(el)) row.push(el);
     });
-    var shy = [], outs = [];
+    var shy = [], outs = [], made = [];   // made: the step whose work arrives here (a gate hands it on)
     if (drag && drag.el && OPS[drag.el.dataset.op].gate && row.indexOf(drag.el) < 0) showsOut(drag.el, 'any');
     for (var i = 0; i < row.length; i++) {
       var op = OPS[row[i].dataset.op];
       outs.push(op.gate ? (i ? outs[i - 1] : 'any') : portOut(op));
-      if (op.gate) showsOut(row[i], outs[i]);
+      made.push(op.gate ? (i ? made[i - 1] : null) : row[i]);
+      if (op.gate) { showsOut(row[i], outs[i]); fillSettings(row[i], made[i]); }
       if (!i || relation(outs[i - 1], portIn(op)) !== 'miss') continue;
       shy.push(port(row[i - 1], 'out'), port(row[i], 'in'));
     }
