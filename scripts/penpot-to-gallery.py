@@ -1550,6 +1550,13 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
     return "\n".join(c for c in css if c), stills
 
 
+def shown_part(rd: Reader, shape: dict, name: str) -> dict | None:
+    """The child of that name: the one that is shown when the name is there twice (a hidden
+    duplicate left behind in Penpot is not the part), else the only one."""
+    named = [c for c in rd.children(shape) if c.get("name") == name]
+    return next((c for c in named if not c.get("hidden")), named[0] if named else None)
+
+
 def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
     """An expander: <div class=view-expander><button class=header>label + chevron</button>
     <div class=content><div class=content-inner>…</div></div></div>, with a divider drawn as
@@ -1716,9 +1723,8 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
         # the copy's OWN content and header first: a row inside the content may carry a
         # `header` hull of its own (the batch row of an open vocab), and depth-first found
         # that one when the layer order put content before header (2026-11-11)
-        own = {c.get("name"): c for c in rd_.children(shape)}
-        content_ = own.get("content") or rd_.part(shape, "content")
-        header_ = own.get("header") or rd_.part(shape, "header")
+        content_ = shown_part(rd_, shape, "content") or rd_.part(shape, "content")
+        header_ = shown_part(rd_, shape, "header") or rd_.part(shape, "header")
         # the text NAMED label, before any text: a header may carry another control with
         # its own text (the "All" trigger beside "Sessions"), and depth-first found that first
         label_t = (rd_.part(header_, "label") or rd_.find(header_, lambda c: c["type"] == "text")) if header_ else None
@@ -2997,6 +3003,12 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 main_kid = rd.all.get(kid.get("shapeRef")) if kid.get("hidden") else None
                 if kid.get("hidden") and not (main_kid and main_kid.get("hidden")) and not norm(kid.get("name", "")).startswith("ico/"):
                     krole = roles[index]
+                    if inst[0] == "view-expander" and roles.count(krole) > 1:
+                        # an expander's markup is its own (divider, header, one content): a second
+                        # layer of a part has no place in it, and a rule by position would hit the
+                        # real one (a hidden duplicate of `content` kept Advanced Settings shut)
+                        rd.findings.append(f"{plabel}: two layers named {krole}; the hidden one is not compiled - delete it")
+                        continue
                     if roles.count(krole) > 1:
                         krole = f"{krole}@{index + 1}"
                     out[p + (krole,)] = {"kind": "hidden", "css": {"display": "none"}, "shape": kid}
@@ -3006,7 +3018,7 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 # no new variant of anything (the Advanced rows of an open vocab lay unstyled
                 # on each other, 2026-11-11). The copy's markup wraps the slot in
                 # .content > .content-inner (as_instance), so the path does too
-                slot = next((k for k in rd.children(ch) if k.get("name") == "content"), None)
+                slot = shown_part(rd, ch, "content")
                 if slot and rd.children(slot):
                     inner = p + ("content", "content-inner")
                     # the slot's own flex (direction, gap, alignment) lands on the inner box that
