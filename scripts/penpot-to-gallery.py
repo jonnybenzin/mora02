@@ -1735,7 +1735,10 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             body, raw = f"<div style=\"min-height:{round(content_['height'])}px\"></div>", True
         else:
             body, raw = markup.__defaults__[2], False
-        return markup(variant == "open", state == "disabled", body, raw=raw,
+        # A placed expander starts closed, whatever the board shows: `open` and `closed` in its
+        # name only say how it is drawn (open, so its content can be judged). The one that is
+        # to start open says so: `view-expander.default.start-open` (user 2026-11-27).
+        return markup(variant == "start-open", state == "disabled", body, raw=raw,
                       label=text_of(label_t.get("content")) if label_t else None)
     INSTANCE_MARKUP[ptype] = as_instance
     # two in a row, touching: the gallery cell has a gap, so the stack gets its own box
