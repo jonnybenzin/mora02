@@ -3491,6 +3491,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             continue
         variant, state = key
         against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
+        # A tone that is drawn in this state only (`large.red` exists as done, not at rest) is
+        # its variant in that state, in another colour: the element carries the variant's
+        # class and the state, so the variant's state rule already applies, and the tone says
+        # what it draws differently. Against the base it repeated that whole rule (the meta
+        # of a finished vocab stood four times, once per colour)
+        if "." in variant and against == base_key and (variant.split(".")[0], state) in parts:
+            against = (variant.split(".")[0], state)
         real, forced = sel(variant, state)
         # The type's own state rule (`.trigger:active`) has the specificity of a variant's
         # base rule (`.trigger--secondary`) and comes later in the file, so whatever the
