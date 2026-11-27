@@ -1738,8 +1738,10 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
         # A placed expander starts closed, whatever the board shows: `open` and `closed` in its
         # name only say how it is drawn (open, so its content can be judged). The one that is
         # to start open says so: `view-expander.default.start-open` (user 2026-11-27).
-        return markup(variant == "start-open", state == "disabled", body, raw=raw,
-                      label=text_of(label_t.get("content")) if label_t else None)
+        placed = markup(variant == "start-open", state == "disabled", body, raw=raw,
+                        label=text_of(label_t.get("content")) if label_t else None)
+        kind = shape.get(EXPANDER_KIND)   # `setting-expander`: the expander of a kind keeps its kind as a class
+        return placed.replace(f'class="{ptype}', f'class="{ptype} {kind}', 1) if kind else placed
     INSTANCE_MARKUP[ptype] = as_instance
     # two in a row, touching: the gallery cell has a gap, so the stack gets its own box
     live = (f"<div class=\"cell\" style=\"width:320px\"><div style=\"width:100%\">{markup()}{markup()}</div><span class=\"cap typo-meta\">click, hover, Tab + Space</span></div>"
@@ -2369,6 +2371,62 @@ def name_icon_copies(file: dict) -> None:
             cname = icons.get(o.get("componentId"))
             if cname and not norm(o.get("name", "")).startswith("ico/"):
                 o["name"] = f"ico/{cname}"
+
+
+EXPANDER_KIND = "expanderKind"   # set in memory by name_expander_kinds, never in Penpot
+
+
+def name_expander_kinds(file: dict) -> None:
+    """A component can be an expander, and its name says so: `<kind>-expander.<state>.open`
+    and `<kind>-expander.<state>.closed` with the parts header and content (the settings of
+    a gate: `setting-expander.default.open`). It is read as the expander it is: the look of
+    header and chevron comes from the primitive, the content is its own, and the kind stays
+    as a class. The closed drawing shows no content, so it takes the content of the open
+    main of its kind: one expander, drawn twice. A board places the copy it wants to show
+    and swaps it for the other; no hull, no detached frame, no hidden layer (user
+    2026-11-27: the rule lives in the name, not in the nesting)."""
+    pages = file["data"]["pagesIndex"].values()
+
+    def kind_of(o):
+        seg = typename(o.get("name", "")).split(".")
+        if o.get("type") == "frame" and len(seg) == 3 and seg[0].endswith("-expander") and seg[0] != "view-expander" and seg[2] in ("open", "closed"):
+            return seg
+        return None
+
+    def part(objs, o, name):
+        return next((objs[k] for k in o.get("shapes", []) if k in objs and objs[k].get("name") == name), None)
+
+    opens = {}   # (kind, state) -> (objects of its page, the content of the open main)
+    for pg in pages:
+        for o in pg["objects"].values():
+            seg = kind_of(o)
+            if seg and seg[2] == "open" and o.get("mainInstance"):
+                content = part(pg["objects"], o, "content")
+                if content is not None:
+                    opens[(seg[0], seg[1])] = (pg["objects"], content)
+
+    def lend(src, dst, oid):   # the subtree of oid, readable from another page
+        if oid in src and oid not in dst:
+            dst[oid] = src[oid]
+            for k in src[oid].get("shapes", []):
+                lend(src, dst, k)
+
+    for pg in pages:
+        objs = pg["objects"]
+        for o in list(objs.values()):
+            seg = kind_of(o)
+            if not seg:
+                continue
+            content = part(objs, o, "content")
+            if part(objs, o, "header") is None or content is None:
+                continue   # named like an expander, built like something else: its own findings follow
+            source = opens.get((seg[0], seg[1])) or opens.get((seg[0], "default"))
+            if seg[2] == "closed" and not content.get("shapes") and source:
+                for k in source[1].get("shapes", []):
+                    lend(source[0], objs, k)
+                content["shapes"] = list(source[1].get("shapes", []))
+            o[EXPANDER_KIND] = seg[0]
+            o["name"] = f"view-expander.{seg[1]}.{seg[2]}"
 
 
 def instance_text(rd, shape: dict, *roles: str) -> str | None:
@@ -4004,6 +4062,7 @@ def main():
     file = API.file(args.file)
     lookup = token_lookup(file)
     name_icon_copies(file)
+    name_expander_kinds(file)
     findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
     described = []   # (board, its page's reader): style-guide boards, their copy is checked at the end
     for page_name, prefix, title in PAGES:
