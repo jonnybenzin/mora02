@@ -992,6 +992,8 @@
 .gate--large[aria-busy=true] > .panel > .view-expander, .gate--large.is-busy > .panel > .view-expander {
   margin-right: 20px;
   margin-left: 20px;
+  padding-right: 0;
+  padding-left: 0;
 }
 .gate--large[aria-busy=true] > .panel > .output > .body > .stage, .gate--large.is-busy > .panel > .output > .body > .stage {
   outline: var(--stroke-medium) solid var(--ink-muted);
@@ -1095,6 +1097,8 @@
 .gate--large.is-done > .panel > .view-expander {
   margin-right: 20px;
   margin-left: 20px;
+  padding-right: 0;
+  padding-left: 0;
 }
 .gate--large.is-done > .panel > .output > .body > .stage {
   outline: var(--stroke-medium) solid var(--ink-muted);
@@ -1200,6 +1204,8 @@
 .gate--large.tone-red.is-done > .panel > .view-expander {
   margin-right: 20px;
   margin-left: 20px;
+  padding-right: 0;
+  padding-left: 0;
 }
 .gate--large.tone-red.is-done > .panel > .output > .body > .stage {
   outline: var(--stroke-medium) solid var(--ink-muted);
