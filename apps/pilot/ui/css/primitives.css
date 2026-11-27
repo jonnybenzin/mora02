@@ -1217,6 +1217,14 @@
   height: 25px;
   color: var(--color-gray-100);
 }
+.static-port-in--fam-in > .ico-port-fan-in {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: 50px;
+  height: 25px;
+  color: var(--color-gray-100);
+}
 .static-port-in--image > .ico-port-in-image {
   flex: none;
   fill: currentColor;

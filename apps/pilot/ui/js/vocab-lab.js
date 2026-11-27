@@ -196,12 +196,11 @@
     if (!el.classList.contains('gate--large')) return el;
     var text = q(':scope > .panel > .instruction', el), stamp = q('.approval > .stamp', el);
     var writable = lab.dataset.run !== 'on';
+    // the resting board draws the empty instruction: its words are the prompt (see the lab's :empty rule)
+    text.dataset.prompt = q(':scope > .panel > .instruction', TPL.gate.large).textContent.trim();
     text.textContent = el.dataset.instruction || '';
     if (writable) text.setAttribute('contenteditable', 'plaintext-only'); else text.removeAttribute('contenteditable');
     if (stamp && el.dataset.stamp) stamp.textContent = el.dataset.stamp;
-    // drawn as "Cancel" on the resting gate, "Decline" on the waiting one: one word for one action
-    var no = q('.actions > .trigger:not(.tone-blue)', el);
-    if (no) no.textContent = 'Decline';
     return el;
   }
   function keep(from, to) {
@@ -309,7 +308,8 @@
     sidebar = TPL.sidebar.cloneNode(true);
     // the pills lie close above each other: their tooltips stand left of the sidebar (base.js)
     sidebar.dataset.tooltipSide = 'left';
-    qa('.view-expander', sidebar).forEach(function (sec) { sec.remove(); });
+    // the drawn samples (sections, and the gate's pill that marks its place) give way to the live ones
+    qa('.view-expander, .sections > .gate', sidebar).forEach(function (sample) { sample.remove(); });
     q('.input input', sidebar).addEventListener('input', function (e) { filterPills(e.target.value); });
     var list = q('.sections', sidebar), none = document.createElement('p');
     none.className = 'lab-none lab-out lab-note typo-meta';

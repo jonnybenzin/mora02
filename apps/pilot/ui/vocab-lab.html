@@ -90,11 +90,11 @@
   .lab-chain > .vocab--large, .lab-chain > .gate--large { width: 500px; }
   .lab-chain > .vocab--large > .panel > .header, .lab-chain > .gate--large > .panel > .header { cursor: pointer; }
   /* Not drawn: the gate's instruction while it is written (no ring of the browser's own,
-     a text cursor) and while it is still empty (the lab's prompt in its place). */
+     a text cursor). While it is empty it shows the words of the resting board. */
   .lab-chain .gate .instruction[contenteditable] { cursor: text; outline: none; }
-  .lab-chain .gate .instruction[contenteditable]:empty::before { content: 'What should be checked here?'; color: var(--ink-muted); }
-  /* Not drawn: where the gate's pill sits in the sidebar (above the sections, as wide as its name). */
-  .lab-vocabs .sections > .gate { align-self: flex-start; flex: none; cursor: grab; touch-action: none; }
+  .lab-chain .gate .instruction[contenteditable]:empty::before { content: attr(data-prompt); }
+  /* the gate's pill sits where the sidebar draws it; the lab only makes it a thing to carry */
+  .lab-vocabs .sections > .gate { cursor: grab; touch-action: none; }
   /* Not drawn: in the Runner nothing is written, so the title field's pen stays away
      and the field does not ask for text. */
   .lab[data-run=on] .lab-chain .input-title > .ico { opacity: 0; }
