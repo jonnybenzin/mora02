@@ -232,8 +232,27 @@ def leaf(text_shape: dict) -> dict:
     return n
 
 
+FOUR = {"padding": [f"padding-{side}" for side in ("top", "right", "bottom", "left")],
+        "margin": [f"margin-{side}" for side in ("top", "right", "bottom", "left")],
+        "border-radius": [f"border-{corner}-radius" for corner in ("top-left", "top-right", "bottom-right", "bottom-left")]}
+
+
+def short(decl: dict) -> dict:
+    """Four sides that are all said in one rule are written as one line, where the first of
+    them stood. Inside the compiler every side stays a property of its own (a state changes
+    one side, not four); only the written rule is shorter. A rule that says fewer than four
+    keeps them as they are, so it still overrides side by side."""
+    for name, sides in FOUR.items():
+        if not all(k in decl for k in sides):
+            continue
+        a, b, c, d = (decl[k] for k in sides)
+        value = a if a == b == c == d else f"{a} {b}" if a == c and b == d else f"{a} {b} {c}" if b == d else f"{a} {b} {c} {d}"
+        decl = {(name if k == sides[0] else k): (value if k == sides[0] else v) for k, v in decl.items() if k == sides[0] or k not in sides}
+    return decl
+
+
 def block(selector: str, decl: dict) -> str:
-    decl = {k: v for k, v in decl.items() if not k.startswith("@")}
+    decl = short({k: v for k, v in decl.items() if not k.startswith("@")})
     if not decl:
         return ""
     return f"{selector} {{" + "".join(f"\n  {k}: {v};" for k, v in decl.items()) + "\n}"

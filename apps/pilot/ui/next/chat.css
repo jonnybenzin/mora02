@@ -10,14 +10,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   display: none;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .header > .spacer {
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
+  padding: 0;
+  border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
   min-width: 0;
@@ -32,14 +26,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .fade {
   background: linear-gradient(180deg, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 0%, var(--color-gray-10) 85%);
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
+  padding: 0;
+  border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
   display: flex;
@@ -57,14 +45,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
   background: var(--surface-page);
-  padding-top: var(--space-004);
-  padding-right: var(--space-040);
-  padding-bottom: var(--space-004);
-  padding-left: var(--space-040);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
+  padding: var(--space-004) var(--space-040);
+  border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
   display: flex;
@@ -87,14 +69,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   --mark-size: var(--icon-lg);
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .content > .board {
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
+  padding: 0;
+  border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
   display: flex;
