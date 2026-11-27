@@ -232,27 +232,8 @@ def leaf(text_shape: dict) -> dict:
     return n
 
 
-FOUR = {"padding": [f"padding-{side}" for side in ("top", "right", "bottom", "left")],
-        "margin": [f"margin-{side}" for side in ("top", "right", "bottom", "left")],
-        "border-radius": [f"border-{corner}-radius" for corner in ("top-left", "top-right", "bottom-right", "bottom-left")]}
-
-
-def short(decl: dict) -> dict:
-    """Four sides that are all said in one rule are written as one line, where the first of
-    them stood. Inside the compiler every side stays a property of its own (a state changes
-    one side, not four); only the written rule is shorter. A rule that says fewer than four
-    keeps them as they are, so it still overrides side by side."""
-    for name, sides in FOUR.items():
-        if not all(k in decl for k in sides):
-            continue
-        a, b, c, d = (decl[k] for k in sides)
-        value = a if a == b == c == d else f"{a} {b}" if a == c and b == d else f"{a} {b} {c}" if b == d else f"{a} {b} {c} {d}"
-        decl = {(name if k == sides[0] else k): (value if k == sides[0] else v) for k, v in decl.items() if k == sides[0] or k not in sides}
-    return decl
-
-
 def block(selector: str, decl: dict) -> str:
-    decl = short({k: v for k, v in decl.items() if not k.startswith("@")})
+    decl = {k: v for k, v in decl.items() if not k.startswith("@")}
     if not decl:
         return ""
     return f"{selector} {{" + "".join(f"\n  {k}: {v};" for k, v in decl.items()) + "\n}"
@@ -270,61 +251,6 @@ ZERO = {"0", "0px", "var(--space-000)"}   # no room, however the board says it: 
 
 def same(a, b) -> bool:
     return a == b or (a in ZERO and b in ZERO)
-
-
-# What a browser does anyway, for the properties the compiler writes on a frame or a text of
-# a component (a div or a span: no room, no corners, no shadow of its own). None of them is
-# inherited, so nothing from outside reaches the element either. `outline: 0 solid
-# transparent` draws nothing, like the initial `none`; flex-start is what `normal` means in
-# a flex box.
-INITIAL = {**{f"{kind}-{side}": ZERO for kind in ("margin", "padding") for side in ("top", "right", "bottom", "left")},
-           **{f"border-{corner}-radius": ZERO for corner in ("top-left", "top-right", "bottom-right", "bottom-left")},
-           "box-shadow": {"none"}, "outline": {"0 solid transparent"}, "min-height": {"auto"}, "width": {"auto"},
-           "height": {"auto"}, "align-self": {"auto"}, "flex-direction": {"row"}, "justify-content": {"flex-start"},
-           "overflow": {"visible"}, "text-overflow": {"clip"}, "-webkit-line-clamp": {"none"}, "opacity": {"1"}}
-
-
-SAY_LESS = False     # set while the comp/* boards are compiled: by then every primitive's reach is known
-REACH = {}           # class -> the properties a rule from outside sets on an element of that class
-REACH_FIELD = set()  # the same for a bare textarea or input (a text of a component may be one)
-
-
-def family(prop: str) -> str:
-    """padding-left -> padding: a rule that sets one side or the shorthand reaches the property."""
-    for name in ("padding", "margin", "outline", "overflow"):
-        if prop == name or prop.startswith(name + "-"):
-            return name
-    return "radius" if prop.endswith("radius") else {"flex-flow": "flex-direction", "place-self": "align-self",
-                                                     "place-content": "justify-content"}.get(prop, prop)
-
-
-def reach_scan(text: str) -> None:
-    """Note which classes other stylesheets reach, and with what. A component addresses its
-    parts by their path (`.vocab > .panel > .header`), but a primitive reaches into what it
-    holds (`.view-expander .header`), base.css styles a textarea, and a screen or a lab has
-    rules of its own. Where such a rule sets a property, the component's line for it is
-    not idle, even when it only says the default: it is what undoes the other rule (the
-    header of a batch row inside an expander took the expander header's padding without)."""
-    for m in re.finditer(r"([^{}@;]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", text, flags=re.S)):
-        props = {family(d.split(":")[0].strip()) for d in m.group(2).split(";") if ":" in d}
-        for sel in m.group(1).split(","):
-            last = re.split(r"\s*[>+~]\s*|\s+", " ".join(sel.split()))[-1]
-            classes = re.findall(r"\.([A-Za-z0-9_-]+)", last)
-            for cls in classes:
-                REACH.setdefault(cls, set()).update(props)
-            if not classes and re.match(r"(textarea|input)\b", last):
-                REACH_FIELD.update(props)
-
-
-def said(decl: dict, changing: set, selector: str, kind: str) -> dict:
-    """A base rule without the lines that say what the browser does anyway. A line stays
-    when a state or a variant of the same part changes that property (the base value is
-    then what the part comes back to, and where a transition starts), and when a rule
-    from outside sets that property on an element of this class (see reach_scan)."""
-    reached = set(REACH_FIELD) if kind == "text" else set()
-    for cls in re.findall(r"\.([A-Za-z0-9_-]+)", re.split(r"\s*>\s*", selector)[-1]):
-        reached |= REACH.get(cls, set())
-    return {k: v for k, v in decl.items() if k in changing or family(k) in reached or v not in INITIAL.get(k, ())}
 
 
 def diff(state: dict, base: dict) -> dict:
@@ -3469,8 +3395,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale", "width"])
     if t:
         base_root["transition"] = t
-    css.append(block(root, said(base_root, {prop for key in roots if key != base_key for prop in diff(roots[key], base_root)}, root, "frame")
-                     if SAY_LESS else base_root))
+    css.append(block(root, base_root))
     for path, part in parts[base_key].items():
         decl = clean(part["css"])
         # a part animates what its states change (an `actions` row fading in, a title
@@ -3480,24 +3405,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         t = transition(ptype, lookup, sorted({PART_ASPECT[k] for k in changing if k in PART_ASPECT}))
         if t:
             decl["transition"] = t
-        # a frame or a text of the component is a div or a span with this one rule: what the
-        # browser does anyway is not said. A placed copy keeps every line, there the rule
-        # overrides the copy's own type
-        lean = SAY_LESS and part["kind"] in ("frame", "text")
-        css.append(block(root + path_sel(path), said(decl, changing, root + path_sel(path), part["kind"]) if lean else decl))
+        css.append(block(root + path_sel(path), decl))
     css.extend(prose_rules(ptype, rd, variants, base_key, parts[base_key], lookup, path_sel))
     for key in sorted(parts, key=lambda k: (k[0] != "", k)):
         if key == base_key:
             continue
         variant, state = key
         against = (variant, "default") if state != "default" and (variant, "default") in parts else base_key
-        # A tone that is drawn in this state only (`large.red` exists as done, not at rest) is
-        # its variant in that state, in another colour: the element carries the variant's
-        # class and the state, so the variant's state rule already applies, and the tone says
-        # what it draws differently. Against the base it repeated that whole rule (the meta
-        # of a finished vocab stood four times, once per colour)
-        if "." in variant and against == base_key and (variant.split(".")[0], state) in parts:
-            against = (variant.split(".")[0], state)
         real, forced = sel(variant, state)
         # The type's own state rule (`.trigger:active`) has the specificity of a variant's
         # base rule (`.trigger--secondary`) and comes later in the file, so whatever the
@@ -4180,7 +4094,6 @@ def main():
     name_expander_kinds(file)
     findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
     described = []   # (board, its page's reader): style-guide boards, their copy is checked at the end
-    pages_css = {}   # prefix -> the rules of that page, as they are written
     for page_name, prefix, title in PAGES:
         page = page_by_name(file, page_name)
         if page is None:
@@ -4193,21 +4106,6 @@ def main():
         # lookups need the whole file, the page index alone found nothing (2026-11-05)
         rd.all = {oid: o for pg in file["data"]["pagesIndex"].values() for oid, o in pg["objects"].items()}
         css, sections, boards = [HEADER % f"{prefix}*"], [], []
-        global SAY_LESS
-        SAY_LESS = prefix == "comp/"
-        if SAY_LESS:
-            # what reaches into a component from outside: the primitives compiled a moment ago,
-            # the hand-written sheets beside them, and the pages with styles of their own (a lab)
-            reach_scan("\n".join(pages_css.get("prim/", [])))
-            ui = os.path.dirname(os.path.dirname(os.path.abspath(args.out_components_css)))
-            for name in ("base.css", "screen.css"):
-                path = os.path.join(ui, "css", name)
-                if os.path.exists(path):
-                    reach_scan(open(path).read())
-            for name in sorted(os.listdir(ui)) if os.path.isdir(ui) else []:
-                if name.endswith(".html") and os.path.abspath(os.path.join(ui, name)) != os.path.abspath(args.out_html):
-                    reach_scan("\n".join(re.findall(r"<style[^>]*>(.*?)</style>", open(os.path.join(ui, name)).read(), flags=re.S)))
-        pages_css[prefix] = css
         for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
             board = objs[k]
             if board["type"] != "frame" or not norm(board["name"]).startswith(prefix):
