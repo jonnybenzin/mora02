@@ -1916,12 +1916,10 @@
   width: auto;
   --mark-size: var(--icon-sm);
 }
-.vocab > .panel > .advanced > .view-expander > .content:nth-child(3) {
-  display: none;
-}
 .vocab > .panel > .advanced > .view-expander > .content > .content-inner {
   display: flex;
   flex-direction: column;
+  row-gap: var(--space-012);
   align-items: flex-start;
   justify-content: flex-start;
   padding-top: 0;
@@ -2346,9 +2344,6 @@
 .vocab--large[aria-busy=true] > .panel > .advanced, .vocab--large.is-busy > .panel > .advanced {
   display: none;
 }
-.vocab--large[aria-busy=true] > .panel > .advanced > .view-expander > .content > .content-inner, .vocab--large.is-busy > .panel > .advanced > .view-expander > .content > .content-inner {
-  row-gap: var(--space-012);
-}
 .vocab--large[aria-busy=true] > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row > .label, .vocab--large.is-busy > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row > .label {
   color: var(--ink-primary);
 }
@@ -2479,9 +2474,6 @@
 .vocab--large.is-done > .panel > .advanced {
   display: none;
 }
-.vocab--large.is-done > .panel > .advanced > .view-expander > .content > .content-inner {
-  row-gap: var(--space-012);
-}
 .vocab--large.is-done > .panel > .output {
   display: flex;
 }
@@ -2577,9 +2569,6 @@
 .vocab--large.tone-green.is-done > .panel > .advanced {
   display: none;
 }
-.vocab--large.tone-green.is-done > .panel > .advanced > .view-expander > .content > .content-inner {
-  row-gap: var(--space-012);
-}
 .vocab--large.tone-green.is-done > .panel > .output {
   display: flex;
 }
@@ -2659,9 +2648,6 @@
 }
 .vocab--large.tone-pink.is-done > .panel > .advanced {
   display: none;
-}
-.vocab--large.tone-pink.is-done > .panel > .advanced > .view-expander > .content > .content-inner {
-  row-gap: var(--space-012);
 }
 .vocab--large.tone-pink.is-done > .panel > .output {
   display: flex;
@@ -2754,9 +2740,6 @@
 }
 .vocab--large.tone-red.is-done > .panel > .advanced {
   display: none;
-}
-.vocab--large.tone-red.is-done > .panel > .advanced > .view-expander > .content > .content-inner {
-  row-gap: var(--space-012);
 }
 .vocab--large.tone-red.is-done > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row > .label {
   color: var(--color-red-60);
