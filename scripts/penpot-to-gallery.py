@@ -275,6 +275,128 @@ def from_board(frame: dict) -> str:
     return f"\n/* from {typename(frame.get('name', ''))} */"
 
 
+def specificity(selector: str) -> tuple:
+    """(ids, classes, elements) of one selector. :where() counts nothing; :is(), :not() and
+    :has() count as their heaviest argument."""
+    ids = classes = elements = 0
+    i, n = 0, len(selector)
+    while i < n:
+        ch = selector[i]
+        if ch == "#":
+            ids += 1
+        elif ch in ".[":
+            classes += 1
+            if ch == "[":
+                i = selector.index("]", i)
+        elif ch == ":":
+            pseudo_element = selector.startswith("::", i)
+            j = i + (2 if pseudo_element else 1)
+            k = j
+            while k < n and (selector[k].isalnum() or selector[k] in "-_"):
+                k += 1
+            name, inner = selector[j:k], None
+            if k < n and selector[k] == "(":
+                depth, m = 1, k + 1
+                while depth:
+                    depth += (selector[m] == "(") - (selector[m] == ")")
+                    m += 1
+                inner, k = selector[k + 1:m - 1], m
+            if pseudo_element:
+                elements += 1
+            elif name in ("is", "not", "has") and inner is not None:
+                a, b, c = max(specificity(part) for part in one_per_line(inner).split(",\n"))
+                ids, classes, elements = ids + a, classes + b, elements + c
+            elif name != "where":
+                classes += 1
+            i = k
+            continue
+        elif ch.isalpha() and (i == 0 or selector[i - 1] in " >+~("):
+            elements += 1
+        if ch in ".#" or ch.isalpha():
+            i += 1
+            while i < n and (selector[i].isalnum() or selector[i] in "-_"):
+                i += 1
+            continue
+        i += 1
+    return ids, classes, elements
+
+
+def touches(prop: str) -> str:
+    """What a property can override: itself, and everything of its shorthand. Wide on
+    purpose (min-width and min-height count as one): a wrong 'no' would change the page."""
+    if prop in ("row-gap", "column-gap"):
+        return "gap"
+    if prop in ("top", "right", "bottom", "left"):
+        return "inset"
+    return prop if prop.startswith("-") else prop.split("-")[0]
+
+
+def gather(rules: str) -> str:
+    """Blocks of one type that say the same are written once, under all their selectors.
+
+    Each board of a state is told against its base, so three states that draw the same
+    difference gave three equal blocks. A block may only move to its twin if no rule between
+    the two could win or lose against it by its place alone: a rule decides by place only
+    against one of the SAME weight that sets the same property. Rules inside @media stay
+    where they are, and count as rules in between."""
+    items, i, n = [], 0, len(rules)   # [kind, selector or text, body, {(weight, property)}]
+    while i < n:
+        if rules[i].isspace():
+            i += 1
+        elif rules.startswith("/*", i):
+            j = rules.index("*/", i) + 2
+            items.append(["comment", rules[i:j], "", set()])
+            i = j
+        else:
+            j = rules.index("{", i)
+            depth, k = 1, j + 1
+            while depth:
+                depth += (rules[k] == "{") - (rules[k] == "}")
+                k += 1
+            head, body = rules[i:j].strip(), rules[j + 1:k - 1]
+            if head.startswith("@"):
+                inner = set()
+                if head.startswith("@media"):
+                    for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", body):
+                        inner |= {(specificity(one), touches(prop)) for one in one_per_line(sel.strip()).split(",\n")
+                                  for prop in re.findall(r"([\w-]+)\s*:", decl)}
+                items.append(["at", rules[i:k], "", inner])
+            else:
+                reach = {(specificity(one), touches(prop)) for one in head.split(",\n") for prop in re.findall(r"^\s*([\w-]+):", body, flags=re.M)}
+                items.append(["rule", head, body, reach])
+            i = k
+    first = {}   # body -> index of the block that collects its twins
+    for j, item in enumerate(items):
+        if item[0] != "rule":
+            continue
+        i = first.get(item[2])
+        if i is None:
+            first[item[2]] = j
+            continue
+        between = set().union(*(other[3] for other in items[i + 1:j] if other[0] in ("rule", "at")))
+        if not item[3] & between:        # the later block moves up to the first
+            items[i][1] += ",\n" + item[1]
+            items[i][3] |= item[3]
+            item[0] = "gone"
+        elif not items[i][3] & between:  # or the first moves down to the later one
+            item[1] = items[i][1] + ",\n" + item[1]
+            item[3] |= items[i][3]
+            items[i][0] = "gone"
+            first[item[2]] = j
+        else:
+            first[item[2]] = j
+    items = [item for item in items if item[0] != "gone"]
+    out = []
+    for j, item in enumerate(items):
+        if item[0] == "comment":
+            if j + 1 == len(items) or items[j + 1][0] == "comment":
+                continue   # every rule of this board went to a twin above
+            out.append(("\n" if out else "") + item[1])
+        else:
+            out.append(item[1] if item[0] == "at" else f"{item[1]} {{{item[2]}}}")
+    return "\n".join(out)
+
+
 # what a frame shows when the designer took a fill, stroke or shadow AWAY in a variant or
 # state: the base drew it, the variant does not, so the rule must undo it (a secondary
 # trigger is outline only; without this the base's fill would stay)
@@ -4248,7 +4370,7 @@ def main():
                     continue
                 rules, stills = emitter(ptype, dict(sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0]))), rd, lookup, types)
                 if rules:
-                    css.append(f"/* {ptype} */\n{rules}")
+                    css.append(f"/* {ptype} */\n{gather(rules)}")
                 if stills and (ptype not in rd.staged or emitter is emit_component):   # staged: shown by its container; emit_component keeps only its samples
                     sections.append((ptype, stills))
         families = {t for types in boards for t in types}

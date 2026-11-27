@@ -35,7 +35,9 @@
   color: var(--ink-primary);
 }
 .trigger.is-disabled,
-.trigger:disabled {
+.trigger:disabled,
+.trigger--compact.is-disabled,
+.trigger--compact:disabled {
   opacity: var(--alpha-trigger-disabled);
 }
 .trigger--compact {
@@ -60,12 +62,9 @@
   transform: scale(var(--scale-trigger-active));
 }
 .trigger--compact.is-focus,
-.trigger--compact:focus-visible {
+.trigger--compact:focus-visible,
+.trigger--icon.is-hover > .ico {
   color: var(--ink-primary);
-}
-.trigger--compact.is-disabled,
-.trigger--compact:disabled {
-  opacity: var(--alpha-trigger-disabled);
 }
 .trigger--icon {
   padding-right: 0;
@@ -85,9 +84,6 @@
   transform: rotate(var(--mark-turn, 0deg));
   transition: color var(--motion-trigger-color), opacity var(--motion-trigger-mark), max-width var(--motion-trigger-mark), margin-left var(--motion-trigger-mark), transform var(--motion-trigger-mark);
 }
-.trigger--icon.is-hover > .ico {
-  color: var(--ink-primary);
-}
 @media (hover: hover) {
 .trigger--icon:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
   color: var(--ink-primary);
@@ -102,7 +98,9 @@
 }
 }
 .trigger--icon.is-active > .ico,
-.trigger--icon:active > .ico {
+.trigger--icon:active > .ico,
+.trigger--icon.is-focus > .ico,
+.trigger--icon:focus-visible > .ico {
   color: var(--color-gray-100);
 }
 .trigger--icon.is-active,
@@ -110,12 +108,9 @@
   outline: 0 solid transparent;
   transform: none;
 }
-.trigger--icon.is-focus > .ico,
-.trigger--icon:focus-visible > .ico {
-  color: var(--color-gray-100);
-}
 .trigger--icon.is-disabled > .ico,
-.trigger--icon:disabled > .ico {
+.trigger--icon:disabled > .ico,
+.trigger--iconbox.is-hover > .ico {
   color: var(--ink-primary);
 }
 .trigger--icon.is-disabled,
@@ -138,9 +133,6 @@
   transform: rotate(var(--mark-turn, 0deg));
   transition: color var(--motion-trigger-color), opacity var(--motion-trigger-mark), max-width var(--motion-trigger-mark), margin-left var(--motion-trigger-mark), transform var(--motion-trigger-mark);
 }
-.trigger--iconbox.is-hover > .ico {
-  color: var(--ink-primary);
-}
 @media (hover: hover) {
 .trigger--iconbox:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
   color: var(--ink-primary);
@@ -155,21 +147,15 @@
 }
 }
 .trigger--iconbox.is-active > .ico,
-.trigger--iconbox:active > .ico {
+.trigger--iconbox:active > .ico,
+.trigger--iconbox.is-focus > .ico,
+.trigger--iconbox:focus-visible > .ico {
   color: var(--color-gray-100);
 }
 .trigger--iconbox.is-active,
 .trigger--iconbox:active {
   outline: 0 solid transparent;
   transform: none;
-}
-.trigger--iconbox.is-focus > .ico,
-.trigger--iconbox:focus-visible > .ico {
-  color: var(--color-gray-100);
-}
-.trigger--iconbox.is-disabled,
-.trigger--iconbox:disabled {
-  opacity: var(--alpha-trigger-disabled);
 }
 .trigger--iconlabel {
   padding-left: var(--space-016);
@@ -223,10 +209,6 @@
 .trigger--secondary:focus-visible {
   color: var(--ink-primary);
 }
-.trigger--secondary.is-disabled,
-.trigger--secondary:disabled {
-  opacity: var(--alpha-trigger-disabled);
-}
 .trigger.tone-blue {
   background: var(--color-blue-40);
   color: var(--color-blue-90);
@@ -274,19 +256,19 @@
   color: var(--color-gray-100);
 }
 .trigger.tone-green.is-focus,
-.trigger.tone-green:focus-visible {
+.trigger.tone-green:focus-visible,
+.trigger.tone-pink.is-hover {
   color: var(--color-gray-100);
 }
 .trigger.tone-green.is-disabled,
-.trigger.tone-green:disabled {
+.trigger.tone-green:disabled,
+.trigger.tone-pink.is-disabled,
+.trigger.tone-pink:disabled {
   opacity: var(--alpha-disabled);
 }
 .trigger.tone-pink {
   background: var(--color-pink-40);
   color: var(--color-pink-90);
-}
-.trigger.tone-pink.is-hover {
-  color: var(--color-gray-100);
 }
 @media (hover: hover) {
 .trigger.tone-pink:hover:where(:not(.is-settled)):where(:not(:disabled)) {
@@ -299,12 +281,9 @@
   color: var(--color-gray-100);
 }
 .trigger.tone-pink.is-focus,
-.trigger.tone-pink:focus-visible {
+.trigger.tone-pink:focus-visible,
+.trigger--iconbox.tone-green.is-hover > .ico {
   color: var(--color-gray-100);
-}
-.trigger.tone-pink.is-disabled,
-.trigger.tone-pink:disabled {
-  opacity: var(--alpha-disabled);
 }
 .trigger--compact.tone-blue {
   background: var(--color-blue-40);
@@ -330,6 +309,10 @@
   background: var(--color-blue-60);
   color: var(--color-gray-100);
 }
+.trigger--iconbox.is-disabled,
+.trigger--iconbox:disabled,
+.trigger--secondary.is-disabled,
+.trigger--secondary:disabled,
 .trigger--compact.tone-blue.is-disabled,
 .trigger--compact.tone-blue:disabled {
   opacity: var(--alpha-trigger-disabled);
@@ -339,9 +322,6 @@
 }
 .trigger--iconbox.tone-green > .ico {
   color: var(--color-green-90);
-}
-.trigger--iconbox.tone-green.is-hover > .ico {
-  color: var(--color-gray-100);
 }
 @media (hover: hover) {
 .trigger--iconbox.tone-green:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
@@ -385,7 +365,8 @@
 }
 
 /* select-pulldown */
-.select-pulldown {
+.select-pulldown,
+.select-pulldown--compact {
   position: relative;
   display: inline-flex;
   flex-direction: column;
@@ -421,7 +402,8 @@
   height: var(--icon-sm);
   transition: transform var(--motion-select-pulldown-chevron);
 }
-.select-pulldown.is-open .chevron {
+.select-pulldown.is-open .chevron,
+.select-pulldown--compact.is-open .chevron {
   transform: rotate(90deg);
 }
 @media (hover: hover) {
@@ -429,15 +411,16 @@
   color: var(--ink-primary);
 }
 }
-.select-pulldown .field:focus-visible .value {
+.select-pulldown .field:focus-visible .value,
+.select-pulldown.is-filled .field .value,
+.select-pulldown .option:hover:where(:not(.is-disabled)),
+.select-pulldown .option.is-focus,
+.select-pulldown .option.is-selected {
   color: var(--ink-primary);
 }
 .select-pulldown:has(.field:disabled),
 .select-pulldown.is-disabled {
   opacity: var(--alpha-select-pulldown-disabled);
-}
-.select-pulldown.is-filled .field .value {
-  color: var(--ink-primary);
 }
 .select-pulldown.is-open .field {
   border-bottom-left-radius: 0;
@@ -467,7 +450,8 @@
   overflow: hidden;
   visibility: hidden;
 }
-.select-pulldown.is-open .menu-slot {
+.select-pulldown.is-open .menu-slot,
+.select-pulldown--compact.is-open .menu-slot {
   overflow: visible;
   visibility: visible;
 }
@@ -484,22 +468,9 @@
   white-space: nowrap;
   transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background);
 }
-.select-pulldown .option:hover:where(:not(.is-disabled)),
-.select-pulldown .option.is-focus {
-  color: var(--ink-primary);
-}
-.select-pulldown .option.is-selected {
-  color: var(--ink-primary);
-}
 .select-pulldown .option.is-disabled {
   color: var(--ink-muted);
   cursor: not-allowed;
-}
-.select-pulldown--compact {
-  position: relative;
-  display: inline-flex;
-  flex-direction: column;
-  vertical-align: top;
 }
 .select-pulldown--compact .field {
   padding: 0 var(--space-000);
@@ -533,26 +504,22 @@
   order: -1;
   transition: transform var(--motion-select-pulldown-chevron);
 }
-.select-pulldown--compact.is-open .chevron {
-  transform: rotate(90deg);
-}
 @media (hover: hover) {
 .select-pulldown--compact:hover:where(:not(.is-settled)) .field:where(:not(:disabled)) .value {
   color: var(--ink-primary);
 }
 }
-.select-pulldown--compact .field:focus-visible .value {
+.select-pulldown--compact .field:focus-visible .value,
+.select-pulldown--compact .field:disabled .value,
+.select-pulldown--compact.is-filled .field .value,
+.select-pulldown--compact .option:hover:where(:not(.is-disabled)),
+.select-pulldown--compact .option.is-focus,
+.select-pulldown--compact .option.is-selected {
   color: var(--ink-primary);
 }
 .select-pulldown--compact:has(.field:disabled),
 .select-pulldown--compact.is-disabled {
   opacity: var(--alpha-disabled);
-}
-.select-pulldown--compact .field:disabled .value {
-  color: var(--ink-primary);
-}
-.select-pulldown--compact.is-filled .field .value {
-  color: var(--ink-primary);
 }
 .select-pulldown--compact.is-open .field {
   background: var(--surface-page);
@@ -583,10 +550,6 @@
   overflow: hidden;
   visibility: hidden;
 }
-.select-pulldown--compact.is-open .menu-slot {
-  overflow: visible;
-  visibility: visible;
-}
 .select-pulldown--compact .option {
   padding: 0 var(--space-000) 0 0;
   border-radius: 0;
@@ -599,13 +562,6 @@
   cursor: pointer;
   white-space: nowrap;
   transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background);
-}
-.select-pulldown--compact .option:hover:where(:not(.is-disabled)),
-.select-pulldown--compact .option.is-focus {
-  color: var(--ink-primary);
-}
-.select-pulldown--compact .option.is-selected {
-  color: var(--ink-primary);
 }
 
 /* select-check */
@@ -659,7 +615,9 @@
   background: color-mix(in srgb, var(--color-gray-00) calc(var(--alpha-select-check-disabled) * 100%), transparent);
 }
 .select-check:has(.select-check-input:disabled:not(:checked)),
-.select-check.is-disabled:has(.select-check-input:not(:checked)) {
+.select-check.is-disabled:has(.select-check-input:not(:checked)),
+.select-check:has(.select-check-input:disabled:checked),
+.select-check.is-disabled:has(.select-check-input:checked) {
   cursor: not-allowed;
 }
 .select-check-input:checked ~ .box .mark,
@@ -676,20 +634,14 @@
 }
 }
 .select-check:active .select-check-input:checked ~ .box .mark,
-.select-check.is-active .select-check-input:checked ~ .box .mark {
+.select-check.is-active .select-check-input:checked ~ .box .mark,
+.select-check-input:disabled:checked ~ .box .mark,
+.select-check.is-disabled .select-check-input:checked ~ .box .mark {
   color: var(--color-gray-100);
 }
 .select-check-input:disabled:checked ~ .box,
 .select-check.is-disabled .select-check-input:checked ~ .box {
   opacity: var(--alpha-select-check-disabled);
-}
-.select-check-input:disabled:checked ~ .box .mark,
-.select-check.is-disabled .select-check-input:checked ~ .box .mark {
-  color: var(--color-gray-100);
-}
-.select-check:has(.select-check-input:disabled:checked),
-.select-check.is-disabled:has(.select-check-input:checked) {
-  cursor: not-allowed;
 }
 
 /* select-radio */
@@ -743,7 +695,9 @@
   background: color-mix(in srgb, var(--color-gray-00) calc(var(--alpha-select-radio-disabled) * 100%), transparent);
 }
 .select-radio:has(.select-radio-input:disabled:not(:checked)),
-.select-radio.is-disabled:has(.select-radio-input:not(:checked)) {
+.select-radio.is-disabled:has(.select-radio-input:not(:checked)),
+.select-radio:has(.select-radio-input:disabled:checked),
+.select-radio.is-disabled:has(.select-radio-input:checked) {
   cursor: not-allowed;
 }
 .select-radio-input:checked ~ .box .mark,
@@ -760,20 +714,14 @@
 }
 }
 .select-radio:active .select-radio-input:checked ~ .box .mark,
-.select-radio.is-active .select-radio-input:checked ~ .box .mark {
+.select-radio.is-active .select-radio-input:checked ~ .box .mark,
+.select-radio-input:disabled:checked ~ .box .mark,
+.select-radio.is-disabled .select-radio-input:checked ~ .box .mark {
   color: var(--color-gray-100);
 }
 .select-radio-input:disabled:checked ~ .box,
 .select-radio.is-disabled .select-radio-input:checked ~ .box {
   opacity: var(--alpha-select-radio-disabled);
-}
-.select-radio-input:disabled:checked ~ .box .mark,
-.select-radio.is-disabled .select-radio-input:checked ~ .box .mark {
-  color: var(--color-gray-100);
-}
-.select-radio:has(.select-radio-input:disabled:checked),
-.select-radio.is-disabled:has(.select-radio-input:checked) {
-  cursor: not-allowed;
 }
 
 /* select-chip */
@@ -805,17 +753,16 @@
 .select-chip.is-disabled:not(.is-on) {
   opacity: var(--alpha-disabled);
 }
-.select-chip.is-hover:not(.is-on) {
+.select-chip.is-hover:not(.is-on),
+.select-chip[aria-pressed=true],
+.select-chip.is-on,
+.select-chip--removeable {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
 .select-chip:hover:where(:not(.is-settled)):where(:not(:disabled)):not([aria-pressed=true]) {
   color: var(--ink-primary);
 }
-}
-.select-chip[aria-pressed=true],
-.select-chip.is-on {
-  color: var(--ink-primary);
 }
 .select-chip[aria-pressed=true] .mark,
 .select-chip.is-on .mark {
@@ -828,7 +775,8 @@
 .select-chip.is-disabled.is-on {
   opacity: var(--alpha-disabled);
 }
-.select-chip.is-hover.is-on {
+.select-chip.is-hover.is-on,
+.select-chip.is-hover.is-on .mark {
   color: var(--ink-secondary);
 }
 @media (hover: hover) {
@@ -836,16 +784,10 @@
   color: var(--ink-secondary);
 }
 }
-.select-chip.is-hover.is-on .mark {
-  color: var(--ink-secondary);
-}
 @media (hover: hover) {
 .select-chip:hover:where(:not(.is-settled)):where(:not(:disabled))[aria-pressed=true] .mark {
   color: var(--ink-secondary);
 }
-}
-.select-chip--removeable {
-  color: var(--ink-primary);
 }
 .select-chip--removeable .remove {
   fill: currentColor;
@@ -1128,56 +1070,11 @@
   display: inline-flex;
   vertical-align: middle;
 }
-.static-port-out > .ico-port-out-any {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-out.default.audio */
-.static-port-out--audio > .ico-port-out-audio {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-out.default.image */
-.static-port-out--image > .ico-port-out-image {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-out.default.image-many */
-.static-port-out--image-many > .ico-port-out-image-many {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-out.default.text */
-.static-port-out--text > .ico-port-out-text {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-out.default.video */
+.static-port-out > .ico-port-out-any,
+.static-port-out--audio > .ico-port-out-audio,
+.static-port-out--image > .ico-port-out-image,
+.static-port-out--image-many > .ico-port-out-image-many,
+.static-port-out--text > .ico-port-out-text,
 .static-port-out--video > .ico-port-out-video {
   flex: none;
   fill: currentColor;
@@ -1201,66 +1098,12 @@
   display: inline-flex;
   vertical-align: middle;
 }
-.static-port-in > .ico-port-in-any {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-in.default.audio */
-.static-port-in--audio > .ico-port-in-audio {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-in.default.fam-in */
-.static-port-in--fam-in > .ico-port-fan-in {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-in.default.image */
-.static-port-in--image > .ico-port-in-image {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-in.default.image-many */
-.static-port-in--image-many > .ico-port-in-image-many {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-in.default.text */
-.static-port-in--text > .ico-port-in-text {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: 50px;
-  height: 25px;
-  color: var(--color-gray-100);
-}
-
-/* from static-port-in.default.video */
+.static-port-in > .ico-port-in-any,
+.static-port-in--audio > .ico-port-in-audio,
+.static-port-in--fam-in > .ico-port-fan-in,
+.static-port-in--image > .ico-port-in-image,
+.static-port-in--image-many > .ico-port-in-image-many,
+.static-port-in--text > .ico-port-in-text,
 .static-port-in--video > .ico-port-in-video {
   flex: none;
   fill: currentColor;
@@ -1584,11 +1427,15 @@
   background: var(--color-gray-80);
 }
 .toggle-input:disabled:not(:checked) ~ .track,
-.toggle.is-disabled .toggle-input:not(:checked) ~ .track {
+.toggle.is-disabled .toggle-input:not(:checked) ~ .track,
+.toggle-input:disabled:checked ~ .track,
+.toggle.is-disabled .toggle-input:checked ~ .track {
   opacity: var(--alpha-toggle-disabled);
 }
 .toggle:has(.toggle-input:disabled:not(:checked)),
-.toggle.is-disabled:has(.toggle-input:not(:checked)) {
+.toggle.is-disabled:has(.toggle-input:not(:checked)),
+.toggle:has(.toggle-input:disabled:checked),
+.toggle.is-disabled:has(.toggle-input:checked) {
   cursor: not-allowed;
 }
 .toggle-input:checked ~ .track .knob,
@@ -1607,20 +1454,10 @@
 }
 }
 .toggle-input:focus-visible:checked ~ .track .knob,
-.toggle.is-focus .toggle-input:checked ~ .track .knob {
-  background: var(--color-gray-30);
-}
-.toggle-input:disabled:checked ~ .track,
-.toggle.is-disabled .toggle-input:checked ~ .track {
-  opacity: var(--alpha-toggle-disabled);
-}
+.toggle.is-focus .toggle-input:checked ~ .track .knob,
 .toggle-input:disabled:checked ~ .track .knob,
 .toggle.is-disabled .toggle-input:checked ~ .track .knob {
   background: var(--color-gray-30);
-}
-.toggle:has(.toggle-input:disabled:checked),
-.toggle.is-disabled:has(.toggle-input:checked) {
-  cursor: not-allowed;
 }
 
 /* input */
@@ -1863,16 +1700,16 @@
   min-height: 0;
   overflow: hidden;
 }
-.view-expander.is-hover:not(.is-open) .label {
+.view-expander.is-hover:not(.is-open) .label,
+.view-expander.is-hover:not(.is-open) .chevron,
+.view-expander.is-open .label,
+.view-expander.is-open .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
 .view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .label {
   color: var(--ink-primary);
 }
-}
-.view-expander.is-hover:not(.is-open) .chevron {
-  color: var(--ink-primary);
 }
 @media (hover: hover) {
 .view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .chevron {
@@ -1883,10 +1720,6 @@
 .view-expander.is-disabled {
   cursor: not-allowed;
   opacity: var(--alpha-disabled);
-}
-.view-expander.is-open .label,
-.view-expander.is-open .label {
-  color: var(--ink-primary);
 }
 .view-expander.is-open .chevron,
 .view-expander.is-open .chevron {
@@ -1899,16 +1732,14 @@
   margin-top: var(--space-012);
   margin-bottom: var(--space-004);
 }
-.view-expander.is-hover.is-open .label {
+.view-expander.is-hover.is-open .label,
+.view-expander.is-hover.is-open .chevron {
   color: var(--ink-secondary);
 }
 @media (hover: hover) {
 .view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .label {
   color: var(--ink-secondary);
 }
-}
-.view-expander.is-hover.is-open .chevron {
-  color: var(--ink-secondary);
 }
 @media (hover: hover) {
 .view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .chevron {
@@ -2070,7 +1901,9 @@
   transition: color var(--motion-nav-menu-color);
 }
 .nav-menu[aria-disabled=true],
-.nav-menu.is-disabled {
+.nav-menu.is-disabled,
+.nav-menu--reverse[aria-disabled=true],
+.nav-menu--reverse.is-disabled {
   opacity: var(--alpha-disabled);
   cursor: not-allowed;
 }
@@ -2102,7 +1935,8 @@
   margin-right: var(--space-008);
 }
 .nav-menu[aria-current=page] .icon,
-.nav-menu.is-selected .icon {
+.nav-menu.is-selected .icon,
+.nav-menu--reverse.is-hover .label {
   color: var(--ink-primary);
 }
 .nav-menu--icon .label,
@@ -2118,14 +1952,6 @@
 .nav-menu--reverse .icon {
   order: var(--mark-order, 1);
 }
-.nav-menu--reverse[aria-disabled=true],
-.nav-menu--reverse.is-disabled {
-  opacity: var(--alpha-disabled);
-  cursor: not-allowed;
-}
-.nav-menu--reverse.is-hover .label {
-  color: var(--ink-primary);
-}
 @media (hover: hover) {
 .nav-menu--reverse:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
   color: var(--ink-primary);
@@ -2140,9 +1966,7 @@
 }
 }
 .nav-menu--reverse[aria-current=page] .label,
-.nav-menu--reverse.is-selected .label {
-  color: var(--ink-primary);
-}
+.nav-menu--reverse.is-selected .label,
 .nav-menu--reverse[aria-current=page] .icon,
 .nav-menu--reverse.is-selected .icon {
   color: var(--ink-primary);
@@ -2312,9 +2136,7 @@
 }
 }
 .nav-breadcrumb[aria-current=page] .label,
-.nav-breadcrumb.is-selected .label {
-  color: var(--ink-primary);
-}
+.nav-breadcrumb.is-selected .label,
 .nav-breadcrumb[aria-current=page] .icon,
 .nav-breadcrumb.is-selected .icon {
   color: var(--ink-primary);
