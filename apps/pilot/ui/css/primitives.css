@@ -1874,7 +1874,6 @@
 }
 .view-expander.is-open .content, .view-expander.is-open .content {
   grid-template-rows: 1fr;
-  min-height: 0;
   margin-top: var(--space-012);
   margin-bottom: var(--space-004);
 }
@@ -2110,7 +2109,6 @@
   display: none;
 }
 .nav-menu--reverse .label, .nav-menu--reverse .label {
-  margin-right: var(--space-000);
   margin-left: var(--space-000);
   flex: 1 1 0;
 }

@@ -246,8 +246,18 @@ RESET = {"background": "none", "box-shadow": "none", "filter": "none", "outline"
          "outline-offset": "0", "opacity": "1"}
 
 
+ZERO = {"0", "0px", "var(--space-000)"}   # no room, however the board says it: empty, 0 or the zero token
+
+
+def same(a, b) -> bool:
+    return a == b or (a in ZERO and b in ZERO)
+
+
 def diff(state: dict, base: dict) -> dict:
-    out = {k: v for k, v in state.items() if not k.startswith("@") and base.get(k) != v}
+    out = {k: v for k, v in state.items() if not k.startswith("@") and not same(base.get(k), v)
+           # a margin of zero where the base has none says nothing: an empty field and the
+           # zero token are the same statement in Penpot, so they are the same here
+           and not (k.startswith("margin-") and v in ZERO and k not in base)}
     out.update({k: v for k, v in RESET.items() if k in base and k not in state})
     return out
 

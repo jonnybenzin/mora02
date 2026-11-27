@@ -2273,9 +2273,6 @@
 .vocab--large[aria-busy=true] > .panel, .vocab--large.is-busy > .panel {
   outline: var(--stroke-large) solid var(--color-blue-90);
 }
-.vocab--large[aria-busy=true] > .panel > .header, .vocab--large.is-busy > .panel > .header {
-  padding-top: 0;
-}
 .vocab--large[aria-busy=true] > .panel > .meta, .vocab--large.is-busy > .panel > .meta {
   padding-top: var(--space-000);
   padding-right: var(--space-020);
@@ -2363,7 +2360,6 @@
   row-gap: var(--space-000);
 }
 .vocab--large[aria-busy=true] > .panel > .output > .body > .stage, .vocab--large.is-busy > .panel > .output > .body > .stage {
-  padding-top: var(--space-000);
   outline: var(--stroke-medium) solid var(--color-gray-20);
 }
 .vocab--large[aria-busy=true] > .panel > .output > .body > .stage > .media, .vocab--large.is-busy > .panel > .output > .body > .stage > .media {
@@ -2495,9 +2491,6 @@
 .vocab--large.is-matching > .panel {
   outline: var(--stroke-large) solid var(--ink-primary);
 }
-.vocab--large.is-matching > .panel > .header {
-  padding-top: 0;
-}
 .vocab--large.is-matching > .static-port-out > .ico {
   color: var(--ink-primary);
 }
@@ -2506,9 +2499,6 @@
 }
 .vocab--large.tone-green.is-done > .panel {
   outline: var(--stroke-large) solid var(--ink-secondary);
-}
-.vocab--large.tone-green.is-done > .panel > .header {
-  padding-top: 0;
 }
 .vocab--large.tone-green.is-done > .panel > .header > .static-dot {
   width: var(--icon-lg);
@@ -2590,9 +2580,6 @@
 .vocab--large.tone-pink.is-done > .panel {
   outline: var(--stroke-large) solid var(--ink-secondary);
 }
-.vocab--large.tone-pink.is-done > .panel > .header {
-  padding-top: 0;
-}
 .vocab--large.tone-pink.is-done > .panel > .meta {
   padding-top: var(--space-000);
   padding-right: var(--space-020);
@@ -2669,9 +2656,6 @@
 }
 .vocab--large.tone-red.is-done > .panel {
   outline: var(--stroke-large) solid var(--color-red-40);
-}
-.vocab--large.tone-red.is-done > .panel > .header {
-  padding-top: 0;
 }
 .vocab--large.tone-red.is-done > .panel > .meta {
   padding-top: var(--space-000);
@@ -3341,7 +3325,6 @@
   align-self: start;
 }
 .card-tile--flow > .header {
-  padding-left: 0;
   align-items: flex-start;
 }
 .card-tile--flow > .header > .title {
@@ -3831,7 +3814,6 @@
   width: 173px;
 }
 .list--nav-text {
-  padding-bottom: var(--space-000);
   row-gap: var(--space-012);
   justify-content: flex-start;
   overflow: hidden;
