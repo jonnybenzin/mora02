@@ -2419,7 +2419,12 @@ def frame_layout(rd: Reader, frame: dict, label: str) -> dict:
     tok = frame.get("appliedTokens") or {}
     css = {"display": "flex", "flex-direction": frame.get("layoutFlexDir") or "row"}
     gap = frame.get("layoutGap") or {}
+    # Without wrap the children form one line, so only the gap along the flow does anything.
+    # Penpot keeps the other one from an earlier direction and hides its field: not compiled.
+    along = "rowGap" if css["flex-direction"].startswith("column") else "columnGap"
     for key, prop in (("rowGap", "row-gap"), ("columnGap", "column-gap")):
+        if frame.get("layoutWrapType") != "wrap" and key != along:
+            continue
         value = round(gap.get(key, 0) or 0)
         if tok.get(key):
             css[prop] = var(tok[key])
