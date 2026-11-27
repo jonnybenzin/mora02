@@ -3450,6 +3450,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     for k in ("width", "height"):
                         if k in base_part["css"] and k not in part["css"]:
                             d[k] = "auto"
+                    # the same for the room around a placed copy: one board insets it by
+                    # padding, the next by margin, and both sit flush in Penpot. Without the
+                    # undo the two added up (the settings of a waiting gate stood 20 px
+                    # inside its neighbours, 2026-11-27)
+                    for k in base_part["css"]:
+                        if k.startswith(("margin-", "padding-")) and k not in part["css"]:
+                            d[k] = "0"
             t_part, t_base = parts.get(type_state, {}).get(path), parts[base_key].get(path)
             d = {**shadow(clean(part["css"]), clean(t_part["css"]) if t_part else None, clean(t_base["css"]) if t_base else None), **d}
             if parent:
