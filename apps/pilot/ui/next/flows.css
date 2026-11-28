@@ -52,11 +52,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   -webkit-box-orient: vertical;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .headline > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 40px;
-  align-self: auto;
   --mark-size: var(--icon-sm);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .copy {
@@ -83,7 +80,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   width: 956px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .tabs > .view-tabs {
-  min-width: 0;
   flex: 1 1 0;
   width: auto;
 }
@@ -95,12 +91,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   max-width: 760px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .filters > .select-chip-row {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 275px;
   height: 26px;
-  align-self: auto;
   --mark-size: var(--icon-sm);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .masonry {
@@ -118,10 +110,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   width: 227px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .masonry > .column > .card-tile {
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  width: auto;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board {
   margin-right: var(--space-032);
@@ -149,11 +138,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   -webkit-box-orient: vertical;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .headline > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 40px;
-  align-self: auto;
   --mark-size: var(--icon-sm);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .copy {
@@ -180,7 +166,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: stretch;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .tabs > .view-tabs {
-  min-width: 0;
   flex: 1 1 0;
   width: auto;
 }
@@ -190,12 +175,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: stretch;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filters > .select-chip-row {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 275px;
   height: 26px;
-  align-self: auto;
   --mark-size: var(--icon-sm);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .list {
@@ -209,8 +190,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   width: auto;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .list > .list {
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: auto;
 }

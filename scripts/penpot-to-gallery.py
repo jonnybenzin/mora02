@@ -510,6 +510,7 @@ def ground_rule(types) -> str:
             f":where({scope}),\n:where({scope}) * {{{decl}\n}}")
 
 
+PRIM_TYPES = set()   # the types of the prim/* page, once it is compiled: their rules are all in REACH
 SAY_LESS = False     # set while the comp/* boards are compiled: by then every primitive's reach is known
 REACH = []           # rules from outside: (their selector from the element upwards, the properties they set)
 REACH_FIELD = set()  # the properties set on a bare textarea or input (a text of a component may be one)
@@ -3792,9 +3793,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         if t:
             decl["transition"] = t
         # a frame or a text of the component is a div or a span with this one rule: what the
-        # browser does anyway is not said. A placed copy keeps every line, there the rule
-        # overrides the copy's own type
-        lean = SAY_LESS and part["kind"] in ("frame", "text")
+        # browser does anyway is not said. On a placed copy the rule overrides the copy's own
+        # type, so a line stays wherever a rule of that type sets the property (a trigger
+        # brings its min-height, a pulldown its min-width): for a primitive every such rule
+        # is known by now (reach_scan). The copy of another component keeps every line, its
+        # type may be compiled after this one
+        lean = SAY_LESS and (part["kind"] in ("frame", "text")
+                             or part["kind"] == "instance" and instance_of(part["shape"])[0] in PRIM_TYPES)
         css.append(block(root + path_sel(path), said(decl, changing, root + path_sel(path), part["kind"]) if lean else decl))
     css.extend(prose_rules(ptype, rd, variants, base_key, parts[base_key], lookup, path_sel))
     for key in sorted(parts, key=lambda k: (k[0] != "", k)):
@@ -4026,9 +4031,10 @@ def screen_css(rd: Reader, shell: dict, name: str, state: str, main, lookup: dic
                 sel = screen_path_sel(path[:i - 1]) + f' > .content[data-view="{view}"]' + screen_path_sel(path[i:])
             else:
                 sel = screen_path_sel(path)
-            if not against and part["kind"] in ("frame", "text"):
-                # a layer only this screen has: a div or a span with this one rule, so what
-                # the browser does anyway is not said (see said)
+            if not against:
+                # a layer only this screen has: a div or a span with this one rule, or a
+                # copy whose type's rules are all known by now, so what the browser does
+                # anyway is not said (see said)
                 d = said(d, set(), scope + sel, part["kind"])
             out.append(block(scope + sel, d))
 
@@ -4563,6 +4569,8 @@ def main():
         sections = [(t, [c for sec in sections if sec[0] == t for c in (sec[1] if isinstance(sec[1], list) else [("", sec[1])])])
                     for t in dict.fromkeys(t for t, _ in sections)]
         css.insert(1, ground_rule({t for types in boards for t in types}))
+        if prefix == "prim/":
+            PRIM_TYPES.update(t for types in boards for t in types)
         try:
             with open(outs[prefix], "w") as fh:
                 fh.write("\n\n".join(css) + "\n")

@@ -22,8 +22,6 @@
 }
 .notify > .static-dot {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: auto;
   position: absolute;
   z-index: 3;
@@ -32,12 +30,9 @@
   top: 3px;
 }
 .notify > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 40px;
   height: 40px;
-  align-self: auto;
   --mark-size: var(--icon-lg);
 }
 
@@ -101,11 +96,8 @@
   z-index: 1;
 }
 .page > .main > .row > .body > .header > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 30px;
-  align-self: auto;
 }
 .page > .main > .row > .body > .header > .breadcrumb {
   margin-right: var(--space-016);
@@ -117,11 +109,7 @@
   height: 24px;
 }
 .page > .main > .row > .body > .header > .breadcrumb > .nav-breadcrumb {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   height: 24px;
-  align-self: auto;
   --mark-size: var(--icon-esm);
 }
 .page > .main > .row > .body > .header > .breadcrumb > .nav-breadcrumb > .ico {
@@ -166,12 +154,9 @@
   overflow: hidden;
 }
 .page > .main > .row > .iconsright > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 40px;
   height: 40px;
-  align-self: auto;
 }
 
 /* sidebar */
@@ -256,12 +241,8 @@
   overflow: hidden;
 }
 .sidebar > .menu > .footer > .nav-menu {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 168px;
   height: 24px;
-  align-self: auto;
 }
 .sidebar > .menu > .footer > .nav-menu > .ico,
 .sidebar > .collapse > .trigger > .ico {
@@ -269,8 +250,6 @@
 }
 .sidebar > .static-divider {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 2px;
   align-self: stretch;
   height: auto;
@@ -284,13 +263,9 @@
   overflow: hidden;
 }
 .sidebar > .collapse > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 24px;
   height: 24px;
-  align-self: auto;
-  margin-top: var(--space-000);
   --mark-size: var(--icon-sm);
 }
 .sidebar.sidebar--collapsed {
@@ -439,16 +414,12 @@
 }
 .gate > .panel > .header > .input-title {
   min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 36px;
-  align-self: auto;
   --mark-size: var(--icon-sm);
 }
 .gate > .panel > .header > .static-dot {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: auto;
   width: var(--icon-sm);
   height: var(--icon-esm);
@@ -467,8 +438,6 @@
   -webkit-line-clamp: none;
 }
 .gate > .panel > .view-expander {
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: auto;
   padding-right: var(--space-020);
@@ -556,11 +525,8 @@
   height: 30px;
 }
 .gate > .panel > .output > .body > .meta > .actions > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 30px;
-  align-self: auto;
 }
 .gate > .ico-port-out-any {
   flex: none;
@@ -913,8 +879,6 @@
 }
 .vocab > .static-port-in {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 50px;
   height: 25px;
   align-self: center;
@@ -942,24 +906,18 @@
 }
 .vocab > .panel > .header > .input-title {
   min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 36px;
-  align-self: auto;
   --mark-size: var(--icon-sm);
 }
 .vocab > .panel > .header > .static-dot {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: auto;
   width: var(--icon-md);
   height: var(--icon-esm);
 }
 .vocab > .panel > .static-divider {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
   width: auto;
   height: 2px;
@@ -994,12 +952,10 @@
 .vocab > .panel > .flow > .body > .row > .select-pulldown {
   min-width: 0;
   flex: 1 1 0;
-  width: auto;
   --mark-size: var(--icon-sm);
 }
 .vocab > .panel > .prompt > .input {
   min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: auto;
   --field-min: 0px;
@@ -1034,7 +990,8 @@
   align-self: stretch;
 }
 .vocab > .panel > .format > .body > .row1 > .label,
-.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row > .label {
+.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row > .label,
+.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header > .label {
   color: var(--ink-secondary);
   flex: 1 1 0;
   min-height: auto;
@@ -1046,11 +1003,7 @@
   -webkit-box-orient: vertical;
 }
 .vocab > .panel > .format > .body > .row1 > .select-radio {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   height: 24px;
-  align-self: auto;
 }
 .vocab > .panel > .format > .body > .row1 > .name {
   color: var(--ink-secondary);
@@ -1062,11 +1015,7 @@
   -webkit-box-orient: vertical;
 }
 .vocab > .panel > .format > .body > .row1 > .select-radio.select-radio--on {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   height: 24px;
-  align-self: auto;
   --mark-size: var(--icon-lg);
 }
 .vocab > .panel > .format > .body > .row2 {
@@ -1081,7 +1030,6 @@
   min-height: auto;
   width: auto;
   height: 50px;
-  align-self: auto;
 }
 .vocab > .panel > .format > .body > .row2 > .ico-close {
   flex: none;
@@ -1100,8 +1048,6 @@
   align-self: stretch;
 }
 .vocab > .panel > .advanced > .view-expander {
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: auto;
   --mark-size: var(--icon-sm);
@@ -1127,22 +1073,7 @@
   flex: 1 1 0;
 }
 .vocab > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row > .toggle {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   height: 30px;
-  align-self: auto;
-}
-.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header > .label {
-  color: var(--ink-secondary);
-  flex: 1 1 0;
-  min-height: auto;
-  width: auto;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
 }
 .vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header > .input {
   min-width: 0;
@@ -1150,7 +1081,6 @@
   min-height: auto;
   width: auto;
   height: 50px;
-  align-self: auto;
 }
 .vocab > .panel > .output {
   margin-right: var(--space-020);
@@ -1210,12 +1140,7 @@
   align-self: stretch;
   overflow: hidden;
 }
-.vocab > .panel > .output > .body > .meta > .view-expander,
-.vocab--large[aria-busy=true] > .panel > .meta > .view-expander,
-.vocab--large.is-busy > .panel > .meta > .view-expander,
-.vocab--large.is-done > .panel > .meta > .view-expander {
-  min-width: 0;
-  flex: 0 0 auto;
+.vocab > .panel > .output > .body > .meta > .view-expander {
   align-self: stretch;
   width: auto;
   --mark-size: var(--icon-sm);
@@ -1250,8 +1175,6 @@
 }
 .vocab > .static-port-out {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 50px;
   height: 25px;
   align-self: center;
@@ -1298,6 +1221,15 @@
   width: auto;
   box-sizing: border-box;
   overflow: visible;
+}
+.vocab--large[aria-busy=true] > .panel > .meta > .view-expander,
+.vocab--large.is-busy > .panel > .meta > .view-expander,
+.vocab--large.is-done > .panel > .meta > .view-expander {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  --mark-size: var(--icon-sm);
 }
 .vocab--large[aria-busy=true] > .panel > .meta > .view-expander > .content > .content-inner,
 .vocab--large.is-busy > .panel > .meta > .view-expander > .content > .content-inner {
@@ -1641,7 +1573,6 @@
 }
 .vocab-sidebar > .input {
   min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   align-self: stretch;
   width: auto;
@@ -1665,8 +1596,6 @@
   flex: 0 0 auto;
 }
 .vocab-sidebar > .sections > .view-expander {
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: auto;
   --mark-size: var(--icon-sm);
@@ -1745,7 +1674,6 @@
 }
 .card-tile > .header > .static-badge {
   min-width: 0;
-  flex: 0 0 auto;
 }
 .card-tile > .text {
   color: var(--ink-secondary);
@@ -1854,7 +1782,6 @@
 }
 .card-media > .media > .static-badge {
   min-width: 0;
-  flex: 0 0 auto;
 }
 .card-media > .content {
   padding: var(--space-008) var(--space-008) var(--space-008) var(--space-012);
@@ -1967,7 +1894,6 @@
 }
 .card-teaser > .media > .scrim > .label > .static-badge {
   min-width: 0;
-  flex: 0 0 auto;
 }
 .card-teaser > .media > .scrim > .content {
   padding-left: var(--space-004);
@@ -2036,8 +1962,6 @@
 }
 .list > .static-divider {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
   width: auto;
   height: 2px;
@@ -2202,8 +2126,6 @@
 }
 .list-row > .static-thumb {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: auto;
   width: var(--icon-xl);
   height: var(--icon-xl);
@@ -2241,7 +2163,6 @@
 }
 .list-row > .static-badge {
   min-width: 0;
-  flex: 0 0 auto;
   margin-right: var(--space-004);
 }
 
@@ -2311,11 +2232,7 @@
   -webkit-box-orient: vertical;
 }
 .setting-row > .toggle {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   height: 30px;
-  align-self: auto;
 }
 
 /* from setting-row.disabled */
@@ -2376,8 +2293,6 @@
 }
 .setting-group > .static-divider {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
   width: auto;
   height: 2px;
@@ -2442,10 +2357,6 @@
   align-self: stretch;
   width: fit-content;
 }
-.llm-switcher > .select-switch {
-  min-width: 0;
-  flex: 0 0 auto;
-}
 .llm-switcher > .counter {
   background: var(--color-gray-20);
   padding: var(--space-002) var(--space-004);
@@ -2506,7 +2417,6 @@
 }
 .form > .header > .static-badge {
   min-width: 0;
-  flex: 0 0 auto;
 }
 .form > .description {
   padding-top: var(--space-012);
@@ -2566,7 +2476,6 @@
 .form > .controls > .select-pulldown {
   min-width: 0;
   flex: 1 1 0;
-  width: auto;
   --mark-size: var(--icon-sm);
 }
 .form > .body {
@@ -2585,7 +2494,6 @@
 }
 .form > .body > .fields > .input {
   min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   align-self: stretch;
   width: auto;
@@ -2593,11 +2501,9 @@
 }
 .form > .body > .fields > .input.input--textarea {
   min-width: 0;
-  flex: 0 0 auto;
   min-height: 85px;
   align-self: stretch;
   width: auto;
-  height: auto;
 }
 .form > .body > .aside {
   display: flex;
@@ -2631,11 +2537,8 @@
   overflow: hidden;
 }
 .form > .body > .aside > .actions > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 40px;
-  align-self: auto;
 }
 .form > .meta {
   color: var(--ink-muted);
@@ -2672,11 +2575,8 @@
   overflow: hidden;
 }
 .chat-composer > .suggestions > .select-chip {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 24px;
-  align-self: auto;
 }
 .chat-composer > .hint {
   color: var(--ink-secondary);
@@ -2715,27 +2615,18 @@
   align-self: stretch;
 }
 .chat-composer > .actions > .trigger.trigger--iconbox {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 40px;
   height: 40px;
-  align-self: auto;
 }
 .chat-composer > .actions > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   height: 40px;
-  align-self: auto;
 }
 .chat-composer > .actions > .trigger.trigger--iconbox.tone-green {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 40px;
   height: 40px;
-  align-self: auto;
   --mark-size: var(--icon-lg);
 }
 
@@ -2840,12 +2731,9 @@
   transition: opacity var(--motion-chat-user-show), transform var(--motion-chat-user-show), visibility var(--motion-chat-user-show);
 }
 .chat-user > .actions > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 20px;
   height: 20px;
-  align-self: auto;
   --mark-size: var(--icon-md);
 }
 
@@ -2869,8 +2757,6 @@
 }
 .chat-answer > .static-loader {
   min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
   width: 24px;
   height: 24px;
   align-self: auto;
@@ -2936,12 +2822,9 @@
   transition: opacity var(--motion-chat-answer-show), transform var(--motion-chat-answer-show), visibility var(--motion-chat-answer-show);
 }
 .chat-answer > .body > .actions > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
   min-height: auto;
   width: 20px;
   height: 20px;
-  align-self: auto;
   --mark-size: var(--icon-md);
 }
 .chat-answer > .body {
