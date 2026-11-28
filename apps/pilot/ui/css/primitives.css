@@ -1110,8 +1110,57 @@
   vertical-align: middle;
 }
 .static-port-in > .ico-port-in-any,
-.static-port-in--audio > .ico-port-in-audio,
-.static-port-in--fam-in > .ico-port-fan-in,
+.static-port-in--audio > .ico-port-in-audio {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: 50px;
+  height: 25px;
+  color: var(--color-gray-100);
+}
+
+/* from static-port-in.default.fan-in */
+.static-port-in--fan-in {
+  position: relative;
+  overflow: visible;
+}
+.static-port-in--fan-in > .fan-ins {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-004);
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 92px;
+  height: 110px;
+  align-self: auto;
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  left: 50px;
+  top: -100px;
+}
+.static-port-in--fan-in > .fan-ins > .static-badge {
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.static-port-in--fan-in > .ico-port-fan-in {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: 50px;
+  height: 25px;
+  color: var(--ink-muted);
+}
+
+/* from static-port-in.default.image */
 .static-port-in--image > .ico-port-in-image,
 .static-port-in--image-many > .ico-port-in-image-many,
 .static-port-in--text > .ico-port-in-text,
