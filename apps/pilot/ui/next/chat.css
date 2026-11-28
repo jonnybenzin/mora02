@@ -10,10 +10,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   display: none;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .header > .spacer {
-  min-width: 0;
   flex: 1 1 0;
   align-self: stretch;
-  box-sizing: border-box;
   overflow: hidden;
   display: none;
 }
@@ -22,11 +20,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   height: 80px;
-  box-sizing: border-box;
   overflow: hidden;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
@@ -35,10 +30,7 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
   overflow: hidden;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .plate > .chat-composer {
@@ -51,13 +43,11 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .content > .board {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
   flex: 1 1 auto;
   min-height: 0;
   align-self: center;
   width: 100%;
   max-width: 760px;
-  box-sizing: border-box;
   overflow: hidden;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .content > .board > .chat-thread {

@@ -13,11 +13,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   height: 80px;
-  box-sizing: border-box;
   overflow: hidden;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
@@ -26,10 +23,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
   overflow: hidden;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board {
@@ -39,23 +33,17 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   flex-direction: column;
   row-gap: var(--space-016);
   align-items: flex-start;
-  min-width: 0;
   flex: 1 1 auto;
   min-height: 0;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .headline {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .headline > .h1 {
   color: var(--text-h1-color);
-  min-width: 0;
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -76,16 +64,12 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   display: flex;
   align-items: flex-start;
   justify-content: space-evenly;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: 100%;
   max-width: 760px;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .copy > .intro {
   color: var(--text-h1-color);
-  min-width: 0;
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -96,10 +80,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .tabs {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   width: 956px;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .tabs > .view-tabs {
   min-width: 0;
@@ -109,12 +90,9 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .filters {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: 100%;
   max-width: 760px;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .filters > .select-chip-row {
   min-width: 0;
@@ -130,20 +108,14 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   column-gap: var(--space-016);
   align-items: flex-start;
   justify-content: center;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .masonry > .column {
   display: flex;
   flex-direction: column;
   row-gap: var(--space-016);
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   width: 227px;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .masonry > .column > .card-tile {
   min-width: 0;
@@ -158,23 +130,17 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   flex-direction: column;
   row-gap: var(--space-016);
   align-items: flex-start;
-  min-width: 0;
   flex: 1 1 auto;
   min-height: 0;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .headline {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .headline > .h1 {
   color: var(--text-h1-color);
-  min-width: 0;
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -195,16 +161,12 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   display: flex;
   align-items: flex-start;
   justify-content: space-evenly;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: 100%;
   max-width: 760px;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .copy > .intro {
   color: var(--text-h1-color);
-  min-width: 0;
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -215,10 +177,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .tabs {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .tabs > .view-tabs {
   min-width: 0;
@@ -228,10 +187,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filters {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filters > .select-chip-row {
   min-width: 0;
@@ -249,11 +205,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   row-gap: 16px;
   align-items: flex-start;
   justify-content: center;
-  min-width: 0;
-  flex: 0 0 auto;
   align-self: stretch;
   width: auto;
-  box-sizing: border-box;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .list > .list {
   min-width: 0;

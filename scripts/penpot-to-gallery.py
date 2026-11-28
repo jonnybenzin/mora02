@@ -492,6 +492,24 @@ INITIAL = {**{f"{kind}-{side}": ZERO for kind in ("margin", "padding") for side 
            "overflow": {"visible"}, "text-overflow": {"clip"}, "-webkit-line-clamp": {"none"}, "opacity": {"1"}}
 
 
+# How Penpot lays a layer out where CSS would do something else on its own: a size
+# includes its padding, a layer may get narrower than what it holds, and nothing shrinks
+# or grows unless it is drawn "fill". Said once, for every compiled type and all it holds
+# (ground_rule), with no weight at all, so any rule wins against it; a part then only says
+# where it differs. Not in here: `align-items: flex-start` (Penpot's start). The
+# primitives with markup of their own count on the browser's stretch (the menu of a
+# pulldown, the divider of an expander), so a frame keeps saying where its children sit.
+GROUND = {"box-sizing": "border-box", "min-width": "0", "flex": "0 0 auto"}
+INITIAL.update({prop: {value} for prop, value in GROUND.items()})
+
+
+def ground_rule(types) -> str:
+    scope = ", ".join(f".{css_class(t)}" for t in sorted(types))
+    decl = "".join(f"\n  {k}: {v};" for k, v in GROUND.items())
+    return (f"/* ground: what Penpot means by a layer, for every type of this file and all it holds */\n"
+            f":where({scope}),\n:where({scope}) * {{{decl}\n}}")
+
+
 SAY_LESS = False     # set while the comp/* boards are compiled: by then every primitive's reach is known
 REACH = []           # rules from outside: (their selector from the element upwards, the properties they set)
 REACH_FIELD = set()  # the properties set on a bare textarea or input (a text of a component may be one)
@@ -503,7 +521,8 @@ def family(prop: str) -> str:
         if prop == name or prop.startswith(name + "-"):
             return name
     return "radius" if prop.endswith("radius") else {"flex-flow": "flex-direction", "place-self": "align-self",
-                                                     "place-content": "justify-content"}.get(prop, prop)
+                                                     "place-content": "justify-content", "place-items": "align-items",
+                                                     "flex-grow": "flex", "flex-shrink": "flex", "flex-basis": "flex"}.get(prop, prop)
 
 
 def steps(selector: str) -> list:
@@ -550,6 +569,8 @@ def reach_scan(text: str) -> None:
     other rule."""
     for m in re.finditer(r"([^{}@;]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", text, flags=re.S)):
         props = {family(d.split(":")[0].strip()) for d in m.group(2).split(";") if ":" in d}
+        if m.group(1).lstrip().startswith(":where("):
+            continue   # the ground rule: it is what the lines left out fall back to
         for sel in one_per_line(" ".join(m.group(1).split())).split(",\n"):
             chain = steps(sel)
             if not chain:
@@ -4541,6 +4562,7 @@ def main():
                 css.append(f"/* {typename(frame['name'])} staged on this board */\n{rules}")
         sections = [(t, [c for sec in sections if sec[0] == t for c in (sec[1] if isinstance(sec[1], list) else [("", sec[1])])])
                     for t in dict.fromkeys(t for t, _ in sections)]
+        css.insert(1, ground_rule({t for types in boards for t in types}))
         try:
             with open(outs[prefix], "w") as fh:
                 fh.write("\n\n".join(css) + "\n")
