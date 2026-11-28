@@ -331,6 +331,67 @@ def touches(prop: str) -> str:
     return prop if prop.startswith("-") else prop.split("-")[0]
 
 
+# Where the parts of a primitive sit in its markup: (root or part, part) -> what lies between
+# the two. The emitters write `.view-expander .label`; written like that, the rule reaches
+# every layer named `label` anywhere below an expander, also the one of a component that was
+# only placed in it (the header of a batch row took the expander header's padding). A
+# primitive addresses its own parts by their path, as a component does.
+OWN = {("box", "mark"): "", ("field", "value"): "", ("track", "knob"): "",
+       ("input", "input-field"): "", ("input", "label"): "", ("input-title", "label"): "",
+       **{(nav, part): "" for nav in ("nav-breadcrumb", "nav-link", "nav-menu", "nav-text") for part in ("icon", "label")},
+       **{(kind, part): between for kind in ("select-check", "select-radio")
+          for part, between in (("box", ""), ("mark", ".box"), (f"{kind}-input", ""))},
+       ("select-chip", "mark"): "", ("select-chip", "remove"): "",
+       ("select-pulldown", "field"): "", ("select-pulldown", "chevron"): ".field", ("select-pulldown", "value"): ".field",
+       ("select-pulldown", "menu-slot"): "", ("select-pulldown", "menu"): ".menu-slot", ("select-pulldown", "option"): ".menu-slot > .menu",
+       ("toggle", "toggle-input"): "", ("toggle", "track"): "", ("toggle", "knob"): ".track",
+       ("view-expander", "header"): "", ("view-expander", "label"): ".header", ("view-expander", "chevron"): ".header",
+       ("view-expander", "content"): "", ("view-expander", "content-inner"): ".content",
+       ("view-tab", "highlighter"): "", ("view-tab", "label"): "",
+       ("view-tabs", "header"): "", ("view-tabs", "divider"): "", ("view-tabs", "indicator"): ".header", ("view-tabs", "view-tab"): ".header"}
+
+
+def own_parts(rules: str, ptype: str, findings: list) -> str:
+    """The rules of a primitive with every 'somewhere below' written as the path to the part."""
+    def classes(compound: str) -> list:
+        flat, depth = "", 0
+        for ch in compound:   # what stands inside :has() or :not() is a condition, not the element
+            depth += ch == "("
+            flat += ch if not depth else ""
+            depth -= ch == ")"
+        return [name.split("--")[0] for name in re.findall(r"\.([A-Za-z0-9_-]+)", flat)]   # a variant is its type
+
+    def path(selector: str) -> str:
+        pieces, depth, start = [], 0, 0   # compounds and the combinators between them
+        for i, ch in enumerate(selector):
+            depth += ch == "("
+            depth -= ch == ")"
+            if ch == " " and not depth:
+                pieces.append(selector[start:i])
+                start = i + 1
+        pieces.append(selector[start:])
+        out = [pieces[0]]
+        for left, right in zip(pieces, pieces[1:]):
+            if left not in ">+~" and right not in ">+~":
+                between = next((OWN[(a, b)] for a in classes(left) for b in classes(right) if (a, b) in OWN), None)
+                if between is None:
+                    findings.append(f"{ptype}: the rule {selector!r} reaches every {right!r} below, not only its own part; "
+                                    f"the compiler does not know where that part sits (OWN)")
+                else:
+                    out.append(f"> {between} >" if between else ">")
+            out.append(right)
+        return " ".join(out)
+
+    def rewrite(m):
+        head = m.group(1)
+        if head.lstrip().startswith("@"):
+            return m.group(0)
+        lead = head[:len(head) - len(head.lstrip())]
+        return lead + ",\n".join(path(" ".join(one.split())) for one in one_per_line(head.strip()).split(",\n")) + " {"
+
+    return re.sub(r"((?:^|(?<=\n))[^{}\n/][^{}]*?) \{", rewrite, rules)
+
+
 def gather(rules: str) -> str:
     """Blocks of one type that say the same are written once, under all their selectors.
 
@@ -4369,6 +4430,8 @@ def main():
                     findings.append(f"{ptype}: drawn, but the compiler has no emitter for this type yet")
                     continue
                 rules, stills = emitter(ptype, dict(sorted(variants.items(), key=lambda kv: (kv[0] != "", kv[0]))), rd, lookup, types)
+                if rules and prefix == "prim/":
+                    rules = own_parts(rules, ptype, findings)
                 if rules:
                     css.append(f"/* {ptype} */\n{gather(rules)}")
                 if stills and (ptype not in rd.staged or emitter is emit_component):   # staged: shown by its container; emit_component keeps only its samples

@@ -372,7 +372,7 @@
   flex-direction: column;
   vertical-align: top;
 }
-.select-pulldown .field {
+.select-pulldown > .field {
   background: var(--color-gray-00);
   padding: var(--space-008) var(--space-004) var(--space-008) var(--space-012);
   border-radius: var(--radius-sm);
@@ -387,7 +387,7 @@
   box-sizing: border-box;
   transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background), outline-width var(--motion-select-pulldown-outline), outline-color var(--motion-select-pulldown-outline), outline-offset var(--motion-select-pulldown-outline);
 }
-.select-pulldown .value {
+.select-pulldown > .field > .value {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -396,40 +396,40 @@
   color: var(--ink-secondary);
   margin-right: var(--space-008);
 }
-.select-pulldown .chevron {
+.select-pulldown > .field > .chevron {
   flex: none;
   width: var(--icon-sm);
   height: var(--icon-sm);
   transition: transform var(--motion-select-pulldown-chevron);
 }
-.select-pulldown.is-open .chevron,
-.select-pulldown--compact.is-open .chevron {
+.select-pulldown.is-open > .field > .chevron,
+.select-pulldown--compact.is-open > .field > .chevron {
   transform: rotate(90deg);
 }
 @media (hover: hover) {
-.select-pulldown:hover:where(:not(.is-settled)) .field:where(:not(:disabled)) .value {
+.select-pulldown:hover:where(:not(.is-settled)) > .field:where(:not(:disabled)) > .value {
   color: var(--ink-primary);
 }
 }
-.select-pulldown .field:focus-visible .value,
-.select-pulldown.is-filled .field .value,
-.select-pulldown .option:hover:where(:not(.is-disabled)),
-.select-pulldown .option.is-focus,
-.select-pulldown .option.is-selected {
+.select-pulldown > .field:focus-visible > .value,
+.select-pulldown.is-filled > .field > .value,
+.select-pulldown > .menu-slot > .menu > .option:hover:where(:not(.is-disabled)),
+.select-pulldown > .menu-slot > .menu > .option.is-focus,
+.select-pulldown > .menu-slot > .menu > .option.is-selected {
   color: var(--ink-primary);
 }
 .select-pulldown:has(.field:disabled),
 .select-pulldown.is-disabled {
   opacity: var(--alpha-select-pulldown-disabled);
 }
-.select-pulldown.is-open .field {
+.select-pulldown.is-open > .field {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
-.select-pulldown.is-open .field .value {
+.select-pulldown.is-open > .field > .value {
   color: var(--ink-muted);
 }
-.select-pulldown .menu {
+.select-pulldown > .menu-slot > .menu {
   background: var(--color-gray-00);
   padding: 0 var(--space-008) var(--space-008) var(--space-012);
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
@@ -445,17 +445,17 @@
   z-index: 10;
   box-sizing: border-box;
 }
-.select-pulldown .menu-slot {
+.select-pulldown > .menu-slot,
+.select-pulldown--compact > .menu-slot {
   height: 0;
   overflow: hidden;
   visibility: hidden;
 }
-.select-pulldown.is-open .menu-slot,
-.select-pulldown--compact.is-open .menu-slot {
+.select-pulldown.is-open > .menu-slot {
   overflow: visible;
   visibility: visible;
 }
-.select-pulldown .option {
+.select-pulldown > .menu-slot > .menu > .option {
   padding: 0 var(--space-016) 0 0;
   border-radius: 0;
   box-shadow: none;
@@ -468,11 +468,11 @@
   white-space: nowrap;
   transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background);
 }
-.select-pulldown .option.is-disabled {
+.select-pulldown > .menu-slot > .menu > .option.is-disabled {
   color: var(--ink-muted);
   cursor: not-allowed;
 }
-.select-pulldown--compact .field {
+.select-pulldown--compact > .field {
   padding: 0 var(--space-000);
   border-radius: 0;
   box-shadow: none;
@@ -488,7 +488,7 @@
   transition: color var(--motion-select-pulldown-color), background-color var(--motion-select-pulldown-background), outline-width var(--motion-select-pulldown-outline), outline-color var(--motion-select-pulldown-outline), outline-offset var(--motion-select-pulldown-outline);
   background: none;
 }
-.select-pulldown--compact .value {
+.select-pulldown--compact > .field > .value {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -497,7 +497,7 @@
   color: var(--ink-secondary);
   margin-right: var(--space-000);
 }
-.select-pulldown--compact .chevron {
+.select-pulldown--compact > .field > .chevron {
   flex: none;
   width: var(--icon-esm);
   height: var(--icon-esm);
@@ -505,31 +505,31 @@
   transition: transform var(--motion-select-pulldown-chevron);
 }
 @media (hover: hover) {
-.select-pulldown--compact:hover:where(:not(.is-settled)) .field:where(:not(:disabled)) .value {
+.select-pulldown--compact:hover:where(:not(.is-settled)) > .field:where(:not(:disabled)) > .value {
   color: var(--ink-primary);
 }
 }
-.select-pulldown--compact .field:focus-visible .value,
-.select-pulldown--compact .field:disabled .value,
-.select-pulldown--compact.is-filled .field .value,
-.select-pulldown--compact .option:hover:where(:not(.is-disabled)),
-.select-pulldown--compact .option.is-focus,
-.select-pulldown--compact .option.is-selected {
+.select-pulldown--compact > .field:focus-visible > .value,
+.select-pulldown--compact > .field:disabled > .value,
+.select-pulldown--compact.is-filled > .field > .value,
+.select-pulldown--compact > .menu-slot > .menu > .option:hover:where(:not(.is-disabled)),
+.select-pulldown--compact > .menu-slot > .menu > .option.is-focus,
+.select-pulldown--compact > .menu-slot > .menu > .option.is-selected {
   color: var(--ink-primary);
 }
 .select-pulldown--compact:has(.field:disabled),
 .select-pulldown--compact.is-disabled {
   opacity: var(--alpha-disabled);
 }
-.select-pulldown--compact.is-open .field {
+.select-pulldown--compact.is-open > .field {
   background: var(--surface-page);
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
-.select-pulldown--compact.is-open .field .value {
+.select-pulldown--compact.is-open > .field > .value {
   color: var(--ink-secondary);
 }
-.select-pulldown--compact .menu {
+.select-pulldown--compact > .menu-slot > .menu {
   background: var(--surface-page);
   padding: var(--space-008) var(--space-000) 0 calc(var(--space-000) + var(--space-012));
   border-radius: 0;
@@ -545,12 +545,11 @@
   z-index: 10;
   box-sizing: border-box;
 }
-.select-pulldown--compact .menu-slot {
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
+.select-pulldown--compact.is-open > .menu-slot {
+  overflow: visible;
+  visibility: visible;
 }
-.select-pulldown--compact .option {
+.select-pulldown--compact > .menu-slot > .menu > .option {
   padding: 0 var(--space-000) 0 0;
   border-radius: 0;
   box-shadow: none;
@@ -578,7 +577,7 @@
   height: 0;
   margin: 0;
 }
-.select-check .box {
+.select-check > .box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -591,7 +590,7 @@
   width: 24px;
   height: 24px;
 }
-.select-check .mark {
+.select-check > .box > .mark {
   fill: currentColor;
   display: block;
   flex: none;
@@ -600,18 +599,18 @@
   opacity: 0;
   transition: opacity var(--motion-select-check-mark), max-width var(--motion-select-check-mark), margin-left var(--motion-select-check-mark), transform var(--motion-select-check-mark), color var(--motion-select-check-color);
 }
-.select-check.is-hover .select-check-input:not(:checked) ~ .box .mark {
+.select-check.is-hover > .select-check-input:not(:checked) ~ .box > .mark {
   color: var(--color-gray-100);
   opacity: 1;
 }
 @media (hover: hover) {
-.select-check:hover:where(:not(.is-settled)) .select-check-input:where(:not(:disabled)):not(:checked) ~ .box .mark {
+.select-check:hover:where(:not(.is-settled)) > .select-check-input:where(:not(:disabled)):not(:checked) ~ .box > .mark {
   color: var(--color-gray-100);
   opacity: 1;
 }
 }
 .select-check-input:disabled:not(:checked) ~ .box,
-.select-check.is-disabled .select-check-input:not(:checked) ~ .box {
+.select-check.is-disabled > .select-check-input:not(:checked) ~ .box {
   background: color-mix(in srgb, var(--color-gray-00) calc(var(--alpha-select-check-disabled) * 100%), transparent);
 }
 .select-check:has(.select-check-input:disabled:not(:checked)),
@@ -620,27 +619,27 @@
 .select-check.is-disabled:has(.select-check-input:checked) {
   cursor: not-allowed;
 }
-.select-check-input:checked ~ .box .mark,
-.select-check .select-check-input:checked ~ .box .mark {
+.select-check-input:checked ~ .box > .mark,
+.select-check > .select-check-input:checked ~ .box > .mark {
   color: var(--color-gray-80);
   opacity: 1;
 }
-.select-check.is-hover .select-check-input:checked ~ .box .mark {
+.select-check.is-hover > .select-check-input:checked ~ .box > .mark {
   color: var(--color-gray-100);
 }
 @media (hover: hover) {
-.select-check:hover:where(:not(.is-settled)) .select-check-input:where(:not(:disabled)):checked ~ .box .mark {
+.select-check:hover:where(:not(.is-settled)) > .select-check-input:where(:not(:disabled)):checked ~ .box > .mark {
   color: var(--color-gray-100);
 }
 }
-.select-check:active .select-check-input:checked ~ .box .mark,
-.select-check.is-active .select-check-input:checked ~ .box .mark,
-.select-check-input:disabled:checked ~ .box .mark,
-.select-check.is-disabled .select-check-input:checked ~ .box .mark {
+.select-check:active > .select-check-input:checked ~ .box > .mark,
+.select-check.is-active > .select-check-input:checked ~ .box > .mark,
+.select-check-input:disabled:checked ~ .box > .mark,
+.select-check.is-disabled > .select-check-input:checked ~ .box > .mark {
   color: var(--color-gray-100);
 }
 .select-check-input:disabled:checked ~ .box,
-.select-check.is-disabled .select-check-input:checked ~ .box {
+.select-check.is-disabled > .select-check-input:checked ~ .box {
   opacity: var(--alpha-select-check-disabled);
 }
 
@@ -658,7 +657,7 @@
   height: 0;
   margin: 0;
 }
-.select-radio .box {
+.select-radio > .box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -671,7 +670,7 @@
   width: 24px;
   height: 24px;
 }
-.select-radio .mark {
+.select-radio > .box > .mark {
   fill: currentColor;
   display: block;
   flex: none;
@@ -680,18 +679,18 @@
   opacity: 0;
   transition: opacity var(--motion-select-radio-mark), max-width var(--motion-select-radio-mark), margin-left var(--motion-select-radio-mark), transform var(--motion-select-radio-mark), color var(--motion-select-radio-color);
 }
-.select-radio.is-hover .select-radio-input:not(:checked) ~ .box .mark {
+.select-radio.is-hover > .select-radio-input:not(:checked) ~ .box > .mark {
   color: var(--color-gray-100);
   opacity: 1;
 }
 @media (hover: hover) {
-.select-radio:hover:where(:not(.is-settled)) .select-radio-input:where(:not(:disabled)):not(:checked) ~ .box .mark {
+.select-radio:hover:where(:not(.is-settled)) > .select-radio-input:where(:not(:disabled)):not(:checked) ~ .box > .mark {
   color: var(--color-gray-100);
   opacity: 1;
 }
 }
 .select-radio-input:disabled:not(:checked) ~ .box,
-.select-radio.is-disabled .select-radio-input:not(:checked) ~ .box {
+.select-radio.is-disabled > .select-radio-input:not(:checked) ~ .box {
   background: color-mix(in srgb, var(--color-gray-00) calc(var(--alpha-select-radio-disabled) * 100%), transparent);
 }
 .select-radio:has(.select-radio-input:disabled:not(:checked)),
@@ -700,27 +699,27 @@
 .select-radio.is-disabled:has(.select-radio-input:checked) {
   cursor: not-allowed;
 }
-.select-radio-input:checked ~ .box .mark,
-.select-radio .select-radio-input:checked ~ .box .mark {
+.select-radio-input:checked ~ .box > .mark,
+.select-radio > .select-radio-input:checked ~ .box > .mark {
   color: var(--color-gray-80);
   opacity: 1;
 }
-.select-radio.is-hover .select-radio-input:checked ~ .box .mark {
+.select-radio.is-hover > .select-radio-input:checked ~ .box > .mark {
   color: var(--color-gray-100);
 }
 @media (hover: hover) {
-.select-radio:hover:where(:not(.is-settled)) .select-radio-input:where(:not(:disabled)):checked ~ .box .mark {
+.select-radio:hover:where(:not(.is-settled)) > .select-radio-input:where(:not(:disabled)):checked ~ .box > .mark {
   color: var(--color-gray-100);
 }
 }
-.select-radio:active .select-radio-input:checked ~ .box .mark,
-.select-radio.is-active .select-radio-input:checked ~ .box .mark,
-.select-radio-input:disabled:checked ~ .box .mark,
-.select-radio.is-disabled .select-radio-input:checked ~ .box .mark {
+.select-radio:active > .select-radio-input:checked ~ .box > .mark,
+.select-radio.is-active > .select-radio-input:checked ~ .box > .mark,
+.select-radio-input:disabled:checked ~ .box > .mark,
+.select-radio.is-disabled > .select-radio-input:checked ~ .box > .mark {
   color: var(--color-gray-100);
 }
 .select-radio-input:disabled:checked ~ .box,
-.select-radio.is-disabled .select-radio-input:checked ~ .box {
+.select-radio.is-disabled > .select-radio-input:checked ~ .box {
   opacity: var(--alpha-select-radio-disabled);
 }
 
@@ -738,7 +737,7 @@
   white-space: nowrap;
   transition: color var(--motion-select-chip-color);
 }
-.select-chip .mark {
+.select-chip > .mark {
   fill: currentColor;
   flex: none;
   overflow: hidden;
@@ -764,8 +763,8 @@
   color: var(--ink-primary);
 }
 }
-.select-chip[aria-pressed=true] .mark,
-.select-chip.is-on .mark {
+.select-chip[aria-pressed=true] > .mark,
+.select-chip.is-on > .mark {
   max-width: var(--icon-sm);
   margin-left: var(--space-004);
   color: var(--ink-primary);
@@ -776,7 +775,7 @@
   opacity: var(--alpha-disabled);
 }
 .select-chip.is-hover.is-on,
-.select-chip.is-hover.is-on .mark {
+.select-chip.is-hover.is-on > .mark {
   color: var(--ink-secondary);
 }
 @media (hover: hover) {
@@ -785,11 +784,11 @@
 }
 }
 @media (hover: hover) {
-.select-chip:hover:where(:not(.is-settled)):where(:not(:disabled))[aria-pressed=true] .mark {
+.select-chip:hover:where(:not(.is-settled)):where(:not(:disabled))[aria-pressed=true] > .mark {
   color: var(--ink-secondary);
 }
 }
-.select-chip--removeable .remove {
+.select-chip--removeable > .remove {
   fill: currentColor;
   flex: none;
   width: var(--icon-sm);
@@ -1388,7 +1387,7 @@
   height: 0;
   margin: 0;
 }
-.toggle .track {
+.toggle > .track {
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -1401,7 +1400,7 @@
   height: 30px;
   transition: background-color var(--motion-toggle-background);
 }
-.toggle .knob {
+.toggle > .track > .knob {
   background: var(--color-gray-30);
   padding: 0;
   border-radius: var(--radius-sm);
@@ -1412,24 +1411,24 @@
   margin-left: 4px;
   transition: margin-left var(--motion-toggle-knob), margin-right var(--motion-toggle-knob), transform var(--motion-toggle-knob), background-color var(--motion-toggle-background);
 }
-.toggle.is-hover .toggle-input:not(:checked) ~ .track .knob {
+.toggle.is-hover > .toggle-input:not(:checked) ~ .track > .knob {
   background: var(--color-gray-50);
   margin-left: 8px;
 }
 @media (hover: hover) {
-.toggle:hover:where(:not(.is-settled)) .toggle-input:where(:not(:disabled)):not(:checked) ~ .track .knob {
+.toggle:hover:where(:not(.is-settled)) > .toggle-input:where(:not(:disabled)):not(:checked) ~ .track > .knob {
   background: var(--color-gray-50);
   margin-left: 8px;
 }
 }
-.toggle-input:focus-visible:not(:checked) ~ .track .knob,
-.toggle.is-focus .toggle-input:not(:checked) ~ .track .knob {
+.toggle-input:focus-visible:not(:checked) ~ .track > .knob,
+.toggle.is-focus > .toggle-input:not(:checked) ~ .track > .knob {
   background: var(--color-gray-80);
 }
 .toggle-input:disabled:not(:checked) ~ .track,
-.toggle.is-disabled .toggle-input:not(:checked) ~ .track,
+.toggle.is-disabled > .toggle-input:not(:checked) ~ .track,
 .toggle-input:disabled:checked ~ .track,
-.toggle.is-disabled .toggle-input:checked ~ .track {
+.toggle.is-disabled > .toggle-input:checked ~ .track {
   opacity: var(--alpha-toggle-disabled);
 }
 .toggle:has(.toggle-input:disabled:not(:checked)),
@@ -1438,25 +1437,25 @@
 .toggle.is-disabled:has(.toggle-input:checked) {
   cursor: not-allowed;
 }
-.toggle-input:checked ~ .track .knob,
-.toggle .toggle-input:checked ~ .track .knob {
+.toggle-input:checked ~ .track > .knob,
+.toggle > .toggle-input:checked ~ .track > .knob {
   background: var(--color-gray-80);
   margin-left: 34px;
 }
-.toggle.is-hover .toggle-input:checked ~ .track .knob {
+.toggle.is-hover > .toggle-input:checked ~ .track > .knob {
   background: var(--color-gray-50);
   margin-left: 30px;
 }
 @media (hover: hover) {
-.toggle:hover:where(:not(.is-settled)) .toggle-input:where(:not(:disabled)):checked ~ .track .knob {
+.toggle:hover:where(:not(.is-settled)) > .toggle-input:where(:not(:disabled)):checked ~ .track > .knob {
   background: var(--color-gray-50);
   margin-left: 30px;
 }
 }
-.toggle-input:focus-visible:checked ~ .track .knob,
-.toggle.is-focus .toggle-input:checked ~ .track .knob,
-.toggle-input:disabled:checked ~ .track .knob,
-.toggle.is-disabled .toggle-input:checked ~ .track .knob {
+.toggle-input:focus-visible:checked ~ .track > .knob,
+.toggle.is-focus > .toggle-input:checked ~ .track > .knob,
+.toggle-input:disabled:checked ~ .track > .knob,
+.toggle.is-disabled > .toggle-input:checked ~ .track > .knob {
   background: var(--color-gray-30);
 }
 
@@ -1496,7 +1495,7 @@
 .input-field::placeholder {
   color: transparent;
 }
-.input .label {
+.input > .label {
   position: absolute;
   left: 16px;
   top: 16px;
@@ -1510,18 +1509,18 @@
   color: var(--ink-secondary);
   transition: top var(--motion-input-label), font-size var(--motion-input-label), line-height var(--motion-input-label), letter-spacing var(--motion-input-label), transform var(--motion-input-label), color var(--motion-input-color);
 }
-.input.is-hover .label {
+.input.is-hover > .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.input:hover:where(:not(.is-settled)) .input-field:placeholder-shown:where(:not(:focus)):where(:not(:disabled)) ~ .label {
+.input:hover:where(:not(.is-settled)) > .input-field:placeholder-shown:where(:not(:focus)):where(:not(:disabled)) ~ .label {
   color: var(--ink-primary);
 }
 }
 .input-field:focus ~ .label,
 .input-field:not(:placeholder-shown) ~ .label,
-.input.is-focus .label,
-.input.is-filled .label {
+.input.is-focus > .label,
+.input.is-filled > .label {
   top: 4px;
   font-size: var(--font-size-10);
   line-height: 1.2;
@@ -1550,7 +1549,7 @@
   min-height: var(--field-min, 85px);
   contain: inline-size;
 }
-.input--textarea .input-field {
+.input--textarea > .input-field {
   min-height: var(--field-min, 85px);
   display: block;
   resize: none;
@@ -1592,7 +1591,7 @@
 .input-title-field::placeholder {
   color: transparent;
 }
-.input-title .label {
+.input-title > .label {
   position: absolute;
   left: 0px;
   top: 12px;
@@ -1607,8 +1606,8 @@
 }
 .input-title-field:focus ~ .label,
 .input-title-field:not(:placeholder-shown) ~ .label,
-.input-title.is-focus .label,
-.input-title.is-filled .label {
+.input-title.is-focus > .label,
+.input-title.is-filled > .label {
   top: 2px;
   font-size: var(--font-size-10);
   font-weight: var(--font-weight-regular);
@@ -1660,7 +1659,7 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.view-expander .header {
+.view-expander > .header {
   display: flex;
   align-items: center;
   width: 100%;
@@ -1673,13 +1672,13 @@
   outline: 0 solid transparent;
   min-height: 24px;
 }
-.view-expander .label {
+.view-expander > .header > .label {
   flex: 1;
   min-width: 0;
   color: var(--ink-secondary);
   transition: color var(--motion-view-expander-color);
 }
-.view-expander .chevron {
+.view-expander > .header > .chevron {
   flex: none;
   fill: currentColor;
   width: var(--icon-sm);
@@ -1688,7 +1687,7 @@
   transform: rotate(0deg);
   transition: transform var(--motion-view-expander-chevron), color var(--motion-view-expander-color);
 }
-.view-expander .content {
+.view-expander > .content {
   display: grid;
   grid-template-rows: 0fr;
   min-height: 0px;
@@ -1696,23 +1695,23 @@
   margin-bottom: 0;
   transition: grid-template-rows var(--motion-view-expander-content), margin-top var(--motion-view-expander-content), margin-bottom var(--motion-view-expander-content), opacity var(--motion-view-expander-content);
 }
-.view-expander .content-inner {
+.view-expander > .content > .content-inner {
   min-height: 0;
   overflow: hidden;
 }
-.view-expander.is-hover:not(.is-open) .label,
-.view-expander.is-hover:not(.is-open) .chevron,
-.view-expander.is-open .label,
-.view-expander.is-open .label {
+.view-expander.is-hover:not(.is-open) > .header > .label,
+.view-expander.is-hover:not(.is-open) > .header > .chevron,
+.view-expander.is-open > .header > .label,
+.view-expander.is-open > .header > .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .label {
+.view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .label {
   color: var(--ink-primary);
 }
 }
 @media (hover: hover) {
-.view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .chevron {
+.view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .chevron {
   color: var(--ink-primary);
 }
 }
@@ -1721,28 +1720,28 @@
   cursor: not-allowed;
   opacity: var(--alpha-disabled);
 }
-.view-expander.is-open .chevron,
-.view-expander.is-open .chevron {
+.view-expander.is-open > .header > .chevron,
+.view-expander.is-open > .header > .chevron {
   color: var(--ink-primary);
   transform: rotate(-180deg);
 }
-.view-expander.is-open .content,
-.view-expander.is-open .content {
+.view-expander.is-open > .content,
+.view-expander.is-open > .content {
   grid-template-rows: 1fr;
   margin-top: var(--space-012);
   margin-bottom: var(--space-004);
 }
-.view-expander.is-hover.is-open .label,
-.view-expander.is-hover.is-open .chevron {
+.view-expander.is-hover.is-open > .header > .label,
+.view-expander.is-hover.is-open > .header > .chevron {
   color: var(--ink-secondary);
 }
 @media (hover: hover) {
-.view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .label {
+.view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .label {
   color: var(--ink-secondary);
 }
 }
 @media (hover: hover) {
-.view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) .chevron {
+.view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .chevron {
   color: var(--ink-secondary);
 }
 }
@@ -1757,7 +1756,7 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.view-tabs .header {
+.view-tabs > .header {
   position: relative;
   display: flex;
   align-items: stretch;
@@ -1766,7 +1765,7 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.view-tabs .divider {
+.view-tabs > .divider {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
@@ -1774,7 +1773,7 @@
   width: auto;
   height: 2px;
 }
-.view-tabs .indicator {
+.view-tabs > .header > .indicator {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -1826,45 +1825,45 @@
   outline: 0 solid transparent;
   min-height: 33px;
 }
-.view-tab .label {
+.view-tab > .label {
   display: block;
   color: var(--ink-secondary);
   margin-right: var(--space-016);
   margin-left: var(--space-016);
   transition: color var(--motion-view-tab-color);
 }
-.view-tab .highlighter {
+.view-tab > .highlighter {
   display: block;
   width: 100%;
   flex: none;
   height: 4px;
   background: transparent;
 }
-.view-tabs.has-indicator .view-tab .highlighter {
+.view-tabs.has-indicator > .header > .view-tab > .highlighter {
   background: transparent;
 }
-.view-tab.is-hover .label {
+.view-tab.is-hover > .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.view-tab:hover:where(:not(.is-settled)):where(:not(:disabled)) .label {
+.view-tab:hover:where(:not(.is-settled)):where(:not(:disabled)) > .label {
   color: var(--ink-primary);
 }
 }
-.view-tab[aria-selected=true] .label,
-.view-tab.is-selected .label {
+.view-tab[aria-selected=true] > .label,
+.view-tab.is-selected > .label {
   color: var(--ink-primary);
 }
-.view-tab[aria-selected=true] .highlighter,
-.view-tab.is-selected .highlighter {
+.view-tab[aria-selected=true] > .highlighter,
+.view-tab.is-selected > .highlighter {
   background: var(--color-gray-00);
 }
 .view-tab:disabled,
 .view-tab.is-disabled {
   cursor: not-allowed;
 }
-.view-tab:disabled .label,
-.view-tab.is-disabled .label {
+.view-tab:disabled > .label,
+.view-tab.is-disabled > .label {
   color: var(--ink-muted);
 }
 
@@ -1881,7 +1880,7 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.nav-menu .label {
+.nav-menu > .label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1891,7 +1890,7 @@
   flex: none;
   transition: color var(--motion-nav-menu-color);
 }
-.nav-menu .icon {
+.nav-menu > .icon {
   flex: none;
   fill: currentColor;
   width: var(--icon-md);
@@ -1907,68 +1906,68 @@
   opacity: var(--alpha-disabled);
   cursor: not-allowed;
 }
-.nav-menu[aria-disabled=true] .label,
-.nav-menu.is-disabled .label {
+.nav-menu[aria-disabled=true] > .label,
+.nav-menu.is-disabled > .label {
   margin-right: var(--space-008);
 }
-.nav-menu.is-hover .label {
+.nav-menu.is-hover > .label {
   color: var(--ink-primary);
   margin-right: var(--space-008);
 }
 @media (hover: hover) {
-.nav-menu:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
+.nav-menu:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .label {
   color: var(--ink-primary);
   margin-right: var(--space-008);
 }
 }
-.nav-menu.is-hover .icon {
+.nav-menu.is-hover > .icon {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-menu:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .icon {
+.nav-menu:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .icon {
   color: var(--ink-primary);
 }
 }
-.nav-menu[aria-current=page] .label,
-.nav-menu.is-selected .label {
+.nav-menu[aria-current=page] > .label,
+.nav-menu.is-selected > .label {
   color: var(--ink-primary);
   margin-right: var(--space-008);
 }
-.nav-menu[aria-current=page] .icon,
-.nav-menu.is-selected .icon,
-.nav-menu--reverse.is-hover .label {
+.nav-menu[aria-current=page] > .icon,
+.nav-menu.is-selected > .icon,
+.nav-menu--reverse.is-hover > .label {
   color: var(--ink-primary);
 }
-.nav-menu--icon .label,
-.nav-menu--icon .label {
+.nav-menu--icon > .label,
+.nav-menu--icon > .label {
   display: none;
 }
-.nav-menu--reverse .label,
-.nav-menu--reverse .label {
+.nav-menu--reverse > .label,
+.nav-menu--reverse > .label {
   margin-left: var(--space-000);
   flex: 1 1 0;
 }
-.nav-menu--reverse .icon,
-.nav-menu--reverse .icon {
+.nav-menu--reverse > .icon,
+.nav-menu--reverse > .icon {
   order: var(--mark-order, 1);
 }
 @media (hover: hover) {
-.nav-menu--reverse:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
+.nav-menu--reverse:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .label {
   color: var(--ink-primary);
 }
 }
-.nav-menu--reverse.is-hover .icon {
+.nav-menu--reverse.is-hover > .icon {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-menu--reverse:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .icon {
+.nav-menu--reverse:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .icon {
   color: var(--ink-primary);
 }
 }
-.nav-menu--reverse[aria-current=page] .label,
-.nav-menu--reverse.is-selected .label,
-.nav-menu--reverse[aria-current=page] .icon,
-.nav-menu--reverse.is-selected .icon {
+.nav-menu--reverse[aria-current=page] > .label,
+.nav-menu--reverse.is-selected > .label,
+.nav-menu--reverse[aria-current=page] > .icon,
+.nav-menu--reverse.is-selected > .icon {
   color: var(--ink-primary);
 }
 
@@ -1985,7 +1984,7 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.nav-link .label {
+.nav-link > .label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1996,45 +1995,45 @@
   flex: none;
   transition: color var(--motion-nav-link-color);
 }
-.nav-link .icon {
+.nav-link > .icon {
   flex: none;
   fill: currentColor;
 }
-.nav-link--back .label,
-.nav-link--back .label {
+.nav-link--back > .label,
+.nav-link--back > .label {
   color: var(--ink-secondary);
   margin-left: var(--space-002);
   text-decoration: none;
 }
-.nav-link--back .icon,
-.nav-link--back .icon {
+.nav-link--back > .icon,
+.nav-link--back > .icon {
   width: var(--icon-sm);
   height: var(--icon-sm);
   color: var(--ink-secondary);
   order: var(--mark-order, -1);
 }
-.nav-link--back.is-hover .label {
+.nav-link--back.is-hover > .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-link--back:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
+.nav-link--back:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .label {
   color: var(--ink-primary);
 }
 }
-.nav-link--back.is-hover .icon {
+.nav-link--back.is-hover > .icon {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-link--back:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .icon {
+.nav-link--back:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .icon {
   color: var(--ink-primary);
 }
 }
-.nav-link--external .label,
-.nav-link--external .label {
+.nav-link--external > .label,
+.nav-link--external > .label {
   text-decoration: none;
 }
-.nav-link--external .icon,
-.nav-link--external .icon {
+.nav-link--external > .icon,
+.nav-link--external > .icon {
   width: var(--icon-sm);
   height: var(--icon-sm);
   color: var(--ink-primary);
@@ -2054,14 +2053,14 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.nav-text .label {
+.nav-text > .label {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--ink-secondary);
   text-decoration: none;
   flex: 1 1 0;
 }
-.nav-text .icon {
+.nav-text > .icon {
   flex: none;
   fill: currentColor;
 }
@@ -2069,20 +2068,20 @@
 .nav-text.is-disabled {
   cursor: not-allowed;
 }
-.nav-text[aria-disabled=true] .label,
-.nav-text.is-disabled .label {
+.nav-text[aria-disabled=true] > .label,
+.nav-text.is-disabled > .label {
   color: var(--ink-muted);
 }
-.nav-text.is-hover .label {
+.nav-text.is-hover > .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-text:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
+.nav-text:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .label {
   color: var(--ink-primary);
 }
 }
-.nav-text[aria-current=page] .label,
-.nav-text.is-selected .label {
+.nav-text[aria-current=page] > .label,
+.nav-text.is-selected > .label {
   color: var(--ink-primary);
 }
 
@@ -2099,7 +2098,7 @@
   box-shadow: none;
   outline: 0 solid transparent;
 }
-.nav-breadcrumb .label {
+.nav-breadcrumb > .label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2110,7 +2109,7 @@
   flex: none;
   transition: color var(--motion-nav-breadcrumb-color);
 }
-.nav-breadcrumb .icon {
+.nav-breadcrumb > .icon {
   flex: none;
   fill: currentColor;
   width: var(--icon-esm);
@@ -2119,25 +2118,25 @@
   order: var(--mark-order, -1);
   transition: color var(--motion-nav-breadcrumb-color);
 }
-.nav-breadcrumb.is-hover .label {
+.nav-breadcrumb.is-hover > .label {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-breadcrumb:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .label {
+.nav-breadcrumb:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .label {
   color: var(--ink-primary);
 }
 }
-.nav-breadcrumb.is-hover .icon {
+.nav-breadcrumb.is-hover > .icon {
   color: var(--ink-primary);
 }
 @media (hover: hover) {
-.nav-breadcrumb:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) .icon {
+.nav-breadcrumb:hover:where(:not(.is-settled)):where(:not(.is-disabled)):where(:not([aria-disabled=true])) > .icon {
   color: var(--ink-primary);
 }
 }
-.nav-breadcrumb[aria-current=page] .label,
-.nav-breadcrumb.is-selected .label,
-.nav-breadcrumb[aria-current=page] .icon,
-.nav-breadcrumb.is-selected .icon {
+.nav-breadcrumb[aria-current=page] > .label,
+.nav-breadcrumb.is-selected > .label,
+.nav-breadcrumb[aria-current=page] > .icon,
+.nav-breadcrumb.is-selected > .icon {
   color: var(--ink-primary);
 }
