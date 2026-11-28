@@ -3204,9 +3204,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 # An expander is as high as what it shows: a height of its own would keep it
                 # from unfolding. Penpot sets a copy to "fix" on its own (when the main's
                 # height changes, when a frame is drawn around it), so the board is not
-                # asked: a placed expander always takes its height from its content.
-                rd.findings.append(f"{plabel}: an expander with a fixed height ({round(ch['height'])}px) cannot unfold; "
-                                   f"compiled as 'hug' - set the copy's height to hug so the board says the same")
+                # asked: a placed expander always takes its height from its content. No
+                # finding: nobody can keep Penpot from doing it, and nothing is wrong after.
                 ch = {**ch, "layoutItemVSizing": "auto"}
             css = item_sizing(ch, frame)
             if abs((ch.get("rotation") or 0) % 180 - 90) < 1:
@@ -4458,7 +4457,9 @@ def parse_states(board: dict, rd: Reader) -> dict:
         if not ptype.startswith(family) or len(parts) < 2:
             # a frame of another family on this board (`list.default` on comp/setting-row) is a
             # stage: it shows this family's rows in context and is compiled where it belongs
-            if not nested and not (len(parts) >= 2 and parts[1] in STATES):
+            if norm(name).lower().startswith("playground"):
+                pass   # a sketch beside the boards: looked at, never compiled, nothing to report
+            elif not nested and not (len(parts) >= 2 and parts[1] in STATES):
                 rd.findings.append(f"{family}: frame {o['name']!r} ignored (expected {family}[-kind].<state>[.<variant>])")
             elif not nested:
                 rd.stages.append(o)
@@ -4582,6 +4583,8 @@ def main():
         families = {t for types in boards for t in types}
         for frame in rd.stages:
             if instance_of(frame) is None:
+                if norm(typename(frame["name"])).lower().startswith("playground"):
+                    continue   # a sketch, see parse_states
                 # a frame of another family with a valid state, but that family is compiled
                 # nowhere (`chat-answer.default` on comp/chat-message): a naming slip, not a stage
                 findings.append(f"{typename(frame['name'])!r}: no type of this board and no known type anywhere; "
@@ -4620,6 +4623,16 @@ def main():
             json.dump({t: sorted(a) for t, a in sorted(MOTION_ASKED.items())}, fh, indent=1)
     except OSError as exc:
         findings.append(f"NOT WRITTEN: {slots} ({exc.strerror}); tok / motion cannot show the free places")
+    # One thing, one line: a screen is a copy of the shell, and what is said about a layer
+    # of `page.default` need not be said again for every screen that shows it
+    said_once, seen = [], set()
+    for f in findings:
+        shell = re.sub(r"^screen/[\w-]+/", "page.default/", f)
+        if f in seen or (shell != f and shell in findings):
+            continue
+        seen.add(f)
+        said_once.append(f)
+    findings[:] = said_once
     with open(args.out_html, "w") as fh:
         fh.write(gallery_html(pages, findings, lookup))
     print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])
