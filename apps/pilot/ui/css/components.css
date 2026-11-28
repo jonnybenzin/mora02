@@ -3088,7 +3088,7 @@
   flex-direction: column;
   row-gap: var(--space-016);
   align-items: flex-start;
-  align-self: stretch;
+  align-self: start;
   overflow: hidden;
 }
 .chat-thread > .chat-user {
@@ -3105,14 +3105,6 @@
   align-self: stretch;
   width: auto;
   padding-right: var(--space-120);
-  --mark-size: var(--icon-md);
-}
-.chat-thread > .chat-answer:nth-child(4) {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  padding-right: var(--space-000);
   --mark-size: var(--icon-md);
 }
 

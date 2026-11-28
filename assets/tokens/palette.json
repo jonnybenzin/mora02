@@ -68,6 +68,11 @@
         "$type": "color",
         "$description": ""
       },
+      "05": {
+        "$value": "#101010",
+        "$type": "color",
+        "$description": "dark dark  grey"
+      },
       "85": {
         "$value": "#dadada",
         "$type": "color",

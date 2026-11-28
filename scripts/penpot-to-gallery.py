@@ -622,6 +622,11 @@ def diff(state: dict, base: dict) -> dict:
            # zero token are the same statement in Penpot, so they are the same here
            and not (k.startswith("margin-") and v in ZERO and k not in base)}
     out.update({k: v for k, v in RESET.items() if k in base and k not in state})
+    # ... and a margin the base has and the state does not: an empty field is zero, so the
+    # state takes the margin away. Left unsaid, the state kept its base's margin, which no
+    # board shows. A part the state hides has no room to give back
+    if state.get("display") != "none":
+        out.update({k: "0" for k in base if k.startswith("margin-") and k not in state and base[k] not in ZERO})
     return out
 
 
