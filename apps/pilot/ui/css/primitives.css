@@ -378,7 +378,6 @@
   border-radius: var(--radius-sm);
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 32px;
   min-width: 216px;
   display: flex;
   align-items: center;
@@ -460,7 +459,6 @@
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 16px;
   color: var(--ink-secondary);
   display: flex;
   align-items: center;
@@ -477,7 +475,6 @@
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 13px;
   gap: var(--space-002);
   min-width: 56px;
   display: flex;
@@ -554,7 +551,6 @@
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 13px;
   color: var(--ink-secondary);
   display: flex;
   align-items: center;
@@ -871,7 +867,7 @@
 }
 .select-switch-option--compact {
   padding: var(--space-002) var(--space-008);
-  min-height: 17px;
+  min-height: auto;
 }
 .select-switch-option--compact.tone-green[aria-checked=true],
 .select-switch-option--compact.tone-green.is-selected {
@@ -952,15 +948,6 @@
   background: var(--color-blue-40);
   box-shadow: var(--glow-blue);
 }
-.static-badge--blue.is-active > .label,
-.static-badge--green.is-active > .label,
-.static-badge--pink.is-active > .label,
-.static-badge--purple.is-active > .label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 
 /* from static-badge.active.gray */
 .static-badge--gray.is-active {
@@ -975,10 +962,6 @@
 }
 .static-badge--gray > .label {
   color: var(--ink-secondary);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* from static-badge.active.green */
@@ -1007,10 +990,6 @@
 }
 .static-badge--orange > .label {
   color: var(--color-orange-90);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* from static-badge.active.pink */
@@ -1053,10 +1032,6 @@
 }
 .static-badge--red > .label {
   color: var(--color-red-90);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* static-thumb */
@@ -1692,7 +1667,6 @@
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 25px;
 }
 .view-expander > .header > .label {
   flex: 1;

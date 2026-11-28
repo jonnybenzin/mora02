@@ -521,6 +521,8 @@
   flex: 0 0 auto;
   align-self: stretch;
   width: auto;
+  padding-right: var(--space-020);
+  padding-left: var(--space-020);
   --mark-size: var(--icon-sm);
 }
 .gate > .panel > .view-expander > .content > .content-inner {
@@ -661,6 +663,8 @@
 .gate--large.is-done > .panel > .view-expander {
   margin-right: 20px;
   margin-left: 20px;
+  padding-right: 0;
+  padding-left: 0;
 }
 .gate--large[aria-busy=true] > .panel > .output > .body > .stage,
 .gate--large.is-busy > .panel > .output > .body > .stage,

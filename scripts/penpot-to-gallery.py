@@ -461,8 +461,11 @@ def gather(rules: str) -> str:
 # what a frame shows when the designer took a fill, stroke or shadow AWAY in a variant or
 # state: the base drew it, the variant does not, so the rule must undo it (a secondary
 # trigger is outline only; without this the base's fill would stay)
+# ... and a variant that hugs where its base has a drawn height says so the same way: the
+# base's min-height would hold it up (the compact switch option, 17 px of text in a rule
+# whose base says 40)
 RESET = {"background": "none", "box-shadow": "none", "filter": "none", "outline": "0 solid transparent",
-         "outline-offset": "0", "opacity": "1"}
+         "outline-offset": "0", "opacity": "1", "min-height": "auto"}
 
 
 ZERO = {"0", "0px", "var(--space-000)"}   # no room, however the board says it: empty, 0 or the zero token
@@ -749,7 +752,12 @@ class Reader:
         if sized:  # fixed-size parts (a toggle track) keep their drawn size; sizes are geometry, not tokens
             css["width"] = f"{round(frame['width'])}px"
             css["height"] = f"{round(frame['height'])}px"
-        elif frame.get("layoutItemVSizing") == "fix" or frame.get("height"):
+        elif frame.get("layoutItemVSizing") != "auto" and frame.get("height"):
+            # A frame that hugs is as high as what it holds; its drawn height is only what
+            # Penpot measured the last time, and that moves without anyone drawing (a
+            # one-line text of 16 px at 1.5 is stored as 25 px, not 24, once Penpot builds
+            # it again, and every hugging frame around it follows). The browser lays the
+            # content out itself, so no number is written for it.
             css["min-height"] = f"{round(frame['height'])}px"
         margin = frame.get("layoutItemMargin") or {}
         for key, side in MARGINS.items():
