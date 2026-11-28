@@ -564,7 +564,7 @@ def reaches(chain: list, path: list) -> bool:
         if at < 0:
             return True   # above the root: the component may stand anywhere
         fixed = fixed_classes(compound)
-        if fixed and not fixed & path[at]:
+        if fixed and path[at] is not None and not fixed & path[at]:
             return False
         if comb != ">":
             return True   # the end of the rule, or a step that is not parent and child
@@ -577,7 +577,8 @@ def said(decl: dict, changing: set, selector: str, kind: str) -> dict:
     when a state or a variant of the same part changes that property (the base value is
     then what the part comes back to, and where a transition starts), and when a rule
     from outside could set that property on this part (see reach_scan, reaches)."""
-    path = [fixed_classes(compound) for compound in re.split(r"\s*>\s*", selector)]
+    # a step without a class (the body a screen is scoped to) may carry any class
+    path = [fixed_classes(compound) if compound.startswith(".") else None for compound in re.split(r"\s*>\s*", selector)]
     reached = set(REACH_FIELD) if kind == "text" else set()
     for chain, props in REACH:
         if not props <= reached and reaches(chain, path):
@@ -3969,13 +3970,15 @@ def screen_css(rd: Reader, shell: dict, name: str, state: str, main, lookup: dic
             css = {k: v for k, v in part["css"].items() if not k.startswith("@")}
             against = base.get(path)
             d = diff(css, {k: v for k, v in against["css"].items() if not k.startswith("@")}) if against else css
-            if not d:
-                continue
             if in_content:   # the content segment carries the view: the rule reaches only this view's box
                 i = len(cpath)
                 sel = screen_path_sel(path[:i - 1]) + f' > .content[data-view="{view}"]' + screen_path_sel(path[i:])
             else:
                 sel = screen_path_sel(path)
+            if not against and part["kind"] in ("frame", "text"):
+                # a layer only this screen has: a div or a span with this one rule, so what
+                # the browser does anyway is not said (see said)
+                d = said(d, set(), scope + sel, part["kind"])
             out.append(block(scope + sel, d))
 
     if views:
@@ -4514,6 +4517,8 @@ def main():
         except PermissionError as exc:   # one locked file must not take the whole gallery down
             findings.append(f"NOT WRITTEN: {exc.filename} (permission); the gallery shows the old css of this page")
         pages.append((title, sections))
+    # a screen places its layers into copies of components: their rules reach in as well
+    reach_scan("\n".join(pages_css.get("comp/", [])))
     compile_screens(file, lookup, findings, args.out_screens)
     # after every page: a board's copy may point at a section of the other page, and the
     # files it names are the ones written just above

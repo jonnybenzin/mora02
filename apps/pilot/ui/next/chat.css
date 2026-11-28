@@ -10,35 +10,21 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   display: none;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .header > .spacer {
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   min-width: 0;
   flex: 1 1 0;
-  min-height: auto;
-  width: auto;
   align-self: stretch;
-  height: auto;
   box-sizing: border-box;
   overflow: hidden;
   display: none;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .fade {
   background: linear-gradient(180deg, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 0%, var(--color-gray-10) 85%);
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   display: flex;
-  flex-direction: row;
   align-items: center;
   justify-content: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   height: 80px;
   box-sizing: border-box;
   overflow: hidden;
@@ -46,18 +32,12 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
   background: var(--surface-page);
   padding: var(--space-004) var(--space-040);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   display: flex;
-  flex-direction: row;
   align-items: center;
   justify-content: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -69,14 +49,8 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   --mark-size: var(--icon-lg);
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .content > .board {
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   display: flex;
-  flex-direction: row;
   align-items: flex-start;
-  justify-content: flex-start;
   min-width: 0;
   flex: 1 1 auto;
   min-height: 0;
