@@ -1603,7 +1603,7 @@
   box-sizing: border-box;
   vertical-align: top;
   width: 100%;
-  min-width: 38px;
+  min-width: 43px;
   min-height: 36px;
   border-radius: 0;
   box-shadow: none;
@@ -1618,11 +1618,11 @@
   width: 100%;
   box-sizing: border-box;
   min-height: 36px;
-  padding: 12px 0px 0px 0px;
+  padding: 10px 0px 0px 0px;
   font-family: var(--font-family-ui);
-  font-size: var(--font-size-18);
+  font-size: var(--font-size-20);
   font-weight: var(--font-weight-semibold);
-  line-height: 24px;
+  line-height: 26px;
   text-transform: none;
   color: var(--ink-primary);
   caret-color: var(--ink-primary);
@@ -1633,13 +1633,13 @@
 .input-title > .label {
   position: absolute;
   left: 0px;
-  top: 12px;
+  top: 10px;
   pointer-events: none;
   white-space: nowrap;
   font-family: var(--font-family-ui);
-  font-size: var(--font-size-18);
+  font-size: var(--font-size-20);
   font-weight: var(--font-weight-semibold);
-  line-height: 24px;
+  line-height: 26px;
   text-transform: none;
   color: var(--ink-primary);
 }
@@ -1647,7 +1647,7 @@
 .input-title-field:not(:placeholder-shown) ~ .label,
 .input-title.is-focus > .label,
 .input-title.is-filled > .label {
-  top: 2px;
+  top: 0px;
   font-size: var(--font-size-10);
   font-weight: var(--font-weight-regular);
   line-height: 12px;

@@ -158,5 +158,17 @@
         "$description": "Max W of board pages (runs, pipelines, dashboard)"
       }
     }
+  },
+  "row": {
+    "md": {
+      "$value": "50",
+      "$type": "sizing",
+      "$description": "medium"
+    },
+    "sm": {
+      "$value": "30",
+      "$type": "sizing",
+      "$description": "small"
+    }
   }
 }

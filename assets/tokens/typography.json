@@ -119,7 +119,7 @@
         "fontFamilies": [
           "{font.family.ui}"
         ],
-        "fontSizes": "{font.size.18}",
+        "fontSizes": "{font.size.20}",
         "fontWeights": "{font.weight.semibold}",
         "lineHeights": "1.3",
         "letterSpacing": "0",

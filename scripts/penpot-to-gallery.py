@@ -2936,6 +2936,9 @@ def item_sizing(shape: dict, parent: dict, root: bool = False) -> dict:
     # Penpot writes no sizing for a flex child left at its default, and that default is
     # "fix": the drawn size is the size (a header 80 high keeps its 80)
     hs, vs = shape.get("layoutItemHSizing") or "fix", shape.get("layoutItemVSizing") or "fix"
+    # a fixed size that carries a sizing token (the height of a form's row: row.md) is that
+    # token, so every row follows when the token changes; without one it is the drawn number
+    tok = shape.get("appliedTokens") or {}
     css = {"min-width": "0"}
     if root:
         css["align-self"] = "start" if vs == "auto" else "stretch"
@@ -2946,11 +2949,11 @@ def item_sizing(shape: dict, parent: dict, root: bool = False) -> dict:
     if hs == "fill":
         css.update({"align-self": "stretch", "width": "auto"} if column else {"flex": "1 1 0", "width": "auto"})
     elif hs == "fix" and shape["type"] == "frame":
-        css["width"] = f"{round(shape['width'])}px"
+        css["width"] = var(tok["width"]) if tok.get("width") else f"{round(shape['width'])}px"
     if vs == "fill":
         css.update({"flex": "1 1 auto", "min-height": "0"} if column else {"align-self": "stretch", "height": "auto"})
     elif vs == "fix" and shape["type"] == "frame":
-        css["height"] = f"{round(shape['height'])}px"
+        css["height"] = var(tok["height"]) if tok.get("height") else f"{round(shape['height'])}px"
         if not column:
             # a fixed height in a row cannot stretch: the parent's align-items places it
             # (a 17 px switcher centred in an 80 px header), so the type's own
@@ -3034,6 +3037,14 @@ def text_flow(rd: Reader, shape: dict, parent: dict, label: str, lookup: dict) -
         css.update({**neutral, "overflow": "hidden", "white-space": "nowrap", "text-overflow": "ellipsis"})
     else:
         css.update({**neutral, "display": "-webkit-box", "overflow": "hidden", "-webkit-line-clamp": str(lines)})
+    # A text that fills the height of a row and is set to the middle or the bottom of its box
+    # (Penpot: align middle / bottom): the box has no paint, so it need not be as high as the
+    # row. It hugs its lines and takes the place in the row that the text has in its box -
+    # a label on the middle line of a 50 px form row. Stretched, the text stood at the top
+    # edge, whatever Penpot showed (user 2026-11-28).
+    valign = (shape.get("content") or {}).get("verticalAlign") or shape.get("verticalAlign")
+    if mode == "fill" and valign in ("center", "bottom") and not (parent.get("layoutFlexDir") or "column").startswith("column"):
+        css.update({"align-self": "center" if valign == "center" else "flex-end", "height": "auto"})
     return css
 
 
@@ -3192,6 +3203,32 @@ def absolute_of(child: dict, parent: dict, z: int) -> dict:
     return css
 
 
+COLUMN = re.compile(r"col-(\d+)$")
+
+
+def column_share(rd: Reader, shape: dict, parent: dict, role: str, label: str) -> dict:
+    """A frame named `col-<n>` in a row takes n shares of the row: `col-1` beside `col-2`
+    is a third and two thirds, two `col-1` are halves, at any width of the row.
+
+    Penpot has no weights: "fill" gives equal shares, and a third can only be drawn as a
+    fixed number of pixels that is a third at one width of the step and at no other. So
+    the share is in the name, where the layer tree shows it, and the drawn width is only
+    the picture of it. A drawing that says something else than the name is reported."""
+    m = COLUMN.match(role)
+    if not m or (parent.get("layoutFlexDir") or "column").startswith("column"):
+        return {}
+    share = int(m.group(1)) or 1
+    columns = [(c, COLUMN.match(typename(c.get("name")) or "")) for c in sorted_children(rd, parent)]
+    columns = [(c, int(k.group(1)) or 1) for c, k in columns if k]
+    if len(columns) == len(sorted_children(rd, parent)):   # a row of columns only: the drawing can be checked
+        room = sum(c["width"] for c, _ in columns)
+        meant = room * share / sum(n for _, n in columns)
+        if abs(shape["width"] - meant) > max(8, 0.1 * meant):
+            rd.findings.append(f"{label}: named {role} ({share} of {sum(n for _, n in columns)} shares, about {round(meant)}px here) "
+                               f"but drawn {round(shape['width'])}px wide; the name decides - draw it to match, or rename it")
+    return {"flex": f"{share} 1 0", "min-width": "0", "width": "auto"}
+
+
 def painted_by_rect(rd: Reader, frame: dict) -> dict:
     """A frame without paint around one rect (a fade: the gradient is the rect, the frame
     places it) with the rect's paint as its own: the rect is the frame's background. Any
@@ -3209,15 +3246,28 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
     out = {}
     if fitted_slot(rd, frame) is not None:   # the box is the slot; its inner frame is not compiled
         return out
-    for position, ch in enumerate(sorted_children(rd, frame, with_hidden=True), 1):
+    siblings = sorted_children(rd, frame, with_hidden=True)
+    # Columns of one name side by side (two `col-1` in a row): each is read under its own
+    # place first (`col-1@2`), and told_apart() below gives them one selector again where
+    # they are drawn alike. Only columns: their name is their share and cannot say more. Any
+    # other layers of one name are a repeat (the rows of a list, which grows at run time and
+    # must not be addressed by place) and share one selector; where they differ, a finding
+    # asks for names
+    own_roles = [typename(c.get("name")) or c["type"] for c in siblings if not instance_of(c)]
+    twins = {}   # role -> the paths of its layers, in order
+    for position, ch in enumerate(siblings, 1):
         role = typename(ch.get("name")) or ch["type"]
         inst = instance_of(ch)
         if inst:          # keyed by type: which colour or state the sample shows is content
             role = inst[0]
         p = path + (role,)
+        same_role = None
+        if not inst and own_roles.count(role) > 1 and COLUMN.match(role):
+            p = path + (f"{role}@{position}",)
+            twins.setdefault(role, []).append(p)
+        elif not inst:
+            same_role = out.get(p)   # a repeat is fine, a differently drawn second one is reported below
         plabel = f"{label}/{'/'.join(p)}"
-        same_role = out.get(p) if not inst else None   # two siblings with one role share one selector: a repeat
-        # (two paragraphs in a prose sample) is fine, a differently drawn second one silently wins
         if not inst and css_class(role) == css_class(label.split(".")[0].split("/")[0]):
             # a part named like its component shares the root's class: the root's fill and
             # frame would land on the part (seen on form/form, 2026-10-31)
@@ -3509,6 +3559,7 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             css.pop("min-height", None)
             css.update(frame_layout(rd, ch, plabel))
             css.update(item_sizing(ch, frame))
+            css.update(column_share(rd, ch, frame, role, plabel))
             css["box-sizing"] = "border-box"   # Penpot's frame size includes its padding
             shadow_as_filter(css, ch)
             kind = "media" if image_slot(css, ch) else "frame"
@@ -3545,7 +3596,30 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             rd.findings.append(f"{plabel}: two parts share this role and differ; the second one overrides the first - name them apart")
         if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
             out[p]["css"]["display"] = "none"
+    told_apart(out, path, twins)
     return out
+
+
+def told_apart(out: dict, path: tuple, twins: dict) -> None:
+    """Columns of one name in one row: drawn alike, with all they hold, they are one rule
+    under the plain name. Where one of them differs (the label column starts at the left,
+    the control column is centred), each keeps the place it was read under and is
+    addressed by it: `.col-1:nth-child(2)`. With the share of a column in its name
+    (`col-1`, `col-1`) other names are not to be had."""
+    for role, keys in twins.items():
+        def drawn(key):
+            n = len(key)
+            return {k[n:]: (v["kind"], {a: b for a, b in v["css"].items() if not a.startswith("@")})
+                    for k, v in out.items() if k[:n] == key}
+        pictures = [drawn(key) for key in keys]
+        if any(pic != pictures[0] for pic in pictures[1:]):
+            continue
+        plain, n = path + (role,), len(path) + 1
+        for i, key in enumerate(keys):
+            for k in [k for k in out if k[:n] == key]:
+                part = out.pop(k)
+                if i == 0:
+                    out[plain + k[n:]] = part
 
 
 def part_classes(name: str) -> str:
@@ -4272,11 +4346,14 @@ h1 { margin: 0 0 %(s8)s; color: var(--text-h1-color); }
 h2 { margin: %(s40)s 0 %(s16)s; color: var(--text-h2-color); }
 h3 { margin: %(s24)s 0 %(s8)s; color: var(--text-h3-color); }
 .lead { max-width: 70ch; margin: 0 0 %(s24)s; }
-.row { display: flex; flex-wrap: wrap; gap: %(s24)s; align-items: flex-start; }
-.cell { display: flex; flex-direction: column; gap: %(s8)s; align-items: flex-start; }
-.cell .cap { color: var(--text-meta-color); }
+/* The page's own rows, cells and captions, addressed from the body: a bare `.row` reached
+   every layer named row inside a component shown here (the settings table of a gate
+   wrapped its two columns, on this page only). */
+body > .row { display: flex; flex-wrap: wrap; gap: %(s24)s; align-items: flex-start; }
+body > .row > .cell { display: flex; flex-direction: column; gap: %(s8)s; align-items: flex-start; }
+body > .row > .cell > .cap { color: var(--text-meta-color); }
 .on-page { padding: %(s16)s; border-radius: var(--radius-md); margin-top: %(s8)s; position: relative; background: var(--surface-page); }
-.ground { position: absolute; right: %(s8)s; top: %(s4)s; color: var(--text-meta-color); }
+body > .row > .ground { position: absolute; right: %(s8)s; top: %(s4)s; color: var(--text-meta-color); }
 .findings { color: var(--text-small-color); max-width: 90ch; }
 .findings li { margin-bottom: %(s4)s; }
 .bar { display: flex; gap: %(s16)s; align-items: center; margin-bottom: %(s24)s; }
