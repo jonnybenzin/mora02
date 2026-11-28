@@ -11,14 +11,23 @@ compiler, not as wide as the attention of whoever made the change. Two layers:
   measure  every component in the live gallery, every state card: width, height
            and the box of each part, from a headless browser
 
-Both are written to one snapshot; the report compares the newest snapshot with
-the one before and groups by component. A wanted change (a redraw in Penpot)
-simply makes the new snapshot the reference.
+  rules    what must hold whatever was there before: no part sticks out of the
+           part that holds it, no two parts of a row or a column lie over one
+           another, no card measures nothing. Checked on the gallery and on the
+           compiled screens, for every part at every depth
+
+css and measure are compared with the snapshot before (a wanted change, a redraw
+in Penpot, simply makes the new snapshot the reference). That comparison cannot
+see a fault that was there from the start: three pulldowns lay over one another
+in the form for weeks, and every report said "no change". The rules are not
+compared, they are listed on every run; one that was not there the last time is
+marked NEW.
 
 Usage:
   gallery-check.py                 snapshot + report against the previous snapshot
   gallery-check.py snapshot        snapshot only (e.g. before a compiler change)
   gallery-check.py report [A] [B]  compare two snapshot files (default: last two)
+  gallery-check.py rules           only the rules, on the pages as they are now
 Snapshots: output/_default/gallery/check/<YYMMDD-HHMMSS>.json
 """
 
@@ -69,6 +78,75 @@ MEASURE_JS = """
 """
 
 
+# What must hold on a compiled page. A part that is taken out of the flow on purpose (a
+# tooltip, a floating label, a menu), one that is moved or scaled, and whatever a part
+# with `overflow` other than visible holds are left alone: there the drawing says so.
+RULES_JS = r"""
+(page) => {
+  const out = [];
+  const name = el => (el.getAttribute('class') || el.tagName.toLowerCase()).split(/\s+/).filter(c => !c.startsWith('typo-') && c !== 'prim-reset')[0] || el.tagName.toLowerCase();
+  const where = (el, root) => { const p = []; for (let e = el; e && e !== root.parentElement; e = e.parentElement) p.unshift(name(e)); return p.join(' > '); };
+  const clips = cs => ['overflow-x', 'overflow-y'].some(k => cs.getPropertyValue(k) !== 'visible');
+  const flows = cs => cs.position === 'static' || cs.position === 'relative';
+  const cards = [];   // [type, card number, root]
+  for (const h2 of document.querySelectorAll('h2')) {
+    const type = h2.textContent.trim();
+    if (!type || type === 'Findings' || type === 'icons') continue;
+    let el = h2.nextElementSibling, n = 0;
+    while (el && el.tagName !== 'H2') {
+      if (el.matches('.row.on-page')) for (const r of el.querySelectorAll('.cell > *, .comp-grid > *')) {
+        if (!r.classList.contains('cap') && !r.classList.contains('comp-grid')) cards.push([type, n++, r]);
+      }
+      el = el.nextElementSibling;
+    }
+  }
+  if (!cards.length) cards.push([page, 0, document.querySelector('body > .page') || document.body]);   // a screen is one card
+  for (const [type, card, root] of cards) {
+    const rb = root.getBoundingClientRect();
+    if (getComputedStyle(root).display !== 'none' && (rb.width < 1 || rb.height < 1)) out.push({type, card, rule: 'measures nothing', at: name(root), by: 0});
+    const walk = (parent) => {
+      const pcs = getComputedStyle(parent);
+      if (pcs.display === 'none' || parent instanceof SVGElement) return;
+      const pb = parent.getBoundingClientRect();
+      const kids = [...parent.children].filter(k => { const cs = getComputedStyle(k); return cs.display !== 'none' && cs.visibility !== 'hidden' && flows(cs) && cs.transform === 'none'; });
+      const boxes = kids.map(k => k.getBoundingClientRect());
+      if (!clips(pcs) && pb.width >= 1 && pb.height >= 1) kids.forEach((k, i) => {
+        const b = boxes[i]; if (b.width < 1 || b.height < 1) return;
+        const over = Math.max(pb.left - b.left, b.right - pb.right, pb.top - b.top, b.bottom - pb.bottom);
+        if (over > 1.5) out.push({type, card, rule: 'sticks out', at: where(k, root), by: Math.round(over)});
+      });
+      if (/flex|grid/.test(pcs.display)) for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (a.width < 1 || a.height < 1 || b.width < 1 || b.height < 1) continue;
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (ox > 1.5 && oy > 1.5) out.push({type, card, rule: 'lies over', at: where(kids[i], root) + ' / ' + name(kids[j]), by: Math.round(Math.min(ox, oy))});
+      }
+      if (clips(pcs) && (pb.width < 1 || pb.height < 1)) return;   // folded away: nothing below is shown
+      kids.forEach(walk);
+    };
+    walk(root);
+  }
+  return out;
+}
+"""
+RULE_PAGES = ["gallery.html", "next/chat.html", "next/flows.html"]   # beside URL: the compiled screens
+
+
+def rule_key(r: dict) -> tuple:
+    return (r["type"], r["card"], r["rule"], r["at"])
+
+
+def print_rules(rules: list, before=None) -> None:
+    """Every broken rule, one line each; NEW where the snapshot before did not have it."""
+    known = {rule_key(r) for r in before} if before is not None else None
+    if not rules:
+        print("  rules: all hold")
+    for r in rules:
+        new = "NEW " if known is not None and rule_key(r) not in known else ""
+        by = f" by {r['by']}px" if r["by"] else ""
+        print(f"  {new}rule: {r['type']} #{r['card']}: {r['at']} {r['rule']}{by}")
+
+
 def css_blocks() -> dict:
     """{type: {"lines": n, "sha": hash}} from the generated stylesheets."""
     out = {}
@@ -98,11 +176,16 @@ def snapshot() -> str:
         page.goto(URL, wait_until="networkidle")
         page.wait_for_timeout(500)
         measure = page.evaluate(MEASURE_JS)
+        rules = page.evaluate(RULES_JS, "gallery")
+        for name in RULE_PAGES[1:]:
+            page.goto(URL.rsplit("/", 1)[0] + "/" + name, wait_until="networkidle")
+            page.wait_for_timeout(500)
+            rules += page.evaluate(RULES_JS, name)
         browser.close()
     css = css_blocks()
     snap = {"stamp": time.strftime("%y%m%d-%H%M%S"), "url": URL, "errors": errors,
             "css": {k: {"lines": v["lines"], "sha": v["sha"]} for k, v in css.items()},
-            "css_body": {k: v["body"] for k, v in css.items()}, "measure": measure}
+            "css_body": {k: v["body"] for k, v in css.items()}, "measure": measure, "rules": rules}
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"{snap['stamp']}.json")
     json.dump(snap, open(path, "w"), indent=0)
@@ -155,6 +238,7 @@ def report(a: dict, b: dict) -> int:
             print(f"  {t:22} " + " | ".join(notes))
     if not changed:
         print("  no change")
+    print_rules(b.get("rules", []), a.get("rules"))
     return changed
 
 
@@ -163,6 +247,11 @@ def main():
     mode = args[0] if args else "check"
     if mode == "snapshot":
         print(snapshot())
+        return
+    if mode == "rules":
+        path = snapshot()
+        print("snapshot", path)
+        print_rules(load(path)["rules"])
         return
     if mode == "report":
         files = sorted(f for f in os.listdir(OUT) if f.endswith(".json")) if os.path.isdir(OUT) else []
