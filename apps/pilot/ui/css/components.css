@@ -1223,8 +1223,7 @@
   overflow: visible;
 }
 .vocab--large[aria-busy=true] > .panel > .meta > .view-expander,
-.vocab--large.is-busy > .panel > .meta > .view-expander,
-.vocab--large.is-done > .panel > .meta > .view-expander {
+.vocab--large.is-busy > .panel > .meta > .view-expander {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -1256,6 +1255,18 @@
 .vocab--large.is-busy > .panel > .format,
 .vocab--large[aria-busy=true] > .panel > .advanced,
 .vocab--large.is-busy > .panel > .advanced {
+  display: none;
+}
+.vocab--large[aria-busy=true] > .panel > .static-divider:nth-child(6),
+.vocab--large.is-busy > .panel > .static-divider:nth-child(6),
+.vocab--large[aria-busy=true] > .panel > .static-divider:nth-child(8),
+.vocab--large.is-busy > .panel > .static-divider:nth-child(8) {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: 2px;
   display: none;
 }
 .vocab--large[aria-busy=true] > .panel > .output,
@@ -1339,6 +1350,13 @@
   box-sizing: border-box;
   overflow: hidden;
 }
+.vocab--large.is-done > .panel > .meta > .view-expander {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  --mark-size: var(--icon-sm);
+}
 .vocab--large.is-done > .panel > .meta > .view-expander > .content > .content-inner {
   display: flex;
   flex-direction: column;
@@ -1357,6 +1375,16 @@
 .vocab--large.is-done > .panel > .flow,
 .vocab--large.is-done > .panel > .format,
 .vocab--large.is-done > .panel > .advanced {
+  display: none;
+}
+.vocab--large.is-done > .panel > .static-divider:nth-child(6),
+.vocab--large.is-done > .panel > .static-divider:nth-child(8) {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: 2px;
   display: none;
 }
 .vocab--large.is-done > .panel > .output {
@@ -2041,8 +2069,17 @@
   height: 24px;
   --mark-size: var(--icon-md);
 }
-.list--menutext > .primary > .nav-menu > .ico {
+.list--menutext > .primary > .nav-menu > .ico,
+.list--menutext > .primary > .nav-menu:nth-child(3) > .ico {
   color: var(--ink-secondary);
+}
+.list--menutext > .primary > .nav-menu:nth-child(3) {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: 24px;
 }
 .list--menutext > .secondary {
   padding: 0;
@@ -3063,6 +3100,14 @@
   --mark-size: var(--icon-md);
 }
 .chat-thread > .chat-answer {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  padding-right: var(--space-120);
+  --mark-size: var(--icon-md);
+}
+.chat-thread > .chat-answer:nth-child(4) {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;

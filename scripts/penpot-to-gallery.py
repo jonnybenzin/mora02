@@ -3169,7 +3169,7 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
     out = {}
     if fitted_slot(rd, frame) is not None:   # the box is the slot; its inner frame is not compiled
         return out
-    for ch in sorted_children(rd, frame, with_hidden=True):
+    for position, ch in enumerate(sorted_children(rd, frame, with_hidden=True), 1):
         role = typename(ch.get("name")) or ch["type"]
         inst = instance_of(ch)
         if inst:          # keyed by type: which colour or state the sample shows is content
@@ -3293,13 +3293,13 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # a list repeats one instance (rows between dividers): same type, same placement,
             # one selector - only a differently placed twin is a clash; a twin of another
             # variant (an input next to an input.textarea) is its own box under its variant class
+            def undo(k):
+                return "0" if k.startswith(("margin-", "padding-")) else "1" if k == "opacity" else "auto"
             if p in out and out[p]["css"] != css:
                 twin = instance_of(out[p]["shape"])
                 if inst[2] != twin[2]:
                     # the base's selector (`.trigger`) matches the variant's box too: the variant
                     # gets its own key and undoes the base's sizes, whichever of the two came first
-                    def undo(k):
-                        return "0" if k.startswith(("margin-", "padding-")) else "1" if k == "opacity" else "auto"
                     if inst[2]:
                         for k in out[p]["css"]:
                             css.setdefault(k, undo(k))
@@ -3311,7 +3311,16 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                             aside["css"].setdefault(k, undo(k))
                         out[path + (f"{inst[0]}.{twin[2]}",)] = aside
                 if p in out and out[p]["css"] != css:
-                    rd.findings.append(f"{plabel}: two {role} instances are placed differently; one selector cannot hold both")
+                    # Two copies of one type and variant, placed differently (a divider that
+                    # fills and one with a margin): the first keeps the type's selector, which
+                    # matches both, and this one is told apart by where it stands
+                    # (`.static-divider:nth-child(5)`), undoing what the first one says and it
+                    # does not. Before, the later copy's placement silently held for both.
+                    for k in out[p]["css"]:
+                        if not k.startswith(("@", "--")):
+                            css.setdefault(k, undo(k))
+                    p = path + (f"{role}@{position}",)
+                    plabel = f"{label}/{'/'.join(p)}"
             out[p] = {"kind": "instance", "css": css, "shape": ch}
             if mark_colour:   # `.vocab > .static-port-out > .ico`: outranks the primitive's own icon rule
                 out[p + ("ico",)] = {"kind": "mark", "css": {"color": mark_colour}, "shape": ico}
