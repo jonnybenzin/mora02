@@ -92,17 +92,12 @@
 .page > .main > .row > .body > .header {
   background: linear-gradient(180deg, var(--color-gray-10) 15%, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 100%);
   padding: var(--space-004) var(--space-040);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   height: 80px;
   box-sizing: border-box;
   overflow: hidden;
@@ -207,15 +202,11 @@
   transition: width var(--motion-sidebar-width);
 }
 .sidebar > .menu {
-  padding: var(--space-000);
-  border-radius: 0;
-  outline: 0 solid transparent;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
   flex: 1 1 0;
-  width: auto;
   align-self: stretch;
   box-sizing: border-box;
   overflow: hidden;
@@ -236,18 +227,12 @@
   bottom: 40px;
 }
 .sidebar > .menu > .header {
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   height: 80px;
   box-sizing: border-box;
   overflow: hidden;
@@ -410,7 +395,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
 }
 
 /* from drop-zone.active */
@@ -491,10 +475,6 @@
   box-sizing: border-box;
 }
 .gate > .panel > .header {
-  padding: 0 0 var(--space-000);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   margin-right: var(--space-020);
   margin-left: var(--space-020);
   display: flex;
@@ -502,9 +482,7 @@
   justify-content: space-between;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
 }
 .gate > .panel > .header > .input-title {
@@ -577,7 +555,6 @@
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
 }
 .gate > .panel > .output > .body > .stage {
@@ -1027,10 +1004,6 @@
   box-sizing: border-box;
 }
 .vocab > .panel > .header {
-  padding: var(--space-000) 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   margin-right: var(--space-020);
   margin-left: var(--space-020);
   display: flex;
@@ -1038,9 +1011,7 @@
   justify-content: space-between;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
 }
 .vocab > .panel > .header > .input-title {
@@ -1099,7 +1070,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
 }
 .vocab > .panel > .prompt > .row > .select-pulldown,
 .vocab > .panel > .flow > .body > .row > .select-pulldown {
@@ -1135,7 +1105,6 @@
   align-items: flex-start;
   min-width: 0;
   flex: 1 1 0;
-  width: auto;
   box-sizing: border-box;
 }
 .vocab > .panel > .flow > .body > .row {
@@ -1168,7 +1137,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
 }
 .vocab > .panel > .format > .body > .row1 > .select-radio {
   min-width: 0;
@@ -1255,7 +1223,8 @@
   align-self: stretch;
   box-sizing: border-box;
 }
-.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row {
+.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .testrun > .row,
+.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header {
   display: flex;
   column-gap: var(--space-004);
   align-items: center;
@@ -1270,20 +1239,6 @@
   height: 30px;
   align-self: auto;
 }
-.vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header {
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
-  display: flex;
-  column-gap: var(--space-004);
-  align-items: center;
-  min-width: 0;
-  flex: 1 1 0;
-  min-height: auto;
-  width: auto;
-  box-sizing: border-box;
-}
 .vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header > .label {
   color: var(--ink-secondary);
   min-width: 0;
@@ -1295,7 +1250,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
 }
 .vocab > .panel > .advanced > .view-expander > .content > .content-inner > .batch > .header > .input {
   min-width: 0;
@@ -1324,7 +1278,6 @@
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
 }
 .vocab > .panel > .output > .body > .stage {
@@ -1416,9 +1369,7 @@
   min-height: auto;
   width: auto;
   display: block;
-  overflow: visible;
   white-space: normal;
-  text-overflow: clip;
   -webkit-box-orient: vertical;
 }
 .vocab > .static-port-out {
@@ -1791,17 +1742,11 @@
   box-sizing: border-box;
 }
 .vocab-sidebar > .header {
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
   display: flex;
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   height: 24px;
   box-sizing: border-box;
 }
@@ -1904,17 +1849,14 @@
   transition: background-color var(--motion-card-tile-background), outline-width var(--motion-card-tile-outline), outline-color var(--motion-card-tile-outline), outline-offset var(--motion-card-tile-outline);
 }
 .card-tile > .header {
-  padding: var(--space-002) var(--space-002) var(--space-002) var(--space-000);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
+  padding-top: var(--space-002);
+  padding-right: var(--space-002);
+  padding-bottom: var(--space-002);
   display: flex;
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2055,9 +1997,7 @@
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2169,7 +2109,6 @@
   align-items: flex-end;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
   box-sizing: border-box;
   overflow: hidden;
@@ -2179,15 +2118,13 @@
   flex: 0 0 auto;
 }
 .card-teaser > .media > .scrim > .content {
-  padding: var(--space-000) var(--space-000) var(--space-000) var(--space-004);
+  padding-left: var(--space-004);
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2587,17 +2524,14 @@
   box-sizing: border-box;
 }
 .setting-group > .header {
-  padding: var(--space-004) var(--space-004) var(--space-004) var(--space-000);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
+  padding-top: var(--space-004);
+  padding-right: var(--space-004);
+  padding-bottom: var(--space-004);
   display: flex;
   align-items: flex-start;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   height: 34px;
   box-sizing: border-box;
   overflow: hidden;
@@ -2609,11 +2543,8 @@
   min-height: auto;
   width: auto;
   display: block;
-  overflow: visible;
   white-space: normal;
-  text-overflow: clip;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
 }
 .setting-group > .static-divider {
   min-width: 0;
@@ -2679,9 +2610,7 @@
   min-height: auto;
   width: auto;
   display: block;
-  overflow: visible;
   white-space: normal;
-  text-overflow: clip;
   -webkit-box-orient: vertical;
 }
 
@@ -2746,17 +2675,14 @@
   box-sizing: border-box;
 }
 .form > .header {
-  padding: var(--space-002) var(--space-002) var(--space-002) var(--space-000);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
+  padding-top: var(--space-002);
+  padding-right: var(--space-002);
+  padding-bottom: var(--space-002);
   display: flex;
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2788,14 +2714,11 @@
   overflow: hidden;
 }
 .form > .description > .content {
-  padding: var(--space-000) 0;
   margin-right: var(--space-016);
   display: flex;
   align-items: flex-start;
   min-width: 0;
   flex: 1 1 0;
-  min-height: auto;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2859,7 +2782,6 @@
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
 }
 .form > .body > .fields {
@@ -2901,8 +2823,6 @@
 }
 .form > .body > .aside > .field {
   padding: var(--space-012) var(--space-002) var(--space-002) var(--space-000);
-  border-radius: 0;
-  box-shadow: none;
   outline: 0 solid transparent;
   display: flex;
   align-items: flex-start;
@@ -2996,8 +2916,6 @@
 }
 .chat-composer > .field {
   padding: var(--space-000) 0 var(--space-016);
-  border-radius: 0;
-  box-shadow: none;
   outline: 0 solid transparent;
   display: flex;
   flex-direction: column;
@@ -3098,18 +3016,14 @@
   overflow: hidden;
 }
 .chat-user > .header {
-  padding: 0 var(--space-002) var(--space-004) var(--space-000);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
+  padding-right: var(--space-002);
+  padding-bottom: var(--space-004);
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -3144,9 +3058,7 @@
   align-items: flex-start;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -3224,22 +3136,17 @@
   align-items: flex-start;
   min-width: 0;
   flex: 1 1 0;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
 .chat-answer > .body > .header {
-  padding: var(--space-000) var(--space-000) var(--space-004);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
+  padding-right: var(--space-000);
+  padding-bottom: var(--space-004);
   display: flex;
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  min-height: auto;
   align-self: stretch;
-  width: auto;
   box-sizing: border-box;
   overflow: hidden;
 }

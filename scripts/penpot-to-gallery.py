@@ -485,8 +485,8 @@ INITIAL = {**{f"{kind}-{side}": ZERO for kind in ("margin", "padding") for side 
 
 
 SAY_LESS = False     # set while the comp/* boards are compiled: by then every primitive's reach is known
-REACH = {}           # class -> the properties a rule from outside sets on an element of that class
-REACH_FIELD = set()  # the same for a bare textarea or input (a text of a component may be one)
+REACH = []           # rules from outside: (their selector from the element upwards, the properties they set)
+REACH_FIELD = set()  # the properties set on a bare textarea or input (a text of a component may be one)
 
 
 def family(prop: str) -> str:
@@ -498,32 +498,90 @@ def family(prop: str) -> str:
                                                      "place-content": "justify-content"}.get(prop, prop)
 
 
+def steps(selector: str) -> list:
+    """A selector from its element upwards: [(compound, combinator to the one before it)]."""
+    pieces, depth, start = [], 0, 0
+    for i, ch in enumerate(selector):
+        depth += ch == "("
+        depth -= ch == ")"
+        if ch == " " and not depth:
+            pieces.append(selector[start:i])
+            start = i + 1
+    pieces.append(selector[start:])
+    out, comb = [], None
+    for piece in reversed([x for x in pieces if x]):
+        if piece in ">+~":
+            comb = piece
+            continue
+        if out:
+            out[-1] = (out[-1][0], comb or " ")
+        out.append((piece, None))
+        comb = None
+    return out
+
+
+def fixed_classes(compound: str) -> set:
+    """The classes of a compound that say WHICH element it is: its role or its type. A
+    state, a tone or a text style may sit on any element, and what stands inside :has()
+    or :not() is a condition."""
+    flat, depth = "", 0
+    for ch in compound:
+        depth += ch == "("
+        flat += ch if not depth else ""
+        depth -= ch == ")"
+    return {name.split("--")[0] for name in re.findall(r"\.([A-Za-z0-9_-]+)", flat)
+            if not name.startswith(("is-", "tone-", "has-", "typo-")) and name not in ("on-page", "gradient")}
+
+
 def reach_scan(text: str) -> None:
-    """Note which classes other stylesheets reach, and with what. A component addresses its
-    parts by their path (`.vocab > .panel > .header`), but a primitive reaches into what it
-    holds (`.view-expander .header`), base.css styles a textarea, and a screen or a lab has
-    rules of its own. Where such a rule sets a property, the component's line for it is
-    not idle, even when it only says the default: it is what undoes the other rule (the
-    header of a batch row inside an expander took the expander header's padding without)."""
+    """Note which rules of other stylesheets could reach into a component, and with what.
+    A component addresses its parts by their path (`.vocab > .panel > .header`); a
+    primitive addresses its own parts, base.css styles a textarea, and a screen or a lab
+    has rules of its own. Where such a rule sets a property on a part, the component's
+    line for it is not idle, even when it only says the default: it is what undoes the
+    other rule."""
     for m in re.finditer(r"([^{}@;]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", text, flags=re.S)):
         props = {family(d.split(":")[0].strip()) for d in m.group(2).split(";") if ":" in d}
-        for sel in m.group(1).split(","):
-            last = re.split(r"\s*[>+~]\s*|\s+", " ".join(sel.split()))[-1]
-            classes = re.findall(r"\.([A-Za-z0-9_-]+)", last)
-            for cls in classes:
-                REACH.setdefault(cls, set()).update(props)
-            if not classes and re.match(r"(textarea|input)\b", last):
-                REACH_FIELD.update(props)
+        for sel in one_per_line(" ".join(m.group(1).split())).split(",\n"):
+            chain = steps(sel)
+            if not chain:
+                continue
+            if "." not in chain[0][0]:
+                if re.match(r"(textarea|input)\b", chain[0][0]):
+                    REACH_FIELD.update(props)
+                continue
+            REACH.append((chain, props))
+
+
+def reaches(chain: list, path: list) -> bool:
+    """Could this rule match the part at the end of `path` (the classes of the component's
+    root and of every layer down to the part)? Each step of the rule is held against the
+    layer it would have to be. A step that names another role or type than the layer has
+    cannot match; whatever cannot be told from here (above the component's root, a
+    'somewhere below', a sibling) counts as a match."""
+    at = len(path) - 1
+    for compound, comb in chain:
+        if at < 0:
+            return True   # above the root: the component may stand anywhere
+        fixed = fixed_classes(compound)
+        if fixed and not fixed & path[at]:
+            return False
+        if comb != ">":
+            return True   # the end of the rule, or a step that is not parent and child
+        at -= 1
+    return True
 
 
 def said(decl: dict, changing: set, selector: str, kind: str) -> dict:
     """A base rule without the lines that say what the browser does anyway. A line stays
     when a state or a variant of the same part changes that property (the base value is
     then what the part comes back to, and where a transition starts), and when a rule
-    from outside sets that property on an element of this class (see reach_scan)."""
+    from outside could set that property on this part (see reach_scan, reaches)."""
+    path = [fixed_classes(compound) for compound in re.split(r"\s*>\s*", selector)]
     reached = set(REACH_FIELD) if kind == "text" else set()
-    for cls in re.findall(r"\.([A-Za-z0-9_-]+)", re.split(r"\s*>\s*", selector)[-1]):
-        reached |= REACH.get(cls, set())
+    for chain, props in REACH:
+        if not props <= reached and reaches(chain, path):
+            reached |= props
     return {k: v for k, v in decl.items() if k in changing or family(k) in reached or v not in INITIAL.get(k, ())}
 
 
