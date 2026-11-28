@@ -231,17 +231,6 @@ h3 { margin: var(--space-024) 0 var(--space-008); color: var(--text-h3-color); }
 <li>gate.done.large.red/panel/output/body/stage/media/Settings of image.generate: text layer is named after its content; name it by its role</li>
 <li>gate.done.large.red/panel/output/body/stage/media/Settings of image.generate: text colour #000000 without a token</li>
 <li>gate.done.large.red/panel/output/body/stage/media/Settings of image.generate: text layer is named after its content; name it by its role</li>
-<li>gate: part panel/output/body/meta/actions/trigger/ico exists only in large.busy; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval exists only in large.busy; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/ico/check exists only in large.busy; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/verdict exists only in large.busy; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/stamp exists only in large.busy; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval exists only in large.done; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/ico/check exists only in large.done; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/verdict exists only in large.done; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/stamp exists only in large.done; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/stage/media/Settings of image.generate exists only in large.red.done; parts must exist in the default frame</li>
-<li>gate: part panel/output/body/meta/approval/ico/close exists only in large.red.done; parts must exist in the default frame</li>
 <li>vocab.default.large/panel/advanced/view-expander: two layers named content; the hidden one is not compiled - delete it</li>
 <li>vocab.done.large/panel/meta/view-expander: an expander with a fixed height (25px) cannot unfold; compiled as &#x27;hug&#x27; - set the copy&#x27;s height to hug so the board says the same</li>
 <li>vocab.done.large/panel/static-divider: two static-divider instances are placed differently; one selector cannot hold both</li>
@@ -271,20 +260,8 @@ h3 { margin: var(--space-024) 0 var(--space-008); color: var(--text-h3-color); }
 <li>vocab.done.large.red/panel/output/body/stage/media/ico/err: icon size needs an icon.* token on the width (and the proportion lock or a height token)</li>
 <li>vocab.done.large.red/panel/output/body/stage/media/ico/err: mark is a stroked path; its stroke token is used - outline the master icon so only a fill remains</li>
 <li>vocab.done.large.red/panel/output/body/stage/media/errormessage: text colour #999999 without a token</li>
-<li>vocab: part panel/meta exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/meta/view-expander exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/meta/view-expander/content/content-inner exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/meta/view-expander/content/content-inner/setting-values exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/output/body/stage/media/static-loader exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/output/body/stage/media/static-loader/ico exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/output/body/actions exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/output/body/actions/trigger exists only in large.busy; parts must exist in the default frame</li>
-<li>vocab: part panel/meta exists only in large.done; parts must exist in the default frame</li>
-<li>vocab: part panel/meta/view-expander exists only in large.done; parts must exist in the default frame</li>
-<li>vocab: part panel/meta/view-expander/content/content-inner exists only in large.done; parts must exist in the default frame</li>
-<li>vocab: part panel/meta/view-expander/content/content-inner/setting-values exists only in large.done; parts must exist in the default frame</li>
-<li>vocab: part panel/output/body/stage/media/ico/err exists only in large.red.done; parts must exist in the default frame</li>
-<li>vocab: part panel/output/body/stage/media/errormessage exists only in large.red.done; parts must exist in the default frame</li>
+<li>vocab: large.busy has panel/meta where large.default has panel/output/body/meta; the boards are built differently, so the part is written twice - give it the same place in both</li>
+<li>vocab: large.done has panel/meta where large.default has panel/output/body/meta; the boards are built differently, so the part is written twice - give it the same place in both</li>
 <li>list.default.menutext/primary/nav-menu: two nav-menu instances are placed differently; one selector cannot hold both</li>
 <li>list.default.menutext/primary/nav-menu: two nav-menu instances are placed differently; one selector cannot hold both</li>
 <li>list / list-row.hover/text: text margin-right 12px without a token</li>

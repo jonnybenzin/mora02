@@ -3848,8 +3848,19 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         for path, part in parts[key].items():
             base_part = parts[against].get(path)
             if base_part is None:
-                if not (variant and state == "default"):   # a variant may add a part (the armed chip in a composer's field)
-                    rd.findings.append(f"{ptype}: part {'/'.join(path)} exists only in {'.'.join(k for k in (variant, state) if k)}; parts must exist in the default frame")
+                # A part that only this board has is drawn so: the approval of a gate is
+                # there once the gate asks, not while it waits (user 2026-11-28: a layer
+                # that is not there, or whose eye is off, does not exist in that state).
+                # Worth a word is only the part that the board it is told against has
+                # too, under the same name in another place, and not where this board has
+                # it: then one board is built differently, and the part is written twice.
+                moved = [q for q, other in parts[against].items()
+                         if q[-1] == path[-1] and other["kind"] == part["kind"] and q not in parts[key]]
+                above_is_new = len(path) > 1 and path[:-1] not in parts[against]   # said once, for the part that moved
+                if moved and not above_is_new and not (variant and state == "default"):
+                    rd.findings.append(f"{ptype}: {'.'.join(k for k in (variant, state) if k)} has {'/'.join(path)} where "
+                                       f"{'.'.join(k for k in against if k)} has {'/'.join(moved[0])}; the boards are built differently, "
+                                       f"so the part is written twice - give it the same place in both")
                 d = clean(part["css"])
             else:
                 d = diff(clean(part["css"]), clean(base_part["css"]))
