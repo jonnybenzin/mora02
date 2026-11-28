@@ -466,7 +466,11 @@ def gather(rules: str) -> str:
 # base's min-height would hold it up (the compact switch option, 17 px of text in a rule
 # whose base says 40)
 RESET = {"background": "none", "box-shadow": "none", "filter": "none", "outline": "0 solid transparent",
-         "outline-offset": "0", "opacity": "1", "min-height": "auto"}
+         "outline-offset": "0", "opacity": "1", "min-height": "auto",
+         # the same for a drawn size: fixed in the base, hugging in the state (the gate's row
+         # of buttons is 30 px high while it waits and as high as its buttons when it asks;
+         # without this the 40 px buttons stood 5 px out of a row that stayed 30)
+         "height": "auto", "width": "auto"}
 
 
 ZERO = {"0", "0px", "var(--space-000)"}   # no room, however the board says it: empty, 0 or the zero token

@@ -688,6 +688,7 @@
 .gate--large[aria-busy=true] > .panel > .output > .body > .meta > .actions,
 .gate--large.is-busy > .panel > .output > .body > .meta > .actions {
   align-items: center;
+  height: auto;
 }
 .gate--large[aria-busy=true] > .panel > .output > .body > .meta > .actions > .trigger,
 .gate--large.is-busy > .panel > .output > .body > .meta > .actions > .trigger {
@@ -777,6 +778,7 @@
 .gate--large.is-done > .panel > .output > .body > .meta > .actions {
   display: none;
   align-items: center;
+  height: auto;
 }
 .gate--large.is-done > .panel > .output > .body > .meta > .actions > .trigger {
   height: 40px;
