@@ -92,6 +92,7 @@
   --icon-sm: 16px;
   --icon-xl: 60px;
   --icon-xxl: 100px;
+  --icon-xxxl: 200px;
   --radius-delg: 24px;
   --radius-full: 999px;
   --radius-lg: 12px;
@@ -110,6 +111,7 @@
   --space-040: 40px;
   --space-080: 80px;
   --space-120: 120px;
+  --space-200: 200px;
   --width-page-board: 1600px;
   --width-page-chat: 880px;
   --width-page-read: 760px;

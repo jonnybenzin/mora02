@@ -3169,6 +3169,18 @@ def absolute_of(child: dict, parent: dict, z: int) -> dict:
     return css
 
 
+def painted_by_rect(rd: Reader, frame: dict) -> dict:
+    """A frame without paint around one rect (a fade: the gradient is the rect, the frame
+    places it) with the rect's paint as its own: the rect is the frame's background. Any
+    other frame comes back as it is."""
+    kids = rd.children(frame)
+    if (frame.get("fills") or []) or len(kids) != 1 or kids[0]["type"] != "rect" or not (kids[0].get("fills") or []):
+        return frame
+    rtok = kids[0].get("appliedTokens") or {}
+    return {**frame, "fills": kids[0]["fills"],
+            "appliedTokens": {**(frame.get("appliedTokens") or {}), **({"fill": rtok["fill"]} if rtok.get("fill") else {})}}
+
+
 def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = ()) -> dict:
     """{path: {"kind", "css", "shape"}} for every part below a state frame, by role."""
     out = {}
@@ -3285,6 +3297,21 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             turn = round(float(ico.get("rotation") or 0)) % 360 if ico and inst[0] in MARK_TURN else 0
             if turn:
                 css["--mark-turn"] = f"{turn}deg"
+            # a fade (one painted rect in a frame) runs the way its copy draws it: the same
+            # black fade goes down under a header and leftwards at a sidebar's edge. The type
+            # reads var(--fade-turn, <the main's angle>), the placement rule sets it
+            fade_main = rd.all.get(ch.get("shapeRef")) if ch.get("shapeRef") else None
+            if fade_main is not None and painted_by_rect(rd, ch) is not ch:
+                def angle(shape):
+                    paint = painted_by_rect(rd, shape)
+                    fills = paint.get("fills") or [{}]
+                    if not fills[0].get("fillColorGradient"):
+                        return None
+                    m = re.match(r"linear-gradient\((-?[\d.]+deg)", gradient_css(fills[0], lookup, plabel, []))
+                    return m.group(1) if m else None
+                own, drawn = angle(ch), angle(fade_main)
+                if own and own != drawn:
+                    css["--fade-turn"] = own
             # a copy may put the mark on the other side of the label (the Settings entry at the
             # sidebar's foot: label left, icon right, while nav-menu draws icon then label): the
             # nav primitive reads order: var(--mark-order, <drawn>), the placement rule sets it
@@ -3454,13 +3481,7 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 css["filter"] = var(ch["appliedTokens"]["shadow"] + "-filter")
             out[p] = {"kind": "icon", "css": css, "shape": ch}
         else:
-            kids = rd.children(ch)
-            if not (ch.get("fills") or []) and len(kids) == 1 and kids[0]["type"] == "rect" and (kids[0].get("fills") or []):
-                # a frame without paint around one rect (gradient.black: the fade is the rect,
-                # the frame places it): the rect's paint is the frame's background
-                rtok = kids[0].get("appliedTokens") or {}
-                ch = {**ch, "fills": kids[0]["fills"],
-                      "appliedTokens": {**(ch.get("appliedTokens") or {}), **({"fill": rtok["fill"]} if rtok.get("fill") else {})}}
+            ch = painted_by_rect(rd, ch)
             css = rd.box(ch, plabel)
             css.pop("min-height", None)
             css.update(frame_layout(rd, ch, plabel))
@@ -3488,7 +3509,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # ... unless the designer set the flex item's Z in Penpot: that number IS the z-index
             idx = [c["id"] for c in rd.children(frame)].index(ch["id"])
             zi = ch.get("layoutItemZIndex")
-            z = int(zi) if zi is not None else (1 if typename(ch.get("name", "")).startswith("gradient") else idx + 2)
+            fade_name = typename(ch.get("name", "")).startswith(("gradient", "static-gradient"))
+            z = int(zi) if zi is not None else (1 if fade_name else idx + 2)
             out[p]["css"].update(absolute_of(ch, frame, z))
             # the parent is made the containing block where its own rule is built: a part in
             # the frame branch above, a state frame in its emitter (this call only sees its children)
@@ -3690,7 +3712,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     for variant, states in variants.items():
         for state, frame in states.items():
             label_ = frame["name"]
-            r = rd.box(frame, label_)
+            # a type that is one painted rect in a frame (static-gradient): the rect is its paint
+            fade = painted_by_rect(rd, frame) is not frame
+            r = rd.box(painted_by_rect(rd, frame), label_)
+            if fade and r.get("background", "").startswith("linear-gradient("):
+                # which way a fade runs belongs to where it is placed (down under a header,
+                # leftwards at the edge of a sidebar): a copy says it with --fade-turn
+                r["background"] = re.sub(r"^linear-gradient\((-?[\d.]+deg)", r"linear-gradient(var(--fade-turn, \1)", r["background"])
             for k in list(r):
                 if k.startswith("margin-") or k == "min-height":
                     r.pop(k)
@@ -3715,7 +3743,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     # reaching into the icon (user, 2026-11-04)
                     r["width"] = var(tok.get("width") or tok["height"])
                     r["height"] = var(tok.get("height") or tok["width"])
-                elif not rd.children(frame):   # a divider, an avatar: the drawn size is the thing itself
+                elif not rd.children(frame) or fade:   # a divider, an avatar, a fade: the drawn size is the thing itself
                     r["width"] = f"{round(frame['width'])}px"
                     r["height"] = f"{round(frame['height'])}px"
             roots[(variant, state)] = r

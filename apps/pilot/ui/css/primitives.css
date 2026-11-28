@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -1342,6 +1342,33 @@
   -webkit-line-clamp: none;
 }
 
+/* static-gradient */
+/* from static-gradient.default.black */
+.static-gradient {
+  background: linear-gradient(var(--fade-turn, 180deg), var(--color-gray-00) 0%, color-mix(in srgb, var(--color-gray-00) 0%, transparent) 100%);
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  min-width: 0;
+  align-self: auto;
+  box-sizing: border-box;
+  display: inline-flex;
+  vertical-align: middle;
+  width: 150px;
+  height: 150px;
+}
+
+/* from static-gradient.default.gray10 */
+.static-gradient--gray10 {
+  background: linear-gradient(var(--fade-turn, 180deg), var(--color-gray-10) 15%, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 100%);
+}
+
+/* from static-gradient.default.gray15 */
+.static-gradient--gray15 {
+  background: linear-gradient(var(--fade-turn, 180deg), var(--color-gray-15) 0%, color-mix(in srgb, var(--color-gray-15) 0%, transparent) 100%);
+}
+
 /* static-loader */
 /* from static-loader.default */
 .static-loader {
@@ -1480,7 +1507,7 @@
   width: 100%;
   min-width: 252px;
   min-height: 50px;
-  background: var(--color-black-40);
+  background: var(--color-black-60);
   border-radius: var(--radius-sm);
   box-shadow: none;
   outline: var(--stroke-medium) solid var(--color-gray-00);
@@ -1539,7 +1566,6 @@
 }
 .input:has(.input-field:not(:placeholder-shown)),
 .input.is-filled {
-  background: var(--surface-scrim);
   outline: var(--stroke-medium) solid var(--surface-scrim);
 }
 .input:has(.input-field:focus),
@@ -1558,6 +1584,7 @@
   cursor: not-allowed;
 }
 .input--textarea {
+  background: var(--color-black-40);
   min-height: var(--field-min, 85px);
   contain: inline-size;
 }

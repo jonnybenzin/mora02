@@ -26,6 +26,9 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: stretch;
   overflow: hidden;
 }
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] {
+  padding-bottom: 200px;
+}
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board {
   margin-right: var(--space-032);
   margin-left: var(--space-032);
@@ -112,6 +115,9 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .masonry > .column > .card-tile {
   align-self: stretch;
 }
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] {
+  padding-bottom: 200px;
+}
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board {
   margin-right: var(--space-032);
   margin-left: var(--space-032);
@@ -183,7 +189,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   padding: 0;
   display: flex;
   flex-direction: column;
-  row-gap: 16px;
+  row-gap: var(--space-016);
   align-items: flex-start;
   justify-content: center;
   align-self: stretch;

@@ -45,6 +45,11 @@
       "$type": "spacing",
       "$description": ""
     },
+    "200": {
+      "$value": "200",
+      "$type": "spacing",
+      "$description": ""
+    },
     "120": {
       "$value": "120",
       "$type": "spacing",
@@ -126,6 +131,11 @@
     },
     "xl": {
       "$value": "60",
+      "$type": "sizing",
+      "$description": "standalone icons, sidebar"
+    },
+    "xxxl": {
+      "$value": "200",
       "$type": "sizing",
       "$description": "standalone icons, sidebar"
     }
