@@ -1890,7 +1890,7 @@
   color: var(--ink-secondary);
   margin-left: var(--space-008);
   text-decoration: none;
-  flex: none;
+  flex: 0 1 auto;
   transition: color var(--motion-nav-menu-color);
 }
 .nav-menu > .icon {
@@ -1995,7 +1995,7 @@
   text-decoration: var(--decoration-underline);
   margin-right: var(--space-000);
   margin-left: var(--space-000);
-  flex: none;
+  flex: 0 1 auto;
   transition: color var(--motion-nav-link-color);
 }
 .nav-link > .icon {
@@ -2109,7 +2109,7 @@
   margin-right: var(--space-000);
   margin-left: var(--space-000);
   text-decoration: none;
-  flex: none;
+  flex: 0 1 auto;
   transition: color var(--motion-nav-breadcrumb-color);
 }
 .nav-breadcrumb > .icon {

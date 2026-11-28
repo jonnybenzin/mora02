@@ -2543,8 +2543,11 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
             lab.setdefault("text-decoration", "none")   # explicit, so a variant can take the underline away again
             lab["@wraps"] = bool(text) and text.get("growType") == "auto-height"
             # a label drawn as FLEX ELEMENT fill (the reverse menu entry: text fills the row,
-            # the icon sits at its far edge) grows; a fixed-width label hugs its text
-            lab["flex"] = "1 1 0" if text and text.get("layoutItemHSizing") == "fill" else "none"
+            # the icon sits at its far edge) grows; a fixed-width label hugs its text, and
+            # gives way where the entry has less room than the text needs: `flex: none`
+            # held it at its full width, so it stood out of the entry and its ellipsis
+            # never came
+            lab["flex"] = "1 1 0" if text and text.get("layoutItemHSizing") == "fill" else "0 1 auto"
             parts[(variant, state)] = {"box": b, "label": lab, "icon": icon}
     base = pick(parts, "", "default")
     if not base:
