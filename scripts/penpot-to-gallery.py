@@ -1184,13 +1184,18 @@ def _pulldown_rules(ptype: str, variant: str, states: dict, opt_states: dict, rd
 
     parts = {st: field_parts(fr) for st, fr in states.items()}
     base_box, base_val, base_ch = parts["default"]
-    # width is geometry: the drawn field width becomes the minimum
-    base_box = {**base_box, "min-width": f"{round(states['default']['width'])}px", "display": "flex",
+    # The field is as wide as the pulldown, whatever that is. The drawn width is the least a
+    # pulldown takes ON ITS OWN, so it sits on the root: a place that lets the pulldown fill
+    # says `min-width: 0` to the root, and the field must follow. On the field the minimum
+    # held against the place - three pulldowns in a form's row of 610 px stayed 216 px each
+    # and lay over one another, unseen while field and form had the same colour.
+    base_box = {**base_box, "min-width": "0", "display": "flex",
                 "align-items": "center", "width": "100%", "text-align": "left", "box-sizing": "border-box"}
     t = transition(ptype, lookup, ["color", "background", "outline", "shadow"])
     if t:
         base_box["transition"] = t
-    root_decl = {"position": "relative", "display": "inline-flex", "flex-direction": "column", "vertical-align": "top"}
+    root_decl = {"position": "relative", "display": "inline-flex", "flex-direction": "column", "vertical-align": "top",
+                 "min-width": f"{round(states['default']['width'])}px"}
     t = transition(ptype, lookup, ["scale"])
     if t:
         root_decl["transition"] = t

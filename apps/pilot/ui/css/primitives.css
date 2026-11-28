@@ -365,12 +365,12 @@
 }
 
 /* select-pulldown */
-.select-pulldown,
-.select-pulldown--compact {
+.select-pulldown {
   position: relative;
   display: inline-flex;
   flex-direction: column;
   vertical-align: top;
+  min-width: 216px;
 }
 .select-pulldown > .field {
   background: var(--color-gray-00);
@@ -378,7 +378,7 @@
   border-radius: var(--radius-sm);
   box-shadow: none;
   outline: 0 solid transparent;
-  min-width: 216px;
+  min-width: 0;
   display: flex;
   align-items: center;
   width: 100%;
@@ -470,13 +470,20 @@
   color: var(--ink-muted);
   cursor: not-allowed;
 }
+.select-pulldown--compact {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: top;
+  min-width: 56px;
+}
 .select-pulldown--compact > .field {
   padding: 0 var(--space-000);
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
   gap: var(--space-002);
-  min-width: 56px;
+  min-width: 0;
   display: flex;
   align-items: center;
   width: 100%;
