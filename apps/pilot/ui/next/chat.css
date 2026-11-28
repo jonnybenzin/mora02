@@ -37,7 +37,7 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   --mark-size: var(--icon-lg);
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .content {
-  padding-bottom: 200px;
+  padding-bottom: var(--space-200);
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .content > .board {
   display: flex;

@@ -779,18 +779,6 @@
 }
 
 /* from gate.done.large.red */
-.gate--large.tone-red.is-done > .panel > .output > .body > .stage > .media > .settings-of-image.settings-of-image--generate {
-  color: #000000;
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
-}
 .gate--large.tone-red.is-done > .panel > .output > .body > .meta > .approval > .ico-close {
   flex: none;
   fill: currentColor;

@@ -27,7 +27,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   overflow: hidden;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] {
-  padding-bottom: 200px;
+  padding-bottom: var(--space-200);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board {
   margin-right: var(--space-032);
@@ -116,7 +116,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: stretch;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] {
-  padding-bottom: 200px;
+  padding-bottom: var(--space-200);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board {
   margin-right: var(--space-032);
@@ -185,21 +185,19 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   height: 26px;
   --mark-size: var(--icon-sm);
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .list {
-  padding: 0;
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs {
   display: flex;
   flex-direction: column;
   row-gap: var(--space-016);
   align-items: flex-start;
   justify-content: center;
   align-self: stretch;
-  width: auto;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .list > .list {
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs > .list {
   align-self: stretch;
   width: auto;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .list > .list > .list-row:nth-child(1) {
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs > .list > .list-row:nth-child(1) {
   display: none;
 }
 body[data-screen="flows"][data-state="default"][data-view="catalogue"] > .page > .main > .row > .body > .content:not([data-view="catalogue"]) {

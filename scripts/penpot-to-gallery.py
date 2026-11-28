@@ -163,6 +163,19 @@ def var(token: str) -> str:
     return "var(--" + re.sub(r"[^a-z0-9]+", "-", token.lower()).strip("-") + ")"
 
 
+def token_worth(variable: str, lookup: dict):
+    """What a token's custom property is worth, as the compiler writes a bare number
+    (`var(--space-200)` -> `200px`); None where the token is no plain number."""
+    for name, tok in lookup.items():
+        if var(name) == variable:
+            try:
+                number = float(resolve(tok.get("$value"), lookup))
+            except (TypeError, ValueError, KeyError):
+                return None
+            return f"{round(number)}px"
+    return None
+
+
 def norm(name: str) -> str:
     """Penpot shows `prim / trigger` for `prim/trigger`; the address is the slash form."""
     return re.sub(r"\s*/\s*", "/", name or "").strip()
@@ -607,13 +620,19 @@ def said(decl: dict, changing: set, selector: str, kind: str) -> dict:
     when a state or a variant of the same part changes that property (the base value is
     then what the part comes back to, and where a transition starts), and when a rule
     from outside could set that property on this part (see reach_scan, reaches)."""
+    reached = reached_at(selector, kind)
+    return {k: v for k, v in decl.items() if k in changing or family(k) in reached or v not in INITIAL.get(k, ())}
+
+
+def reached_at(selector: str, kind: str) -> set:
+    """The properties (by family) that rules from outside could set on the part at `selector`."""
     # a step without a class (the body a screen is scoped to) may carry any class
     path = [fixed_classes(compound) if compound.startswith(".") else None for compound in re.split(r"\s*>\s*", selector)]
     reached = set(REACH_FIELD) if kind == "text" else set()
     for chain, props in REACH:
         if not props <= reached and reaches(chain, path):
             reached |= props
-    return {k: v for k, v in decl.items() if k in changing or family(k) in reached or v not in INITIAL.get(k, ())}
+    return reached
 
 
 def diff(state: dict, base: dict) -> dict:
@@ -1415,7 +1434,11 @@ def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dic
         stroked = any(x.get("strokeWidth") for x in (shape.get("strokes") or []))
         if stroked and st.get("strokeColor"):   # an outlined-on-the-fly icon: the stroke is its ink
             out["color"] = var(st["strokeColor"])
-            rd.findings.append(f"{label}: mark is a stroked path; its stroke token is used - outline the master icon so only a fill remains")
+            if "stroke-group" in (shape.get("touched") or []):   # the main has no stroke: this copy added one
+                rd.findings.append(f"{label}: this copy of the icon has a stroke of its own (the main has none); its stroke token is used - "
+                                   f"take the stroke off the copy, or reset the copy's changes")
+            else:
+                rd.findings.append(f"{label}: mark is a stroked path; its stroke token is used - outline the master icon so only a fill remains")
         elif st.get("fill"):
             out["color"] = var(st["fill"])
         else:
@@ -4077,6 +4100,19 @@ def screen_css(rd: Reader, shell: dict, name: str, state: str, main, lookup: dic
                 continue
             css = {k: v for k, v in part["css"].items() if not k.startswith("@")}
             against = base.get(path)
+            healed = set()
+            if against:
+                # Penpot drops a copy's token links when the main syncs (penpot/penpot#12294):
+                # the shell says space.200, its copy on the screen says 200px. The same
+                # number is the same statement, so the copy takes the main's token back, and
+                # what was reported about the bare number is taken back too
+                for k, v in list(css.items()):
+                    token = against["css"].get(k)
+                    if isinstance(token, str) and token.startswith("var(--") and token != v and token_worth(token, lookup) == v:
+                        css[k] = token
+                        healed.add(k)
+                        at = f"screen/{name}/{'/'.join(path)}: {k} = {v} ("
+                        findings[:] = [f for f in findings if not f.startswith(at)]
             d = diff(css, {k: v for k, v in against["css"].items() if not k.startswith("@")}) if against else css
             if in_content:   # the content segment carries the view: the rule reaches only this view's box
                 i = len(cpath)
@@ -4088,6 +4124,14 @@ def screen_css(rd: Reader, shell: dict, name: str, state: str, main, lookup: dic
                 # copy whose type's rules are all known by now, so what the browser does
                 # anyway is not said (see said)
                 d = said(d, set(), scope + sel, part["kind"])
+            elif healed:
+                # The bare number made a rule of its own, and that rule held against a sheet
+                # written by hand (screen.css gives the content the footer's height as its
+                # bottom padding). With the token back the screen says what the shell says,
+                # so it is said again only where such a rule reaches: nothing changes on the
+                # page, the line just carries its token
+                reached = reached_at(scope + sel, part["kind"])
+                d.update({k: css[k] for k in healed if family(k) in reached})
             out.append(block(scope + sel, d))
 
     if views:
