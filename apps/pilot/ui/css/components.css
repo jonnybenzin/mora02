@@ -1746,6 +1746,7 @@
 .vocab-sidebar > .header {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -1816,6 +1817,14 @@
 }
 
 /* from vocab-sidebar.default.closed */
+.vocab-sidebar--closed {
+  padding-right: var(--space-008);
+  padding-left: var(--space-008);
+  align-items: center;
+}
+.vocab-sidebar--closed > .header {
+  justify-content: center;
+}
 .vocab-sidebar--closed > .header > .title,
 .vocab-sidebar--closed > .input {
   display: none;
