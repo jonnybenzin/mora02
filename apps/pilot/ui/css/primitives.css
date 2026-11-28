@@ -935,13 +935,14 @@
 }
 .static-badge > .label {
   color: var(--color-blue-90);
-  min-width: 0;
+  min-width: min(72px, 100%);
   flex: 0 0 auto;
   min-height: auto;
+  text-align: center;
   display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }
@@ -950,6 +951,15 @@
 .static-badge--blue.is-active {
   background: var(--color-blue-40);
   box-shadow: var(--glow-blue);
+}
+.static-badge--blue.is-active > .label,
+.static-badge--green.is-active > .label,
+.static-badge--pink.is-active > .label,
+.static-badge--purple.is-active > .label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* from static-badge.active.gray */
@@ -965,6 +975,10 @@
 }
 .static-badge--gray > .label {
   color: var(--ink-secondary);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* from static-badge.active.green */
@@ -993,6 +1007,10 @@
 }
 .static-badge--orange > .label {
   color: var(--color-orange-90);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* from static-badge.active.pink */
@@ -1035,6 +1053,10 @@
 }
 .static-badge--red > .label {
   color: var(--color-red-90);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* static-thumb */
@@ -1670,7 +1692,7 @@
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
-  min-height: 24px;
+  min-height: 25px;
 }
 .view-expander > .header > .label {
   flex: 1;

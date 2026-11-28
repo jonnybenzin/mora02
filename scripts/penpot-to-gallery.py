@@ -3149,6 +3149,14 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             out[p] = {"kind": "text", "css": css, "shape": ch}
         elif instance_of(ch):                  # a primitive placed here: its own CSS, the parent only places it
             tok = ch.get("appliedTokens") or {}
+            if instance_of(ch)[0] == "view-expander" and (ch.get("layoutItemVSizing") or "fix") == "fix":
+                # An expander is as high as what it shows: a height of its own would keep it
+                # from unfolding. Penpot sets a copy to "fix" on its own (when the main's
+                # height changes, when a frame is drawn around it), so the board is not
+                # asked: a placed expander always takes its height from its content.
+                rd.findings.append(f"{plabel}: an expander with a fixed height ({round(ch['height'])}px) cannot unfold; "
+                                   f"compiled as 'hug' - set the copy's height to hug so the board says the same")
+                ch = {**ch, "layoutItemVSizing": "auto"}
             css = item_sizing(ch, frame)
             if abs((ch.get("rotation") or 0) % 180 - 90) < 1:
                 # turned by a quarter (a divider standing upright in a row): Penpot keeps the
