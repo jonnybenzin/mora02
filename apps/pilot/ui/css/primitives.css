@@ -1484,7 +1484,7 @@
   font-family: var(--font-family-ui);
   font-size: var(--font-size-13);
   font-weight: var(--font-weight-regular);
-  line-height: 1.5;
+  line-height: 20px;
   text-transform: none;
   color: var(--ink-primary);
   caret-color: var(--ink-primary);
@@ -1501,7 +1501,7 @@
   font-family: var(--font-family-ui);
   font-size: var(--font-size-13);
   font-weight: var(--font-weight-regular);
-  line-height: 1.5;
+  line-height: 20px;
   text-transform: none;
   color: var(--ink-secondary);
   transition: top var(--motion-input-label), font-size var(--motion-input-label), line-height var(--motion-input-label), letter-spacing var(--motion-input-label), transform var(--motion-input-label), color var(--motion-input-color);
@@ -1520,7 +1520,7 @@
 .input.is-filled > .label {
   top: 4px;
   font-size: var(--font-size-10);
-  line-height: 1.2;
+  line-height: 12px;
 }
 .input:has(.input-field:not(:placeholder-shown)),
 .input.is-filled {
@@ -1580,7 +1580,7 @@
   font-family: var(--font-family-ui);
   font-size: var(--font-size-18);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.3;
+  line-height: 24px;
   text-transform: none;
   color: var(--ink-primary);
   caret-color: var(--ink-primary);
@@ -1597,7 +1597,7 @@
   font-family: var(--font-family-ui);
   font-size: var(--font-size-18);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.3;
+  line-height: 24px;
   text-transform: none;
   color: var(--ink-primary);
 }
@@ -1608,7 +1608,7 @@
   top: 2px;
   font-size: var(--font-size-10);
   font-weight: var(--font-weight-regular);
-  line-height: 1.2;
+  line-height: 12px;
   color: var(--ink-secondary);
 }
 .input-title {

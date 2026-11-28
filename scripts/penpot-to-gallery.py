@@ -51,6 +51,7 @@ Usage: penpot-to-gallery.py FILE [--out-css PATH] [--out-html PATH] [--out-compo
 import argparse
 import html
 import json
+import math
 import os
 import re
 import sys
@@ -1676,7 +1677,8 @@ def typo_props(name: str, lookup: dict) -> dict:
         w = v["fontWeights"]
         out["font-weight"] = ref_or_value(w) if str(w).startswith("{") else str(w).split()[0]
     if v.get("lineHeights"):
-        out["line-height"] = str(v["lineHeights"])
+        px = line_px(name, lookup)   # whole pixels, rounded up, as the role's class says it (tokens-to-css.py)
+        out["line-height"] = f"{math.ceil(px - 1e-6)}px" if px else str(v["lineHeights"])
     ls = v.get("letterSpacing")
     if ls not in (None, "", "0", 0):
         size = resolve(v.get("fontSizes"), lookup)
@@ -2823,6 +2825,8 @@ def line_px(typo: str | None, lookup: dict) -> float | None:
     """Pixel height of one line of a typography token, for line budgets."""
     v = (lookup.get(typo or "") or {}).get("$value") or {}
     try:
+        # not rounded: a box that holds several lines was drawn with Penpot's own line, and
+        # the budget counts how many of those fit in it
         return float(resolve(v.get("fontSizes"), lookup)) * float(v.get("lineHeights"))
     except (TypeError, ValueError):
         return None

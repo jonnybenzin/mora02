@@ -24,10 +24,22 @@ Usage: tokens-to-css.py [--tokens DIR] [--out FILE]
 
 import argparse
 import json
+import math
 import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def line_height(size: float, factor) -> str:
+    """The line height of a role in whole pixels, rounded up. 13 px at 1.2 is 15.6 px: no
+    screen draws that, the browser makes the rows of a list 15 and 16 px in turn. Penpot
+    draws a one-line text as high as the rounded-up line (16), so this is the drawn height.
+    The token keeps its factor; a value that is no plain factor is passed on as it is."""
+    try:
+        return f"{math.ceil(size * float(factor) - 1e-6)}px"
+    except (TypeError, ValueError):
+        return str(factor)
 DEFAULT_TOKENS = os.path.join(HERE, "..", "assets", "tokens")
 DEFAULT_OUT = os.path.join(HERE, "..", "apps", "pilot", "ui", "css", "tokens.css")
 
@@ -136,7 +148,7 @@ def typo_class(name: str, tok: dict, lookup: dict) -> str:
         f"  font-size: {ref_or_value(v['fontSizes'], 'px')};",
         f"  font-weight: {ref_or_value(v['fontWeights']) if str(v['fontWeights']).startswith('{') else weight.split()[0]};",
         f"  font-style: {style};",
-        f"  line-height: {deref(v['lineHeights'])};",
+        f"  line-height: {line_height(size, deref(v['lineHeights']))};",
         f"  letter-spacing: {ls};",
         f"  text-transform: {case};",
         "}",
