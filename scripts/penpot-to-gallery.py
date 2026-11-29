@@ -111,6 +111,7 @@ MOTION = {
     "width": ["width"],   # a shell variant drawn narrower (the folded sidebar) glides there
     "lamp": ["background-color", "color", "box-shadow"],       # select-switch: the chosen option lights
     "afterglow": ["background-color", "color", "box-shadow"],  # select-switch: the option that was on dims
+    "cut": ["max-height"],     # input-source: a cut text opens to its full height and closes again
 }
 
 
@@ -1960,6 +1961,270 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
         return m.replace(f"<span class=\"label\">{text}</span>", f"<span class=\"label\">{own}</span>")
     INSTANCE_MARKUP[ptype] = as_instance
     return "\n".join(c for c in css if c), stills
+
+
+def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """A field that says where its value comes from:
+    <div class=input-source data-source=previous><div class=body><button class=select-chip-step/>
+    <i class=rest/><button class=all/><div class=input-source-field contenteditable/><button class=less/></div>
+    <div class=menu><button class=select-chip-step/>…</div></div>.
+    The chip in the field names the source (the step before, a named step, or what is typed);
+    a click on it opens the menu in its place. Drawn: `default` (the box, the placeholder text
+    and a select-chip-step copy), `filled` (the ink of typed text), `filled (long)` (how high
+    the field gets before it is cut), `open` (a frame named `menu` holding chip copies; where
+    it is drawn is where it opens). The menu replaces the chip while it is open, so the open
+    frame needs no chip in its field. Which entry is chosen, typing and the keys are base.js.
+
+    Three things here Penpot cannot draw, so they are rules of this type, stated by the user
+    (2026-11-29), and their values still come from the drawing:
+    - the text runs AROUND the chip: the first lines end before it, the next ones pass under
+      it. The chip floats; the frame's column gap is its distance to the text, left and below.
+      (Drawn with the chip on absolute position over a text of full width.)
+    - the field grows with its text up to the height of `filled (long)` (its max height if one
+      is set, else the height it is drawn at), then it is cut and the last word of the last
+      line is "SEE ALL", which opens it. While it is written in it shows everything.
+    - "SEE ALL" is in the type of the text and in ink.primary: a text layer has one ink only."""
+    states = variants.get("", {})
+    default = states.get("default")
+    if not default:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+    chip_kind = "select-chip-step"
+
+    def chip_of(frame):
+        return next((c for c in rd.children(frame) if (instance_of(c) or ("",))[0] == chip_kind), None)
+
+    def words_of(frame):
+        return rd.part(frame, "placeholder") or next((c for c in rd.children(frame) if c["type"] == "text"), None)
+
+    def label_of(chip):
+        t = next((c for c in rd.children(chip) if c["type"] == "text"), None)
+        return rd.text(t, f"{chip['name']}/label") if t else {}
+
+    words, chip = words_of(default), chip_of(default)
+    if not words or not chip:
+        rd.findings.append(f"{ptype}.default: needs a text named placeholder and a {chip_kind} copy")
+        return "", []
+    root, body, field = f".{ptype}", f".{ptype} > .body", f".{ptype} > .body > .{ptype}-field"
+    box = {k: v for k, v in rd.box(default, default["name"]).items() if not k.startswith(("margin-", "padding"))}
+    ph = rd.text(words, f"{default['name']}/placeholder")
+    filled = states.get("filled")
+    typed = rd.text(words_of(filled), f"{filled['name']}/placeholder") if filled and words_of(filled) else ph
+    typo = typo_props(ph.get("@typo", ""), lookup)
+    line = int(m.group(1)) if (m := re.match(r"(\d+)px$", typo.get("line-height", ""))) else round(words["height"])
+    dt = default.get("appliedTokens") or {}
+    gap = var(dt["columnGap"]) if dt.get("columnGap") else f"{round((default.get('layoutGap') or {}).get('columnGap') or 0)}px"
+
+    def pad(frame, side, n):
+        t = (frame.get("appliedTokens") or {}).get(side)
+        return var(t) if t else f"{round((frame.get('layoutPadding') or {}).get(side) or 0)}px"
+    # below the text: what the drawn default leaves under its one line (it is drawn at a fixed height)
+    below = max(0, round(default["y"] + default["height"] - words["y"] - line))
+    long = next((f for tag, f in rd.samples.get((ptype, "", "filled"), []) if tag == "long"), None)
+    lines = None
+    if long and words_of(long):
+        lw = words_of(long)
+        room = (long["layoutItemMaxH"] - (lw["y"] - long["y"]) * 2) if long.get("layoutItemMaxH") else lw["height"]
+        lines = max(2, round(room / line))
+        drawn_below = round(long["y"] + long["height"] - lw["y"] - lw["height"])
+        # Both frames drawn with the same padding below is "drawn the same": the default is
+        # only held to a fixed height (the row it stands in), which leaves less under one line.
+        if drawn_below != below and pad(long, "p3", 2) != pad(default, "p3", 2):
+            rd.findings.append(f"{ptype}: {default['name']} leaves {below}px under its line, {long['name']} {drawn_below}px under its text; "
+                               f"the compiler takes {below}px - draw both the same")
+    else:
+        rd.findings.append(f"{ptype}: no '{ptype}.filled (long)' frame; the field grows without an end")
+    # the word that opens a cut text and the one that cuts it again are two small types of
+    # this board, `input-final-expand` and `input-final-reduce` (default, hover): their type
+    # and inks are the drawing's. The words are the text of the copy placed in
+    # `filled (long)` / `filled (long open)`, else the main's own. Where the copy stands in
+    # the drawing does not count: the word ends the last line, wherever the text breaks.
+    def final(kind, placed_in):
+        fstates = (siblings or {}).get(f"input-final-{kind}", {}).get("", {})
+        main = fstates.get("default")
+        if not main:
+            return None
+        def text_in(frame):
+            t = rd.find(frame, lambda c: c["type"] == "text")
+            return rd.text(t, f"{frame['name']}/label") if t else {}
+        word = dict(text_in(main))
+        copy = next((c for c in rd.children(placed_in) if (instance_of(c) or ("",))[0] == f"input-final-{kind}"), None) if placed_in else None
+        if copy and text_in(copy).get("@label"):
+            word["@label"] = text_in(copy)["@label"]
+        if "hover" in fstates:
+            word["@hover"] = text_in(fstates["hover"]).get("color")
+        return word
+    long_open = next((f for tag, f in rd.samples.get((ptype, "", "filled"), []) if tag == "long open"), None)
+    all_word, less_word = final("expand", long), final("reduce", long_open)
+    if long and not all_word:
+        rd.findings.append(f"{ptype}: no input-final-expand.default on this board; the word that opens a cut text is the compiler's (SEE ALL, ink.primary)")
+    if long and not less_word:
+        rd.findings.append(f"{ptype}: no input-final-reduce.default on this board; the word that cuts an opened text again is the compiler's (SEE LESS)")
+
+    def more(word):
+        ink = (word or {}).get("color") or "var(--ink-primary)"
+        own = typo_props(word["@typo"], lookup) if (word or {}).get("@typo") else typo
+        # the word sits in the last line of the text: it takes that line's height, whatever its own type says
+        return {"padding": "0", **own, "line-height": f"{line}px", "color": ink, "cursor": "pointer"}
+    # the chip's margin below reaches under a single line; where the field is a flex item it
+    # would add to its height. So the body carries that much margin itself and the box's
+    # padding below is shorter by it: one line or many, the space under the text is `below`.
+    under = f"calc({below}px - {gap})" if gap != "0px" else f"{below}px"
+    root_decl = {"position": "relative", "box-sizing": "border-box", "width": "100%", "min-height": f"{round(default['height'])}px",
+                 "padding": f"{pad(default, 'p1', 0)} {pad(default, 'p2', 1)} {under} {pad(default, 'p4', 3)}", **box}
+    if lines:
+        root_decl["--input-source-cap"] = f"{lines * line}px"
+    css = [block(root, root_decl)]
+    reading = f":not(:has(> .{ptype}-field:focus))"   # while it is written in, the field shows everything
+    # The text's type sits on the body, the field takes it from there: an opened text is a run
+    # of words IN the body's lines, and a body in another type (a bigger font at the same line
+    # height) spreads those lines by a pixel each - the text would shift on opening.
+    body_decl = {**typo, **({"margin-bottom": gap} if gap != "0px" else {})}
+    if lines:   # a cut body must not shave the chip's outline, which lies half outside its top edge
+        body_decl["overflow-clip-margin"] = "1px"
+    t = transition(ptype, lookup, ["cut"])   # motion.input-source.cut; base.js names the two heights while it runs
+    if t and lines:
+        body_decl["transition"] = t
+    css.append(block(body, body_decl))
+    # `clip` cuts without enclosing the floating chip (`hidden` would, and add its margin)
+    if lines:
+        # pictures are not cut: the cap counts lines of text
+        css.append(block(f"{root}:not(.is-all, .is-media) > .body{reading}", {"max-height": "var(--input-source-cap)", "overflow": "clip"}))
+    css.append(block(field, {"display": "block", "min-height": f"{line}px", "outline": "none", "white-space": "pre-wrap",
+                             "overflow-wrap": "anywhere", "cursor": "text", "color": typed.get("color", "inherit")}))
+    # what is not typed here (the placeholder, the text a step delivered) is in the placeholder's ink
+    css.append(block(f"{root}:not([data-source=custom]) > .body > .{ptype}-field", {"color": ph.get("color", "inherit")}))
+    css.append(block(f"{field}:empty::before", {"content": "attr(data-placeholder)", "color": ph.get("color", "inherit")}))
+    chip_h = round(chip["height"])
+    css.append(block(f"{body} > .{chip_kind}", {"float": "right", "max-width": "100%", "overflow": "hidden",
+                                               **({"margin": f"0 0 {gap} {gap}"} if gap != "0px" else {})}))
+    css.append(block(f"{root}.is-open > .body > .{chip_kind}", {"visibility": "hidden"}))   # the menu stands in its place
+    # cut: a float of no width under the chip pushes "SEE ALL" down to the last line, the text ends before it
+    css.append(block(f"{body} > .rest, {body} > .all, {body} > .less", {"display": "none"}))
+    if lines:
+        cut = f"{root}.is-long:not(.is-all) > .body{reading}"
+        css.append(block(f"{cut} > .rest", {"display": "block", "float": "right", "clear": "right", "width": "0",
+                                            "height": f"calc(var(--input-source-cap) - {line}px - {chip_h}px - {gap})"}))
+        css.append(block(f"{cut} > .all", {"display": "block", "float": "right", "clear": "right", "margin-left": gap, **more(all_word)}))
+        # opened: the text is a run of words and the closing word the last of them, at the end
+        # of the last line like the opening one (a float after the text stands in that line
+        # while it has room there, else under it)
+        opened_body = f"{root}.is-long.is-all > .body{reading}"
+        css.append(block(f"{opened_body} > .{ptype}-field", {"display": "inline"}))
+        css.append(block(f"{opened_body} > .less", {"display": "block", "float": "right", "margin-left": gap, **more(less_word)}))
+        for cls, word in ((".all", all_word), (".less", less_word)):
+            if (word or {}).get("@hover") and word["@hover"] != word.get("color"):
+                css.append(hover_media(block(f"{body} > {cls}:hover", {"color": word["@hover"]})))
+    # media: what a step delivered is pictures, not words. Drawn as `filled.media`: a frame
+    # named `thumbs` holding static-thumb copies. The thumbs stand in lines like words do, so
+    # they run around the chip as the text does; the frame's column gap is their distance,
+    # sideways and between lines. The page sets .is-media and fills .thumbs.
+    media = variants.get("media", {}).get("filled")
+    thumbs = rd.part(media, "thumbs") if media else None
+    thumb_markup = ""
+    if media and not thumbs:
+        rd.findings.append(f"{media['name']}: needs a frame named thumbs holding static-thumb copies")
+    if thumbs:
+        mt = media.get("appliedTokens") or {}
+        mgap = var(mt["columnGap"]) if mt.get("columnGap") else f"{round((media.get('layoutGap') or {}).get('columnGap') or 0)}px"
+        shown = [c for c in sorted(rd.children(thumbs), key=lambda c: c["x"]) if (instance_of(c) or ("",))[0] == "static-thumb"]
+        mchip = chip_of(media)
+        lift = ((mchip.get("appliedTokens") or {}).get("m1") if mchip else None)
+        is_media = f"{root}.is-media"
+        wt = (shown[0].get("appliedTokens") or {}).get("width") if shown else None
+        size = var(wt) if wt else f"{round(shown[0]['width'])}px" if shown else "0px"
+        half = f"{mgap} / 2"
+        # The thumbs are words of a text without letters: a space between two of them is the
+        # gap (word-spacing), and it is gone at the end of a line. Each line is a thumb plus
+        # the gap high with the thumb in its middle, so lines are the gap apart; the half gap
+        # over the first and under the last line is taken off the box's padding. No margins,
+        # nothing reaches out of the part that holds it.
+        css.append(block(is_media, {"padding": f"calc({pad(media, 'p1', 0)} - {half}) {pad(media, 'p2', 1)} "
+                                               f"calc({pad(media, 'p3', 2)} - {half}) {pad(media, 'p4', 3)}",
+                                    "min-height": f"{round(media['height'])}px"}))
+        css.append(block(f"{is_media} > .body", {"margin-bottom": "0", "display": "flow-root"}))
+        css.append(block(f"{is_media} > .body > .{ptype}-field", {"display": "none"}))
+        css.append(block(f"{is_media} > .body > .{chip_kind}", {"margin": f"calc({var(lift) if lift else '0px'} + {half}) 0 0 {mgap}"}))
+        css.append(block(f"{body} > .thumbs", {"display": "none"}))
+        css.append(block(f"{is_media} > .body > .thumbs", {"display": "block", "font-size": "0", "word-spacing": mgap,
+                                                           "line-height": f"calc({size} + {mgap})"}))
+        if shown:
+            css.append(block(f"{is_media} > .body > .thumbs > .static-thumb",
+                             {"display": "inline-block", "width": size, "height": size, "vertical-align": "middle"}))
+            make = INSTANCE_MARKUP.get("static-thumb")
+            thumb_markup = " ".join(make(i[2], i[1], c, rd) if make else "<span class=\"static-thumb\"></span>"
+                                    for c in shown for i in [instance_of(c)])
+    opened = states.get("open")
+    menu = rd.find(opened, lambda c: c.get("name") == "menu") if opened else None
+    if not menu:
+        rd.findings.append(f"{ptype}: needs an open frame holding a frame named menu; the chip opens nothing")
+    else:
+        lay = frame_layout(rd, menu, f"{opened['name']}/menu")
+        lay.pop("justify-content", None)
+        lay["flex-direction"] = "column"   # the entries stand in the order of the flow, top to bottom
+        mbox = {k: v for k, v in rd.box(menu, f"{opened['name']}/menu").items() if not k.startswith("margin-")}
+        right = round(opened["x"] + opened["width"] - menu["x"] - menu["width"])
+        mdecl = {**lay, **mbox, "position": "absolute", "top": f"{round(menu['y'] - opened['y'])}px",
+                 "right": f"{right}px", "z-index": "2", "width": "max-content", "display": "none"}
+        t = transition(ptype, lookup, ["menu"])   # motion.input-source.menu: the list glides past the chip's place
+        if t:
+            mdecl["transition"] = t
+        css.append(block(f"{root} > .menu", mdecl))
+        css.append(block(f"{root}.is-open > .menu", {"display": lay.get("display", "flex")}))
+    tcls = f" {label_of(chip)['@typo'].replace('.', '-')}" if label_of(chip).get("@typo") else ""
+
+    def key(text):   # what an entry stands for: the two fixed sources by their word, a step by its name
+        return text.strip().lower() if text.strip().lower() in ("previous", "custom") else text.strip()
+
+    def chip_markup(text, on):
+        return (f"<button type=\"button\" class=\"prim-reset {chip_kind}{tcls}\" aria-pressed=\"{'true' if on else 'false'}\" "
+                f"data-source=\"{html.escape(key(text))}\">{html.escape(text.strip())}</button>")
+
+    # top to bottom as drawn: the menu may be stacked in reverse in Penpot, the eye reads its geometry
+    drawn = [label_of(c).get("@label", "").strip() for c in sorted(rd.children(menu), key=lambda c: c["y"])
+             if (instance_of(c) or ("",))[0] == chip_kind] if menu else []
+    ph_text = html.escape(ph.get("@label", ""))
+
+    def markup(source=None, value="", placeholder=None, entries=None, pictures=""):
+        source = source or label_of(chip).get("@label", "previous")
+        step = key(source) not in ("previous", "custom")
+        opts = "".join(chip_markup(t, key(t) == key(source)) for t in (entries or drawn))
+        return (f"<div class=\"{ptype}{' is-step' if step else ''}{' is-media' if pictures else ''}\" data-source=\"{html.escape(key(source))}\"><div class=\"body\">"
+                f"{chip_markup(source, True)}<i class=\"rest\"></i><button type=\"button\" class=\"prim-reset all\">{html.escape((all_word or {}).get('@label', 'SEE ALL').strip())}</button>"
+                f"<div class=\"{ptype}-field\" role=\"textbox\" aria-multiline=\"true\" contenteditable=\"{'false' if step else 'plaintext-only'}\" "
+                f"data-placeholder=\"{placeholder if placeholder is not None else ph_text}\">{html.escape(value)}</div>"
+                f"<div class=\"thumbs\">{pictures}</div>"
+                f"<button type=\"button\" class=\"prim-reset less\">{html.escape((less_word or {}).get('@label', 'SEE LESS').strip())}</button></div>"
+                f"<div class=\"menu\" role=\"group\">{opts}</div></div>")
+
+    step_state = variants.get("step", {}).get("filled")
+    wide = round(default["width"])   # the gallery shows the field as wide as it is drawn; in a component its place decides
+    step_label = label_of(chip_of(step_state)).get("@label") if step_state and chip_of(step_state) else None
+
+    def cell(m, cap):
+        return f"<div class=\"cell\" style=\"width:{wide}px\">{m}<span class=\"cap typo-meta\">{cap}</span></div>"
+    live = (cell(markup(), "click the chip, pick, type, wheel or arrows in the menu")
+            + cell(markup("custom", typed.get("@label", "Value").strip()), "typed"))
+    if step_label:
+        live += cell(markup(step_label, entries=drawn + [step_label] if step_label not in drawn else drawn), "a step chosen")
+    if long and lines:
+        sample = "A prompt that the step before delivered, long enough to pass under the chip and on. " * (lines // 2 + 2)
+        live += cell(markup(value=sample.strip()), f"(long): cut after {lines} lines, SEE ALL opens it")
+
+    if thumb_markup:
+        live += cell(markup(pictures=thumb_markup), "media: pictures a step delivered")
+        live += cell(markup(pictures=" ".join([thumb_markup] * 7)), "media, many: the lines pass under the chip")
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A field placed in a component: the copy's chip words are its source, the copy's
+        text its placeholder. The entries of the menu belong to the place that uses it."""
+        c = next((k for k in rd_.children(shape) if (instance_of(k) or ("",))[0] == chip_kind), None) if shape and rd_ else None
+        t = next((k for k in rd_.children(c) if k["type"] == "text"), None) if c else None
+        own = instance_text(rd_, shape, "placeholder") if shape else None
+        return markup(rd_.text(t, f"{shape['name']}/label").get("@label") if t else None,
+                      placeholder=html.escape(own) if own else None)
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(c for c in css if c), [("", live)]
 
 
 def shown_part(rd: Reader, shape: dict, name: str) -> dict | None:
@@ -4120,8 +4385,15 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
             "select-chip-row": emit_select_chip_row,
+            # select-chip-step: the chip that names where a field's value comes from (a step of
+            # the flow). Same anatomy as a chip, no mark; its own class, so the chip toggle in
+            # base.js leaves it alone - the field it sits in decides what a click does
+            "select-chip-step": emit_select_chip,
             # input-title: the same field without a box, in a heading's type (the name of a step)
             "input": emit_input, "input-title": emit_input, "view-expander": emit_view_expander,
+            "input-source": emit_input_source,
+            # the words that open and cut a long text: read by input-source, no markup of their own
+            "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
             "select-switch": emit_select_switch, "select-switch-option": emit_select_switch_option,
             "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "nav-text": emit_nav,
