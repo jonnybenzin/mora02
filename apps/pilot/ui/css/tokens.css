@@ -182,6 +182,8 @@
   --motion-chat-answer-show: var(--motion-base);
   --motion-chat-user-show: var(--motion-base);
   --motion-fast: 60ms;
+  --motion-input-source-cut: var(--motion-view-expander-content);
+  --motion-input-source-menu: var(--motion-base);
   --motion-input-color: var(--motion-base);
   --motion-input-label: var(--motion-fast);
   --motion-list-row-background: var(--motion-base);

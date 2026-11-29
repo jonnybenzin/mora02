@@ -297,6 +297,18 @@
         "$type": "number",
         "$description": "trigger outline: width and colour"
       }
+    },
+    "input-source": {
+      "menu": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "input-source: the menu glides while the wheel or the arrows turn its entries past the chip's place"
+      },
+      "cut": {
+        "$value": "{motion.view-expander.content}",
+        "$type": "number",
+        "$description": "input-source: a cut text opens to its full height and closes again, as long as the expander takes"
+      }
     }
   },
   "delay": {
