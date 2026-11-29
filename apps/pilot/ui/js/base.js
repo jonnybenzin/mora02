@@ -76,6 +76,149 @@
   });
 })();
 
+/* input-source: a field whose chip says where its value comes from - the step before
+ * ("previous"), a named step, or what is typed ("custom"). A click on the chip opens the
+ * menu in the chip's place, the chosen entry exactly where the chip stood, the others
+ * above and below it in the order of the flow. Typing makes the source "custom", an
+ * emptied field falls back to "previous"; typed text is kept while a step is chosen.
+ * Arrows and the wheel (only over the open menu) turn the list past the chip's place: the
+ * entry standing there is marked, Enter or a click takes it, Esc or a click elsewhere
+ * leaves things as they were. The root carries data-source and dispatches
+ * "source-change" ({source, label}); who fills the menu is the page.
+ * The field is a contenteditable block, not an <input>: its text runs around the chip and
+ * it grows with its lines. A text higher than --input-source-cap gets .is-long (the
+ * compiled CSS cuts it and shows "SEE ALL"); .is-all is the opened one.
+ * Pictures instead of words: the page puts .static-thumb elements into .body > .thumbs,
+ * a space between each two (the space is their gap), and sets .is-media on the root
+ * (the compiled CSS then hides the text). */
+(function () {
+  var FIXED = { previous: 1, custom: 1 }, turned = 0;
+  function parts(root) {
+    return { field: root.querySelector(':scope > .body > .input-source-field'), chip: root.querySelector(':scope > .body > .select-chip-step'),
+             menu: root.querySelector(':scope > .menu') };
+  }
+  function entries(root) { return Array.prototype.slice.call(root.querySelectorAll(':scope > .menu > .select-chip-step')); }
+  function entry(root, source) { return entries(root).filter(function (o) { return o.dataset.source === source; })[0]; }
+  function typable(root) { return !root.hasAttribute('data-no-custom'); }
+  function mark(root, o) {
+    entries(root).forEach(function (x) { x.classList.toggle('is-hover', x === o); });
+  }
+  function close(root) { root.classList.remove('is-open'); mark(root, null); }
+  function open(root) {
+    document.querySelectorAll('.input-source.is-open').forEach(close);
+    var p = parts(root), all = entries(root); if (!p.menu || !all.length) return;
+    // a field that takes typed text always offers "custom", whoever filled the menu
+    if (typable(root) && !entry(root, 'custom')) {
+      var c = all[0].cloneNode(true); c.dataset.source = 'custom'; c.textContent = 'custom';
+      var prev = entry(root, 'previous'); p.menu.insertBefore(c, prev ? prev.nextSibling : p.menu.firstChild); all = entries(root);
+    }
+    all.forEach(function (o) { o.setAttribute('aria-pressed', o.dataset.source === root.dataset.source ? 'true' : 'false'); });
+    root.classList.add('is-open');
+    var sel = entry(root, root.dataset.source) || all[0];
+    // opening places the menu, it does not glide there: the glide is for turning the list
+    p.menu.style.transition = 'none'; slot(root, sel); void p.menu.offsetHeight; p.menu.style.transition = '';
+  }
+  // the menu slides so that this entry stands where the chip stood: the chosen one on
+  // opening, the marked one while the wheel or the arrows turn the list past that place
+  function slot(root, o) {
+    var p = parts(root); if (!o || !p.menu || !p.chip) return;
+    // measured, not assumed: the chip stands at another height in a field of pictures
+    var at = p.chip.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    p.menu.style.transform = 'translateY(' + (at - p.menu.offsetTop - o.offsetTop) + 'px)';
+  }
+  function choose(root, source, label, quiet) {
+    var p = parts(root), was = root.dataset.source, step = !FIXED[source];
+    if (was === 'custom' && source !== 'custom') root._typed = p.field.textContent;
+    root.dataset.source = source;
+    p.chip.dataset.source = source; p.chip.textContent = label;
+    root.classList.toggle('is-step', step);
+    p.field.setAttribute('contenteditable', step || !typable(root) ? 'false' : 'plaintext-only');
+    if (source === 'custom') { if (!quiet) { p.field.textContent = root._typed || ''; p.field.focus(); } }
+    else p.field.textContent = '';
+    close(root); measure(root);
+    if (was !== source) root.dispatchEvent(new CustomEvent('source-change', { bubbles: true, detail: { source: source, label: label } }));
+  }
+  function take(root, o) { choose(root, o.dataset.source, o.textContent.trim()); }
+  function step(root, by) {
+    var all = entries(root), at = all.indexOf(root.querySelector(':scope > .menu > .is-hover'));
+    if (at < 0) at = all.indexOf(entry(root, root.dataset.source));
+    var to = all[Math.max(0, Math.min(all.length - 1, at + by))];
+    mark(root, to); slot(root, to);
+  }
+  // long = the text is higher than the cap; the field itself is never cut, its body is
+  function measure(root) {
+    var f = root && parts(root).field; if (!f) return;
+    var cap = parseFloat(getComputedStyle(root).getPropertyValue('--input-source-cap'));
+    var long = !!cap && f.getBoundingClientRect().height > cap + 1;   // the opened field is a run of words: its lines, not a box
+    root.classList.toggle('is-long', long);
+    if (!long) root.classList.remove('is-all');
+  }
+  // Opening and cutting glide (motion.input-source.cut on the body's max-height). A height
+  // cannot glide to "as high as it is", so both ends are named in px while it runs and the
+  // names are taken away when it is done. Either way the class changes first, where the
+  // click was: the word that was clicked goes, the last line of the cut text takes or gives
+  // the room of "SEE ALL" at once, and only the height glides. (Changing it at the end made
+  // that line jump after everything had come to rest.)
+  function unfold(root, open) {
+    var body = root.querySelector(':scope > .body'), cap = parseFloat(getComputedStyle(root).getPropertyValue('--input-source-cap'));
+    var takes = parseFloat(getComputedStyle(body).transitionDuration) * 1000 || 0;
+    function done() {
+      if (body._unfold !== done) return;
+      body._unfold = null; body.style.maxHeight = ''; body.style.overflow = '';
+    }
+    if (!takes || !cap) { root.classList.toggle('is-all', open); return; }
+    body.style.overflow = 'clip';
+    if (open) { body.style.maxHeight = cap + 'px'; root.classList.add('is-all'); void body.offsetHeight; body.style.maxHeight = body.scrollHeight + 'px'; }
+    else { body.style.maxHeight = body.offsetHeight + 'px'; root.classList.remove('is-all'); void body.offsetHeight; body.style.maxHeight = cap + 'px'; }
+    body._unfold = done; setTimeout(done, takes + 40);
+  }
+  var sizes = window.ResizeObserver && new ResizeObserver(function (es) {
+    es.forEach(function (e) { measure(e.target.closest('.input-source')); });
+  });
+  function watch(scope) {
+    if (!sizes || !scope.querySelectorAll) return;
+    scope.querySelectorAll('.input-source > .body > .input-source-field').forEach(function (f) {
+      if (!f._watched) { f._watched = true; sizes.observe(f); }
+    });
+  }
+  watch(document);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) watch(n.parentNode || n); }); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', function (e) {
+    var root = e.target.closest && e.target.closest('.input-source');
+    document.querySelectorAll('.input-source.is-open').forEach(function (r) { if (r !== root) close(r); });
+    if (!root) return;
+    var o = e.target.closest('.menu > .select-chip-step');
+    if (o) { take(root, o); return; }
+    if (e.target.closest('.body > .select-chip-step')) { root.classList.contains('is-open') ? close(root) : open(root); return; }
+    if (root.classList.contains('is-open')) { close(root); return; }
+    if (e.target.closest('.body > .all')) { unfold(root, true); return; }
+    if (e.target.closest('.body > .less')) { unfold(root, false); return; }
+    // a click into the field of a chosen step: back to typing
+    if (e.target.closest('.input-source-field') && root.classList.contains('is-step') && typable(root)) choose(root, 'custom', 'custom');
+  });
+  document.addEventListener('input', function (e) {
+    var f = e.target; if (!f.classList || !f.classList.contains('input-source-field')) return;
+    var root = f.closest('.input-source'); if (!root) return;
+    if (!f.textContent) f.innerHTML = '';   // a browser leaves a <br> behind; empty must be empty for the placeholder
+    if (f.textContent && root.dataset.source !== 'custom') choose(root, 'custom', 'custom', true);
+    else if (!f.textContent && root.dataset.source === 'custom') { root._typed = ''; choose(root, 'previous', 'previous'); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var root = document.querySelector('.input-source.is-open'); if (!root) return;
+    if (e.key === 'Escape') { close(root); e.preventDefault(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { step(root, e.key === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
+    else if (e.key === 'Enter') { var o = root.querySelector(':scope > .menu > .is-hover'); if (o) take(root, o); e.preventDefault(); }
+  });
+  document.addEventListener('wheel', function (e) {
+    var menu = e.target.closest && e.target.closest('.input-source.is-open > .menu'); if (!menu) return;
+    e.preventDefault();
+    var now = Date.now(); if (now - turned < 90) return;   // one entry per notch; a trackpad sends a stream
+    turned = now; step(menu.parentNode, e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+})();
+
 /* screen zones: on a compiled screen (next/<name>.html) the header and the footer float
  * over the one scrolling content box (css/screen.css). The content keeps its first and
  * last line clear of them by padding of the zones' height; the drawing gives the start

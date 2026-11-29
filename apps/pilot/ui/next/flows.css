@@ -200,9 +200,63 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs > .list > .list-row:nth-child(1) {
   display: none;
 }
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] {
+  padding-bottom: var(--space-200);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board {
+  margin-right: var(--space-032);
+  margin-left: var(--space-032);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .h1 {
+  color: var(--text-h1-color);
+  min-width: min(880px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .static-divider {
+  min-width: 0;
+  align-self: stretch;
+  width: auto;
+  height: 2px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards {
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  justify-content: center;
+  align-self: stretch;
+  height: 36px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: center;
+  flex: 1 1 0;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .vocab {
+  min-width: 0;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .vocab.vocab--large {
+  min-width: 0;
+  width: 500px;
+  align-self: auto;
+}
 body[data-screen="flows"][data-state="default"][data-view="catalogue"] > .page > .main > .row > .body > .content:not([data-view="catalogue"]) {
   display: none;
 }
 body[data-screen="flows"][data-state="default"][data-view="runs"] > .page > .main > .row > .body > .content:not([data-view="runs"]) {
+  display: none;
+}
+body[data-screen="flows"][data-state="default"][data-view="builder"] > .page > .main > .row > .body > .content:not([data-view="builder"]) {
   display: none;
 }
