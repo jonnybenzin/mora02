@@ -3023,6 +3023,41 @@ INSTANCE_MARKUP = {}  # type -> markup(variant, state): a control placed inside 
 INSTANCE_TAG = {"static": "span", "trigger": "button", "nav": "a"}
 
 
+def declared_types(file: dict) -> set:
+    """The types drawn anywhere in the file, by their names alone: every frame under a
+    prim/<family> or comp/<family> board that is named <family>[-kind].<state>...
+
+    Why: the pages are compiled one after the other, and a copy is recognised by its type
+    being known (instance_of). A primitive that holds a copy of a COMPONENT - the mini step
+    in a port's fan-in list - was read before the components were parsed: the copy counted
+    as a part of the port, and the port wrote the step's rules a second time under its own
+    path. Knowing the names beforehand, the port only places the copy."""
+    out = set()
+    for page in file["data"]["pagesIndex"].values():
+        objs = page["objects"]
+        for board in objs.values():
+            name = norm(board.get("name", ""))
+            if board["type"] != "frame" or board.get("parentId") != "00000000-0000-0000-0000-000000000000" \
+                    or not name.startswith(tuple(prefix for _, prefix, _ in PAGES)):
+                continue
+            family = name.split("/", 1)[1]
+            queue = list(board.get("shapes", []))   # level by level: the state frame itself comes before a copy of it further in
+            while queue:
+                o = objs[queue.pop(0)]
+                if o["type"] != "frame":
+                    continue
+                own, sample = typename(o.get("name", "")), None
+                if (m := SAMPLE.match(own)):
+                    own, sample = typename(m.group(1)), m.group(2)
+                seg = own.split(".")
+                if len(seg) >= 2 and seg[1] in STATES and (seg[0] == family or seg[0].startswith(family + "-")):
+                    out.add(seg[0])
+                    if not sample:   # what the main carries, so that a copy's same token is no override (see read_tree)
+                        MAIN_TOKENS.setdefault((seg[0], seg[1], ".".join(seg[2:])), o.get("appliedTokens") or {})
+                queue.extend(o.get("shapes", []))
+    return out
+
+
 def instance_of(shape: dict):
     """(type, state, variant) when a child names a compiled primitive or component
     (`static-badge.default.blue`, `list-row.default`), else None. Its own CSS applies;
@@ -4978,6 +5013,7 @@ def main():
                 if name.endswith(".html") and os.path.abspath(os.path.join(ui, name)) != os.path.abspath(args.out_html):
                     reach_scan("\n".join(re.findall(r"<style[^>]*>(.*?)</style>", open(os.path.join(ui, name)).read(), flags=re.S)))
         pages_css[prefix] = css
+        KNOWN_TYPES.update(declared_types(file))   # also what a later page draws: a copy of it may stand on this one
         for k in rd.kids.get("00000000-0000-0000-0000-000000000000", []):
             board = objs[k]
             if board["type"] != "frame" or not norm(board["name"]).startswith(prefix):
