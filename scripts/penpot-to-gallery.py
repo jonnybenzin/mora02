@@ -4440,6 +4440,43 @@ def emit_static(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: 
     return emit_component(ptype, variants, rd, lookup, siblings, tag="span", interactive=False)
 
 
+def emit_input_drop(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/input, input-drop: the field that takes files. Its parts are plain (an icon, a
+    label, the thumbs of what was dropped), so it is read like a component: the default
+    frame is the base, every other state a diff per part. What a click, a file dragged
+    over it and a drop do is base.js.
+    A component gets its height from where it is placed; a field brings its own: the height
+    the default frame is held to is the least it is high."""
+    css, stills = emit_component(ptype, variants, rd, lookup, siblings, tag="div")
+    default = next((sts["default"] for sts in variants.values() if "default" in sts), None)
+    own = {"cursor": "pointer"}
+    if default and default.get("layoutItemVSizing") == "fix":
+        ht = (default.get("appliedTokens") or {}).get("height")
+        own = {"min-height": var(ht) if ht else f"{round(default['height'])}px", **own}
+    out = [css, block(f".{ptype}", own)]
+    # The field changes its state while it stands on the page (base.js sets .is-filled on
+    # the same element), so what `filled` no longer draws - the label next to the plus -
+    # has to go: a layer that is not there does not exist in that state.
+    def layers(frame, path=()):
+        found = set()
+        for c in rd.children(frame):
+            if c.get("hidden"):
+                continue
+            here = path + (css_class(c["name"]),)
+            found.add(here)
+            if c["type"] == "frame" and not instance_of(c):
+                found |= layers(c, here)
+        return found
+    for variant, sts in variants.items():
+        if "default" in sts and "filled" in sts:
+            gone = layers(sts["default"]) - layers(sts["filled"])
+            gone = sorted(p for p in gone if p[:-1] not in gone)   # a part that went takes its children along
+            mod = f".{ptype}--{variant.split('.')[0]}" if variant else f".{ptype}"
+            if gone:
+                out.append(block(", ".join(f"{mod}.is-filled > " + " > ".join(f".{r}" for r in p) for p in gone), {"display": "none"}))
+    return "\n".join(out), stills
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -4450,7 +4487,7 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-chip-step": emit_select_chip,
             # input-title: the same field without a box, in a heading's type (the name of a step)
             "input": emit_input, "input-title": emit_input, "view-expander": emit_view_expander,
-            "input-source": emit_input_source,
+            "input-source": emit_input_source, "input-drop": emit_input_drop,
             # the words that open and cut a long text: read by input-source, no markup of their own
             "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
