@@ -830,3 +830,65 @@ document.addEventListener('click', function (e) {
   sb.querySelectorAll('.nav-menu').forEach(function (m) { m.classList.toggle('nav-menu--icon', on); });
   pressTrigger(t);
 });
+
+/* input-value: a number that is stepped or typed. The triggers (chevron-up, chevron-down)
+ * and the arrow keys step it; typing takes digits and one decimal mark only, so the unit
+ * behind the number is out of reach. A click anywhere in the field goes to the number.
+ * Step and limits are the placed field's own: data-step (1), data-min (0), data-max
+ * (none); the number shows as many decimals as the step has (no step: as it was placed with). What was typed is put right
+ * when the field is left or on Enter. A changed number dispatches "value-change" ({value}).
+ * window.inputValueSet(root, value) sets it from outside, without the event. */
+(function () {
+  function field(root) { return root.querySelector(':scope > .value > .number > input'); }
+  function num(root, key, fallback) { var n = parseFloat(root.dataset[key]); return isNaN(n) ? fallback : n; }
+  // decimals: those of the step; without one, those the number was placed with
+  function decimals(root) { return ((root.dataset.step || field(root).defaultValue).split('.')[1] || '').length; }
+  function read(root) { var n = parseFloat(field(root).value.replace(',', '.')); return isNaN(n) ? null : n; }
+  // the hidden twin of the number is the field's width (compiled CSS)
+  function show(root, text) { var f = field(root); f.value = text; f.parentNode.dataset.value = text; }
+  function put(root, n, quiet) {
+    var f = field(root); if (!f) return;
+    var was = root.dataset.value, max = num(root, 'max', Infinity);
+    n = Math.min(max, Math.max(num(root, 'min', 0), n));
+    var text = n.toFixed(decimals(root));
+    show(root, text); root.dataset.value = text;
+    if (!quiet && was !== text) root.dispatchEvent(new CustomEvent('value-change', { bubbles: true, detail: { value: parseFloat(text) } }));
+  }
+  function settle(root) { var n = read(root); put(root, n === null ? parseFloat(root.dataset.value) || num(root, 'min', 0) : n); }
+  function step(root, dir) {
+    var n = read(root); if (n === null) n = parseFloat(root.dataset.value) || 0;
+    var by = num(root, 'step', 1), d = decimals(root);
+    put(root, parseFloat((Math.round(n / by) * by + dir * by).toFixed(d + 2)));   // onto the step's grid, without float dust
+  }
+  function dirOf(el) {
+    var use = el.querySelector('use'), href = use ? use.getAttribute('href') || '' : '';
+    return /chevron-up$/.test(href) ? 1 : /chevron-down$/.test(href) ? -1 : 0;
+  }
+  window.inputValueSet = function (root, value) { put(root, parseFloat(value), true); };
+  document.addEventListener('click', function (e) {
+    var root = e.target.closest && e.target.closest('.input-value'); if (!root || !field(root)) return;
+    if (root.dataset.value == null) root.dataset.value = field(root).value;
+    var arrow = e.target.closest('.input-value > .trigger, .input-value > .ico'), dir = arrow ? dirOf(arrow) : 0;
+    if (dir) { step(root, dir); e.preventDefault(); return; }
+    if (e.target !== field(root)) { field(root).focus(); field(root).select(); }
+  });
+  document.addEventListener('input', function (e) {
+    var root = e.target.closest && e.target.closest('.input-value'); if (!root || e.target !== field(root)) return;
+    // digits and one decimal mark; a comma is taken as the mark
+    var text = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''), dot = text.indexOf('.');
+    if (dot >= 0) text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, '');
+    show(root, text);
+  });
+  document.addEventListener('keydown', function (e) {
+    var root = e.target.closest && e.target.closest('.input-value'); if (!root || e.target !== field(root)) return;
+    if (root.dataset.value == null) root.dataset.value = e.target.defaultValue;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { step(root, e.key === 'ArrowUp' ? 1 : -1); e.preventDefault(); }
+    else if (e.key === 'Enter') { settle(root); e.target.blur(); e.preventDefault(); }
+    else if (e.key === 'Escape') { show(root, root.dataset.value); e.target.blur(); }
+  });
+  document.addEventListener('focusout', function (e) {
+    var root = e.target.closest && e.target.closest('.input-value'); if (!root || e.target !== field(root)) return;
+    if (root.dataset.value == null) root.dataset.value = e.target.defaultValue;
+    settle(root);
+  });
+})();
