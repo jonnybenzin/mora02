@@ -736,15 +736,15 @@
     var to = steps().filter(function (s) { return s.dataset.id === m.dataset.jump; })[0];
     if (!to) return;
     to.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    // the step that is meant shows the drawn hover look for a moment, so the eye finds it
+    // the step that is meant shows its drawn state `target` for a moment, so the eye finds it
     // (lit while the chain scrolls, and FLASH_MS longer once it has arrived)
-    var box = q('.lab-canvas'), off = function () { to.classList.remove('is-hover'); };
+    var box = q('.lab-canvas'), off = function () { to.classList.remove('is-target'); };
     var arrived = function () {
       box.removeEventListener('scrollend', arrived);
       clearTimeout(to.labFlash); to.labFlash = setTimeout(off, FLASH_MS);
     };
     clearTimeout(to.labFlash);
-    to.classList.add('is-hover');
+    to.classList.add('is-target');
     box.addEventListener('scrollend', arrived);
     to.labFlash = setTimeout(arrived, 1500);   // nothing to scroll, or no scrollend: go dark anyway
   });
