@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-final-expand, .input-final-reduce, .input-source, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-final-expand, .input-final-reduce, .input-source, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -1102,6 +1102,11 @@
   height: var(--icon-xxl);
 }
 
+/* from static-thumb.default.icon */
+.static-thumb--icon {
+  background: var(--color-gray-20);
+}
+
 /* static-port-out */
 /* from static-port-out.default.any */
 .static-port-out {
@@ -1941,7 +1946,7 @@
   display: flow-root;
 }
 .input-source.is-media > .body > .select-chip-step {
-  margin: calc(15px - 10px + var(--space-012) / 2) 0 0 var(--space-012);
+  margin: calc(15px - 10px + var(--space-012) / 2) -1px 0 var(--space-012);
 }
 .input-source > .body > .thumbs {
   display: none;
@@ -1977,6 +1982,149 @@
 }
 .input-source.is-open > .menu {
   display: flex;
+}
+
+/* input-drop */
+/* from input-drop.default */
+.input-drop {
+  background: var(--color-black-60);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  outline: var(--stroke-medium) solid var(--color-gray-00);
+  outline-offset: calc(-1 * var(--stroke-medium));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+}
+.input-drop > .main {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  column-gap: var(--space-004);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  height: 32px;
+  align-self: center;
+  box-sizing: border-box;
+}
+.input-drop > .main > .ico-plus {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--ink-muted);
+  align-self: center;
+}
+.input-drop > .main > .label {
+  color: var(--ink-muted);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: center;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+
+/* from input-drop.active */
+.input-drop:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)),
+.input-drop.is-active {
+  outline: var(--stroke-medium) solid var(--ink-secondary);
+}
+.input-drop:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .ico-plus,
+.input-drop.is-active > .main > .ico-plus,
+.input-drop:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .label,
+.input-drop.is-active > .main > .label {
+  color: var(--ink-primary);
+}
+
+/* from input-drop.filled */
+.input-drop.is-filled {
+  padding: var(--space-020) var(--space-016);
+  flex-direction: row;
+  row-gap: var(--space-008);
+  column-gap: var(--space-008);
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.input-drop.is-filled > .static-thumb {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: auto;
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+}
+.input-drop.is-filled > .static-thumb.static-thumb--icon {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 60px;
+  align-self: auto;
+  height: var(--icon-xl);
+  --mark-size: var(--icon-xxl);
+}
+.input-drop.is-filled > .main {
+  padding-right: var(--space-008);
+  padding-left: var(--space-008);
+}
+.input-drop.is-filled > .main > .ico-plus,
+.input-drop:focus-visible > .main > .ico-plus,
+.input-drop.is-focus > .main > .ico-plus,
+.input-drop:focus-visible > .main > .label,
+.input-drop.is-focus > .main > .label,
+.input-drop.is-hover > .main > .ico-plus {
+  color: var(--ink-secondary);
+}
+
+/* from input-drop.focus */
+.input-drop:focus-visible,
+.input-drop.is-focus,
+.input-drop.is-hover {
+  outline: var(--stroke-medium) solid var(--ink-muted);
+}
+
+/* from input-drop.hover */
+@media (hover: hover) {
+.input-drop:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
+  outline: var(--stroke-medium) solid var(--ink-muted);
+}
+}
+@media (hover: hover) {
+.input-drop:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .ico-plus {
+  color: var(--ink-secondary);
+}
+}
+.input-drop.is-hover > .main > .label {
+  color: var(--ink-secondary);
+}
+@media (hover: hover) {
+.input-drop:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .label {
+  color: var(--ink-secondary);
+}
+}
+.input-drop {
+  min-height: 100px;
+  cursor: pointer;
+}
+.input-drop.is-filled > .main > .label {
+  display: none;
 }
 
 /* view-expander */

@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .drop-zone, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .setting-group, .setting-row, .setting-values, .sidebar, .vocab, .vocab-sidebar),
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .drop-zone, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .setting-group, .setting-row, .setting-values, .sidebar, .vocab, .vocab-sidebar) * {
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .setting-group, .setting-row, .setting-values, .sidebar, .vocab, .vocab-sidebar),
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .setting-group, .setting-row, .setting-values, .sidebar, .vocab, .vocab-sidebar) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -293,85 +293,6 @@
 }
 .sidebar--collapsed > .collapse > .trigger {
   --mark-turn: 180deg;
-}
-
-/* drop-zone */
-/* from drop-zone.default */
-.drop-zone {
-  background: var(--color-black-40);
-  border-radius: var(--radius-lg);
-  outline: var(--stroke-medium) solid var(--color-gray-00);
-  outline-offset: calc(-1 * var(--stroke-medium));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-}
-.drop-zone > .main {
-  display: flex;
-  column-gap: var(--space-004);
-  align-items: center;
-  height: 32px;
-  align-self: center;
-}
-.drop-zone > .main > .ico-plus {
-  flex: none;
-  fill: currentColor;
-  display: block;
-  width: var(--icon-md);
-  height: var(--icon-md);
-  color: var(--ink-muted);
-  align-self: center;
-}
-.drop-zone > .main > .label {
-  color: var(--ink-muted);
-  min-height: auto;
-  align-self: center;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
-}
-
-/* from drop-zone.active */
-.drop-zone:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)),
-.drop-zone.is-active {
-  outline: var(--stroke-medium) solid var(--ink-muted);
-  align-items: flex-start;
-}
-.drop-zone:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .ico-plus,
-.drop-zone.is-active > .main > .ico-plus,
-.drop-zone:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .label,
-.drop-zone.is-active > .main > .label {
-  color: var(--ink-primary);
-}
-
-/* from drop-zone.hover */
-.drop-zone.is-hover {
-  outline: var(--stroke-medium) solid var(--ink-muted);
-}
-@media (hover: hover) {
-.drop-zone:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
-  outline: var(--stroke-medium) solid var(--ink-muted);
-}
-}
-.drop-zone.is-hover > .main > .ico-plus {
-  color: var(--ink-secondary);
-}
-@media (hover: hover) {
-.drop-zone:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .ico-plus {
-  color: var(--ink-secondary);
-}
-}
-.drop-zone.is-hover > .main > .label {
-  color: var(--ink-secondary);
-}
-@media (hover: hover) {
-.drop-zone:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .main > .label {
-  color: var(--ink-secondary);
-}
 }
 
 /* gate */

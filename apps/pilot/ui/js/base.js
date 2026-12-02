@@ -76,6 +76,82 @@
   });
 })();
 
+/* input-drop: the field that takes files. A click, Enter or Space opens the file dialog;
+ * a file dragged over it shows .is-active; a drop or a choice dispatches "drop-files"
+ * ({files}: the ones that came with this drop) on the root. data-accept on the root narrows
+ * the dialog (as <input accept>). It takes as many files as it is given, and what comes
+ * later joins what is there; with data-single on the root it holds one file, and the next
+ * one takes its place. What was taken shows as .static-thumb elements in the order they
+ * came, before .main - the plus stays behind the last one - and the root gets .is-filled
+ * (the compiled CSS then hides the label); a file that is no picture gets a thumb without
+ * one. inputDropClear(root) empties it again. */
+(function () {
+  var picker = null, target = null;
+  function clear(root) {
+    root.querySelectorAll(':scope > .static-thumb').forEach(function (t) {
+      if (t._url) URL.revokeObjectURL(t._url);
+      t.remove();
+    });
+    root.classList.remove('is-filled');
+  }
+  function take(root, list) {
+    var files = Array.prototype.slice.call(list || []);
+    var single = root.hasAttribute('data-single');
+    if (single) files = files.slice(0, 1);
+    if (!files.length) return;
+    if (single) clear(root);
+    var plus = root.querySelector(':scope > .main');
+    files.forEach(function (f) {
+      var t = document.createElement('span');
+      t.className = 'static-thumb'; t.dataset.slot = 'image'; t.dataset.fit = 'contain'; t.title = f.name;
+      if (/^image\//.test(f.type)) {
+        t._url = URL.createObjectURL(f);
+        t.style.cssText = 'background-image:url(' + t._url + ');background-size:contain;background-repeat:no-repeat;background-position:center';
+      }
+      root.insertBefore(t, plus);
+    });
+    root.classList.add('is-filled');
+    root.dispatchEvent(new CustomEvent('drop-files', { bubbles: true, detail: { files: files } }));
+  }
+  function open(root) {
+    if (root.classList.contains('is-disabled') || root.getAttribute('aria-disabled') === 'true') return;
+    if (!picker) {
+      picker = document.createElement('input');
+      picker.type = 'file'; picker.hidden = true;
+      picker.addEventListener('change', function () { if (target) take(target, picker.files); picker.value = ''; });
+      document.body.appendChild(picker);
+    }
+    target = root;
+    picker.accept = root.dataset.accept || '';
+    picker.multiple = !root.hasAttribute('data-single');
+    picker.click();
+  }
+  function zone(e) { return e.target.closest ? e.target.closest('.input-drop') : null; }
+  function carriesFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+  document.addEventListener('click', function (e) { var root = zone(e); if (root) open(root); });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('input-drop')) { e.preventDefault(); open(e.target); }
+  });
+  ['dragenter', 'dragover'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var root = zone(e); if (!root || !carriesFiles(e)) return;
+      e.preventDefault();   // without it the browser refuses the drop
+      root.classList.add('is-active');
+    });
+  });
+  document.addEventListener('dragleave', function (e) {
+    var root = zone(e);
+    if (root && !root.contains(e.relatedTarget)) root.classList.remove('is-active');
+  });
+  document.addEventListener('drop', function (e) {
+    var root = zone(e); if (!root || !carriesFiles(e)) return;
+    e.preventDefault();
+    root.classList.remove('is-active');
+    take(root, e.dataTransfer.files);
+  });
+  window.inputDropClear = clear;
+})();
+
 /* input-source: a field whose chip says where its value comes from - the step before
  * ("previous"), a named step, or what is typed ("custom"). A click on the chip opens the
  * menu in the chip's place, the chosen entry exactly where the chip stood, the others
