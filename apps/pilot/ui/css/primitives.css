@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -1990,6 +1990,80 @@
 }
 .input-source.is-open > .menu {
   display: flex;
+}
+
+/* input-value */
+/* from input-value.default */
+.input-value {
+  background: var(--color-black-60);
+  padding: var(--space-000) var(--space-002);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  outline: var(--stroke-medium) solid var(--color-gray-00);
+  outline-offset: calc(-1 * var(--stroke-medium));
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-000);
+  align-items: center;
+  justify-content: space-evenly;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-value > .trigger {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: var(--icon-sm);
+  height: 16px;
+  align-self: auto;
+  --mark-size: var(--icon-sm);
+}
+.input-value > .value {
+  color: var(--ink-primary);
+  margin-right: var(--space-000);
+  min-width: 46px;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  text-align: center;
+  display: block;
+  overflow: visible;
+  white-space: nowrap;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.input-value {
+  width: fit-content;
+}
+.input-value > .value {
+  cursor: text;
+}
+.input-value > .value > .number {
+  display: inline-block;
+  position: relative;
+  min-width: 1ch;
+}
+.input-value > .value > .number::after {
+  content: attr(data-value);
+  visibility: hidden;
+  white-space: pre;
+}
+.input-value > .value > .number > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  outline: 0;
 }
 
 /* input-drop */
