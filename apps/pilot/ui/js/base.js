@@ -83,10 +83,17 @@
  * later joins what is there; with data-single on the root it holds one file, and the next
  * one takes its place. What was taken shows as .static-thumb elements in the order they
  * came, before .main - the plus stays behind the last one - and the root gets .is-filled
- * (the compiled CSS then hides the label); a file that is no picture gets a thumb without
- * one. inputDropClear(root) empties it again. */
+ * (the compiled CSS then hides the label). A file that is no picture gets the thumb of its
+ * kind, static-thumb--icon with the kind's icon (KINDS below: one line per kind that has
+ * an icon in the sprite); a kind without one gets an empty thumb. inputDropClear(root)
+ * empties it again. */
 (function () {
   var picker = null, target = null;
+  var KINDS = [[/^audio\//, 'aud']];   // MIME type -> icon of static-thumb.default.icon
+  function kindOf(file) {
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0].test(file.type)) return KINDS[i][1];
+    return null;
+  }
   function clear(root) {
     root.querySelectorAll(':scope > .static-thumb').forEach(function (t) {
       if (t._url) URL.revokeObjectURL(t._url);
@@ -107,6 +114,9 @@
       if (/^image\//.test(f.type)) {
         t._url = URL.createObjectURL(f);
         t.style.cssText = 'background-image:url(' + t._url + ');background-size:contain;background-repeat:no-repeat;background-position:center';
+      } else if (kindOf(f)) {
+        t.className = 'static-thumb static-thumb--icon';
+        t.innerHTML = '<svg class="ico-' + kindOf(f) + ' ico" aria-hidden="true"><use href="icons/icons.svg#' + kindOf(f) + '"/></svg>';
       }
       root.insertBefore(t, plus);
     });

@@ -1106,6 +1106,14 @@
 .static-thumb--icon {
   background: var(--color-gray-20);
 }
+.static-thumb--icon > .ico-aud {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--ink-secondary);
+}
 
 /* static-port-out */
 /* from static-port-out.default.any */
@@ -1879,7 +1887,7 @@
   float: right;
   max-width: 100%;
   overflow: hidden;
-  margin: -1px 1px var(--space-008) var(--space-008);
+  margin: -1px 0 var(--space-008) var(--space-008);
 }
 .input-source.is-open > .body > .select-chip-step {
   visibility: hidden;
@@ -1946,7 +1954,7 @@
   display: flow-root;
 }
 .input-source.is-media > .body > .select-chip-step {
-  margin: calc(15px - 10px + var(--space-012) / 2) -1px 0 var(--space-012);
+  margin: calc(15px - 10px + var(--space-012) / 2) 0 0 var(--space-012);
 }
 .input-source > .body > .thumbs {
   display: none;
