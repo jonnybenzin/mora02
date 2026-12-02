@@ -715,7 +715,7 @@
     var mini = function (text, other) {
       var m = TPL.mini.cloneNode(true), state = other ? other.dataset.state || 'idle' : 'idle';
       q('.label', m).textContent = text;
-      if (other) m.dataset.jump = other.dataset.id;
+      if (other) m.dataset.jump = idOf(other);   // a step gets its id here at the latest: a reader need not be read itself
       if (state === 'busy') m.classList.add('is-busy');
       if (state === 'done') m.classList.add('is-done');
       if (state === 'failed') m.classList.add('tone-red', 'is-done');
