@@ -65,9 +65,10 @@ PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "C
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w -]+)\)\s*$")    # `card-tile.default (long)`, `(no media)` -> name, sample tag
 # `done` (a step that has run) follows `busy`; `matching` (a carried piece fits its
 # neighbour) follows `dragging`, so a piece that is both carried and matching shows the match.
-# Neither has a real trigger: the script sets `.is-done` / `.is-matching`.
+# Neither has a real trigger: the script sets `.is-done` / `.is-matching`. `target` (the piece
+# a jump lands on, lit for a moment) comes last, so it shows on a piece in any other state.
 STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "done", "open", "filled", "selected",
-          "dragging", "matching"]
+          "dragging", "matching", "target"]
 # states a live card reaches by typing, with the caption that says how (no still is drawn)
 TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
 TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
