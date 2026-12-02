@@ -44,6 +44,11 @@ class Param:
     # block-authoring UI shows non-advanced params as basics and tucks the advanced
     # ones behind an inner "detailed settings" sub-collapse. Purely a display hint.
     advanced: bool = False
+    # Wire type this param accepts from an earlier step (a spec value
+    # {"from": "<id>"}): "text" | "image" | "audio" | "any". None = typed only.
+    # Authoring front-ends use it to offer only the earlier steps whose
+    # output_type fits; the compiler does not enforce it.
+    takes: WireType | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,7 +196,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("target", desc="E.164 recipient; falls back to env MORA02_SIGNAL_TARGET"),
             Param("channel", default="signal", desc="notify channel"),
-            Param("message", desc="optional caption sent with the image"),
+            Param("message", takes="text", desc="optional caption sent with the image"),
         ),
         consumes="one",
         input_type="image",
@@ -222,7 +227,7 @@ _OPS: tuple[Op, ...] = (
             'GOOGLE_API_KEY / FAL_KEY for the paid flows',
         ),
         params=(
-            Param("prompt", desc="prompt text; falls back to the stdin value if omitted"),
+            Param("prompt", takes="text", desc="prompt text; falls back to the stdin value if omitted"),
             Param("flow", type="enum", default="photo", choices=_IMAGE_FLOWS,
                   desc="model/flow preset (local diffusion or external API)"),
             Param("format", desc="portrait|landscape|square or WIDTHxHEIGHT"),
@@ -246,7 +251,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("factor", type="int", default="2", desc="scale factor 1.5–4.0"),
-            Param("prompt", desc="optional guidance prompt"),
+            Param("prompt", takes="text", desc="optional guidance prompt"),
             Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)"),
             Param("seed", type="int"),
         ),
@@ -269,7 +274,7 @@ _OPS: tuple[Op, ...] = (
             'ComfyUI running',
         ),
         params=(
-            Param("prompt", desc="what to paint into the new area"),
+            Param("prompt", takes="text", desc="what to paint into the new area"),
             Param("target_size", type="int", default="1920", desc="target long edge in px"),
             Param("feathering", desc="edge blend amount"),
             Param("seed", type="int"),
@@ -293,11 +298,11 @@ _OPS: tuple[Op, ...] = (
             'ComfyUI running',
         ),
         params=(
-            Param("prompt", desc="prompt; falls back to stdin"),
+            Param("prompt", takes="text", desc="prompt; falls back to stdin"),
             Param("mode", type="enum", default="t2v", choices=("t2v", "i2v", "i2i2v"),
                   desc="t2v=text only, i2v=from start image, i2i2v=start+end frames"),
-            Param("start_image", desc="start frame ref (i2v / i2i2v)"),
-            Param("end_image", desc="end frame ref (i2i2v)"),
+            Param("start_image", takes="image", desc="start frame ref (i2v / i2i2v)"),
+            Param("end_image", takes="image", desc="end frame ref (i2i2v)"),
             Param("motion", type="enum", default="fast", choices=("fast", "faithful"),
                   desc="fast = 4-step distillation, the prompt barely steers the movement; "
                        "faithful = camera and motion follow the prompt, 2-3x the time (i2v only)"),
@@ -348,7 +353,7 @@ _OPS: tuple[Op, ...] = (
             Param("durations", default="4", desc="per-input seconds (single or comma list)"),
             Param("animation", type="enum", default="pan",
                   choices=("pan", "zoom_in", "zoom_out", "none"), desc="motion style"),
-            Param("soundtrack", desc="optional audio ref to lay over the clip as its music "
+            Param("soundtrack", takes="audio", desc="optional audio ref to lay over the clip as its music "
                                      "track (handler support planned)"),
         ),
         consumes="many",
@@ -363,7 +368,7 @@ _OPS: tuple[Op, ...] = (
         runs_on='local-cpu',
         service='Pillow',
         params=(
-            Param("text", desc="the text; falls back to stdin"),
+            Param("text", takes="text", desc="the text; falls back to stdin"),
             Param("size", default="1080x1080", desc="canvas WxH"),
             Param("template", type="enum", default="dark",
                   choices=("dark", "darker", "light", "black"), desc="background theme"),
@@ -405,7 +410,7 @@ _OPS: tuple[Op, ...] = (
             'The voice list depends on the engine; an empty voice picks one by language.',
         ),
         params=(
-            Param("text", desc="text to speak; falls back to stdin"),
+            Param("text", takes="text", desc="text to speak; falls back to stdin"),
             Param("language", default="en", desc="e.g. en, de"),
             Param("voice", type="enum", default="", choices=_TTS_VOICES,
                   desc="named voice (en=kokoro af_*/am_*, de=piper thorsten/kerstin); "
@@ -436,7 +441,7 @@ _OPS: tuple[Op, ...] = (
             'llama-server running — llm.switch names the active profile',
         ),
         params=(
-            Param("subject", desc="the subject; falls back to the stdin value if omitted"),
+            Param("subject", takes="text", desc="the subject; falls back to the stdin value if omitted"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -457,7 +462,7 @@ _OPS: tuple[Op, ...] = (
             'llama-server running — llm.switch names the active profile',
         ),
         params=(
-            Param("prompt", desc="the instruction; with input from a prior step both go to the model, instruction first"),
+            Param("prompt", takes="text", desc="the instruction; with input from a prior step both go to the model, instruction first"),
             Param("system", desc="system prompt"),
             Param("temperature", desc="sampling temperature (default 0.7)", advanced=True),
             # Not "advanced": this is the length dial. Hidden behind a sub-collapse
@@ -563,7 +568,7 @@ _OPS: tuple[Op, ...] = (
             'ANTHROPIC_API_KEY',
         ),
         params=(
-            Param("prompt", desc="user prompt; falls back to stdin"),
+            Param("prompt", takes="text", desc="user prompt; falls back to stdin"),
             Param("system", desc="system prompt"),
             Param("model", type="enum", default="sonnet", choices=("haiku", "sonnet", "opus")),
             # No temperature. Anthropic removed the sampling parameters on the
@@ -594,7 +599,7 @@ _OPS: tuple[Op, ...] = (
             'ANTHROPIC_API_KEY',
         ),
         params=(
-            Param("query", desc="what to ask about the image"),
+            Param("query", takes="text", desc="what to ask about the image"),
             Param("model", type="enum", default="haiku", choices=("haiku", "sonnet", "opus")),
             Param("max_tokens", type="int",
                   desc="optional ceiling; empty = 1024 (cloud answers cost money)"),
@@ -660,7 +665,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("table", required=True),
-            Param("data", desc="JSON field values; falls back to stdin"),
+            Param("data", takes="text", desc="JSON field values; falls back to stdin"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -682,7 +687,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("table", required=True),
             Param("row_id", type="int", required=True),
-            Param("data", desc="JSON field values; falls back to stdin"),
+            Param("data", takes="text", desc="JSON field values; falls back to stdin"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -739,7 +744,7 @@ _OPS: tuple[Op, ...] = (
             'SearXNG running',
         ),
         params=(
-            Param("query", desc="search query; falls back to stdin"),
+            Param("query", takes="text", desc="search query; falls back to stdin"),
             Param("categories", default="general", desc="SearXNG category"),
         ),
         consumes="one",
@@ -759,7 +764,7 @@ _OPS: tuple[Op, ...] = (
             'Cuts at max_chars (20000 by default) and reports the true length.',
         ),
         params=(
-            Param("url", desc="page URL; falls back to stdin"),
+            Param("url", takes="text", desc="page URL; falls back to stdin"),
             Param("max_chars", type="int", default="20000",
                   desc="length ceiling; a cut page reports its true length"),
         ),
@@ -779,7 +784,7 @@ _OPS: tuple[Op, ...] = (
             'PEXELS_API_KEY / PIXABAY_API_KEY',
         ),
         params=(
-            Param("query", desc="search term; falls back to stdin"),
+            Param("query", takes="text", desc="search term; falls back to stdin"),
             Param("source", type="enum", default="pexels", choices=("pexels", "pixabay")),
             Param("count", type="int", default="5"),
             Param("orientation", type="enum", default="landscape",
@@ -833,7 +838,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("source", type="enum", required=True, choices=("pexels", "pixabay")),
-            Param("image_url", required=True, desc="full image URL"),
+            Param("image_url", takes="text", required=True, desc="full image URL"),
             Param("image_id", desc="stock API image id"),
         ),
         # Declares no stdin because the handler reads none. It previously claimed
@@ -868,7 +873,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("channel", default="signal", desc="notify channel: signal (gateway) or email (SMTP)"),
             Param("target", desc="recipient (number or mail address); falls back to env MORA02_<CHANNEL>_TARGET"),
-            Param("message", desc="optional caption / text body"),
+            Param("message", takes="text", desc="optional caption / text body"),
             Param("title", desc="optional title prepended to message"),
             Param("link", desc="optional link appended to message"),
         ),
@@ -921,8 +926,8 @@ _OPS: tuple[Op, ...] = (
             'ComfyUI running',
         ),
         params=(
-            Param("prompt", desc="music style/genre tags; falls back to the stdin value"),
-            Param("lyrics", desc="lyrics text; empty = instrumental"),
+            Param("prompt", takes="text", desc="music style/genre tags; falls back to the stdin value"),
+            Param("lyrics", takes="text", desc="lyrics text; empty = instrumental"),
             Param("duration", type="int", default="30", desc="length in seconds"),
             Param("bpm", type="int", default="120", desc="tempo in beats per minute"),
             Param("key", default="C major", desc="musical key/scale, e.g. 'C major', 'A minor'"),
@@ -935,7 +940,7 @@ _OPS: tuple[Op, ...] = (
             Param("top_p", desc="nucleus sampling top-p (default 0.9)", advanced=True),
             Param("top_k", type="int", desc="top-k sampling (default 0 = off)", advanced=True),
             Param("min_p", desc="min-p sampling (default 0.0)", advanced=True),
-            Param("ref_audio", desc="optional reference-audio ref for timbre transfer"),
+            Param("ref_audio", takes="audio", desc="optional reference-audio ref for timbre transfer"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -963,8 +968,8 @@ _OPS: tuple[Op, ...] = (
             'MORA02_LINKEDIN_AUTHOR',
         ),
         params=(
-            Param("text", desc="post caption/body text (often a {\"from\": <llm step>} ref)"),
-            Param("media", desc="asset ref of the picture to post when none arrives on stdin "
+            Param("text", takes="text", desc="post caption/body text (often a {\"from\": <llm step>} ref)"),
+            Param("media", takes="any", desc="asset ref of the picture to post when none arrives on stdin "
                                 "(a scheduled run hands it in as {\"arg\": \"media\"})"),
             Param("author", desc="author URN urn:li:person:…; falls back to env MORA02_LINKEDIN_AUTHOR"),
             Param("visibility", type="enum", default="PUBLIC",
@@ -997,7 +1002,7 @@ _OPS: tuple[Op, ...] = (
             'the Blender worker container',
         ),
         params=(
-            Param("text", desc="the word(s) to render; falls back to stdin. In "
+            Param("text", takes="text", desc="the word(s) to render; falls back to stdin. In "
                   "multi mode, split on '/' into a word sequence"),
             Param("mode", type="enum", default="single", choices=("single", "multi"),
                   desc="single word, or a multi-word transition sequence (split "
@@ -1043,7 +1048,7 @@ _OPS: tuple[Op, ...] = (
         ),
         status="wired",
         params=(
-            Param("prompt", required=True,
+            Param("prompt", takes="text", required=True,
                   desc="what to change about the incoming image, e.g. 'add a blue hat'"),
             Param("flow", type="enum", default="nanban",
                   choices=("nanban", "nanban-pro"), desc="editing model (external API)"),
@@ -1090,7 +1095,7 @@ _OPS: tuple[Op, ...] = (
         ),
         status="wired",
         params=(
-            Param("prompt", desc="what the emptied area should show; omit for a plain continuation of the scene"),
+            Param("prompt", takes="text", desc="what the emptied area should show; omit for a plain continuation of the scene"),
             Param("model", type="enum", default="isnet", choices=("isnet", "u2net", "human", "anime", "silueta",), desc="which model decides where the subject is"),
             Param("grow", type="int", default="90",
                   desc="how many pixels the hole is widened. Not cosmetic: at a small "
@@ -1119,7 +1124,7 @@ _OPS: tuple[Op, ...] = (
         ),
         status="wired",
         params=(
-            Param("prompt", desc="what the refined face should look like; omit for a plain detail pass"),
+            Param("prompt", takes="text", desc="what the refined face should look like; omit for a plain detail pass"),
             Param("denoise", default="0.4", desc="how far the face may change, 0.1-0.6; past roughly 0.6 it stops being the same person", advanced=True),
             Param("seed", type="int", desc="fix the noise to repeat the same pass", advanced=True),
             Param("steps", type="int", desc="sampling steps for the face crop", advanced=True),
@@ -1163,7 +1168,7 @@ _OPS: tuple[Op, ...] = (
         ),
         status="wired",
         params=(
-            Param("prompt", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
+            Param("prompt", takes="text", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
             Param("flow", type="enum", default="photo", choices=("photo", "epic", "concept",),
                   desc="the SDXL checkpoint = the look family: photo, epic realism, concept art"),
             Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1"),
@@ -1198,7 +1203,7 @@ _OPS: tuple[Op, ...] = (
         ),
         status="wired",
         params=(
-            Param("query", desc="what to ask about the image; empty = describe it in detail"),
+            Param("query", takes="text", desc="what to ask about the image; empty = describe it in detail"),
             Param("max_tokens", type="int", desc="optional ceiling; empty = the model stops where the answer ends"),
         ),
         consumes="one",
