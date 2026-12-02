@@ -695,7 +695,11 @@
      others. The step below such a port stands lower by the height of the lists that hang
      into the joint (--lab-fan: its own sources above it, the readers of the step above),
      so they have room and keep clear of each other and of the ports. */
-  var FLASH_MS = 500;             // how long the step a jump lands on stays lit after the scroll
+  // how long the step a jump lands on stays lit after the scroll: the drawn motion.vocab.target
+  function flashMs() {
+    var v = getComputedStyle(lab).getPropertyValue('--motion-vocab-target').trim(), n = parseFloat(v);
+    return isNaN(n) ? 0 : /ms$/.test(v) ? n : n * 1000;
+  }
   var FAN_MAX = 3, FAN_GAP = 4;   // FAN_GAP: between two lists in one joint, the drawn gap between two mini steps
   function isFanOut(el) { return !!q(':scope > .static-port-out--fan-out', el); }
   function swapPort(el, side, sample, on) {
@@ -737,16 +741,22 @@
     if (!to) return;
     to.scrollIntoView({ block: 'center', behavior: 'smooth' });
     // the step that is meant shows its drawn state `target` for a moment, so the eye finds it
-    // (lit while the chain scrolls, and FLASH_MS longer once it has arrived)
+    // (lit while the chain scrolls, and motion.vocab.target longer once it has arrived)
     var box = q('.lab-canvas'), off = function () { to.classList.remove('is-target'); };
     var arrived = function () {
-      box.removeEventListener('scrollend', arrived);
-      clearTimeout(to.labFlash); to.labFlash = setTimeout(off, FLASH_MS);
+      box.removeEventListener('scrollend', arrived); box.removeEventListener('scroll', moving);
+      clearTimeout(to.labFlash); to.labFlash = setTimeout(off, flashMs());
+    };
+    // the chain moves: wait for the end of the scroll (or 1.5 s, where no scrollend comes)
+    var moving = function () {
+      box.removeEventListener('scroll', moving);
+      clearTimeout(to.labFlash); to.labFlash = setTimeout(arrived, 1500);
     };
     clearTimeout(to.labFlash);
     to.classList.add('is-target');
     box.addEventListener('scrollend', arrived);
-    to.labFlash = setTimeout(arrived, 1500);   // nothing to scroll, or no scrollend: go dark anyway
+    box.addEventListener('scroll', moving);
+    to.labFlash = setTimeout(arrived, 100);   // no scroll began: the step is where it was, count from here
   });
   function showSource(el, list, index) {
     var root = q('.input-source', el), param = takers(OPS[el.dataset.op])[0];
