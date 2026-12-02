@@ -1409,7 +1409,8 @@
 .vocab--large.is-matching > .static-port-out > .ico {
   color: var(--ink-primary);
 }
-.vocab--large.is-matching > .panel {
+.vocab--large.is-matching > .panel,
+.vocab--large.is-target > .panel {
   outline: var(--stroke-large) solid var(--ink-primary);
 }
 
@@ -1538,6 +1539,7 @@
 
 /* from vocab.matching.medium */
 .vocab--medium.is-matching,
+.vocab--medium.is-target,
 .vocab--medium.tone-green.is-done {
   align-items: center;
 }
@@ -1546,7 +1548,8 @@
 .vocab--medium.is-matching > .static-port-out > .ico {
   color: var(--ink-primary);
 }
-.vocab--medium.is-matching > .body {
+.vocab--medium.is-matching > .body,
+.vocab--medium.is-target > .body {
   outline: var(--stroke-large) solid var(--ink-primary);
 }
 
