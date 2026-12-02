@@ -94,6 +94,13 @@
         "$description": "tab bar: the highlighter slides under the selected tab"
       }
     },
+    "vocab": {
+      "target": {
+        "$value": "200",
+        "$type": "number",
+        "$description": "flash duration when scrolling to vocab in builder/runner"
+      }
+    },
     "select-pulldown": {
       "background": {
         "$value": "{motion.fast}",

@@ -222,6 +222,7 @@
   --motion-view-tab-color: var(--motion-base);
   --motion-view-tabs-highlighter: var(--motion-base);
   --motion-view-tooltip-show: var(--motion-fast);
+  --motion-vocab-target: 200ms;
   /* set: alpha */
   --alpha-disabled: 0.4;
   --alpha-select-check-disabled: var(--alpha-disabled);
