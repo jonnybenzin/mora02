@@ -56,6 +56,11 @@
       TPL.sidebar = qa('.vocab-sidebar', doc).filter(function (e) { return e.className === 'vocab-sidebar'; })[0];
       TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
+      // the port of a step that reads a named step, and an entry of a field's source menu
+      TPL.fanIn = q('.static-port-in.static-port-in--fan-in', doc);
+      TPL.chip = TPL.large && q('.input-source > .menu > .select-chip-step', TPL.large);
+      // a source in the list at the fan-in port: the smallest face of a step
+      TPL.mini = exact('vocab vocab--mini');
       // the gate: a type of its own with the same three faces
       var gate = function (cls) { return qa('.gate', doc).filter(function (e) { return e.className === cls; })[0]; };
       TPL.gate = { small: gate('gate gate--small'), medium: gate('gate gate--medium'), large: gate('gate gate--large') };
@@ -67,7 +72,7 @@
       ['small', 'medium', 'large'].forEach(function (k) {
         if (!TPL.gate[k]) throw new Error('the gallery has no sample for the gate, "' + k + '"');
       });
-      ['small', 'medium', 'large', 'sidebar', 'expander', 'trigger'].forEach(function (k) {
+      ['small', 'medium', 'large', 'sidebar', 'expander', 'trigger', 'fanIn', 'chip', 'mini'].forEach(function (k) {
         if (!TPL[k]) throw new Error('the gallery has no sample for "' + k + '"');
       });
     });
@@ -228,6 +233,9 @@
     list.appendChild(table);
   }
   function keep(from, to) {
+    // what the step is and where its fields read from goes along through every change of face
+    if (from.dataset.id) to.dataset.id = from.dataset.id;
+    if (from.dataset.sources) to.dataset.sources = from.dataset.sources;
     if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
     if (from.dataset.stamp && to.dataset.state !== 'idle') to.dataset.stamp = from.dataset.stamp;   // a resting gate is undecided
     return fillGate(to);
@@ -601,12 +609,184 @@
       outs.push(op.gate ? (i ? outs[i - 1] : 'any') : portOut(op));
       made.push(op.gate ? (i ? made[i - 1] : null) : row[i]);
       if (op.gate) { showsOut(row[i], outs[i]); fillSettings(row[i], made[i]); }
-      if (!i || relation(outs[i - 1], portIn(op)) !== 'miss') continue;
-      shy.push(port(row[i - 1], 'out'), port(row[i], 'in'));
+      // a joint is open where the types miss, and where the lower step does not read the
+      // step above at all (its field is typed, or reads a named step). The fan-in port
+      // stays as it is: its value comes from further up.
+      var rel = i ? relation(outs[i - 1], portIn(op)) : null;
+      if (!rel || (rel === 'fit' && readsAbove(row[i], row, i, outs[i - 1]))) continue;
+      shy.push(port(row[i - 1], 'out'), isFanIn(row[i]) ? null : port(row[i], 'in'));
     }
     qa('.lab-shy').forEach(function (port) { if (shy.indexOf(port) < 0) port.classList.remove('lab-shy'); });
     shy.forEach(function (port) { if (port) port.classList.add('lab-shy'); });
+    // while a step is carried it is out of the chain: what reads it keeps its source until it lands
+    if (!drag || !drag.started || drag.landed) syncSources();
   }
+
+  /* ── where a field's value comes from ──────────────────────────────────────
+     A parameter that takes a value from a step (Param.takes in the vocabulary: text, image,
+     audio, any) reads the step above ("previous"), what is typed ("custom"), or a named
+     step further up. The drawn field with its chip (input-source, base.js) shows and
+     changes that; the lab fills its menu, remembers the choice on the step and shows it
+     at the port.
+
+     data-id       the step's name for the engine, kept through every change of face
+     data-sources  {"<param>": {"from": "<id>"} and/or {"text": "…"}}; a parameter that is
+                   not in it reads the step above. "text" alone is "custom", also while
+                   nothing is typed yet; beside "from" it is what was typed before a step
+                   was chosen, and it comes back with "custom".
+
+     "previous" goes along when the chain is reordered, a named step stays named. A named
+     step that is taken away or carried below its reader is no source any more: the field
+     falls back. "previous" is offered only where the step above hands on something the
+     parameter takes (a picture is no prompt); where it is not, a field without a choice
+     of its own is "custom" (user 2026-12-02), and so is the field of a first step. The
+     gate is no source, it only hands on.
+
+     A step whose field is typed or reads a named step does not read the step above: the
+     joint between the two is open, as between two types that miss - but that is no fault,
+     the run goes on. (Which parameter stands for the input from above is not in the
+     vocabulary; the lab takes the field it shows, and only for an op whose input may be
+     absent - consumes_optional.)
+
+     The large face is the drawn form of one op with one such field (the row Prompt), so
+     the field is the op's first parameter that takes a value; a form per op is the
+     builder's work. */
+  var ids = 0;
+  function idOf(el) { return el.dataset.id || (el.dataset.id = 's' + (++ids)); }
+  function sourcesOf(el) { try { return JSON.parse(el.dataset.sources || '{}'); } catch (e) { return {}; } }
+  function setSources(el, map) {
+    Object.keys(map).forEach(function (k) { if (!map[k] || (!map[k].from && map[k].text == null)) delete map[k]; });
+    if (Object.keys(map).length) el.dataset.sources = JSON.stringify(map); else delete el.dataset.sources;
+  }
+  function takers(op) { return (op.params || []).filter(function (p) { return p.takes; }); }
+  function isFanIn(el) { return !!q(':scope > .static-port-in--fan-in', el); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  // a step as a field names it: its place in the chain and its name
+  function nameAt(el, index) { return two(index + 1) + ' ' + (el.dataset.label || el.dataset.op); }
+  // the steps above `index` whose result fits what the parameter takes
+  function candidates(list, index, param) {
+    return list.slice(0, index).filter(function (el) {
+      var op = OPS[el.dataset.op];
+      return !op.gate && fits(portOut(op), param.takes);
+    });
+  }
+  /* The port says it: a step with a named source shows the drawn fan-in port with the list
+     of its sources, every other step its own port.
+
+     The list holds one mini step per source, in the order of the chain, the earliest on
+     top; each shows the state of its source (busy, done, failed), so a run can be read at
+     the reader. At most FAN_MAX are shown - the ones nearest to the reader - and a mini
+     step "+n" above them stands for the n others. The reader stands lower by the height
+     of its list (--lab-fan), so the list has room above the step and the port keeps clear
+     of the port above it. */
+  var FAN_MAX = 3;
+  function fillFan(el, sources, list) {
+    var box = q(':scope > .static-port-in--fan-in > .fan-ins', el);
+    if (!box) { el.classList.remove('lab-fan'); el.style.removeProperty('--lab-fan'); return; }
+    var mini = function (text, src) {
+      var m = TPL.mini.cloneNode(true), state = src ? src.dataset.state || 'idle' : 'idle';
+      q('.label', m).textContent = text;
+      if (src) m.dataset.source = src.dataset.id;
+      if (state === 'busy') m.classList.add('is-busy');
+      if (state === 'done') m.classList.add('is-done');
+      if (state === 'failed') m.classList.add('tone-red', 'is-done');
+      return m;
+    };
+    var shown = sources.slice(-FAN_MAX), more = sources.length - shown.length;
+    box.textContent = '';
+    if (more) box.appendChild(mini('+' + more));
+    shown.forEach(function (src) { box.appendChild(mini(nameAt(src, list.indexOf(src)), src)); });
+    var first = box.firstElementChild, last = box.lastElementChild;
+    el.classList.add('lab-fan');
+    el.style.setProperty('--lab-fan', Math.round(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) + 'px');
+  }
+  // what a parameter reads, as it stands in the chain `list` at `index` below a step that hands on `above`
+  function sourceOf(el, list, index, param, above) {
+    var mine = sourcesOf(el)[param.name] || {};
+    var from = mine.from && candidates(list, index, param).filter(function (s) { return s.dataset.id === mine.from; })[0];
+    var prev = index > 0 && fits(above, param.takes);
+    return { mine: mine, from: from || null, prev: prev, source: from ? mine.from : (mine.text != null || !prev) ? 'custom' : 'previous' };
+  }
+  function readsAbove(el, list, index, above) {
+    var op = OPS[el.dataset.op], param = takers(op)[0];
+    if (op.gate || !param || !op.consumes_optional) return true;
+    return sourceOf(el, list, index, param, above).source === 'previous';
+  }
+  function setFanIn(el, on) {
+    var now = q(':scope > .static-port-in', el), op = OPS[el.dataset.op];
+    if (!now || isFanIn(el) === on) return;
+    var next = (on ? TPL.fanIn : q(':scope > .static-port-in', tpl(op).medium)).cloneNode(true);
+    if (on) q('.fan-ins', next).textContent = '';
+    el.replaceChild(next, now);
+    if (!on) setPort(el, 'in', portIn(op));
+  }
+  function showSource(el, list, index) {
+    var root = q('.input-source', el), param = takers(OPS[el.dataset.op])[0];
+    if (!root || !param) return;
+    var is = sourceOf(el, list, index, param, index ? outAt(list[index - 1]) : null), mine = is.mine, menu = q(':scope > .menu', root);
+    var entry = function (source, label) {
+      var b = TPL.chip.cloneNode(true);
+      b.dataset.source = source; b.textContent = label; b.setAttribute('aria-pressed', 'false'); b.classList.remove('is-hover');
+      return b;
+    };
+    root.dataset.param = param.name;
+    if (!root.classList.contains('is-open')) {
+      menu.textContent = '';
+      if (is.prev) menu.appendChild(entry('previous', 'previous'));
+      menu.appendChild(entry('custom', 'custom'));
+      candidates(list, index, param).forEach(function (src) { menu.appendChild(entry(idOf(src), nameAt(src, list.indexOf(src)))); });
+    }
+    var from = is.from, source = is.source;
+    var label = from ? nameAt(from, list.indexOf(from)) : source, chip = q(':scope > .body > .select-chip-step', root);
+    var field = q('.input-source-field', root), writable = lab.dataset.run !== 'on';
+    // only what differs is set: a field that is written in keeps its cursor
+    if (root.dataset.source !== source || chip.textContent !== label || (source === 'custom' && field.textContent !== (mine.text || ''))) {
+      window.inputSourceSet(root, source, label, mine.text || '');
+    }
+    root._typed = mine.text || '';
+    if (!writable) field.setAttribute('contenteditable', 'false');
+    else if (source !== mine.from) field.setAttribute('contenteditable', 'plaintext-only');
+  }
+  function syncSources() {
+    var list = steps();
+    list.forEach(function (el, index) {
+      var op = OPS[el.dataset.op], map = sourcesOf(el), named = [], changed = false;
+      takers(op).forEach(function (param) {
+        var mine = map[param.name];
+        if (!mine || !mine.from) return;
+        var src = candidates(list, index, param).filter(function (s) { return s.dataset.id === mine.from; })[0];
+        if (!src) { delete mine.from; changed = true; }
+        else if (named.indexOf(src) < 0) named.push(src);
+      });
+      if (changed) setSources(el, map);
+      named.sort(function (a, b) { return list.indexOf(a) - list.indexOf(b); });
+      if (!op.gate) { setFanIn(el, !!named.length); fillFan(el, named, list); }
+      if (isLarge(el)) showSource(el, list, index);
+    });
+  }
+  // the chip chose: remember it on the step, then the port and the joints follow
+  document.addEventListener('source-change', function (e) {
+    var root = e.target, el = root.closest && root.closest(STEP);
+    if (!el || !root.dataset.param) return;
+    var map = sourcesOf(el), mine = map[root.dataset.param] || {}, source = e.detail.source;
+    if (source === 'previous') delete mine.text;      // chosen, or the field was emptied (base.js): nothing typed is left
+    if (source === 'custom') mine.text = q('.input-source-field', root).textContent;   // the event comes before the lab hears the typing
+    if (source === 'previous' || source === 'custom') delete mine.from; else mine.from = source;
+    map[root.dataset.param] = mine;
+    setSources(el, map);
+    settle();
+  });
+  // what is typed is the parameter's own value
+  document.addEventListener('input', function (e) {
+    var field = e.target, root = field.closest && field.closest('.lab-chain .input-source');
+    if (!root || !field.classList.contains('input-source-field') || !root.dataset.param) return;
+    if (root.dataset.source !== 'custom') return;   // emptied and back on "previous" (base.js): already heard as source-change
+    var el = root.closest(STEP), map = sourcesOf(el), mine = map[root.dataset.param] || {};
+    if (field.textContent) mine.text = field.textContent; else delete mine.text;
+    delete mine.from;
+    map[root.dataset.param] = mine;
+    setSources(el, map);
+  });
 
   /* The gate's output symbol says what the gate hands on: the type of the step above it,
      "any" while it is carried outside the chain. Only the symbol changes; the port stays
@@ -694,6 +874,7 @@
     cancelAnimationFrame(drag.raf);
     document.body.classList.remove('lab-dragging');
     qa('.lab-chain > .is-matching').forEach(function (m) { m.classList.remove('is-matching'); });
+    drag.landed = true;   // in the chain again, or gone: what read it is told now (settle)
     if (!slot) {
       drag.slot = null; settle();
       el.style.transition = 'opacity var(--motion-base)';
@@ -757,7 +938,7 @@
   }
   function setState(el, state) {
     if ((el.dataset.state || 'idle') === state) return el;
-    if (!isLarge(el)) return setLook(el, state);
+    if (!isLarge(el)) { setLook(el, state); syncSources(); return el; }   // its readers show the new state in their lists
     var next = keep(el, setLook(makeLarge(OPS[el.dataset.op], state, el.dataset.label), state));
     chain.replaceChild(next, el);
     settle();
@@ -776,8 +957,9 @@
     (function next(i) {
       var el = steps()[i];
       if (mine !== run || !el) return;
-      var shyIn = port(el, 'in');
-      if (shyIn && shyIn.classList.contains('lab-shy')) { setState(el, 'failed'); return; }   // an open joint above
+      // a step that reads the step above and gets a type it does not take: the engine refuses that wire
+      var above = i ? outAt(steps()[i - 1]) : null;
+      if (i && relation(above, portIn(OPS[el.dataset.op])) === 'miss' && readsAbove(el, steps(), i, above)) { setState(el, 'failed'); return; }
       if (OPS[el.dataset.op].gate) {
         if (!i) { setState(el, 'failed'); return; }
         el = setState(el, 'busy');
@@ -805,6 +987,7 @@
   function setMode(mode) {
     lab.dataset.run = mode === 'runner' ? 'on' : 'off';
     qa(LARGE).forEach(function (el) { titleField(el).readOnly = mode === 'runner'; fillGate(el); });
+    syncSources();   // the fields of the open steps: written in the Builder, read in the Runner
     if (mode !== 'runner') { stopRun(); return; }
     startRun();
   }
@@ -852,15 +1035,20 @@
     if (act && waiting) waiting(act.classList.contains('tone-blue'));
   });
 
-  /* What the chain holds, for a test or the console: [{op, label (its own name or null), in, out, open, matching, shyIn, shyOut, state}, …] (shy: that port has
-     drawn back; state: idle, busy, done or failed). A gate also says gate (its instruction, the
+  /* What the chain holds, for a test or the console: [{id, op, label (its own name or null), in, out, open, matching, shyIn, shyOut, state, sources, fanIn}, …] (shy: that port has
+     drawn back; state: idle, busy, done or failed; sources: per parameter {from: <id of a step above>} and/or {text: what was typed},
+     as the engine reads {"from": "<id>"} - a parameter that is not named reads the step above where that fits, else it is typed; fanIn: the step shows the fan-in port; fans: the mini steps in its list, top to bottom, "<name>" or "<name> <state>";
+     reads: the step reads the step above it). A gate also says gate (its instruction, the
      engine's {"gate": "…"}) and stamp (when it was decided, or null); waiting it is busy, declined failed. */
   window.vocabLab = {
     chain: function () {
       return steps().map(function (el) {
         var op = OPS[el.dataset.op];
         var shy = function (side) { var p = port(el, side); return !!p && p.classList.contains('lab-shy'); };
-        var item = { op: op.name, label: el.dataset.label || null, in: portIn(op), out: op.gate ? outAt(el) : portOut(op), open: isLarge(el),
+        var all = steps(), at = all.indexOf(el);
+        var item = { id: idOf(el), sources: sourcesOf(el), fanIn: isFanIn(el),
+          fans: qa(':scope > .static-port-in--fan-in > .fan-ins > .vocab', el).map(function (m) {
+            return q('.label', m).textContent + (m.classList.contains('is-busy') ? ' busy' : m.classList.contains('tone-red') ? ' failed' : m.classList.contains('is-done') ? ' done' : ''); }), reads: at > 0 && readsAbove(el, all, at, outAt(all[at - 1])), op: op.name, label: el.dataset.label || null, in: portIn(op), out: op.gate ? outAt(el) : portOut(op), open: isLarge(el),
           matching: el.classList.contains('is-matching'),
           shyIn: shy('in'), shyOut: shy('out'),
           state: el.dataset.state || 'idle' };

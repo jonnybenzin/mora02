@@ -225,6 +225,18 @@
     if (was !== source) root.dispatchEvent(new CustomEvent('source-change', { bubbles: true, detail: { source: source, label: label } }));
   }
   function take(root, o) { choose(root, o.dataset.source, o.textContent.trim()); }
+  // a page puts a field into the state it remembers (a step that is opened again): the
+  // source, the chip's words and what was typed, without the event and without the focus
+  window.inputSourceSet = function (root, source, label, text) {
+    var p = parts(root); if (!p.field || !p.chip) return;
+    root._typed = text || '';
+    root.dataset.source = source;
+    p.chip.dataset.source = source; p.chip.textContent = label;
+    root.classList.toggle('is-step', !FIXED[source]);
+    p.field.setAttribute('contenteditable', !FIXED[source] || !typable(root) ? 'false' : 'plaintext-only');
+    p.field.textContent = source === 'custom' ? root._typed : '';
+    close(root); measure(root);
+  };
   function step(root, by) {
     var all = entries(root), at = all.indexOf(root.querySelector(':scope > .menu > .is-hover'));
     if (at < 0) at = all.indexOf(entry(root, root.dataset.source));
@@ -289,7 +301,8 @@
     var root = f.closest('.input-source'); if (!root) return;
     if (!f.textContent) f.innerHTML = '';   // a browser leaves a <br> behind; empty must be empty for the placeholder
     if (f.textContent && root.dataset.source !== 'custom') choose(root, 'custom', 'custom', true);
-    else if (!f.textContent && root.dataset.source === 'custom') { root._typed = ''; choose(root, 'previous', 'previous'); }
+    // emptied: back to the step above, where the menu offers it (a first step has none: it stays custom)
+    else if (!f.textContent && root.dataset.source === 'custom' && entry(root, 'previous')) { root._typed = ''; choose(root, 'previous', 'previous'); }
   });
   document.addEventListener('keydown', function (e) {
     var root = document.querySelector('.input-source.is-open'); if (!root) return;
