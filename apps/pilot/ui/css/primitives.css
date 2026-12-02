@@ -1984,7 +1984,7 @@
   position: absolute;
   top: 12px;
   right: 12px;
-  z-index: 2;
+  z-index: 10;
   width: max-content;
   transition: opacity var(--motion-input-source-menu), transform var(--motion-input-source-menu);
 }
