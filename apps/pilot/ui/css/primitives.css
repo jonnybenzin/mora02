@@ -1143,7 +1143,7 @@
   flex-direction: column;
   row-gap: var(--space-004);
   align-items: flex-start;
-  justify-content: flex-end;
+  justify-content: flex-start;
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
@@ -1874,7 +1874,7 @@
   float: right;
   max-width: 100%;
   overflow: hidden;
-  margin: 0 0 var(--space-008) var(--space-008);
+  margin: -1px 1px var(--space-008) var(--space-008);
 }
 .input-source.is-open > .body > .select-chip-step {
   visibility: hidden;
@@ -1890,7 +1890,7 @@
   float: right;
   clear: right;
   width: 0;
-  height: calc(var(--input-source-cap) - 20px - 20px - var(--space-008));
+  height: calc(var(--input-source-cap) - 20px - 19px - var(--space-008));
 }
 .input-source.is-long:not(.is-all) > .body:not(:has(> .input-source-field:focus)) > .all {
   display: block;
@@ -1933,15 +1933,15 @@
 }
 }
 .input-source.is-media {
-  padding: calc(var(--space-008) - var(--space-012) / 2) var(--space-016) calc(var(--space-008) - var(--space-012) / 2) var(--space-016);
-  min-height: 46px;
+  padding: calc(10px - var(--space-012) / 2) var(--space-016) calc(10px - var(--space-012) / 2) var(--space-016);
+  min-height: 50px;
 }
 .input-source.is-media > .body {
   margin-bottom: 0;
   display: flow-root;
 }
 .input-source.is-media > .body > .select-chip-step {
-  margin: calc(var(--space-004) + var(--space-012) / 2) 0 0 var(--space-012);
+  margin: calc(15px - 10px + var(--space-012) / 2) 0 0 var(--space-012);
 }
 .input-source > .body > .thumbs {
   display: none;
