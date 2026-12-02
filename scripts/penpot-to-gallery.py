@@ -1979,7 +1979,9 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     (2026-11-29), and their values still come from the drawing:
     - the text runs AROUND the chip: the first lines end before it, the next ones pass under
       it. The chip floats; the frame's column gap is its distance to the text, left and below.
-      (Drawn with the chip on absolute position over a text of full width.)
+      (Drawn with the chip on absolute position over a text of full width.) Where the chip is
+      drawn - its distance to the frame's top and right edge - is where it stands: `default`
+      says it for the text field, `filled.media` for the pictures.
     - the field grows with its text up to the height of `filled (long)` (its max height if one
       is set, else the height it is drawn at), then it is cut and the last word of the last
       line is "SEE ALL", which opens it. While it is written in it shows everything.
@@ -2018,6 +2020,20 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     def pad(frame, side, n):
         t = (frame.get("appliedTokens") or {}).get(side)
         return var(t) if t else f"{round((frame.get('layoutPadding') or {}).get(side) or 0)}px"
+    def px(frame, side):
+        return round((frame.get("layoutPadding") or {}).get(side) or 0)
+
+    def chip_at(frame, c):
+        """Where the chip is drawn in the frame: (px from the top edge, px from the right edge)."""
+        return round(c["y"] - frame["y"]), round(frame["x"] + frame["width"] - c["x"] - c["width"])
+    # the float starts in the corner the padding leaves; what the drawing says beyond that is its margin
+    top, right = chip_at(default, chip)
+    chip_dy, chip_dx = top - px(default, "p1"), right - px(default, "p2")
+    for tag, f in [("", states.get("filled"))] + list(rd.samples.get((ptype, "", "filled"), [])):
+        c = chip_of(f) if f else None
+        if c and chip_at(f, c) != (top, right):
+            rd.findings.append(f"{ptype}: the chip stands {top}px from the top and {right}px from the right in {default['name']}, "
+                               f"{chip_at(f, c)[0]}px and {chip_at(f, c)[1]}px in {f['name']}; the compiler takes {default['name']} - draw both the same")
     # below the text: what the drawn default leaves under its one line (it is drawn at a fixed height)
     below = max(0, round(default["y"] + default["height"] - words["y"] - line))
     long = next((f for tag, f in rd.samples.get((ptype, "", "filled"), []) if tag == "long"), None)
@@ -2097,14 +2113,15 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     css.append(block(f"{field}:empty::before", {"content": "attr(data-placeholder)", "color": ph.get("color", "inherit")}))
     chip_h = round(chip["height"])
     css.append(block(f"{body} > .{chip_kind}", {"float": "right", "max-width": "100%", "overflow": "hidden",
-                                               **({"margin": f"0 0 {gap} {gap}"} if gap != "0px" else {})}))
+                                               **({"margin": f"{chip_dy}px {chip_dx}px {gap} {gap}".replace("0px ", "0 ")}
+                                                  if gap != "0px" or chip_dy or chip_dx else {})}))
     css.append(block(f"{root}.is-open > .body > .{chip_kind}", {"visibility": "hidden"}))   # the menu stands in its place
     # cut: a float of no width under the chip pushes "SEE ALL" down to the last line, the text ends before it
     css.append(block(f"{body} > .rest, {body} > .all, {body} > .less", {"display": "none"}))
     if lines:
         cut = f"{root}.is-long:not(.is-all) > .body{reading}"
         css.append(block(f"{cut} > .rest", {"display": "block", "float": "right", "clear": "right", "width": "0",
-                                            "height": f"calc(var(--input-source-cap) - {line}px - {chip_h}px - {gap})"}))
+                                            "height": f"calc(var(--input-source-cap) - {line}px - {chip_h + chip_dy}px - {gap})"}))
         css.append(block(f"{cut} > .all", {"display": "block", "float": "right", "clear": "right", "margin-left": gap, **more(all_word)}))
         # opened: the text is a run of words and the closing word the last of them, at the end
         # of the last line like the opening one (a float after the text stands in that line
@@ -2129,7 +2146,8 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
         mgap = var(mt["columnGap"]) if mt.get("columnGap") else f"{round((media.get('layoutGap') or {}).get('columnGap') or 0)}px"
         shown = [c for c in sorted(rd.children(thumbs), key=lambda c: c["x"]) if (instance_of(c) or ("",))[0] == "static-thumb"]
         mchip = chip_of(media)
-        lift = ((mchip.get("appliedTokens") or {}).get("m1") if mchip else None)
+        # the chip stands where it is drawn here too; the box's padding above is short by half a gap (below)
+        mtop, mright = chip_at(media, mchip) if mchip else (px(media, "p1"), px(media, "p2"))
         is_media = f"{root}.is-media"
         wt = (shown[0].get("appliedTokens") or {}).get("width") if shown else None
         size = var(wt) if wt else f"{round(shown[0]['width'])}px" if shown else "0px"
@@ -2139,12 +2157,18 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
         # the gap high with the thumb in its middle, so lines are the gap apart; the half gap
         # over the first and under the last line is taken off the box's padding. No margins,
         # nothing reaches out of the part that holds it.
-        css.append(block(is_media, {"padding": f"calc({pad(media, 'p1', 0)} - {half}) {pad(media, 'p2', 1)} "
-                                               f"calc({pad(media, 'p3', 2)} - {half}) {pad(media, 'p4', 3)}",
+        # Over and under the thumbs is what the drawing leaves there: the frame's padding
+        # where it hugs them, more where it is held to a fixed height with the thumbs in its
+        # middle. It stays that much when the thumbs break into lines.
+        over, under_t = round(thumbs["y"] - media["y"]), round(media["y"] + media["height"] - thumbs["y"] - thumbs["height"])
+        over_e = pad(media, "p1", 0) if over == px(media, "p1") else f"{over}px"
+        under_e = pad(media, "p3", 2) if under_t == px(media, "p3") else f"{under_t}px"
+        css.append(block(is_media, {"padding": f"calc({over_e} - {half}) {pad(media, 'p2', 1)} "
+                                               f"calc({under_e} - {half}) {pad(media, 'p4', 3)}",
                                     "min-height": f"{round(media['height'])}px"}))
         css.append(block(f"{is_media} > .body", {"margin-bottom": "0", "display": "flow-root"}))
         css.append(block(f"{is_media} > .body > .{ptype}-field", {"display": "none"}))
-        css.append(block(f"{is_media} > .body > .{chip_kind}", {"margin": f"calc({var(lift) if lift else '0px'} + {half}) 0 0 {mgap}"}))
+        css.append(block(f"{is_media} > .body > .{chip_kind}", {"margin": f"calc({mtop}px - {over_e} + {half}) {mright - px(media, 'p2')}px 0 {mgap}".replace(" 0px ", " 0 ")}))
         css.append(block(f"{body} > .thumbs", {"display": "none"}))
         css.append(block(f"{is_media} > .body > .thumbs", {"display": "block", "font-size": "0", "word-spacing": mgap,
                                                            "line-height": f"calc({size} + {mgap})"}))
