@@ -889,7 +889,7 @@
   column-gap: var(--space-016);
   align-items: center;
   align-self: stretch;
-  height: var(--row-md);
+  min-height: var(--row-md);
 }
 .vocab > .panel > .row > .col-1,
 .vocab > .panel > .advanced > .view-expander > .content > .content-inner > .row-1 > .col-1:nth-child(1) {
@@ -922,9 +922,8 @@
 }
 .vocab > .panel > .row > .col-3 > .input-source {
   flex: 1 1 0;
-  min-height: auto;
+  min-height: 50px;
   width: auto;
-  height: 50px;
 }
 .vocab > .panel > .flow,
 .vocab > .panel > .format {

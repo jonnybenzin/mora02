@@ -1991,6 +1991,9 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     if not default:
         rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
         return "", []
+    # the field grows with its lines: where a copy is placed, its drawn height is the least it is high
+    for variant in variants:
+        GROWING.add((ptype, variant))
     chip_kind = "select-chip-step"
 
     def chip_of(frame):
@@ -4176,6 +4179,18 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     r["height"] = f"{round(frame['height'])}px"
             roots[(variant, state)] = r
             parts[(variant, state)] = read_tree(rd, frame, label_, lookup)
+            # A frame drawn at a fixed height around a field that grows with its text (a form
+            # row around input-source) is at least that high: held to it, the field would grow
+            # out of its row. Penpot has no "at least" for a row, so the fixed height means it.
+            tree = parts[(variant, state)]
+            for path, part in list(tree.items()):
+                grows = part["kind"] == "instance" and (instance_of(part["shape"])[0], instance_of(part["shape"])[2]) in GROWING
+                if not grows or "height" in part["css"]:
+                    continue
+                for n in range(len(path) - 1, 0, -1):
+                    above = tree.get(path[:n])
+                    if above and above["kind"] == "frame" and "height" in above["css"]:
+                        above["css"] = {("min-height" if k == "height" else k): v for k, v in above["css"].items() if k != "min-height"}
     # "Clip content" is written only where it is ticked. Where the frames of one part
     # disagree, the unticked ones must say so, or a state cannot undo the base's clip by
     # diff: the vocab's `meta` clips in the default frame and not in busy, and the Cancel
