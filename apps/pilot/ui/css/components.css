@@ -1585,8 +1585,15 @@
 
 /* from vocab.done.mini */
 .vocab--mini.is-done,
-.vocab--small.is-hover {
+.vocab--mini.is-hover {
   outline: var(--stroke-medium) solid var(--ink-secondary);
+}
+
+/* from vocab.hover.mini */
+@media (hover: hover) {
+.vocab--mini:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
+  outline: var(--stroke-medium) solid var(--ink-secondary);
+}
 }
 
 /* from vocab.done.mini.red */
@@ -1608,6 +1615,9 @@
 }
 
 /* from vocab.hover.small */
+.vocab--small.is-hover {
+  outline: var(--stroke-medium) solid var(--ink-secondary);
+}
 @media (hover: hover) {
 .vocab--small:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
   outline: var(--stroke-medium) solid var(--ink-secondary);
