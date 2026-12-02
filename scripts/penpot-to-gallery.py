@@ -2193,7 +2193,9 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
         mbox = {k: v for k, v in rd.box(menu, f"{opened['name']}/menu").items() if not k.startswith("margin-")}
         right = round(opened["x"] + opened["width"] - menu["x"] - menu["width"])
         mdecl = {**lay, **mbox, "position": "absolute", "top": f"{round(menu['y'] - opened['y'])}px",
-                 "right": f"{right}px", "z-index": "2", "width": "max-content", "display": "none"}
+                 # an open menu lies above what is drawn around it, like the pulldown's list (10):
+                 # layers placed by hand carry their layer order as z-index and would cover it
+                 "right": f"{right}px", "z-index": "10", "width": "max-content", "display": "none"}
         t = transition(ptype, lookup, ["menu"])   # motion.input-source.menu: the list glides past the chip's place
         if t:
             mdecl["transition"] = t
