@@ -3690,7 +3690,14 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 # SWAPPED on a copy brings its master's colour along, and that is no
                 # recolouring (the action triggers of a chat message)
                 own, drawn = mark_fill_token(rd, ico, touched=True), mark_fill_token(rd, main_ico)
-                if own and own != drawn:
+                # ... and a swapped icon set to the colour the primitive gives its mark anyway
+                # is none either: the same colour as a rule of the placement would only
+                # outrank the primitive's hover and press (the chevrons of input-value,
+                # user 2026-12-02). So the copy's primitive is asked too
+                home = rd.all.get(ch.get("shapeRef")) or {}
+                home_ico = rd.find(home, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")) if home else None
+                usual = mark_fill_token(rd, home_ico) if home_ico else None
+                if own and own != drawn and own != usual:
                     mark_colour = var(own)
             # a copy may turn the mark (rotation on the icon copy: the collapse chevron at 180
             # in the folded sidebar): the primitive reads rotate(var(--mark-turn, 0deg)), so
@@ -4502,6 +4509,64 @@ def emit_input_drop(ptype: str, variants: dict, rd: Reader, lookup: dict, siblin
     return "\n".join(out), stills
 
 
+VALUE_TEXT = re.compile(r'<span class="value([^"]*)">([^<]*)</span>')
+
+
+def emit_input_value(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/input, input-value: a number that is stepped by two triggers or typed. Its parts
+    are plain (two triggers around a text), so the look is read like a component.
+    The text `value` is drawn as one text, number and unit together ("9.999s"): that is how
+    it stands centred in Penpot. Here the number becomes the field and what follows it the
+    unit, a text after the field that typing cannot reach. The frame's drawn width is the
+    least the field is wide, a longer number widens it. The field is as wide as its
+    number (a hidden twin of the number gives the width, the field lies over it), so number
+    and unit stay together where the one text was drawn. Stepping and typing is base.js;
+    step and limits are the placed field's own (data-step, data-min, data-max)."""
+    css, stills = emit_component(ptype, variants, rd, lookup, siblings, tag="div")
+
+    def working(m):
+        cls, text = m.group(1), html.unescape(m.group(2)).strip()
+        num = re.match(r"[-+]?[\d.,]*", text).group(0)
+        unit = text[len(num):].strip()
+        n = html.escape(num)
+        return (f'<span class="value{cls}"><span class="number" data-value="{n}">'
+                f'<input type="text" inputmode="decimal" autocomplete="off" value="{n}" aria-label="{html.escape(unit or "value")}"></span>'
+                + (f'<span class="unit">{html.escape(unit)}</span>' if unit else "") + "</span>")
+    stills = [(title, VALUE_TEXT.sub(working, cell)) for title, cell in stills]
+    num = f".{ptype} > .value > .number"
+    # the drawn text has no gap between number and unit and cannot break; its two halves must not either
+    value = {"cursor": "text"}
+    # The width the frame is drawn at is the least the field is wide; a longer number widens
+    # it, as a growing text field's drawn height is its minimum. Penpot has no minimum width
+    # for a frame that hugs, so the field is drawn fixed and this is said here: the root
+    # hugs, and the text keeps the width it is drawn at as its least.
+    default = next((sts["default"] for sts in variants.values() if "default" in sts), None)
+    text = rd.find(default, lambda c: c["type"] == "text" and c.get("name") == "value") if default else None
+    root = {}
+    if text and default.get("layoutItemHSizing") != "auto":
+        css, least = re.subn(rf"(\.{ptype} > \.value \{{[^}}]*?min-width: )0", rf"\g<1>{round(text['width'])}px", css, count=1)
+        if not least:
+            value["min-width"] = f"{round(text['width'])}px"
+        root = {"width": "fit-content"}
+    css, said_ = re.subn(rf"(\.{ptype} > \.value \{{[^}}]*?white-space: )normal", r"\1nowrap", css, count=1)
+    if not said_:
+        value["white-space"] = "nowrap"
+    own = ([block(f".{ptype}", root)] if root else []) + [block(f".{ptype} > .value", value),
+           # the twin (::after) is the width, the field lies over it; an emptied field keeps a place to click
+           block(num, {"display": "inline-block", "position": "relative", "min-width": "1ch"}),
+           block(f"{num}::after", {"content": "attr(data-value)", "visibility": "hidden", "white-space": "pre"}),
+           block(f"{num} > input", {"position": "absolute", "inset": "0", "width": "100%", "padding": "0", "margin": "0", "border": "0",
+                                    "background": "none", "font": "inherit", "color": "inherit", "text-align": "inherit", "outline": "0"})]
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A value field placed in a component: the working field with the copy's own text
+        (another number, another unit)."""
+        inner = render_tree(rd_, shape, state == "disabled", copy=True) if shape and rd_ else ""
+        return f'<div class="{instance_classes(shape) if shape else ptype}">{VALUE_TEXT.sub(working, inner)}</div>'
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join([css] + own), stills
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -4513,6 +4578,7 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             # input-title: the same field without a box, in a heading's type (the name of a step)
             "input": emit_input, "input-title": emit_input, "view-expander": emit_view_expander,
             "input-source": emit_input_source, "input-drop": emit_input_drop,
+            "input-value": emit_input_value,
             # the words that open and cut a long text: read by input-source, no markup of their own
             "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
