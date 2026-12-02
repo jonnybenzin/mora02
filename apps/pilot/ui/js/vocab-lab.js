@@ -58,6 +58,7 @@
       TPL.trigger = q('button.trigger.trigger--compact', doc);
       // the port of a step that reads a named step, and an entry of a field's source menu
       TPL.fanIn = q('.static-port-in.static-port-in--fan-in', doc);
+      TPL.fanOut = q('.static-port-out.static-port-out--fan-out', doc);
       TPL.chip = TPL.large && q('.input-source > .menu > .select-chip-step', TPL.large);
       // a source in the list at the fan-in port: the smallest face of a step
       TPL.mini = exact('vocab vocab--mini');
@@ -72,7 +73,7 @@
       ['small', 'medium', 'large'].forEach(function (k) {
         if (!TPL.gate[k]) throw new Error('the gallery has no sample for the gate, "' + k + '"');
       });
-      ['small', 'medium', 'large', 'sidebar', 'expander', 'trigger', 'fanIn', 'chip', 'mini'].forEach(function (k) {
+      ['small', 'medium', 'large', 'sidebar', 'expander', 'trigger', 'fanIn', 'fanOut', 'chip', 'mini'].forEach(function (k) {
         if (!TPL[k]) throw new Error('the gallery has no sample for "' + k + '"');
       });
     });
@@ -610,11 +611,11 @@
       made.push(op.gate ? (i ? made[i - 1] : null) : row[i]);
       if (op.gate) { showsOut(row[i], outs[i]); fillSettings(row[i], made[i]); }
       // a joint is open where the types miss, and where the lower step does not read the
-      // step above at all (its field is typed, or reads a named step). The fan-in port
-      // stays as it is: its value comes from further up.
+      // step above at all (its field is typed, or reads a named step). A fan port stays
+      // as it is: it is connected, only not to its neighbour.
       var rel = i ? relation(outs[i - 1], portIn(op)) : null;
       if (!rel || (rel === 'fit' && readsAbove(row[i], row, i, outs[i - 1]))) continue;
-      shy.push(port(row[i - 1], 'out'), isFanIn(row[i]) ? null : port(row[i], 'in'));
+      shy.push(isFanOut(row[i - 1]) ? null : port(row[i - 1], 'out'), isFanIn(row[i]) ? null : port(row[i], 'in'));
     }
     qa('.lab-shy').forEach(function (port) { if (shy.indexOf(port) < 0) port.classList.remove('lab-shy'); });
     shy.forEach(function (port) { if (port) port.classList.add('lab-shy'); });
@@ -670,36 +671,6 @@
       return !op.gate && fits(portOut(op), param.takes);
     });
   }
-  /* The port says it: a step with a named source shows the drawn fan-in port with the list
-     of its sources, every other step its own port.
-
-     The list holds one mini step per source, in the order of the chain, the earliest on
-     top; each shows the state of its source (busy, done, failed), so a run can be read at
-     the reader. At most FAN_MAX are shown - the ones nearest to the reader - and a mini
-     step "+n" above them stands for the n others. The reader stands lower by the height
-     of its list (--lab-fan), so the list has room above the step and the port keeps clear
-     of the port above it. */
-  var FAN_MAX = 3;
-  function fillFan(el, sources, list) {
-    var box = q(':scope > .static-port-in--fan-in > .fan-ins', el);
-    if (!box) { el.classList.remove('lab-fan'); el.style.removeProperty('--lab-fan'); return; }
-    var mini = function (text, src) {
-      var m = TPL.mini.cloneNode(true), state = src ? src.dataset.state || 'idle' : 'idle';
-      q('.label', m).textContent = text;
-      if (src) m.dataset.source = src.dataset.id;
-      if (state === 'busy') m.classList.add('is-busy');
-      if (state === 'done') m.classList.add('is-done');
-      if (state === 'failed') m.classList.add('tone-red', 'is-done');
-      return m;
-    };
-    var shown = sources.slice(-FAN_MAX), more = sources.length - shown.length;
-    box.textContent = '';
-    if (more) box.appendChild(mini('+' + more));
-    shown.forEach(function (src) { box.appendChild(mini(nameAt(src, list.indexOf(src)), src)); });
-    var first = box.firstElementChild, last = box.lastElementChild;
-    el.classList.add('lab-fan');
-    el.style.setProperty('--lab-fan', Math.round(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) + 'px');
-  }
   // what a parameter reads, as it stands in the chain `list` at `index` below a step that hands on `above`
   function sourceOf(el, list, index, param, above) {
     var mine = sourcesOf(el)[param.name] || {};
@@ -712,14 +683,71 @@
     if (op.gate || !param || !op.consumes_optional) return true;
     return sourceOf(el, list, index, param, above).source === 'previous';
   }
-  function setFanIn(el, on) {
-    var now = q(':scope > .static-port-in', el), op = OPS[el.dataset.op];
-    if (!now || isFanIn(el) === on) return;
-    var next = (on ? TPL.fanIn : q(':scope > .static-port-in', tpl(op).medium)).cloneNode(true);
-    if (on) q('.fan-ins', next).textContent = '';
+  /* The ports say it. A step with a named source shows the drawn fan-in port with the list
+     of its sources; the step that is read shows the fan-out port with the list of its
+     readers - the same list, seen from the other end.
+
+     A list holds one mini step per step at the other end, in the order of the chain; each
+     shows the state of the step it stands for (busy, done, failed), so a run can be read
+     at either end. A click on a mini step scrolls the chain to that step: from the reader
+     up to its source, from the source back down to its reader. At most FAN_MAX are shown -
+     the ones nearest to the port - and a mini step "+n" on the far side stands for the n
+     others. The step below such a port stands lower by the height of the lists that hang
+     into the joint (--lab-fan: its own sources above it, the readers of the step above),
+     so they have room and keep clear of each other and of the ports. */
+  var FLASH_MS = 500;             // how long the step a jump lands on stays lit after the scroll
+  var FAN_MAX = 3, FAN_GAP = 4;   // FAN_GAP: between two lists in one joint, the drawn gap between two mini steps
+  function isFanOut(el) { return !!q(':scope > .static-port-out--fan-out', el); }
+  function swapPort(el, side, sample, on) {
+    var now = q(':scope > .static-port-' + side, el), op = OPS[el.dataset.op];
+    if (!now || now.classList.contains('static-port-' + side + '--fan-' + side) === on) return;
+    var next = (on ? sample : q(':scope > .static-port-' + side, tpl(op).medium)).cloneNode(true);
+    if (on) q('.fan-' + side + 's', next).textContent = '';
     el.replaceChild(next, now);
-    if (!on) setPort(el, 'in', portIn(op));
+    if (!on) setPort(el, side, side === 'in' ? portIn(op) : portOut(op));
   }
+  function setFanIn(el, on) { swapPort(el, 'in', TPL.fanIn, on); }
+  function setFanOut(el, on) { swapPort(el, 'out', TPL.fanOut, on); }
+  // fills the list of a fan port and says how high it stands (0: no such port)
+  function fillFan(el, side, others, list) {
+    var box = q(':scope > .static-port-' + side + '--fan-' + side + ' > .fan-' + side + 's', el);
+    if (!box) return 0;
+    var mini = function (text, other) {
+      var m = TPL.mini.cloneNode(true), state = other ? other.dataset.state || 'idle' : 'idle';
+      q('.label', m).textContent = text;
+      if (other) m.dataset.jump = other.dataset.id;
+      if (state === 'busy') m.classList.add('is-busy');
+      if (state === 'done') m.classList.add('is-done');
+      if (state === 'failed') m.classList.add('tone-red', 'is-done');
+      return m;
+    };
+    // nearest to the port: the last sources above a reader, the first readers below a source
+    var shown = side === 'in' ? others.slice(-FAN_MAX) : others.slice(0, FAN_MAX), more = others.length - shown.length;
+    box.textContent = '';
+    if (more && side === 'in') box.appendChild(mini('+' + more));
+    shown.forEach(function (other) { box.appendChild(mini(nameAt(other, list.indexOf(other)), other)); });
+    if (more && side === 'out') box.appendChild(mini('+' + more));
+    return Math.round(box.lastElementChild.getBoundingClientRect().bottom - box.firstElementChild.getBoundingClientRect().top);
+  }
+  // a mini step is a way to the step it stands for
+  document.addEventListener('click', function (e) {
+    var m = e.target.closest && e.target.closest('.lab-chain .fan-ins > .vocab, .lab-chain .fan-outs > .vocab');
+    if (!m || !m.dataset.jump) return;
+    var to = steps().filter(function (s) { return s.dataset.id === m.dataset.jump; })[0];
+    if (!to) return;
+    to.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // the step that is meant shows the drawn hover look for a moment, so the eye finds it
+    // (lit while the chain scrolls, and FLASH_MS longer once it has arrived)
+    var box = q('.lab-canvas'), off = function () { to.classList.remove('is-hover'); };
+    var arrived = function () {
+      box.removeEventListener('scrollend', arrived);
+      clearTimeout(to.labFlash); to.labFlash = setTimeout(off, FLASH_MS);
+    };
+    clearTimeout(to.labFlash);
+    to.classList.add('is-hover');
+    box.addEventListener('scrollend', arrived);
+    to.labFlash = setTimeout(arrived, 1500);   // nothing to scroll, or no scrollend: go dark anyway
+  });
   function showSource(el, list, index) {
     var root = q('.input-source', el), param = takers(OPS[el.dataset.op])[0];
     if (!root || !param) return;
@@ -748,7 +776,7 @@
     else if (source !== mine.from) field.setAttribute('contenteditable', 'plaintext-only');
   }
   function syncSources() {
-    var list = steps();
+    var list = steps(), readers = list.map(function () { return []; }), sources = [];
     list.forEach(function (el, index) {
       var op = OPS[el.dataset.op], map = sourcesOf(el), named = [], changed = false;
       takers(op).forEach(function (param) {
@@ -760,8 +788,21 @@
       });
       if (changed) setSources(el, map);
       named.sort(function (a, b) { return list.indexOf(a) - list.indexOf(b); });
-      if (!op.gate) { setFanIn(el, !!named.length); fillFan(el, named, list); }
+      sources.push(named);
+      named.forEach(function (src) { readers[list.indexOf(src)].push(el); });
       if (isLarge(el)) showSource(el, list, index);
+    });
+    // the ports and their lists, then the room they need in the joint
+    var hangs = list.map(function (el, index) {
+      if (OPS[el.dataset.op].gate) return [0, 0];
+      setFanIn(el, !!sources[index].length);
+      setFanOut(el, !!readers[index].length);
+      return [fillFan(el, 'in', sources[index], list), fillFan(el, 'out', readers[index], list)];
+    });
+    list.forEach(function (el, index) {
+      var up = hangs[index][0], down = index ? hangs[index - 1][1] : 0, room = up + down + (up && down ? FAN_GAP : 0);
+      el.classList.toggle('lab-fan', !!room);
+      if (room) el.style.setProperty('--lab-fan', room + 'px'); else el.style.removeProperty('--lab-fan');
     });
   }
   // the chip chose: remember it on the step, then the port and the joints follow
@@ -999,6 +1040,7 @@
     if (e.button !== 0 || drag) return;
     // an open step is a form: its controls keep their pointer, it is not carried
     var pill = e.target.closest('.lab-vocabs .content-inner > .vocab, .lab-vocabs .sections > .gate'), step = e.target.closest(MEDIUM);
+    if (e.target.closest('.fan-ins > .vocab, .fan-outs > .vocab')) return;   // a mini step is clicked, not carried
     if (!pill && !step) return;
     e.preventDefault();
     drag = { src: pill || step, fromChain: !!step, x0: e.clientX, y0: e.clientY, started: false, slot: null };
@@ -1038,17 +1080,21 @@
   /* What the chain holds, for a test or the console: [{id, op, label (its own name or null), in, out, open, matching, shyIn, shyOut, state, sources, fanIn}, …] (shy: that port has
      drawn back; state: idle, busy, done or failed; sources: per parameter {from: <id of a step above>} and/or {text: what was typed},
      as the engine reads {"from": "<id>"} - a parameter that is not named reads the step above where that fits, else it is typed; fanIn: the step shows the fan-in port; fans: the mini steps in its list, top to bottom, "<name>" or "<name> <state>";
+     fanOut and readers: the same at the output port, for the steps that read this one;
      reads: the step reads the step above it). A gate also says gate (its instruction, the
      engine's {"gate": "…"}) and stamp (when it was decided, or null); waiting it is busy, declined failed. */
   window.vocabLab = {
     chain: function () {
+      var minis = function (el, side) {
+        return qa(':scope > .static-port-' + side + '--fan-' + side + ' > .fan-' + side + 's > .vocab', el).map(function (m) {
+          return q('.label', m).textContent + (m.classList.contains('is-busy') ? ' busy' : m.classList.contains('tone-red') ? ' failed' : m.classList.contains('is-done') ? ' done' : ''); });
+      };
       return steps().map(function (el) {
         var op = OPS[el.dataset.op];
         var shy = function (side) { var p = port(el, side); return !!p && p.classList.contains('lab-shy'); };
         var all = steps(), at = all.indexOf(el);
         var item = { id: idOf(el), sources: sourcesOf(el), fanIn: isFanIn(el),
-          fans: qa(':scope > .static-port-in--fan-in > .fan-ins > .vocab', el).map(function (m) {
-            return q('.label', m).textContent + (m.classList.contains('is-busy') ? ' busy' : m.classList.contains('tone-red') ? ' failed' : m.classList.contains('is-done') ? ' done' : ''); }), reads: at > 0 && readsAbove(el, all, at, outAt(all[at - 1])), op: op.name, label: el.dataset.label || null, in: portIn(op), out: op.gate ? outAt(el) : portOut(op), open: isLarge(el),
+          fans: minis(el, 'in'), readers: minis(el, 'out'), fanOut: isFanOut(el), reads: at > 0 && readsAbove(el, all, at, outAt(all[at - 1])), op: op.name, label: el.dataset.label || null, in: portIn(op), out: op.gate ? outAt(el) : portOut(op), open: isLarge(el),
           matching: el.classList.contains('is-matching'),
           shyIn: shy('in'), shyOut: shy('out'),
           state: el.dataset.state || 'idle' };

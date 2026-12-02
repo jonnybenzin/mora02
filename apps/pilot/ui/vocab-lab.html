@@ -99,11 +99,14 @@
      and the field does not ask for text. */
   .lab[data-run=on] .lab-chain .input-title > .ico { opacity: 0; }
   .lab[data-run=on] .lab-chain .input-title-field { cursor: default; }
-  /* A step that reads named steps stands lower by the height of its list of sources (see
-     fillFan in vocab-lab.js); the fan-in port never draws back, and its list stands
-     outside the port's box, so it is not clipped like the other ports. */
+  /* A step below a list of sources or readers stands lower by the height of what hangs
+     into the joint (see syncSources in vocab-lab.js); a fan port never draws back, and its
+     list stands outside the port's box, so it is not clipped like the other ports.
+     Not drawn: a mini step in such a list is a way to its step, so it shows the hand. */
   .lab-chain > .lab-fan:not(:first-child) { margin-top: calc(var(--lab-fan, 0px) - var(--lab-joint)); }
-  .lab-chain .static-port-in--fan-in, .lab-carried .static-port-in--fan-in { clip-path: none; }
+  .lab-chain .static-port-in--fan-in, .lab-carried .static-port-in--fan-in,
+  .lab-chain .static-port-out--fan-out, .lab-carried .static-port-out--fan-out { clip-path: none; }
+  .lab-chain .fan-ins > .vocab, .lab-chain .fan-outs > .vocab { cursor: pointer; }
   /* Not drawn: in the Runner the source of a field is read, not changed. */
   .lab[data-run=on] .lab-chain .input-source > .body > .select-chip-step,
   .lab[data-run=on] .lab-chain .input-source-field { pointer-events: none; }
