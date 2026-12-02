@@ -3868,6 +3868,13 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # display stated, so a variant that switches the eye on (logo-small in the
             # collapsed sidebar) has a value to diff against the base's display: none
             css = {"flex": "none", "fill": "currentColor", "display": "block", **icon}
+            # An icon that fills a frame without a layout and is set to scale with it on both
+            # axes has no size of its own: it is as large as the frame, whatever size a copy
+            # gives that frame (the file-kind icon of a thumb at 100, 60 or 30 px). Its size
+            # token says how large it was drawn, not how large it is.
+            if (frame.get("layout") != "flex" and ch.get("constraintsH") == "scale" and ch.get("constraintsV") == "scale"
+                    and round(ch["width"]) == round(frame["width"]) and round(ch["height"]) == round(frame["height"])):
+                css.update({"width": "100%", "height": "100%"})
             # the icon's own place across the axis (Penpot: align self), as for any other
             # part: the gate's port symbols are bare icons centred on a left-aligned column
             own = ch.get("layoutItemAlignSelf")
