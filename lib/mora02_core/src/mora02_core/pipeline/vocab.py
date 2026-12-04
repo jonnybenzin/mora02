@@ -52,6 +52,15 @@ class Param:
     # Authoring front-ends use it to offer only the earlier steps whose
     # output_type fits; the compiler does not enforce it.
     takes: WireType | None = None
+    # A number's range, for the field a form draws for it (slider, stepped number)
+    # and for checking a start a drawn form names: smallest and largest value, the
+    # step between two values, and the unit shown behind the number ("s", "px").
+    # All optional and independent of `type` - several numbers travel as strings
+    # ("0.7"). Declared only where the op really has that range; None = not said.
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+    unit: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,7 +264,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("factor", type="int", default="2", desc="scale factor 1.5–4.0"),
             Param("prompt", takes="text", desc="optional guidance prompt"),
-            Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)"),
+            Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)", min=0.05, max=0.5, step=0.05),
             Param("seed", type="int"),
         ),
         consumes="one",
@@ -311,7 +320,7 @@ _OPS: tuple[Op, ...] = (
                        "faithful = camera and motion follow the prompt, 2-3x the time (i2v only)"),
             Param("length", type="int", advanced=True,
                   desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
-            Param("fps", type="int", desc="frames per second 8–60", advanced=True),
+            Param("fps", type="int", desc="frames per second 8–60", advanced=True, min=8, max=60, step=1, unit="fps"),
             Param("seed", type="int", advanced=True),
         ),
         consumes="one",
@@ -932,8 +941,8 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("prompt", takes="text", desc="music style/genre tags; falls back to the stdin value"),
             Param("lyrics", takes="text", desc="lyrics text; empty = instrumental"),
-            Param("duration", type="int", default="30", desc="length in seconds"),
-            Param("bpm", type="int", default="120", desc="tempo in beats per minute"),
+            Param("duration", type="int", default="30", desc="length in seconds", step=1, unit="s"),
+            Param("bpm", type="int", default="120", desc="tempo in beats per minute", step=1, unit="bpm"),
             Param("key", default="C major", desc="musical key/scale, e.g. 'C major', 'A minor'"),
             Param("time_signature", default="4", desc="time signature (beats per bar)"),
             Param("language", default="en", desc="lyrics language, e.g. en, de"),
@@ -1019,7 +1028,7 @@ _OPS: tuple[Op, ...] = (
             Param("cube_color", default="#FFFFFF", desc="pixel cube color (hex)"),
             Param("bg_color", default="#000000", desc="background color (hex)"),
             Param("duration", type="int", default=5,
-                  desc="seconds (single mode / per-word hold)", advanced=True),
+                  desc="seconds (single mode / per-word hold)", advanced=True, step=1, unit="s"),
             # Single-mode motion: without one of these, a single word renders as a
             # motionless clip. multi mode animates via word transitions regardless.
             Param("effect_pulse", type="bool", default=False,
@@ -1059,7 +1068,7 @@ _OPS: tuple[Op, ...] = (
             Param("format", desc="portrait|landscape|square — omit to keep the source shape",
                   advanced=True),
             Param("temperature", desc="how freely the model reinterprets, 0.0-2.0",
-                  advanced=True),
+                  advanced=True, min=0, max=2, step=0.1),
         ),
         consumes="one",
         input_type="image",
@@ -1129,7 +1138,8 @@ _OPS: tuple[Op, ...] = (
         status="wired",
         params=(
             Param("prompt", takes="text", desc="what the refined face should look like; omit for a plain detail pass"),
-            Param("denoise", default="0.4", desc="how far the face may change, 0.1-0.6; past roughly 0.6 it stops being the same person", advanced=True),
+            Param("denoise", default="0.4", desc="how far the face may change, 0.1-0.6; past roughly 0.6 it stops being the same person", advanced=True,
+                  min=0.1, max=0.6, step=0.05),
             Param("seed", type="int", desc="fix the noise to repeat the same pass", advanced=True),
             Param("steps", type="int", desc="sampling steps for the face crop", advanced=True),
         ),
@@ -1176,14 +1186,14 @@ _OPS: tuple[Op, ...] = (
             # concept: what the handler ran on while this said "photo" (audit 2026-12-04)
             Param("flow", type="enum", default="concept", choices=("photo", "epic", "concept",),
                   desc="the SDXL checkpoint = the look family: photo, epic realism, concept art"),
-            Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1"),
+            Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1", min=0, max=1, step=0.05),
             Param("control", type="enum", default="scribble", choices=("scribble", "lineart", "canny", "auto"),
                   desc="which head of the Union model reads the drawing: scribble for loose strokes, lineart for clean lines"),
             Param("prepare", type="bool", default="true", advanced=True,
                   desc="turn the sketch into white lines on black first (what the control heads expect); off for a map you made yourself"),
-            Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True),
+            Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True, min=0, max=1, step=0.05),
             Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
-            Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True),
+            Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True, min=0, max=1, step=0.05),
             Param("format", type="enum", choices=("portrait", "landscape", "square",), desc="canvas; omit to follow the sketch's own proportions", advanced=True),
             Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
             Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
@@ -1251,6 +1261,13 @@ def _fits(param: Param, value: Any) -> bool:
     """Whether `value` is one this parameter can start on."""
     if param.choices:
         return value in param.choices
+    if param.min is not None or param.max is not None:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return False
+        if isinstance(value, bool) or (param.min is not None and number < param.min) or (param.max is not None and number > param.max):
+            return False
     if param.type == "bool":
         return isinstance(value, bool)
     if param.type == "int":

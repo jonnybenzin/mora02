@@ -262,13 +262,31 @@
      of text (input). What the field offers and where it starts is the vocabulary's. A part
      with several text fields (width and height of a format) is not one field and is left
      as drawn; a field with a source chip (input-source) is the port's business, see
-     showSource. A slider waits for its range (min, max, step on the parameter). */
+     showSource. A number's range - smallest, largest, step - and the unit behind it are the
+     parameter's too (min, max, step, unit): a slider or a stepped number takes them over
+     from the drawn sample's, and a unit the vocabulary does not name is not shown. */
   function word(choice) { return choice === '' ? 'auto' : String(choice).replace(/_/g, ' '); }   // the word as a person reads it, the value as the vocabulary takes it
   function textOf(part) {
     var fields = qa('.input', part);
     return fields.length === 1 && !q('.input-source', part) ? q('.input-field', fields[0]) : null;
   }
+  function sliderOf(part) {
+    var all = qa('[role="slider"]', part);
+    return all.length === 1 ? all[0] : null;
+  }
+  // the vocabulary's range and unit onto a placed slider or stepped number
+  function setRange(root, param) {
+    ['min', 'max', 'step'].forEach(function (k) { if (param[k] != null) root.dataset[k] = String(param[k]); });
+    var unit = q('.value > .unit', root), value = q('.value', root);
+    if (unit) unit.textContent = param.unit || '';
+    // the widest number the field can show keeps its width still (the compiled twin reads data-widest)
+    if (value && value.dataset.widest != null && param.max != null) {
+      value.dataset.widest = Number(param.max).toFixed(((String(param.step == null ? '' : param.step)).split('.')[1] || '').length) + (param.unit || '');
+    }
+  }
   function fillForm(el) {
+    // a slider that comes into the page after it was loaded has not been put yet (base.js sweeps once)
+    qa('[role="slider"]', el).forEach(function (r) { if (q(':scope > .track', r)) window.inputSliderSet(r); });
     if (!el.dataset.form) return el;
     var values = valuesOf(el);
     qa('[data-param]', el).forEach(function (part) {
@@ -277,6 +295,7 @@
       var now = values[param.name] != null ? values[param.name] : param.default, choices = param.choices || [];
       var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
       var pulldown = q('.select-pulldown', part), toggle = q('.toggle > input', part), number = q('.input-value', part), text = textOf(part);
+      var slider = sliderOf(part);
       if (sample) {
         options.slice(1).forEach(function (o) { o.remove(); });
         var input = q('input', sample);
@@ -304,7 +323,12 @@
         window.selectPulldownSet(pulldown, chosen, pulldown.dataset.empty);
       } else if (toggle) {
         toggle.checked = isTrue(now);
+      } else if (slider) {
+        setRange(slider, param);
+        // no default: the lower end, not the number the sample happened to be drawn with
+        window.inputSliderSet(slider, now != null && !isNaN(parseFloat(now)) ? now : slider.dataset.min || 0);
       } else if (number) {
+        setRange(number, param);
         if (now != null && !isNaN(parseFloat(now))) window.inputValueSet(number, now);
       } else if (text) {
         text.value = now != null ? now : '';
@@ -330,7 +354,7 @@
     setValue(input, param && param.type === 'bool' ? input.checked : input.value);
   });
   document.addEventListener('pulldown-change', function (e) { setValue(e.target, e.detail.value); });
-  document.addEventListener('value-change', function (e) { if (e.target.closest('.input-value')) setValue(e.target, e.detail.value); });
+  document.addEventListener('value-change', function (e) { if (e.target.closest('.input-value, [role="slider"]')) setValue(e.target, e.detail.value); });
   document.addEventListener('input', function (e) {
     var part = e.target.closest ? e.target.closest('[data-param]') : null;
     if (part && e.target === textOf(part)) setValue(e.target, e.target.value);

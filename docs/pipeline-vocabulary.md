@@ -454,7 +454,7 @@ Stitches several videos together into one clip, optionally laying a music track 
 | `name` | string | no |  | output filename; auto-generated if omitted |
 | `resolution` | string | no | `1080p` | 1080p|720p|4k|square|story|reels or WxH |
 | `durations` | string | no | `4` | per-input seconds (single or comma list) |
-| `animation` | enum | no | `pan` | motion style (one of: pan, zoom_in, zoom_out, none) |
+| `animation` | enum | no | `none` | motion style (one of: pan, zoom_in, zoom_out, none) |
 | `soundtrack` | string | no |  | optional audio ref to lay over the clip as its music track (handler support planned) |
 
 #### `text.overlay` 🟢

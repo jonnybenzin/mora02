@@ -15,6 +15,7 @@ OPS = (
         Param("on", type="bool", default=False),
         Param("count", type="int", default=3),
         Param("text", default="hello"),
+        Param("share", default="0.7", min=0, max=1, step=0.05),
     )),
     Op(name="a.two", summary="", params=(Param("mode", type="enum", default="x", choices=("x", "y")),)),
 )
@@ -34,7 +35,7 @@ def test_only_the_named_op_changes_and_the_order_holds():
     ops, _ = _with_defaults(OPS, {"a.one": {"mode": "y"}})
     assert default(ops, "a.two", "mode") == "x"
     assert [o.name for o in ops] == ["a.one", "a.two"]
-    assert [p.name for p in ops[0].params] == ["mode", "on", "count", "text"]
+    assert [p.name for p in ops[0].params] == ["mode", "on", "count", "text", "share"]
 
 
 def test_what_does_not_fit_is_skipped_and_named():
@@ -42,6 +43,24 @@ def test_what_does_not_fit_is_skipped_and_named():
     ops, skipped = _with_defaults(OPS, table)
     assert [default(ops, "a.one", p) for p in ("mode", "on", "count", "text")] == ["x", False, 3, "hello"]
     assert len(skipped) == 6
+
+
+def test_a_start_must_lie_inside_the_declared_range():
+    ops, skipped = _with_defaults(OPS, {"a.one": {"share": "0.25"}})
+    assert default(ops, "a.one", "share") == "0.25" and skipped == []
+    for bad in ("1.5", "-0.1", "much", True):
+        ops, skipped = _with_defaults(OPS, {"a.one": {"share": bad}})
+        assert default(ops, "a.one", "share") == "0.7" and len(skipped) == 1
+
+
+def test_a_range_is_declared_whole_and_holds_its_default():
+    for op in vocab._DECLARED:
+        for p in op.params:
+            if p.min is not None and p.max is not None:
+                assert p.min < p.max, f"{op.name}.{p.name}"
+            if p.default not in (None, "") and (p.min is not None or p.max is not None):
+                assert (p.min is None or float(p.default) >= p.min) and (p.max is None or float(p.default) <= p.max), f"{op.name}.{p.name}"
+            assert p.step is None or p.step > 0, f"{op.name}.{p.name}"
 
 
 def test_a_file_that_is_no_table_changes_nothing():
