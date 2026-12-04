@@ -218,6 +218,18 @@ def start_value(param, text: str):
         if text not in param.choices:
             raise ValueError("it takes " + ", ".join(repr(c) for c in param.choices))
         return text
+    low, high = getattr(param, "min", None), getattr(param, "max", None)
+    if low is not None or high is not None:
+        # a number with a declared range: the start lies inside it, or the vocabulary
+        # would skip it without a word when it reads the file (vocab._fits)
+        span = f"{low:g} to {high:g}" if low is not None and high is not None else f"{low:g} or more" if low is not None else f"{high:g} or less"
+        try:
+            number = float(text.replace(",", "."))
+        except ValueError:
+            raise ValueError(f"it takes a number, {span}") from None
+        if (low is not None and number < low) or (high is not None and number > high):
+            raise ValueError(f"it takes {span}")
+        text = text.replace(",", ".")
     if kind == "bool":
         if text.lower() not in ("true", "false"):
             raise ValueError("it takes true or false")
