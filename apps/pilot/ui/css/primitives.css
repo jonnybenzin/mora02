@@ -2305,7 +2305,7 @@
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-  width: calc((100% - var(--icon-esm)) * var(--slider-at, 0.2376));
+  width: calc((100% - var(--icon-esm)) * var(--slider-at, 0.1983));
   height: var(--icon-dot-mini);
   align-self: auto;
   box-sizing: border-box;
@@ -2331,19 +2331,6 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-.input-slider > .value {
-  color: var(--ink-secondary);
-  margin-left: var(--space-008);
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: none;
-}
 
 /* from input-slider.focus */
 .input-slider:focus-visible > .track > .knob,
@@ -2351,21 +2338,11 @@
 .input-slider.is-hover > .track > .knob {
   background: var(--ink-primary);
 }
-.input-slider:focus-visible > .value,
-.input-slider.is-focus > .value,
-.input-slider.is-hover > .value {
-  color: var(--ink-primary);
-}
 
 /* from input-slider.hover */
 @media (hover: hover) {
 .input-slider:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .track > .knob {
   background: var(--ink-primary);
-}
-}
-@media (hover: hover) {
-.input-slider:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .value {
-  color: var(--ink-primary);
 }
 }
 .input-slider > .track {
@@ -2375,14 +2352,6 @@
 .input-slider {
   user-select: none;
   -webkit-user-select: none;
-}
-.input-slider > .value::after {
-  content: attr(data-widest);
-  display: block;
-  height: 0;
-  visibility: hidden;
-  overflow: hidden;
-  white-space: pre;
 }
 
 /* view-expander */
