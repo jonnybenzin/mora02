@@ -1266,6 +1266,83 @@
   --mark-size: var(--icon-lg);
 }
 
+/* from vocab.default.large (image.render) */
+.vocab--large[data-form="image.render"] > .panel > .row {
+  min-height: 50px;
+}
+.vocab--large[data-form="image.render"] > .panel > .row-slider-third {
+  padding: 0 var(--space-000);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  flex-direction: row;
+  row-gap: var(--space-008);
+  column-gap: var(--space-016);
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="image.render"] > .panel > .row-slider-third > .cell-label {
+  padding: var(--space-000) 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 148px;
+  height: 50px;
+  align-self: auto;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="image.render"] > .panel > .row-slider-third > .cell-label > .label {
+  color: var(--ink-secondary);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.vocab--large[data-form="image.render"] > .panel > .row-slider-third > .cell-field {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 130px;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  height: 50px;
+  align-self: center;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="image.render"] > .panel > .row-slider-third > .cell-field > .input-slider-labeled {
+  min-width: 0;
+  flex: 1 1 0;
+  width: auto;
+}
+
 /* from vocab.busy.large */
 .vocab--large[aria-busy=true] > .static-port-in > .ico,
 .vocab--large.is-busy > .static-port-in > .ico,
