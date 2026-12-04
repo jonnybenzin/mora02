@@ -2007,6 +2007,14 @@ async def pipeline_step(op: str, request: Request):
                 run_id, step_id, op, params,
                 f"step {op}: collect source {e} has no output in the run bucket",
             )
+    # What the flow does not say, the vocabulary says: one default per param for
+    # whoever wrote the flow (builder, batch, agent, slash command), including the
+    # starts decided in the drawn forms (vocab_defaults.json). Before this each
+    # handler fell back on a literal of its own, and the vocabulary's default was
+    # only ever shown, never used. Filled after the references are resolved, so a
+    # wired value is never replaced; the handlers' own fallbacks stay as a net.
+    for pname, value in pipeline_vocab.defaults_for(op).items():
+        params.setdefault(pname, value)
     started = time.monotonic()
     # The step's beginning is a fact of its own. Without it the log held only
     # ends, so a step that was WORKING for three minutes and a step whose worker

@@ -353,7 +353,8 @@ _OPS: tuple[Op, ...] = (
             Param("name", desc="output filename; auto-generated if omitted", advanced=True),
             Param("resolution", default="1080p", desc="1080p|720p|4k|square|story|reels or WxH"),
             Param("durations", default="4", desc="per-input seconds (single or comma list)"),
-            Param("animation", type="enum", default="pan",
+            # an effect is off unless somebody asks for it (user 2026-12-04; was: pan)
+            Param("animation", type="enum", default="none",
                   choices=("pan", "zoom_in", "zoom_out", "none"), desc="motion style"),
             Param("soundtrack", takes="audio", desc="optional audio ref to lay over the clip as its music "
                                      "track (handler support planned)"),
@@ -1171,7 +1172,8 @@ _OPS: tuple[Op, ...] = (
         status="wired",
         params=(
             Param("prompt", takes="text", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
-            Param("flow", type="enum", default="photo", choices=("photo", "epic", "concept",),
+            # concept: what the handler ran on while this said "photo" (audit 2026-12-04)
+            Param("flow", type="enum", default="concept", choices=("photo", "epic", "concept",),
                   desc="the SDXL checkpoint = the look family: photo, epic realism, concept art"),
             Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1"),
             Param("control", type="enum", default="scribble", choices=("scribble", "lineart", "canny", "auto"),
@@ -1277,9 +1279,27 @@ def _read_defaults() -> Any:
         return {}
 
 
-_OPS, _SKIPPED_DEFAULTS = _with_defaults(_OPS, _read_defaults())
+_DECLARED = _OPS   # as written above, before any drawn form had its say
+_OPS, _SKIPPED_DEFAULTS = _with_defaults(_DECLARED, _read_defaults())
 
 _BY_NAME: dict[str, Op] = {op.name: op for op in _OPS}
+
+
+def defaults_for(name: str) -> dict[str, str]:
+    """What an op runs on where a flow says nothing: {param: value}, as a flow would send it.
+
+    The ONE place a default is taken from at run time (the step dispatcher of the
+    script-runner fills a step's missing params with it), so the flow builder, a batch
+    run, an agent and a slash command all get the same value. Values are strings, the
+    way they arrive in a step's query; a param without a default, or with an empty one,
+    is left out - "not said" stays "not said" for the handler."""
+    op = _BY_NAME.get(name)
+    out: dict[str, str] = {}
+    for p in op.params if op else ():
+        if p.default is None or p.default == "":
+            continue
+        out[p.name] = str(p.default).lower() if isinstance(p.default, bool) else str(p.default)
+    return out
 
 
 def skipped_defaults() -> list[str]:

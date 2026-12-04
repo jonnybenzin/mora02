@@ -58,6 +58,18 @@ def test_the_shipped_file_fits_the_vocabulary():
     assert vocab.skipped_defaults() == []
 
 
+def test_defaults_for_reads_like_a_flow_would_send_it():
+    got = vocab.defaults_for("pixeltext.render")
+    assert got["effect_pulse"] == "false" and got["duration"] == "5" and "template" not in got
+    assert all(isinstance(v, str) and v for op in vocab.all_ops() for v in vocab.defaults_for(op.name).values())
+    assert vocab.defaults_for("no.such.op") == {}
+
+
+def test_an_effect_is_off_unless_asked_for():
+    declared = {p.name: p for p in next(o for o in vocab._DECLARED if o.name == "clip.generate").params}
+    assert declared["animation"].default == "none"
+
+
 if __name__ == "__main__":   # the host has no pytest; the container suite runs it properly
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):
