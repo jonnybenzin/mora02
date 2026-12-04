@@ -99,33 +99,18 @@
     }
   },
   "icon": {
-    "sm": {
-      "$value": "16",
-      "$type": "sizing",
-      "$description": "icons beside small text and inside fields"
-    },
     "md": {
       "$value": "20",
       "$type": "sizing",
       "$description": "icons beside body text and in buttons"
-    },
-    "lg": {
-      "$value": "24",
-      "$type": "sizing",
-      "$description": "standalone icons, sidebar"
-    },
-    "esm": {
-      "$value": "10",
-      "$type": "sizing",
-      "$description": "icons beside small text and inside fields"
     },
     "dot": {
       "$value": "6",
       "$type": "sizing",
       "$description": "icons beside small text and inside fields"
     },
-    "xxl": {
-      "$value": "100",
+    "lg": {
+      "$value": "24",
       "$type": "sizing",
       "$description": "standalone icons, sidebar"
     },
@@ -138,6 +123,26 @@
       "$value": "200",
       "$type": "sizing",
       "$description": "standalone icons, sidebar"
+    },
+    "xxl": {
+      "$value": "100",
+      "$type": "sizing",
+      "$description": "standalone icons, sidebar"
+    },
+    "esm": {
+      "$value": "10",
+      "$type": "sizing",
+      "$description": "icons beside small text and inside fields"
+    },
+    "sm": {
+      "$value": "16",
+      "$type": "sizing",
+      "$description": "icons beside small text and inside fields"
+    },
+    "dot-mini": {
+      "$value": "2",
+      "$type": "sizing",
+      "$description": "icons beside small text and inside fields"
     }
   },
   "width": {

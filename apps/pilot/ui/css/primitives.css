@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -381,7 +381,7 @@
   min-width: 216px;
 }
 .select-pulldown > .field {
-  background: var(--color-gray-00);
+  background: var(--color-black-60);
   padding: var(--space-008) var(--space-004) var(--space-008) var(--space-012);
   border-radius: var(--radius-sm);
   box-shadow: none;
@@ -414,9 +414,18 @@
   transform: rotate(90deg);
 }
 @media (hover: hover) {
+.select-pulldown:hover:where(:not(.is-settled)) > .field:where(:not(:disabled)) {
+  background: var(--color-gray-00);
+}
+}
+@media (hover: hover) {
 .select-pulldown:hover:where(:not(.is-settled)) > .field:where(:not(:disabled)) > .value {
   color: var(--ink-primary);
 }
+}
+.select-pulldown > .field:focus-visible,
+.select-pulldown > .field:disabled {
+  background: var(--color-gray-00);
 }
 .select-pulldown > .field:focus-visible > .value,
 .select-pulldown.is-filled > .field > .value,
@@ -430,6 +439,7 @@
   opacity: var(--alpha-select-pulldown-disabled);
 }
 .select-pulldown.is-open > .field {
+  background: var(--color-gray-00);
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -1493,6 +1503,45 @@
   -webkit-line-clamp: none;
 }
 
+/* static-preview */
+/* from static-preview.default */
+.static-preview {
+  background: var(--color-gray-00);
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+  vertical-align: middle;
+  width: var(--icon-xxl);
+  height: var(--icon-xxl);
+}
+.static-preview > .media {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  align-self: stretch;
+  height: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
 /* static-gradient */
 /* from static-gradient.default.black */
 .static-gradient {
@@ -1735,7 +1784,6 @@
   cursor: not-allowed;
 }
 .input--textarea {
-  background: var(--color-black-40);
   min-height: var(--field-min, 85px);
   contain: inline-size;
 }

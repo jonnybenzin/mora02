@@ -39,6 +39,11 @@
   --color-red-40: #b2000d;
   --color-red-60: #f50000;
   --color-red-90: #ff5c5c;
+  --color-white-05: rgba(255, 255, 255, 0.05);
+  --color-white-20: rgba(255, 255, 255, 0.2);
+  --color-white-40: rgba(255, 255, 255, 0.4);
+  --color-white-60: rgba(255, 255, 255, 0.6);
+  --color-white-80: rgba(255, 255, 255, 0.8);
   --glow-black: 0px 4px var(--glow-blurlarge) 0px var(--color-gray-00);
   --glow-black-filter: drop-shadow(0px 4px calc(var(--glow-blurlarge) / 2) var(--color-gray-00));
   --glow-blue: 0px 0px var(--glow-blur) 3px var(--color-blue-60);
@@ -86,6 +91,7 @@
   --text-case-none: none;
   /* set: spacing */
   --icon-dot: 6px;
+  --icon-dot-mini: 2px;
   --icon-esm: 10px;
   --icon-lg: 24px;
   --icon-md: 20px;
