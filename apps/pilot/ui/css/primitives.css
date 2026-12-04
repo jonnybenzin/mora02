@@ -2257,6 +2257,128 @@
   display: none;
 }
 
+/* input-slider */
+/* from input-slider.default */
+.input-slider {
+  padding: 0 var(--space-000);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider > .track {
+  background: var(--color-black-60);
+  padding: 0;
+  border-radius: var(--radius-full);
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  align-self: stretch;
+  height: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider > .track > .fill {
+  background: var(--ink-muted);
+  padding: var(--space-000);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: calc((100% - var(--icon-esm)) * var(--slider-at, 0.2376));
+  height: var(--icon-dot-mini);
+  align-self: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider > .track > .knob {
+  background: var(--ink-secondary);
+  padding: 0;
+  border-radius: var(--radius-full);
+  box-shadow: none;
+  outline: 0 solid transparent;
+  margin-left: var(--space-000);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: var(--icon-esm);
+  align-self: stretch;
+  height: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider > .value {
+  color: var(--ink-secondary);
+  margin-left: var(--space-008);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+
+/* from input-slider.hover */
+.input-slider.is-hover > .track > .knob {
+  background: var(--ink-primary);
+}
+@media (hover: hover) {
+.input-slider:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .track > .knob {
+  background: var(--ink-primary);
+}
+}
+.input-slider.is-hover > .value {
+  color: var(--ink-primary);
+}
+@media (hover: hover) {
+.input-slider:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .value {
+  color: var(--ink-primary);
+}
+}
+.input-slider > .track {
+  cursor: pointer;
+  touch-action: none;
+}
+.input-slider {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.input-slider > .value::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  visibility: hidden;
+  overflow: hidden;
+  white-space: pre;
+}
+
 /* view-expander */
 .view-expander {
   display: flex;
