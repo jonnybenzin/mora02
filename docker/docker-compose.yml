@@ -443,7 +443,9 @@ services:
       - /opt/mora02/data/agents:/data/agents-local
       # styles upload
       - /opt/mora02/volumes/styles:/data/styles:ro
-    
+      # defaults the drawn forms decide: read live by pipeline/vocab.py
+      - /opt/mora02/lib/mora02_core/src/mora02_core/pipeline/defaults:/data/vocab-defaults:ro
+
     environment:
       - PEXELS_API_KEY=${PEXELS_API_KEY}
       - PIXABAY_API_KEY=${PIXABAY_API_KEY}
@@ -461,6 +463,7 @@ services:
       - MORA02_ASSET_STORE_LIBRARY=/library
       - MORA02_ASSET_URLPATH_LIBRARY=/library-assets
       - MORA02_AGENTS_LOCAL_DIR=/data/agents-local
+      - MORA02_VOCAB_DEFAULTS_DIR=/data/vocab-defaults
     networks:
       - mora02-net
     healthcheck:
