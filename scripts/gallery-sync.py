@@ -44,9 +44,10 @@ def run_chain(file_name: str) -> bool:
         if res.returncode != 0:
             print(f"FAILED: {os.path.basename(cmd[2])}\n{res.stderr.strip()}", file=sys.stderr)
             return False
-        # keep only the compiler's findings visible; the rest is file noise
+        # keep only the compiler's findings visible, and a default it changed (that one changes
+        # how flows run); the rest is file noise
         for line in res.stdout.splitlines():
-            if line.strip().startswith("finding:"):
+            if line.strip().startswith(("finding:", "defaults:")):
                 print("  " + line.strip())
     return True
 

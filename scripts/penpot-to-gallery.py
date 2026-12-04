@@ -185,7 +185,8 @@ def token_worth(variable: str, lookup: dict):
     return None
 
 
-PARAM = re.compile(r"^(.*?)\s*\(([\w.-]+)\)\s*$")   # `row-radio-fourth (format)` -> role, parameter
+PARAM = re.compile(r"^(.*?)\s*\(([\w.-]+)(?:\s*=\s*([^()]*?))?\s*\)\s*$")   # `row-radio-fourth (format)` or `(format=square)` -> role, parameter, start
+FORM_DEFAULTS = {}   # vocabulary -> {parameter: the value its form starts on}; None while a vocabulary could not be read
 
 
 def part_name(name: str | None) -> tuple[str, str | None]:
@@ -199,11 +200,43 @@ def part_name(name: str | None) -> tuple[str, str | None]:
     return (m.group(1), m.group(2)) if m and m.group(1) else (t, None)
 
 
+def part_start(name: str | None) -> str | None:
+    """The value a part's parameter starts on, written behind the parameter in the bracket:
+    `row-pulldown-half (animation=none)`. None where the bracket names the parameter only.
+
+    Why in the drawing: which of the allowed values a form proposes is the designer's call
+    (user 2026-12-04), one vocabulary at a time. What the values ARE stays the vocabulary's:
+    form_params checks the start against it and hands the valid ones on as its defaults."""
+    m = PARAM.match(typename(name or ""))
+    return m.group(3) if m and m.group(1) else None
+
+
+def start_value(param, text: str):
+    """`text` as a value of this parameter, or a ValueError that says what it takes."""
+    kind = getattr(param, "type", "string")
+    if getattr(param, "choices", None):
+        if text not in param.choices:
+            raise ValueError("it takes " + ", ".join(repr(c) for c in param.choices))
+        return text
+    if kind == "bool":
+        if text.lower() not in ("true", "false"):
+            raise ValueError("it takes true or false")
+        return text.lower() == "true"
+    if kind == "int":
+        try:
+            return int(text)
+        except ValueError:
+            raise ValueError("it takes a whole number") from None
+    if not text:
+        raise ValueError("no value behind the `=`")
+    return text
+
+
 def form_params(rd: "Reader", frame: dict, label: str) -> None:
     """What a vocabulary's form says about its parameters, told against the vocabulary
     itself: a bracket that names no parameter of it, a parameter named twice, and the
     parameters no part of the form stands for. Findings only; the form compiles as drawn."""
-    named, todo = {}, [frame]
+    named, starts, todo = {}, {}, [frame]
     while todo:
         for ch in rd.children(todo.pop()):
             if instance_of(ch):
@@ -211,6 +244,8 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
             param = part_name(ch.get("name"))[1]
             if param:
                 named.setdefault(param, []).append(part_name(ch.get("name"))[0])
+                if part_start(ch.get("name")) is not None:
+                    starts.setdefault(param, part_start(ch.get("name")))   # named twice: the first one's, like the finding below says
             todo.append(ch)
     try:
         sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
@@ -218,11 +253,20 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
         op = vocab.get_op(label)
     except Exception as exc:   # noqa: BLE001 - the registry is a check here, never a reason to stop
         rd.findings.append(f"form ({label}): the vocabulary could not be read ({exc}); parameters not checked")
+        FORM_DEFAULTS[None] = True   # not known what holds: the defaults file is left as it is
         return
     if op is None:
         rd.findings.append(f"form ({label}): no vocabulary of this name; parameters not checked")
         return
     known = [p.name for p in op.params]
+    mine = FORM_DEFAULTS.setdefault(label, {})
+    for param, text in starts.items():
+        if param not in known:
+            continue   # said below
+        try:
+            mine[param] = start_value(next(p for p in op.params if p.name == param), text)
+        except ValueError as exc:
+            rd.findings.append(f"form ({label}): '{named[param][0]} ({param}={text})' is no value of '{param}': {exc}; the start is not taken")
     for param, roles in named.items():
         if param not in known:
             rd.findings.append(f"form ({label}): '{roles[0]} ({param})' names no parameter of {label} (it has: {', '.join(known)})")
@@ -5382,6 +5426,8 @@ def main():
     ap.add_argument("--out-html", default=os.path.join(UI, "gallery.html"))
     ap.add_argument("--out-components-css", default=os.path.join(UI, "css", "components.css"))
     ap.add_argument("--out-screens", default=os.path.join(UI, "next"), help="folder of the compiled screens (03 screens)")
+    ap.add_argument("--out-defaults", default=os.path.join(HERE, "..", "lib", "mora02_core", "src", "mora02_core", "pipeline", "vocab_defaults.json"),
+                    help="the values the drawn forms start on, read by the vocabulary as its defaults")
     args = ap.parse_args()
 
     global API
@@ -5497,11 +5543,46 @@ def main():
         seen.add(f)
         said_once.append(f)
     findings[:] = said_once
+    write_defaults(args.out_defaults, findings)
     with open(args.out_html, "w") as fh:
         fh.write(gallery_html(pages, findings, lookup))
     print(args.out_css, "|", args.out_components_css, "|", args.out_html, "|", [s[0] for _, secs in pages for s in secs])
     for f in findings:
         print("  finding:", f)
+
+
+def write_defaults(path: str, findings: list) -> None:
+    """The starts the forms carry, as a file the vocabulary reads its defaults from.
+
+    {vocabulary: {parameter: value}}, only what a form says; everything else stays the
+    code's default. The file changes how flows run that do not set the parameter, so every
+    change is said out loud, and nothing is written while a vocabulary could not be read
+    (an empty file would silently put every default back)."""
+    if FORM_DEFAULTS.pop(None, None):
+        print("  defaults: NOT written, the vocabulary could not be read")
+        return
+    new = {op: dict(sorted(vals.items())) for op, vals in sorted(FORM_DEFAULTS.items()) if vals}
+    try:
+        with open(path) as fh:
+            old = json.load(fh)
+    except (OSError, ValueError):
+        old = {}
+    for op in sorted(set(old) | set(new)):
+        for param in sorted(set(old.get(op, {})) | set(new.get(op, {}))):
+            was, now = old.get(op, {}).get(param), new.get(op, {}).get(param)
+            if was != now:
+                print(f"  defaults: {op}.{param}: " + (f"{was!r} -> {now!r}" if was is not None and now is not None
+                                                      else f"starts on {now!r}" if was is None else f"{was!r} taken away, the code's default holds again"))
+    if new == old:
+        return
+    try:
+        tmp = path + ".tmp"   # replaced, not overwritten: the file may belong to another user of the machine
+        with open(tmp, "w") as fh:
+            json.dump(new, fh, indent=1, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except OSError as exc:
+        findings.append(f"NOT WRITTEN: {path} ({exc.strerror}); the forms' starts do not reach the vocabulary")
 
 
 if __name__ == "__main__":
