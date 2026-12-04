@@ -4619,6 +4619,76 @@ def emit_input_value(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
     return "\n".join([css] + own), stills
 
 
+def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/input, input-slider: a number that is set by dragging. Its parts are plain (a
+    `track` holding `fill` and `knob`, a text `value` beside it), so the look is read like a
+    component. The knob stands right behind the fill, so the one thing that moves is the
+    fill's width: drawn as a number of pixels, it is the share of the way the knob can go
+    (track less knob) and is said as --slider-at, 0 to 1, with the drawn share as fallback.
+    A state may be drawn at another value; that is a sample, not the state's look, and is
+    not read. The text `value` is one text, number and unit ("999px"): the number becomes
+    what base.js writes, the unit stays. Drawn with its widest value, that text is the
+    least the place is wide, so the track does not change length while the number does.
+    Dragging, keys and the event are base.js; range and step are the placed slider's own
+    (data-min, data-max, data-step)."""
+    default = next((sts["default"] for sts in variants.values() if "default" in sts), None)
+
+    def named(frame, name):
+        return rd.find(frame, lambda c: c.get("name") == name) if frame else None
+    track, fill, knob, text = (named(default, n) for n in ("track", "fill", "knob", "value"))
+    if not (track and fill and knob):
+        rd.finding(f"{ptype}: needs the parts track > fill + knob; compiled as drawn, without behaviour")
+        return emit_component(ptype, variants, rd, lookup, siblings, tag="div")
+    for states in variants.values():
+        for state, frame in states.items():
+            other = named(frame, "fill") if state != "default" else None
+            if other:   # the sample value of another state: the fill is as long as the default's
+                other["width"] = fill["width"]
+    css, stills = emit_component(ptype, variants, rd, lookup, siblings, tag="div")
+    way = track["width"] - knob["width"]
+    share = round(fill["width"] / way, 4) if way > 0 else 0
+    knob_w = re.search(rf"\.{ptype} > \.track > \.knob \{{[^}}]*?\n  width: ([^;]+);", css)
+    at = f"calc((100% - {knob_w.group(1) if knob_w else '0px'}) * var(--slider-at, {share}))"
+    css, said = re.subn(rf"(\.{ptype} > \.track > \.fill \{{[^}}]*?\n  width: )[^;]+", lambda m: m.group(1) + at, css, count=1)
+    own = [] if said else [block(f".{ptype} > .track > .fill", {"width": at})]
+    # dragging must not select text or scroll the page; the whole track takes the pointer
+    own.append(block(f".{ptype} > .track", {"cursor": "pointer", "touch-action": "none"}))
+    own.append(block(f".{ptype}", {"user-select": "none", "-webkit-user-select": "none"}))
+    if text:
+        # the least the text is wide is its drawn (widest) value as the browser sets it, not
+        # Penpot's pixel count of it: the two differ by a pixel, and one pixel is a track that
+        # twitches at 888. A hidden twin of the drawn text holds the width, without a height.
+        own.append(block(f".{ptype} > .value::after", {"content": "attr(data-widest)", "display": "block", "height": "0",
+                                                        "visibility": "hidden", "overflow": "hidden", "white-space": "pre"}))
+
+    def working(markup, sample=False):
+        """The slider that works: the root says what it is, the text is number + unit. A
+        gallery sample takes the drawn number as its upper end and stands where it is drawn."""
+        found = VALUE_TEXT.search(markup)
+        drawn = html.unescape(found.group(2)).strip() if found else ""
+        num = re.match(r"[-+]?[\d.,]*", drawn).group(0)
+        unit = drawn[len(num):].strip()
+        if found:
+            markup = VALUE_TEXT.sub(lambda m: f'<span class="value{m.group(1)}" data-widest="{html.escape(drawn)}"><span class="number">{html.escape(num)}</span>'
+                                    + (f'<span class="unit">{html.escape(unit)}</span>' if unit else "") + "</span>", markup)
+        try:
+            top = float(num.replace(",", "."))
+        except ValueError:
+            top = None
+        data = f' data-max="{num}" data-value="{round(top * share)}"' if sample and top else ""
+        # a gallery cell holds one slider per drawn state, a placed one is the markup itself
+        return re.sub(rf'<div class="({ptype}(?: [^"]*)?)"[^>]*>', lambda m: f'<div class="{m.group(1)}" tabindex="0" role="slider"{data}>', markup)
+    stills = [(title, working(cell, sample=True)) for title, cell in stills]
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A slider placed in a component: the working slider with the copy's own text
+        (another number, another unit). Its range is the placing page's to say."""
+        inner = render_tree(rd_, shape, state == "disabled", copy=True) if shape and rd_ else ""
+        return working(f'<div class="{instance_classes(shape) if shape else ptype}">{inner}</div>')
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join([css] + own), stills
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -4630,7 +4700,7 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             # input-title: the same field without a box, in a heading's type (the name of a step)
             "input": emit_input, "input-title": emit_input, "view-expander": emit_view_expander,
             "input-source": emit_input_source, "input-drop": emit_input_drop,
-            "input-value": emit_input_value,
+            "input-value": emit_input_value, "input-slider": emit_input_slider,
             # the words that open and cut a long text: read by input-source, no markup of their own
             "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,

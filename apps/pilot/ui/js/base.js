@@ -892,3 +892,75 @@ document.addEventListener('click', function (e) {
     settle(root);
   });
 })();
+
+/* input-slider: a number that is set by dragging. A press anywhere on the track puts the
+ * knob there and drags it; the arrow keys step it, PageUp/PageDown by ten steps, Home and
+ * End go to the ends. Range and step are the placed slider's own: data-min (0), data-max
+ * (100), data-step (1); the number shows as many decimals as the step has. The place of
+ * the knob is --slider-at (0 to 1), the compiled CSS turns it into the fill's width. While
+ * it is dragged the slider keeps its hover look (is-hover), wherever the pointer goes.
+ * A changed number dispatches "value-change" ({value}), on every step of a drag.
+ * window.inputSliderSet(root, value) sets it from outside, without the event; without a
+ * value it only puts the knob where the slider's number says. */
+(function () {
+  function num(root, key, fallback) { var n = parseFloat(root.dataset[key]); return isNaN(n) ? fallback : n; }
+  function off(root) { return root.classList.contains('is-disabled') || root.getAttribute('aria-disabled') === 'true'; }
+  function decimals(root) { return ((root.dataset.step || '').split('.')[1] || '').length; }
+  function shown(root) { return root.querySelector(':scope > .value > .number'); }
+  // the number the slider stands at: what was set, else what its text says, else the lower end
+  function now(root) {
+    var n = parseFloat(root.dataset.value), el = shown(root);
+    if (isNaN(n) && el) n = parseFloat(el.textContent.replace(',', '.'));
+    return isNaN(n) ? num(root, 'min', 0) : n;
+  }
+  function put(root, n, quiet) {
+    var min = num(root, 'min', 0), max = num(root, 'max', 100), by = num(root, 'step', 1), d = decimals(root);
+    if (max <= min) max = min + 1;
+    n = min + Math.round((n - min) / by) * by;                // onto the step's grid, counted from the lower end
+    n = Math.min(max, Math.max(min, n));
+    var text = n.toFixed(d), was = root.dataset.value, el = shown(root);
+    root.dataset.value = text;
+    root.style.setProperty('--slider-at', ((n - min) / (max - min)).toFixed(4));
+    root.setAttribute('aria-valuemin', min); root.setAttribute('aria-valuemax', max); root.setAttribute('aria-valuenow', text);
+    if (el) el.textContent = text;
+    if (!quiet && was !== text) root.dispatchEvent(new CustomEvent('value-change', { bubbles: true, detail: { value: parseFloat(text) } }));
+  }
+  // where on the knob's way the pointer is: the way is the track less the knob, the knob is held at its middle
+  function at(root, x) {
+    var track = root.querySelector(':scope > .track'), knob = track.querySelector(':scope > .knob');
+    var box = track.getBoundingClientRect(), k = knob ? knob.getBoundingClientRect().width : 0, way = box.width - k;
+    var share = way > 0 ? (x - box.left - k / 2) / way : 0, min = num(root, 'min', 0), max = num(root, 'max', 100);
+    return min + Math.min(1, Math.max(0, share)) * (max - min);
+  }
+  window.inputSliderSet = function (root, value) { put(root, value == null ? now(root) : parseFloat(value), true); };
+  function sweep() { document.querySelectorAll('.input-slider').forEach(function (r) { if (r.querySelector(':scope > .track')) put(r, now(r), true); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sweep); else sweep();
+
+  var held = null;
+  document.addEventListener('pointerdown', function (e) {
+    var track = e.target.closest && e.target.closest('.input-slider > .track'); if (!track || e.button > 0) return;
+    var root = track.parentNode; if (off(root)) return;
+    held = root; root.classList.add('is-hover');
+    if (track.setPointerCapture) { try { track.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer has nothing to capture */ } }
+    root.focus({ preventScroll: true });
+    put(root, at(root, e.clientX));
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', function (e) { if (held) put(held, at(held, e.clientX)); });
+  function release() { if (held) { held.classList.remove('is-hover'); held = null; } }
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
+  document.addEventListener('keydown', function (e) {
+    var root = e.target.classList && e.target.classList.contains('input-slider') ? e.target : null;
+    if (!root || off(root) || !root.querySelector(':scope > .track')) return;
+    var by = num(root, 'step', 1), n = now(root);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') n += by;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') n -= by;
+    else if (e.key === 'PageUp') n += 10 * by;
+    else if (e.key === 'PageDown') n -= 10 * by;
+    else if (e.key === 'Home') n = num(root, 'min', 0);
+    else if (e.key === 'End') n = num(root, 'max', 100);
+    else return;
+    put(root, n); e.preventDefault();
+  });
+})();
