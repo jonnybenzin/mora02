@@ -1160,6 +1160,58 @@
   width: auto;
   box-sizing: border-box;
 }
+.vocab--large[data-form="clip.generate"] > .panel > .row-radio-fourth > .cell-label {
+  padding: var(--space-000) 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 222px;
+  height: 50px;
+  align-self: auto;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="clip.generate"] > .panel > .row-radio-fourth > .cell-label > .label {
+  color: var(--ink-secondary);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.vocab--large[data-form="clip.generate"] > .panel > .row-radio-fourth > .cell-field {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 130px;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  height: 50px;
+  align-self: center;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="clip.generate"] > .panel > .row-radio-fourth > .cell-field > .select-pulldown {
+  min-width: 0;
+  flex: 1 1 0;
+  width: auto;
+  --mark-size: var(--icon-sm);
+}
 .vocab--large[data-form="clip.generate"] > .panel > .row-radio-fourth > .col-1 {
   padding: var(--space-000) 0;
   border-radius: 0;
