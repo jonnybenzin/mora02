@@ -185,6 +185,54 @@ def token_worth(variable: str, lookup: dict):
     return None
 
 
+PARAM = re.compile(r"^(.*?)\s*\(([\w.-]+)\)\s*$")   # `row-radio-fourth (format)` -> role, parameter
+
+
+def part_name(name: str | None) -> tuple[str, str | None]:
+    """A part's role and the parameter it stands for. A row of a form is named after how it
+    is built (`row-radio-fourth`); which parameter of the vocabulary it sets stands in a
+    bracket behind (`row-radio-fourth (format)`). The bracket is not part of the role: two
+    rows built alike share their rules whatever they set, and the element says the
+    parameter itself (data-param), for the page that fills the form in."""
+    t = typename(name or "")
+    m = PARAM.match(t)
+    return (m.group(1), m.group(2)) if m and m.group(1) else (t, None)
+
+
+def form_params(rd: "Reader", frame: dict, label: str) -> None:
+    """What a vocabulary's form says about its parameters, told against the vocabulary
+    itself: a bracket that names no parameter of it, a parameter named twice, and the
+    parameters no part of the form stands for. Findings only; the form compiles as drawn."""
+    named, todo = {}, [frame]
+    while todo:
+        for ch in rd.children(todo.pop()):
+            if instance_of(ch):
+                continue   # a copy's inside is the primitive's, not the form's
+            param = part_name(ch.get("name"))[1]
+            if param:
+                named.setdefault(param, []).append(part_name(ch.get("name"))[0])
+            todo.append(ch)
+    try:
+        sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
+        from mora02_core.pipeline import vocab
+        op = vocab.get_op(label)
+    except Exception as exc:   # noqa: BLE001 - the registry is a check here, never a reason to stop
+        rd.findings.append(f"form ({label}): the vocabulary could not be read ({exc}); parameters not checked")
+        return
+    if op is None:
+        rd.findings.append(f"form ({label}): no vocabulary of this name; parameters not checked")
+        return
+    known = [p.name for p in op.params]
+    for param, roles in named.items():
+        if param not in known:
+            rd.findings.append(f"form ({label}): '{roles[0]} ({param})' names no parameter of {label} (it has: {', '.join(known)})")
+        elif len(roles) > 1:
+            rd.findings.append(f"form ({label}): parameter '{param}' is named by {len(roles)} parts ({', '.join(roles)}); one sets it")
+    missing = [k for k in known if k not in named]
+    if missing:
+        rd.findings.append(f"form ({label}): no part stands for {', '.join(missing)}; name the row that sets it `row-... (parameter)`")
+
+
 def norm(name: str) -> str:
     """Penpot shows `prim / trigger` for `prim/trigger`; the address is the slash form."""
     return re.sub(r"\s*/\s*", "/", name or "").strip()
@@ -3592,10 +3640,10 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
     # other layers of one name are a repeat (the rows of a list, which grows at run time and
     # must not be addressed by place) and share one selector; where they differ, a finding
     # asks for names
-    own_roles = [typename(c.get("name")) or c["type"] for c in siblings if not instance_of(c)]
+    own_roles = [part_name(c.get("name"))[0] or c["type"] for c in siblings if not instance_of(c)]
     twins = {}   # role -> the paths of its layers, in order
     for position, ch in enumerate(siblings, 1):
-        role = typename(ch.get("name")) or ch["type"]
+        role = part_name(ch.get("name"))[0] or ch["type"]   # without the bracket that names a parameter
         inst = instance_of(ch)
         if inst:          # keyed by type: which colour or state the sample shows is content
             role = inst[0]
@@ -4007,7 +4055,8 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
     if fitted_slot(rd, shape) is not None:   # the box is the slot (slot_attrs on its own tag)
         return ""
     for ch in sorted_children(rd, shape, with_hidden=True):
-        role = part_classes(typename(ch.get("name")) or ch["type"])
+        plain, param = part_name(ch.get("name"))
+        role = part_classes(plain or ch["type"])
         # a hidden layer in a copy is the copy's own choice (a row without a picture) unless
         # the main hides it too (logo-small, off in the default sidebar): then the state or
         # variant rule decides, and the markup must stay switchable
@@ -4046,6 +4095,8 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
             view = VIEW_SLOTS.get(ch["id"])   # a screen's content as one view of several (compile_screens)
             attr = f' data-view="{html.escape(view)}"' if view else ""
             attr += slot_attrs(rd, ch)
+            if param:   # the part stands for a parameter of the form's vocabulary (part_name)
+                attr += f' data-param="{html.escape(param)}"'
             inner.append(f'<div class="{role}{hid}"{attr}>{render_tree(rd, ch, disabled, copy, in_field=role == "field", filled=filled)}</div>'
                          + (VIEW_MARK if view else ""))
     return "".join(inner)
@@ -4328,6 +4379,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         for variant, found in forms.items():
             against = (variant, "default")
             for form_tag, frame in found:
+                form_params(rd, frame, form_tag)
                 r, tree = read_frame(frame)
                 at = sel(variant, "default")[1] + f'[data-form="{form_tag}"]'
                 rules = [(at, diff(r, roots[against]))]
