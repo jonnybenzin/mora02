@@ -4706,9 +4706,46 @@ def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     return "\n".join([css] + own), stills
 
 
+def emit_select_option(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/select, select-radio-option and select-check-option: a mark with its word, one
+    thing to click. Drawn as a copy of the mark (select-radio, select-check) beside a text
+    `label`; on and off are the same option with the mark's copy swapped, so only the off
+    frame is read for the look - what is checked is the mark's own business (its input).
+    The option is the <label>, so a click on the word checks the mark; the mark inside it
+    is a <span> (a label in a label is no HTML). Radio options placed side by side in one
+    hull are one group and share a name from that hull."""
+    mark = ptype[:-len("-option")]
+    off = (variants.get("off") or variants.get("") or {}).get("default")
+    on = (variants.get("on") or {}).get("default")
+    if not off:
+        rd.findings.append(f"{ptype}: no {ptype}.default.off frame; nothing compiled")
+        return "", []
+    css, _ = emit_component(ptype, {"": {"default": off}}, rd, lookup, siblings, tag="label", interactive=False)
+
+    def working(inner: str, group: str = "", cls: str = ptype) -> str:
+        inner = re.sub(rf'<label class="({mark}(?: [^"]*)?)">(.*?)</label>', r'<span class="\1">\2</span>', inner, flags=re.S)
+        inner = re.sub(r' name="[^"]*"', "", inner)
+        if group and mark.endswith("radio"):
+            inner = re.sub(rf'(<input type="radio" class="{mark}-input"[^>]*?)>', rf'\1 name="{group}">', inner)
+        return f'<label class="{cls}">{inner}</label>'
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """An option placed in a component: the copy's own word, checked if the copy shows
+        the mark on; radios of one hull are one group."""
+        inner = render_tree(rd_, shape, state == "disabled", copy=True) if shape and rd_ else ""
+        group = f"{ptype}-{shape['parentId'][-12:]}" if shape and shape.get("parentId") else ""
+        return working(inner, group, instance_classes(shape).replace(f" {ptype}--off", "").replace(f" {ptype}--on", "") if shape else ptype)
+    INSTANCE_MARKUP[ptype] = as_instance
+    samples = [working(render_tree(rd, f), "demo-option") for f in ([on] if on else []) + [off, off]]
+    live = (f'<div class="cell"><span style="display:inline-flex;gap:{space_var(lookup, 12)}">{"".join(samples)}</span>'
+            f'<span class="cap typo-meta">click on mark or word, Tab + {"arrows" if mark.endswith("radio") else "Space"}</span></div>')
+    return "\n".join([css, block(f".{ptype}", {"cursor": "pointer"})]), [("", live)]
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
+            "select-check-option": emit_select_option, "select-radio-option": emit_select_option,
             "select-chip-row": emit_select_chip_row,
             # select-chip-step: the chip that names where a field's value comes from (a step of
             # the flow). Same anatomy as a chip, no mark; its own class, so the chip toggle in
