@@ -284,7 +284,27 @@
       value.dataset.widest = Number(param.max).toFixed(((String(param.step == null ? '' : param.step)).split('.')[1] || '').length) + (param.unit || '');
     }
   }
+  /* The field that shows a result (static-preview) keeps a shape, and the shape is the one
+     the step will make: the compiled CSS reads --media-ratio, and the parameter that
+     decides the proportions says what each of its values stands for (shapes, from the
+     vocabulary: {"portrait": "2 / 3"}). A value that is not named and reads WxH is its own
+     shape. No such parameter, no value or one that says nothing: the variable is taken
+     away and the preview keeps the shape it is drawn in. */
+  function shapeForm(el) {
+    var op = OPS[el.dataset.op], values = valuesOf(el), ratio = '';
+    ((op && op.params) || []).forEach(function (param) {
+      if (!param.shapes || ratio) return;
+      var now = values[param.name] != null ? values[param.name] : param.default, size;
+      if (now == null) return;
+      now = String(now).trim().toLowerCase();
+      if (param.shapes[now]) ratio = param.shapes[now];
+      else if ((size = /^(\d+)\s*[x×*]\s*(\d+)$/.exec(now)) && +size[1] && +size[2]) ratio = size[1] + ' / ' + size[2];
+    });
+    if (ratio) el.style.setProperty('--media-ratio', ratio); else el.style.removeProperty('--media-ratio');
+    return el;
+  }
   function fillForm(el) {
+    shapeForm(el);
     // a slider that comes into the page after it was loaded has not been put yet (base.js sweeps once)
     qa('[role="slider"]', el).forEach(function (r) { if (q(':scope > .track', r)) window.inputSliderSet(r); });
     if (!el.dataset.form) return el;
@@ -292,7 +312,10 @@
     qa('[data-param]', el).forEach(function (part) {
       var param = paramOf(el, part.dataset.param);
       if (!param) return;
-      var now = values[param.name] != null ? values[param.name] : param.default, choices = param.choices || [];
+      var now = values[param.name] != null ? values[param.name] : param.default;
+      // what a row of options or a pulldown offers: the choices, or - where the parameter is free
+      // text with named formats (portrait, or a size typed out) - those names
+      var choices = param.choices && param.choices.length ? param.choices : Object.keys(param.shapes || {});
       var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
       var pulldown = q('.select-pulldown', part), toggle = q('.toggle > input', part), number = q('.input-value', part), text = textOf(part);
       var slider = sliderOf(part);
@@ -344,6 +367,7 @@
     var values = valuesOf(el);
     if (value === '' && !(param.choices || []).length) delete values[param.name]; else values[param.name] = value;
     if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
+    shapeForm(el);
   }
   document.addEventListener('change', function (e) {
     var input = e.target, part = input.closest ? input.closest('[data-param]') : null;

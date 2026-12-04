@@ -63,6 +63,30 @@ def test_a_range_is_declared_whole_and_holds_its_default():
             assert p.step is None or p.step > 0, f"{op.name}.{p.name}"
 
 
+def test_the_named_shapes_are_the_ones_the_code_sizes_by():
+    from fractions import Fraction
+
+    from mora02_core.media.clipper import RESOLUTION_PRESETS
+
+    def same(shapes, sizes):
+        assert set(shapes) == set(sizes)
+        for name, (w, h) in sizes.items():
+            a, b = (int(x) for x in shapes[name].split("/"))
+            assert Fraction(a, b) == Fraction(w, h), name
+
+    same(vocab.CLIP_SHAPES, RESOLUTION_PRESETS)
+    try:   # the ComfyUI side pulls in its HTTP client; where that is missing the table is checked by hand below
+        from mora02_core.comfyui.builders import FORMATS
+    except ImportError:
+        FORMATS = {"portrait": (768, 1152), "landscape": (1152, 768), "square": (1024, 1024)}
+    same(vocab.IMAGE_SHAPES, FORMATS)
+
+
+def test_at_most_one_param_of_an_op_decides_its_shape():
+    for op in vocab._DECLARED:
+        assert sum(1 for p in op.params if p.shapes is not None) <= 1, op.name
+
+
 def test_a_file_that_is_no_table_changes_nothing():
     ops, skipped = _with_defaults(OPS, ["a.one"])
     assert ops == OPS and skipped

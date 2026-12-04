@@ -27,6 +27,14 @@ from typing import Any
 
 from mora02_core.pipeline._errors import PipelineError
 
+# The proportions a named format stands for, as "W / H" (the CSS spelling, since a form's
+# preview is what reads it). Declared here and not imported from the code that sizes the
+# pictures (comfyui.builders.FORMATS, media.clipper.RESOLUTION_PRESETS): this module stays
+# free of both, and tests/test_vocab_defaults.py holds the two against these tables.
+IMAGE_SHAPES = {"portrait": "2 / 3", "landscape": "3 / 2", "square": "1 / 1"}
+CLIP_SHAPES = {"1080p": "16 / 9", "720p": "16 / 9", "4k": "16 / 9", "square": "1 / 1", "story": "9 / 16", "reels": "9 / 16"}
+SIZE_ONLY: dict[str, str] = {}   # no named formats: the value itself is the size, "WxH"
+
 # Cardinality of what a step reads from stdin (the previous step's output ref/value).
 Consumes = str  # "none" | "one" | "many"
 # Asset/value type flowing on a wire.
@@ -61,6 +69,12 @@ class Param:
     max: float | None = None
     step: float | None = None
     unit: str = ""
+    # Set on the param that decides the PROPORTIONS of what the op makes: the
+    # shape each named value stands for, {"portrait": "2 / 3"}. A value that is
+    # not named and reads "WxH" is its own shape; anything else says nothing
+    # (a form's preview then keeps the shape it is drawn in). None = this param
+    # has nothing to do with the result's shape. For the preview field of a form.
+    shapes: dict[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,7 +256,7 @@ _OPS: tuple[Op, ...] = (
             Param("prompt", takes="text", desc="prompt text; falls back to the stdin value if omitted"),
             Param("flow", type="enum", default="photo", choices=_IMAGE_FLOWS,
                   desc="model/flow preset (local diffusion or external API)"),
-            Param("format", desc="portrait|landscape|square or WIDTHxHEIGHT"),
+            Param("format", desc="portrait|landscape|square or WIDTHxHEIGHT", shapes=IMAGE_SHAPES),
             Param("batch_size", type="int", desc="number of images to generate", advanced=True),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
         ),
@@ -361,7 +375,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("name", desc="output filename; auto-generated if omitted", advanced=True),
-            Param("resolution", default="1080p", desc="1080p|720p|4k|square|story|reels or WxH"),
+            Param("resolution", default="1080p", desc="1080p|720p|4k|square|story|reels or WxH", shapes=CLIP_SHAPES),
             Param("durations", default="4", desc="per-input seconds (single or comma list)"),
             # an effect is off unless somebody asks for it (user 2026-12-04; was: pan)
             Param("animation", type="enum", default="none",
@@ -382,7 +396,7 @@ _OPS: tuple[Op, ...] = (
         service='Pillow',
         params=(
             Param("text", takes="text", desc="the text; falls back to stdin"),
-            Param("size", default="1080x1080", desc="canvas WxH"),
+            Param("size", default="1080x1080", desc="canvas WxH", shapes=SIZE_ONLY),
             Param("template", type="enum", default="dark",
                   choices=("dark", "darker", "light", "black"), desc="background theme"),
             Param("font", type="enum", default="bold",
@@ -1065,7 +1079,7 @@ _OPS: tuple[Op, ...] = (
                   desc="what to change about the incoming image, e.g. 'add a blue hat'"),
             Param("flow", type="enum", default="nanban",
                   choices=("nanban", "nanban-pro"), desc="editing model (external API)"),
-            Param("format", desc="portrait|landscape|square — omit to keep the source shape",
+            Param("format", shapes=IMAGE_SHAPES, desc="portrait|landscape|square — omit to keep the source shape",
                   advanced=True),
             Param("temperature", desc="how freely the model reinterprets, 0.0-2.0",
                   advanced=True, min=0, max=2, step=0.1),
@@ -1194,7 +1208,8 @@ _OPS: tuple[Op, ...] = (
             Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True, min=0, max=1, step=0.05),
             Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
             Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True, min=0, max=1, step=0.05),
-            Param("format", type="enum", choices=("portrait", "landscape", "square",), desc="canvas; omit to follow the sketch's own proportions", advanced=True),
+            Param("format", type="enum", choices=("portrait", "landscape", "square",), shapes=IMAGE_SHAPES,
+                  desc="canvas; omit to follow the sketch's own proportions", advanced=True),
             Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
             Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
         ),
