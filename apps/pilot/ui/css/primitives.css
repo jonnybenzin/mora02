@@ -2354,6 +2354,166 @@
   -webkit-user-select: none;
 }
 
+/* input-slider-labeled */
+/* from input-slider-labeled.default */
+.input-slider-labeled {
+  padding: 0 var(--space-000);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-004);
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: start;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider-labeled > .head {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  column-gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: 15px;
+  box-sizing: border-box;
+}
+.input-slider-labeled > .head > .label {
+  color: var(--ink-secondary);
+  margin-left: var(--space-000);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.input-slider-labeled > .head > .value {
+  color: var(--ink-secondary);
+  margin-left: var(--space-008);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.input-slider-labeled > .track {
+  background: var(--color-black-60);
+  padding: 0;
+  border-radius: var(--radius-full);
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: var(--icon-sm);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider-labeled > .track > .fill {
+  background: var(--ink-muted);
+  padding: var(--space-000);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: calc((100% - var(--icon-esm)) * var(--slider-at, 0.1983));
+  height: var(--icon-dot-mini);
+  align-self: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.input-slider-labeled > .track > .knob {
+  background: var(--ink-secondary);
+  padding: 0;
+  border-radius: var(--radius-full);
+  box-shadow: none;
+  outline: 0 solid transparent;
+  margin-left: var(--space-000);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: var(--icon-esm);
+  align-self: stretch;
+  height: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* from input-slider-labeled.focus */
+.input-slider-labeled:focus-visible > .head > .value,
+.input-slider-labeled.is-focus > .head > .value,
+.input-slider-labeled.is-hover > .head > .value {
+  color: var(--ink-primary);
+}
+.input-slider-labeled:focus-visible > .track > .knob,
+.input-slider-labeled.is-focus > .track > .knob,
+.input-slider-labeled.is-hover > .track > .knob {
+  background: var(--ink-primary);
+}
+
+/* from input-slider-labeled.hover */
+@media (hover: hover) {
+.input-slider-labeled:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .head > .value {
+  color: var(--ink-primary);
+}
+}
+@media (hover: hover) {
+.input-slider-labeled:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .track > .knob {
+  background: var(--ink-primary);
+}
+}
+.input-slider-labeled > .track {
+  cursor: pointer;
+  touch-action: none;
+}
+.input-slider-labeled {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.input-slider-labeled > .head > .value::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  visibility: hidden;
+  overflow: hidden;
+  white-space: pre;
+}
+
 /* view-expander */
 .view-expander {
   display: flex;
