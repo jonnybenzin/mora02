@@ -241,10 +241,54 @@
     // what the step is and where its fields read from goes along through every change of face
     if (from.dataset.id) to.dataset.id = from.dataset.id;
     if (from.dataset.sources) to.dataset.sources = from.dataset.sources;
+    if (from.dataset.values) to.dataset.values = from.dataset.values;
     if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
     if (from.dataset.stamp && to.dataset.state !== 'idle') to.dataset.stamp = from.dataset.stamp;   // a resting gate is undecided
-    return fillGate(to);
+    return fillGate(fillForm(to));
   }
+  /* A form says how a parameter is laid out, the vocabulary says what it holds (user
+     2026-12-04: design in Penpot, logic from the vocabulary's code). A part of a form that
+     stands for a parameter carries data-param (the bracket behind its name in Penpot). What
+     is drawn inside it is a sample: the first option of a row is the pattern, any further
+     drawn ones are dropped, and the row gets one option per choice of the parameter. A
+     switch (bool) keeps its one drawn option. What the user picks is the step's own
+     (data-values, {parameter: value}) and goes along through every change of face; a
+     parameter nobody touched is not in there and runs on the vocabulary's default. */
+  function valuesOf(el) { try { return JSON.parse(el.dataset.values || '{}'); } catch (e) { return {}; } }
+  function paramOf(el, name) { return ((OPS[el.dataset.op] || {}).params || []).filter(function (p) { return p.name === name; })[0]; }
+  function isTrue(v) { return v === true || v === 'true' || v === 1 || v === '1'; }
+  function fillForm(el) {
+    if (!el.dataset.form) return el;
+    var values = valuesOf(el);
+    qa('[data-param]', el).forEach(function (part) {
+      var param = paramOf(el, part.dataset.param);
+      if (!param) return;
+      var now = values[param.name] != null ? values[param.name] : param.default;
+      var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
+      if (!sample) return;
+      options.slice(1).forEach(function (o) { o.remove(); });
+      var input = q('input', sample);
+      if (param.type === 'bool') { input.checked = isTrue(now); return; }
+      if (!param.choices || !param.choices.length) return;
+      var last = sample, group = 'param-' + idOf(el) + '-' + param.name;
+      param.choices.forEach(function (choice, i) {
+        var option = i ? sample.cloneNode(true) : sample, box = q('input', option), word = q('.label', option);
+        if (i) { last.parentNode.insertBefore(option, last.nextSibling); last = option; }
+        box.name = group; box.value = choice; box.checked = String(now) === choice;
+        if (word) word.textContent = choice === '' ? 'auto' : choice.replace(/_/g, ' ');   // the word as a person reads it, the value as the vocabulary takes it
+      });
+    });
+    return el;
+  }
+  document.addEventListener('change', function (e) {
+    var input = e.target, part = input.closest ? input.closest('[data-param]') : null, el = part && part.closest(STEP);
+    if (!el || !input.closest('.select-radio-option, .select-check-option')) return;
+    var param = paramOf(el, part.dataset.param);
+    if (!param) return;
+    var values = valuesOf(el);
+    values[param.name] = param.type === 'bool' ? input.checked : input.value;
+    el.dataset.values = JSON.stringify(values);
+  });
   function instructionOf(e) { return e.target.closest ? e.target.closest('.lab-chain > .gate--large > .panel > .instruction') : null; }
   document.addEventListener('input', function (e) {
     var text = instructionOf(e);
