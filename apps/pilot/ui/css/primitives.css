@@ -970,6 +970,90 @@
 }
 }
 
+/* select-check-option */
+/* from select-check-option.default.off */
+.select-check-option {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: inline-flex;
+  flex-direction: row;
+  column-gap: var(--space-008);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: auto;
+  width: fit-content;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.select-check-option > .select-check {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  height: 24px;
+  align-self: auto;
+}
+.select-check-option > .label {
+  color: var(--ink-secondary);
+  margin-right: var(--space-000);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.select-check-option {
+  cursor: pointer;
+}
+
+/* select-radio-option */
+/* from select-radio-option.default.off */
+.select-radio-option {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: inline-flex;
+  flex-direction: row;
+  column-gap: var(--space-008);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: auto;
+  width: fit-content;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.select-radio-option > .select-radio {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  height: 24px;
+  align-self: auto;
+}
+.select-radio-option > .label {
+  color: var(--ink-secondary);
+  margin-right: var(--space-000);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.select-radio-option {
+  cursor: pointer;
+}
+
 /* static-badge */
 /* from static-badge.default.blue */
 .static-badge {
