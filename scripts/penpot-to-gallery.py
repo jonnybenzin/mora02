@@ -3054,6 +3054,7 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
 KNOWN_TYPES = set()   # every type parsed so far (primitives, then components); see main()
 GROWING = set()  # (type, variant) whose box grows with its text: a drawn height is its minimum
 MAIN_TOKENS = {}  # (type, state, variant) -> applied tokens of the drawn state frame; a copy's token counts as an override only when it differs
+MAIN_SIZE = {}    # (type, state, variant) -> (width, height) the state frame is drawn at: the shape a placed static-preview keeps
 OVERRIDES = []    # every "styled on a copy" finding with ids, for a reset script (dumped when PENPOT_OVERRIDES_JSON is set)
 INSTANCE_MARKUP = {}  # type -> markup(variant, state): a control placed inside a component is the
                       # real thing (toggle with its <input>), not a copy of its drawn spans
@@ -3091,6 +3092,7 @@ def declared_types(file: dict) -> set:
                     out.add(seg[0])
                     if not sample:   # what the main carries, so that a copy's same token is no override (see read_tree)
                         MAIN_TOKENS.setdefault((seg[0], seg[1], ".".join(seg[2:])), o.get("appliedTokens") or {})
+                        MAIN_SIZE.setdefault((seg[0], seg[1], ".".join(seg[2:])), (o.get("width"), o.get("height")))
                 queue.extend(o.get("shapes", []))
     return out
 
@@ -3672,13 +3674,15 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # the copy (a thumb set to icon.xl in a list row stayed icon.xxl high, 60 x 100)
             if ch.get("proportionLock") and "width" in css and "height" not in css and main.get("width") and main.get("width") == main.get("height"):
                 css["height"] = css["width"]
-            if inst[0] == "static-preview" and ch.get("layoutItemHSizing") == "fill" and ch.get("layoutItemVSizing") != "fill" and ch.get("height"):
+            if inst[0] == "static-preview" and ch.get("layoutItemHSizing") == "fill" and ch.get("layoutItemVSizing") != "fill":
                 # The field that shows a result keeps a shape, not a height (user 2026-12-04):
-                # placed to fill the width, the size it is drawn at is its aspect ratio and the
-                # height follows the width. Penpot cannot hold a ratio in a flex layout, so the
-                # copy is drawn with a fixed height and this is said here. The application sets
-                # --media-ratio from the vocabulary's format, as it does for a media slot.
-                css["aspect-ratio"] = f"var(--media-ratio, {round(ch['width'])} / {round(ch['height'])})"
+                # placed to fill the width, its height follows the width. The shape is the one
+                # the primitive itself is drawn in (a square), not the copy's: a copy that fills
+                # is as wide as its frame happens to be pulled, and Penpot cannot hold a ratio in
+                # a flex layout, so the copy's height says nothing. The application sets
+                # --media-ratio from the format chosen in the form, as it does for a media slot.
+                w, h = MAIN_SIZE.get((inst[0], "default", inst[2])) or MAIN_SIZE.get((inst[0], "default", "")) or (ch.get("width"), ch.get("height"))
+                css["aspect-ratio"] = f"var(--media-ratio, {round(w)} / {round(h)})" if w and h else "var(--media-ratio, 1 / 1)"
                 css["height"] = "auto"
                 css["width"] = "auto"   # not the primitive's own (a token on the main): the place gives the width
             if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
@@ -5225,6 +5229,7 @@ def parse_states(board: dict, rd: Reader) -> dict:
             return
         variants[variant][state] = o
         MAIN_TOKENS.setdefault((ptype, state, variant), o.get("appliedTokens") or {})
+        MAIN_SIZE.setdefault((ptype, state, variant), (o.get("width"), o.get("height")))
 
     tops = board_frames(board, rd)
     for o in tops:
