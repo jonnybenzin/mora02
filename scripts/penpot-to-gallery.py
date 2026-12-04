@@ -4633,9 +4633,9 @@ def emit_input_value(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
 
 
 def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
-    """prim/input, input-slider: a number that is set by dragging. Its parts are plain (a
-    `track` holding `fill` and `knob`, a text `value` beside it), so the look is read like a
-    component. The knob stands right behind the fill, so the one thing that moves is the
+    """prim/input, input-slider and input-slider-labeled: a number that is set by dragging.
+    Its parts are plain (a `track` holding `fill` and `knob`; a text `value` if the number is
+    shown, anywhere in the slider), so the look is read like a component. The knob stands right behind the fill, so the one thing that moves is the
     fill's width: drawn as a number of pixels, it is the share of the way the knob can go
     (track less knob) and is said as --slider-at, 0 to 1, with the drawn share as fallback.
     A state may be drawn at another value; that is a sample, not the state's look, and is
@@ -4671,7 +4671,10 @@ def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
         # the least the text is wide is its drawn (widest) value as the browser sets it, not
         # Penpot's pixel count of it: the two differ by a pixel, and one pixel is a track that
         # twitches at 888. A hidden twin of the drawn text holds the width, without a height.
-        own.append(block(f".{ptype} > .value::after", {"content": "attr(data-widest)", "display": "block", "height": "0",
+        # the text may lie deeper (input-slider-labeled: in the `head`, beside the label); the rule
+        # goes by the text's own path, as compiled, so it reaches no other `value`
+        at_value = re.search(rf"^(\.{ptype}(?: > \.[\w-]+)* > \.value) \{{", css, re.M)
+        own.append(block(f"{at_value.group(1) if at_value else f'.{ptype} > .value'}::after", {"content": "attr(data-widest)", "display": "block", "height": "0",
                                                         "visibility": "hidden", "overflow": "hidden", "white-space": "pre"}))
 
     def working(markup, sample=False):
@@ -4688,7 +4691,8 @@ def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
             top = float(num.replace(",", "."))
         except ValueError:
             top = None
-        data = f' data-max="{num}" data-value="{round(top * share)}"' if sample and top else ""
+        # a sample without a number (the bare slider) stands where it is drawn in the plain range, 0 to 100
+        data = "" if not sample else (f' data-max="{num}" data-value="{round(top * share)}"' if top else f' data-value="{round(100 * share)}"')
         # a gallery cell holds one slider per drawn state, a placed one is the markup itself
         return re.sub(rf'<div class="({ptype}(?: [^"]*)?)"[^>]*>', lambda m: f'<div class="{m.group(1)}" tabindex="0" role="slider"{data}>', markup)
     stills = [(title, working(cell, sample=True)) for title, cell in stills]
@@ -4714,6 +4718,8 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "input": emit_input, "input-title": emit_input, "view-expander": emit_view_expander,
             "input-source": emit_input_source, "input-drop": emit_input_drop,
             "input-value": emit_input_value, "input-slider": emit_input_slider,
+            # the same slider with a line above it: what it sets (label) and where it stands (value)
+            "input-slider-labeled": emit_input_slider,
             # the words that open and cut a long text: read by input-source, no markup of their own
             "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,

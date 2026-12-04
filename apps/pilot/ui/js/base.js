@@ -893,7 +893,9 @@ document.addEventListener('click', function (e) {
   });
 })();
 
-/* input-slider: a number that is set by dragging. A press anywhere on the track puts the
+/* input-slider, input-slider-labeled: a number that is set by dragging. A slider is what
+ * says role="slider" and holds a .track (the compiled markup of both types); its number, if
+ * it shows one, is the .value anywhere inside. A press anywhere on the track puts the
  * knob there and drags it; the arrow keys step it, PageUp/PageDown by ten steps, Home and
  * End go to the ends. Range and step are the placed slider's own: data-min (0), data-max
  * (100), data-step (1); the number shows as many decimals as the step has. The place of
@@ -906,7 +908,7 @@ document.addEventListener('click', function (e) {
   function num(root, key, fallback) { var n = parseFloat(root.dataset[key]); return isNaN(n) ? fallback : n; }
   function off(root) { return root.classList.contains('is-disabled') || root.getAttribute('aria-disabled') === 'true'; }
   function decimals(root) { return ((root.dataset.step || '').split('.')[1] || '').length; }
-  function shown(root) { return root.querySelector(':scope > .value > .number'); }
+  function shown(root) { return root.querySelector('.value > .number'); }
   // the number the slider stands at: what was set, else what its text says, else the lower end
   function now(root) {
     var n = parseFloat(root.dataset.value), el = shown(root);
@@ -933,12 +935,12 @@ document.addEventListener('click', function (e) {
     return min + Math.min(1, Math.max(0, share)) * (max - min);
   }
   window.inputSliderSet = function (root, value) { put(root, value == null ? now(root) : parseFloat(value), true); };
-  function sweep() { document.querySelectorAll('.input-slider').forEach(function (r) { if (r.querySelector(':scope > .track')) put(r, now(r), true); }); }
+  function sweep() { document.querySelectorAll('[role="slider"]').forEach(function (r) { if (r.querySelector(':scope > .track')) put(r, now(r), true); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sweep); else sweep();
 
   var held = null;
   document.addEventListener('pointerdown', function (e) {
-    var track = e.target.closest && e.target.closest('.input-slider > .track'); if (!track || e.button > 0) return;
+    var track = e.target.closest && e.target.closest('[role="slider"] > .track'); if (!track || e.button > 0) return;
     var root = track.parentNode; if (off(root)) return;
     held = root; root.classList.add('is-hover');
     if (track.setPointerCapture) { try { track.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer has nothing to capture */ } }
@@ -951,7 +953,7 @@ document.addEventListener('click', function (e) {
   document.addEventListener('pointerup', release);
   document.addEventListener('pointercancel', release);
   document.addEventListener('keydown', function (e) {
-    var root = e.target.classList && e.target.classList.contains('input-slider') ? e.target : null;
+    var root = e.target.getAttribute && e.target.getAttribute('role') === 'slider' ? e.target : null;
     if (!root || off(root) || !root.querySelector(':scope > .track')) return;
     var by = num(root, 'step', 1), n = now(root);
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') n += by;
