@@ -257,37 +257,83 @@
   function valuesOf(el) { try { return JSON.parse(el.dataset.values || '{}'); } catch (e) { return {}; } }
   function paramOf(el, name) { return ((OPS[el.dataset.op] || {}).params || []).filter(function (p) { return p.name === name; })[0]; }
   function isTrue(v) { return v === true || v === 'true' || v === 1 || v === '1'; }
+  /* A part that stands for a parameter holds ONE field, and its kind is the drawing's:
+     options (radio, check), a pulldown, a toggle, a stepped number (input-value) or a line
+     of text (input). What the field offers and where it starts is the vocabulary's. A part
+     with several text fields (width and height of a format) is not one field and is left
+     as drawn; a field with a source chip (input-source) is the port's business, see
+     showSource. A slider waits for its range (min, max, step on the parameter). */
+  function word(choice) { return choice === '' ? 'auto' : String(choice).replace(/_/g, ' '); }   // the word as a person reads it, the value as the vocabulary takes it
+  function textOf(part) {
+    var fields = qa('.input', part);
+    return fields.length === 1 && !q('.input-source', part) ? q('.input-field', fields[0]) : null;
+  }
   function fillForm(el) {
     if (!el.dataset.form) return el;
     var values = valuesOf(el);
     qa('[data-param]', el).forEach(function (part) {
       var param = paramOf(el, part.dataset.param);
       if (!param) return;
-      var now = values[param.name] != null ? values[param.name] : param.default;
+      var now = values[param.name] != null ? values[param.name] : param.default, choices = param.choices || [];
       var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
-      if (!sample) return;
-      options.slice(1).forEach(function (o) { o.remove(); });
-      var input = q('input', sample);
-      if (param.type === 'bool') { input.checked = isTrue(now); return; }
-      if (!param.choices || !param.choices.length) return;
-      var last = sample, group = 'param-' + idOf(el) + '-' + param.name;
-      param.choices.forEach(function (choice, i) {
-        var option = i ? sample.cloneNode(true) : sample, box = q('input', option), word = q('.label', option);
-        if (i) { last.parentNode.insertBefore(option, last.nextSibling); last = option; }
-        box.name = group; box.value = choice; box.checked = String(now) === choice;
-        if (word) word.textContent = choice === '' ? 'auto' : choice.replace(/_/g, ' ');   // the word as a person reads it, the value as the vocabulary takes it
-      });
+      var pulldown = q('.select-pulldown', part), toggle = q('.toggle > input', part), number = q('.input-value', part), text = textOf(part);
+      if (sample) {
+        options.slice(1).forEach(function (o) { o.remove(); });
+        var input = q('input', sample);
+        if (param.type === 'bool') { input.checked = isTrue(now); return; }
+        if (!choices.length) return;
+        var last = sample, group = 'param-' + idOf(el) + '-' + param.name;
+        choices.forEach(function (choice, i) {
+          var option = i ? sample.cloneNode(true) : sample, box = q('input', option), label = q('.label', option);
+          if (i) { last.parentNode.insertBefore(option, last.nextSibling); last = option; }
+          box.name = group; box.value = choice; box.checked = String(now) === choice;
+          if (label) label.textContent = word(choice);
+        });
+      } else if (pulldown) {
+        var menu = q('.menu', pulldown), first = menu && q('.option', menu);
+        if (!first || !choices.length) return;
+        if (pulldown.dataset.empty == null) pulldown.dataset.empty = q('.value', pulldown).textContent;   // the drawn placeholder
+        qa('.option', menu).slice(1).forEach(function (o) { o.remove(); });
+        var chosen = null;
+        choices.forEach(function (choice, i) {
+          var option = i ? first.cloneNode(true) : first;
+          if (i) menu.appendChild(option);
+          option.dataset.value = choice; option.textContent = word(choice); option.classList.remove('is-disabled');
+          if (now != null && String(now) === choice) chosen = option;
+        });
+        window.selectPulldownSet(pulldown, chosen, pulldown.dataset.empty);
+      } else if (toggle) {
+        toggle.checked = isTrue(now);
+      } else if (number) {
+        if (now != null && !isNaN(parseFloat(now))) window.inputValueSet(number, now);
+      } else if (text) {
+        text.value = now != null ? now : '';
+      }
     });
     return el;
   }
-  document.addEventListener('change', function (e) {
-    var input = e.target, part = input.closest ? input.closest('[data-param]') : null, el = part && part.closest(STEP);
-    if (!el || !input.closest('.select-radio-option, .select-check-option')) return;
-    var param = paramOf(el, part.dataset.param);
+  // what is set in a form is the step's own (data-values); an emptied text falls back to the vocabulary's default
+  function setValue(target, value) {
+    var part = target.closest ? target.closest('[data-param]') : null, el = part && part.closest(STEP);
+    var param = el && paramOf(el, part.dataset.param);
     if (!param) return;
     var values = valuesOf(el);
-    values[param.name] = param.type === 'bool' ? input.checked : input.value;
-    el.dataset.values = JSON.stringify(values);
+    if (value === '' && !(param.choices || []).length) delete values[param.name]; else values[param.name] = value;
+    if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
+  }
+  document.addEventListener('change', function (e) {
+    var input = e.target, part = input.closest ? input.closest('[data-param]') : null;
+    if (!part) return;
+    if (input.closest('.toggle')) { setValue(input, input.checked); return; }
+    if (!input.closest('.select-radio-option, .select-check-option')) return;
+    var el = part.closest(STEP), param = el && paramOf(el, part.dataset.param);
+    setValue(input, param && param.type === 'bool' ? input.checked : input.value);
+  });
+  document.addEventListener('pulldown-change', function (e) { setValue(e.target, e.detail.value); });
+  document.addEventListener('value-change', function (e) { if (e.target.closest('.input-value')) setValue(e.target, e.detail.value); });
+  document.addEventListener('input', function (e) {
+    var part = e.target.closest ? e.target.closest('[data-param]') : null;
+    if (part && e.target === textOf(part)) setValue(e.target, e.target.value);
   });
   function instructionOf(e) { return e.target.closest ? e.target.closest('.lab-chain > .gate--large > .panel > .instruction') : null; }
   document.addEventListener('input', function (e) {

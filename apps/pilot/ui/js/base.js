@@ -19,20 +19,29 @@
 
 /* select-pulldown: a field button and a listbox. The compiled CSS styles
  * .is-open / .is-filled on the root and .is-focus / .is-selected on options;
- * this script only moves those classes and the aria state. */
+ * this script only moves those classes and the aria state. A choice dispatches
+ * "pulldown-change" ({value, option}; value: the option's data-value, else its text).
+ * window.selectPulldownSet(root, option) shows a choice from outside, without the event;
+ * without an option the field is empty again and shows `text` (its placeholder). */
 (function () {
   function closeAll(except) {
     document.querySelectorAll('.select-pulldown.is-open').forEach(function (el) {
       if (el !== except) { el.classList.remove('is-open'); el.querySelector('.field').setAttribute('aria-expanded', 'false'); }
     });
   }
-  function choose(root, opt) {
-    root.querySelectorAll('.option').forEach(function (o) { o.classList.remove('is-selected'); o.setAttribute('aria-selected', 'false'); });
-    opt.classList.add('is-selected'); opt.setAttribute('aria-selected', 'true');
-    root.querySelector('.value').textContent = opt.textContent;
-    root.classList.add('is-filled');
-    closeAll(); root.querySelector('.field').focus();
+  function mark(root, opt, text) {
+    root.querySelectorAll('.option').forEach(function (o) { o.classList.remove('is-selected', 'is-focus'); o.setAttribute('aria-selected', 'false'); });
+    if (opt) { opt.classList.add('is-selected'); opt.setAttribute('aria-selected', 'true'); }
+    if (opt || text != null) root.querySelector('.value').textContent = opt ? opt.textContent : text;
+    root.classList.toggle('is-filled', !!opt);
   }
+  function choose(root, opt) {
+    var was = root.querySelector('.option.is-selected');
+    mark(root, opt);
+    closeAll(); root.querySelector('.field').focus();
+    if (was !== opt) root.dispatchEvent(new CustomEvent('pulldown-change', { bubbles: true, detail: { value: opt.dataset.value != null ? opt.dataset.value : opt.textContent, option: opt } }));
+  }
+  window.selectPulldownSet = mark;
   function focusOpt(root, dir) {
     var opts = Array.prototype.filter.call(root.querySelectorAll('.option'), function (o) { return !o.classList.contains('is-disabled'); });
     var i = opts.findIndex(function (o) { return o.classList.contains('is-focus'); });
