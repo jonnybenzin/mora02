@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -2345,17 +2345,23 @@
   -webkit-line-clamp: none;
 }
 
-/* from input-slider.hover */
+/* from input-slider.focus */
+.input-slider:focus-visible > .track > .knob,
+.input-slider.is-focus > .track > .knob,
 .input-slider.is-hover > .track > .knob {
   background: var(--ink-primary);
 }
+.input-slider:focus-visible > .value,
+.input-slider.is-focus > .value,
+.input-slider.is-hover > .value {
+  color: var(--ink-primary);
+}
+
+/* from input-slider.hover */
 @media (hover: hover) {
 .input-slider:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .track > .knob {
   background: var(--ink-primary);
 }
-}
-.input-slider.is-hover > .value {
-  color: var(--ink-primary);
 }
 @media (hover: hover) {
 .input-slider:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .value {
