@@ -3672,6 +3672,15 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # the copy (a thumb set to icon.xl in a list row stayed icon.xxl high, 60 x 100)
             if ch.get("proportionLock") and "width" in css and "height" not in css and main.get("width") and main.get("width") == main.get("height"):
                 css["height"] = css["width"]
+            if inst[0] == "static-preview" and ch.get("layoutItemHSizing") == "fill" and ch.get("layoutItemVSizing") != "fill" and ch.get("height"):
+                # The field that shows a result keeps a shape, not a height (user 2026-12-04):
+                # placed to fill the width, the size it is drawn at is its aspect ratio and the
+                # height follows the width. Penpot cannot hold a ratio in a flex layout, so the
+                # copy is drawn with a fixed height and this is said here. The application sets
+                # --media-ratio from the vocabulary's format, as it does for a media slot.
+                css["aspect-ratio"] = f"var(--media-ratio, {round(ch['width'])} / {round(ch['height'])})"
+                css["height"] = "auto"
+                css["width"] = "auto"   # not the primitive's own (a token on the main): the place gives the width
             if (inst[0], inst[2]) in GROWING and "height" in css:   # a textarea drawn taller starts there and grows on
                 css["min-height"] = css.pop("height")
             elif (inst[0], inst[2]) in GROWING and ch.get("layoutItemVSizing") == "auto":
