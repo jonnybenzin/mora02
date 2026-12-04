@@ -3680,6 +3680,24 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 # finding: nobody can keep Penpot from doing it, and nothing is wrong after.
                 ch = {**ch, "layoutItemVSizing": "auto"}
             css = item_sizing(ch, frame)
+            # A variant drawn NARROWER than its type at a fixed width keeps that width under a
+            # doubled class (`.list-row.list-row--source { width: 478px }`, see emit_component),
+            # so that a compact variant beats the placement of its container. Where the copy
+            # itself is set to fill, the container has the say after all: the placement is
+            # keyed by type AND variant (`.list > .list-row.list-row--source`), which outranks
+            # the doubled class. Before, the rows of list.default.source stopped 22 px short
+            # of the list's right edge (user 2026-12-04)
+            inst_v = instance_of(ch)
+            home = rd.all.get(ch.get("shapeRef")) or {}
+            drawn = MAIN_SIZE.get((inst_v[0], "default", inst_v[2]))
+            base = MAIN_SIZE.get((inst_v[0], "default", inst_v[2].split(".")[0])) if "." in inst_v[2] else None
+            base = base or MAIN_SIZE.get((inst_v[0], "default", ""))
+            # (only for a direct child of the root: a placement further in carries three classes
+            # or more and outranks the doubled class as it is)
+            if inst_v[2] and not path and ch.get("layoutItemHSizing") == "fill" and (home.get("layoutItemHSizing") or "fix") == "fix" \
+                    and drawn and base and drawn[0] and base[0] and round(drawn[0]) < round(base[0]):
+                p = path + (f"{inst_v[0]}.{inst_v[2]}",)
+                plabel = f"{label}/{'/'.join(p)}"
             if abs((ch.get("rotation") or 0) % 180 - 90) < 1:
                 # turned by a quarter (a divider standing upright in a row): Penpot keeps the
                 # shape's own width and height and says "rotated"; CSS has no such thing in a
