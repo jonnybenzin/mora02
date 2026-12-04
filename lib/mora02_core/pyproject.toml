@@ -26,6 +26,8 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "mora02_core.comfyui" = ["workflows/*.json"]
+# the defaults the drawn forms decide, read by pipeline/vocab.py at import
+"mora02_core.pipeline" = ["vocab_defaults.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

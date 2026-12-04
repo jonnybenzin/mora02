@@ -19,7 +19,9 @@ there AND an :class:`Op` here.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+import json
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 from typing import Any
 
 from mora02_core.pipeline._errors import PipelineError
@@ -1213,7 +1215,76 @@ _OPS: tuple[Op, ...] = (
     # <<< add-vocab: scripts/add-vocab.py inserts new Op() entries above this line >>>
 )
 
+
+# ============================================================================
+# Defaults the drawn forms decide
+# ============================================================================
+# Which of its allowed values a parameter STARTS on is decided where its form is
+# drawn: a row named `row-pulldown-half (animation=none)` in Penpot. The gallery
+# compiler (scripts/penpot-to-gallery.py) checks such a start against this
+# registry and writes the valid ones to vocab_defaults.json next to this module:
+# {"<op>": {"<param>": <value>}}. That file is laid over the defaults declared
+# above, so there is one place a default is read from - here - whoever set it.
+#
+# What a parameter IS (type, choices) stays declared above; the file can only
+# pick among what the declaration allows. An entry that does not fit (unknown
+# op or param, a value outside the choices, the wrong type) is skipped and
+# listed in skipped_defaults(): a stale file must not keep the runner from
+# starting, and must not smuggle in a value the handler never saw.
+
+_DEFAULTS_FILE = Path(__file__).with_name("vocab_defaults.json")
+
+
+def _fits(param: Param, value: Any) -> bool:
+    """Whether `value` is one this parameter can start on."""
+    if param.choices:
+        return value in param.choices
+    if param.type == "bool":
+        return isinstance(value, bool)
+    if param.type == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    return isinstance(value, str) and value != ""
+
+
+def _with_defaults(ops: tuple[Op, ...], table: Any) -> tuple[tuple[Op, ...], list[str]]:
+    """`ops` with the defaults of `table` laid over, and the entries that did not fit."""
+    skipped: list[str] = []
+    if not isinstance(table, dict):
+        return ops, ["the file holds no table of ops"]
+    by_name = {op.name: op for op in ops}
+    for op_name, entries in table.items():
+        op = by_name.get(op_name)
+        if op is None or not isinstance(entries, dict):
+            skipped.append(f"{op_name}: no such op")
+            continue
+        params = {p.name: p for p in op.params}
+        for name, value in entries.items():
+            if name not in params:
+                skipped.append(f"{op_name}.{name}: no such param")
+            elif not _fits(params[name], value):
+                skipped.append(f"{op_name}.{name}: {value!r} is no value of it")
+            else:
+                params[name] = replace(params[name], default=value)
+        by_name[op_name] = replace(op, params=tuple(params.values()))
+    return tuple(by_name[op.name] for op in ops), skipped
+
+
+def _read_defaults() -> Any:
+    """The table in the defaults file; {} where there is none or it cannot be read."""
+    try:
+        return json.loads(_DEFAULTS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+_OPS, _SKIPPED_DEFAULTS = _with_defaults(_OPS, _read_defaults())
+
 _BY_NAME: dict[str, Op] = {op.name: op for op in _OPS}
+
+
+def skipped_defaults() -> list[str]:
+    """Entries of the defaults file that were not taken, with the reason."""
+    return list(_SKIPPED_DEFAULTS)
 
 
 # ============================================================================
