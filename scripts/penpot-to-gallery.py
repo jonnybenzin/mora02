@@ -62,7 +62,14 @@ from penpot_api import Penpot, children_index, page_by_name, resolve, text_of, t
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "..", "apps", "pilot", "ui")
 PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "Components")]
-SAMPLE = re.compile(r"^(.*?)\s*\(([\w -]+)\)\s*$")    # `card-tile.default (long)`, `(no media)` -> name, sample tag
+SAMPLE = re.compile(r"^(.*?)\s*\(([\w .-]+)\)\s*$")   # `card-tile.default (long)`, `(no media)` -> name, sample tag
+
+
+def is_form(tag: str) -> bool:
+    """A sample whose tag carries a dot is named after a vocabulary (`vocab.default.large
+    (clip.generate)`): not other content in the same build, but that vocabulary's own form.
+    It gets rules of its own (form_rules) and its card says which form it is (data-form)."""
+    return "." in tag
 # `done` (a step that has run) follows `busy`; `matching` (a carried piece fits its
 # neighbour) follows `dragging`, so a piece that is both carried and matching shows the match.
 # Neither has a real trigger: the script sets `.is-done` / `.is-matching`. `target` (the piece
@@ -4149,58 +4156,65 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     # vocab), whatever the container offers; any other root takes the container's width.
     # Inline statics hug by nature. Where a type mixes both, the others say `auto` so a
     # variant switches by diff (2026-11-13)
-    hugs = {id(f): f.get("layoutItemHSizing") == "auto" for sts in variants.values() for f in sts.values()} if tag != "span" else {}
+    forms = {variant: [(t, f) for t, f in rd.samples.get((ptype, variant, "default"), []) if is_form(t)]
+             for variant, states in variants.items() if "default" in states}
+    hugs = {id(f): f.get("layoutItemHSizing") == "auto" for f in
+            [f for sts in variants.values() for f in sts.values()] + [f for fs in forms.values() for _, f in fs]} if tag != "span" else {}
+
+    def read_frame(frame):
+        """(root rule, parts by path) of one drawn frame: a state, or a form."""
+        label_ = frame["name"]
+        # a type that is one painted rect in a frame (static-gradient): the rect is its paint
+        fade = painted_by_rect(rd, frame) is not frame
+        r = rd.box(painted_by_rect(rd, frame), label_)
+        if fade and r.get("background", "").startswith("linear-gradient("):
+            # which way a fade runs belongs to where it is placed (down under a header,
+            # leftwards at the edge of a sidebar): a copy says it with --fade-turn
+            r["background"] = re.sub(r"^linear-gradient\((-?[\d.]+deg)", r"linear-gradient(var(--fade-turn, \1)", r["background"])
+        for k in list(r):
+            if k.startswith("margin-") or k == "min-height":
+                r.pop(k)
+        r.update(frame_layout(rd, frame, label_))
+        r.update(item_sizing(frame, frame, root=True))
+        if hugs.get(id(frame)):
+            r["width"] = "fit-content"
+        elif any(hugs.values()):
+            r["width"] = "auto"
+        r["box-sizing"] = "border-box"
+        if any(c.get("layoutItemAbsolute") for c in rd.children(frame)):
+            r["position"] = "relative"   # containing block of its absolute children (absolute_of)
+        shadow_as_filter(r, frame)
+        if not frame.get("showContent"):   # "Clip content" ticked: children never poke out of the corners
+            r["overflow"] = "hidden"
+        if not interactive:   # an inline thing inside text or a header row, never a block of its own
+            r.update({"display": "inline-flex", "vertical-align": "middle", "align-self": "auto"})
+            tok = frame.get("appliedTokens") or {}
+            if tok.get("width") or tok.get("height"):
+                # the hull carries its size as a token (static-dot: icon.sm on the frame, the
+                # mark fills it): a copy resizes by setting another token on the hull, not by
+                # reaching into the icon (user, 2026-11-04)
+                r["width"] = var(tok.get("width") or tok["height"])
+                r["height"] = var(tok.get("height") or tok["width"])
+            elif not rd.children(frame) or fade:   # a divider, an avatar, a fade: the drawn size is the thing itself
+                r["width"] = f"{round(frame['width'])}px"
+                r["height"] = f"{round(frame['height'])}px"
+        # A frame drawn at a fixed height around a field that grows with its text (a form
+        # row around input-source) is at least that high: held to it, the field would grow
+        # out of its row. Penpot has no "at least" for a row, so the fixed height means it.
+        tree = read_tree(rd, frame, label_, lookup)
+        for path, part in list(tree.items()):
+            grows = part["kind"] == "instance" and (instance_of(part["shape"])[0], instance_of(part["shape"])[2]) in GROWING
+            if not grows or "height" in part["css"]:
+                continue
+            for n in range(len(path) - 1, 0, -1):
+                above = tree.get(path[:n])
+                if above and above["kind"] == "frame" and "height" in above["css"]:
+                    above["css"] = {("min-height" if k == "height" else k): v for k, v in above["css"].items() if k != "min-height"}
+        return r, tree
+
     for variant, states in variants.items():
         for state, frame in states.items():
-            label_ = frame["name"]
-            # a type that is one painted rect in a frame (static-gradient): the rect is its paint
-            fade = painted_by_rect(rd, frame) is not frame
-            r = rd.box(painted_by_rect(rd, frame), label_)
-            if fade and r.get("background", "").startswith("linear-gradient("):
-                # which way a fade runs belongs to where it is placed (down under a header,
-                # leftwards at the edge of a sidebar): a copy says it with --fade-turn
-                r["background"] = re.sub(r"^linear-gradient\((-?[\d.]+deg)", r"linear-gradient(var(--fade-turn, \1)", r["background"])
-            for k in list(r):
-                if k.startswith("margin-") or k == "min-height":
-                    r.pop(k)
-            r.update(frame_layout(rd, frame, label_))
-            r.update(item_sizing(frame, frame, root=True))
-            if hugs.get(id(frame)):
-                r["width"] = "fit-content"
-            elif any(hugs.values()):
-                r["width"] = "auto"
-            r["box-sizing"] = "border-box"
-            if any(c.get("layoutItemAbsolute") for c in rd.children(frame)):
-                r["position"] = "relative"   # containing block of its absolute children (absolute_of)
-            shadow_as_filter(r, frame)
-            if not frame.get("showContent"):   # "Clip content" ticked: children never poke out of the corners
-                r["overflow"] = "hidden"
-            if not interactive:   # an inline thing inside text or a header row, never a block of its own
-                r.update({"display": "inline-flex", "vertical-align": "middle", "align-self": "auto"})
-                tok = frame.get("appliedTokens") or {}
-                if tok.get("width") or tok.get("height"):
-                    # the hull carries its size as a token (static-dot: icon.sm on the frame, the
-                    # mark fills it): a copy resizes by setting another token on the hull, not by
-                    # reaching into the icon (user, 2026-11-04)
-                    r["width"] = var(tok.get("width") or tok["height"])
-                    r["height"] = var(tok.get("height") or tok["width"])
-                elif not rd.children(frame) or fade:   # a divider, an avatar, a fade: the drawn size is the thing itself
-                    r["width"] = f"{round(frame['width'])}px"
-                    r["height"] = f"{round(frame['height'])}px"
-            roots[(variant, state)] = r
-            parts[(variant, state)] = read_tree(rd, frame, label_, lookup)
-            # A frame drawn at a fixed height around a field that grows with its text (a form
-            # row around input-source) is at least that high: held to it, the field would grow
-            # out of its row. Penpot has no "at least" for a row, so the fixed height means it.
-            tree = parts[(variant, state)]
-            for path, part in list(tree.items()):
-                grows = part["kind"] == "instance" and (instance_of(part["shape"])[0], instance_of(part["shape"])[2]) in GROWING
-                if not grows or "height" in part["css"]:
-                    continue
-                for n in range(len(path) - 1, 0, -1):
-                    above = tree.get(path[:n])
-                    if above and above["kind"] == "frame" and "height" in above["css"]:
-                        above["css"] = {("min-height" if k == "height" else k): v for k, v in above["css"].items() if k != "min-height"}
+            roots[(variant, state)], parts[(variant, state)] = read_frame(frame)
     # "Clip content" is written only where it is ticked. Where the frames of one part
     # disagree, the unticked ones must say so, or a state cannot undo the base's clip by
     # diff: the vocab's `meta` clips in the default frame and not in busy, and the Cancel
@@ -4269,6 +4283,52 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     # sits above its siblings, or its glow would be cut by the next row
     MEANING = {"disabled": {"cursor": "not-allowed"}, "dragging": {"position": "relative", "z-index": "1", "cursor": "grabbing"}}
 
+    def part_diff(part, base_part):
+        d = diff(clean(part["css"]), clean(base_part["css"]))
+        # a placed copy drawn hug in this variant (the folded sidebar's Settings
+        # entry, 24 px) where the base sized it fixed (168 px): item_sizing states no
+        # size for hug, so the fixed size survived into the variant and the entry
+        # overflowed its 44 px footer with the icon at the left edge (2026-11-06).
+        # A missing size against a fixed one means "own content": auto
+        if part["kind"] == "instance" and base_part["kind"] == "instance":
+            for k in ("width", "height"):
+                if k in base_part["css"] and k not in part["css"]:
+                    d[k] = "auto"
+            # the same for the room around a placed copy: one board insets it by
+            # padding, the next by margin, and both sit flush in Penpot. Without the
+            # undo the two added up (the settings of a waiting gate stood 20 px
+            # inside its neighbours, 2026-11-27)
+            for k in base_part["css"]:
+                if k.startswith(("margin-", "padding-")) and k not in part["css"]:
+                    d[k] = "0"
+        return d
+
+    def form_rules():
+        """A vocabulary's own form, `<type>.default.<variant> (<vocabulary>)`: the same thing
+        with other fields, built as that vocabulary needs it. Told against the default of
+        its variant like a state, part by part; what only the form has is written whole.
+        The address is the attribute the card carries, `.vocab--large[data-form="clip.generate"]`.
+        Its rules stand before the states', so a state still shows on a form (same weight,
+        later in the file). A form drawn at another fixed width means that width: it has to
+        beat the place that sizes the plain one, hence the type's class on top."""
+        out = []
+        for variant, found in forms.items():
+            against = (variant, "default")
+            for form_tag, frame in found:
+                r, tree = read_frame(frame)
+                at = sel(variant, "default")[1] + f'[data-form="{form_tag}"]'
+                rules = [(at, diff(r, roots[against]))]
+                base_frame = variants[variant]["default"]
+                if frame.get("layoutItemHSizing", "fix") == "fix" and round(frame["width"]) != round(base_frame["width"]):
+                    rules.append((root + at, {"width": f"{round(frame['width'])}px"}))
+                for path, part in tree.items():
+                    base_part = parts[against].get(path)
+                    rules.append((at + path_sel(path), clean(part["css"]) if base_part is None else part_diff(part, base_part)))
+                rules = [block(s_, d) for s_, d in rules if d]
+                if rules:
+                    out.extend([from_board(frame)] + rules)
+        return out
+
     base_root = roots[base_key]
     pulsed = set()   # types that already got their keyframes (pulse_of)
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale", "width"])
@@ -4296,6 +4356,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                              or part["kind"] == "instance" and instance_of(part["shape"])[0] in PRIM_TYPES)
         css.append(block(root + path_sel(path), said(decl, changing, root + path_sel(path), part["kind"]) if lean else decl))
     css.extend(prose_rules(ptype, rd, variants, base_key, parts[base_key], lookup, path_sel))
+    css.extend(form_rules())
     for key in sorted(parts, key=lambda k: (k[0] != "", k)):
         if key == base_key:
             continue
@@ -4357,23 +4418,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                                        f"so the part is written twice - give it the same place in both")
                 d = clean(part["css"])
             else:
-                d = diff(clean(part["css"]), clean(base_part["css"]))
-                # a placed copy drawn hug in this variant (the folded sidebar's Settings
-                # entry, 24 px) where the base sized it fixed (168 px): item_sizing states no
-                # size for hug, so the fixed size survived into the variant and the entry
-                # overflowed its 44 px footer with the icon at the left edge (2026-11-06).
-                # A missing size against a fixed one means "own content": auto
-                if part["kind"] == "instance" and base_part["kind"] == "instance":
-                    for k in ("width", "height"):
-                        if k in base_part["css"] and k not in part["css"]:
-                            d[k] = "auto"
-                    # the same for the room around a placed copy: one board insets it by
-                    # padding, the next by margin, and both sit flush in Penpot. Without the
-                    # undo the two added up (the settings of a waiting gate stood 20 px
-                    # inside its neighbours, 2026-11-27)
-                    for k in base_part["css"]:
-                        if k.startswith(("margin-", "padding-")) and k not in part["css"]:
-                            d[k] = "0"
+                d = part_diff(part, base_part)
             t_part, t_base = parts.get(type_state, {}).get(path), parts[base_key].get(path)
             d = {**shadow(clean(part["css"]), clean(t_part["css"]) if t_part else None, clean(t_base["css"]) if t_base else None), **d}
             if parent:
@@ -4406,13 +4451,14 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     # is a container, not a thing to reach by Tab: its controls inside are
     has_states = any(st != "default" for sts in variants.values() for st in sts)
 
-    def markup(frame, variant, state, forced=False):
+    def markup(frame, variant, state, forced=False, form=None):
         base_variant, *tones = variant.split(".") if variant else [""]
         cls = ptype + (f" {ptype}--{base_variant}" if base_variant else "") + "".join(f" tone-{t}" for t in tones)
         cls += f" is-{state}" if (forced or not interactive) and state != "default" else ""
         attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
         attrs += ' tabindex="0"' if interactive and has_states else ""
 
+        attrs += f' data-form="{html.escape(form)}"' if form else ""
         attrs += slot_attrs(rd, frame)
         return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled", filled=state == "filled")}</{tag}>'
 
@@ -4424,7 +4470,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             continue
         # a variant may exist only in a state (a coloured dot is always active; off is the
         # grey default): then the row shows just those states
-        samples = rd.samples.get((ptype, variant, "default"), []) if "default" in states else []
+        samples = [(t, f) for t, f in rd.samples.get((ptype, variant, "default"), []) if not is_form(t)] if "default" in states else []
         cards = ([markup(states["default"], variant, "default")] if "default" in states and not staged else []) + [markup(f, variant, "default") for _, f in samples]
         # a state the live card reaches by typing (`/` opens, text fills) needs no still of
         # its own: one working composer instead of three frozen ones (user, 2026-11-01)
@@ -4459,6 +4505,12 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             cap = (f'{html.escape(" · ".join(caps))}; live: hover, Tab' + "".join(f", {TYPED_STATES[s]}" for s in STATES if s in typed)
                    + "".join(f", {TYPED_VARIANTS[v]}" for v in variants if v in TYPED_VARIANTS and not variant))
             stills.append((f"{ptype}--{variant}" if variant else ptype, f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{cap}</span></div>'))
+            # a form may be drawn wider than the plain thing: a row of its own, as wide as it is drawn
+            for form_tag, f in forms.get(variant, []):
+                grid = (f'<div class="comp-grid" style="grid-template-columns:min(100%,{round(f["width"])}px)">'
+                        + markup(f, variant, "default", form=form_tag) + "</div>")
+                stills.append((f"{ptype}--{variant}" if variant else ptype,
+                               f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(f"({form_tag})")}: the form of this vocabulary</span></div>'))
         else:   # small inline things: one row per variant, states side by side
             row = f'<span style="display:inline-flex;gap:{space_var(lookup, 16)};align-items:center">{"".join(cards)}</span>'
             stills.append(("", f'<div class="cell">{row}<span class="cap typo-meta">{html.escape(variant or ptype)}: {html.escape(" · ".join(caps))}</span></div>'))
@@ -5062,6 +5114,12 @@ def parse_states(board: dict, rd: Reader) -> dict:
             name, sample = typename(m.group(1)), m.group(2)
         parts = name.split(".")
         ptype = parts[0]
+        if sample and is_form(sample) and not ptype.startswith(family) and len(parts) >= 2 and parts[1] in STATES:
+            # the forms of the vocabularies may fill a board of their own, whatever it is
+            # called: a form names its type and its vocabulary, that is address enough
+            if not nested:
+                rd.samples.setdefault((ptype, ".".join(parts[2:]), parts[1]), []).append((sample, o))
+            return
         if not ptype.startswith(family) or len(parts) < 2:
             # a frame of another family on this board (`list.default` on comp/setting-row) is a
             # stage: it shows this family's rows in context and is compiled where it belongs

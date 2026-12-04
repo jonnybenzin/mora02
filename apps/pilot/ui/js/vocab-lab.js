@@ -45,13 +45,17 @@
   function loadTemplates() {
     return fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
       var doc = new DOMParser().parseFromString(text, 'text/html');
-      var exact = function (cls) { return qa('.vocab', doc).filter(function (e) { return e.className === cls; })[0]; };
+      // a vocabulary's own form carries the same classes as the plain large face: told apart by data-form
+      var exact = function (cls) { return qa('.vocab', doc).filter(function (e) { return e.className === cls && !e.dataset.form; })[0]; };
       TPL.small = exact('vocab vocab--small');
       TPL.medium = exact('vocab vocab--medium');
       TPL.large = exact('vocab vocab--large');
       // the large face has parts of its own per state (loader and cancel, error message)
       TPL.largeBy = { busy: exact('vocab vocab--large is-busy'), done: exact('vocab vocab--large tone-green is-done'),
                       failed: exact('vocab vocab--large tone-red is-done') };
+      // the forms drawn for single vocabularies, by the vocabulary's name
+      TPL.forms = {};
+      qa('.vocab.vocab--large[data-form]', doc).forEach(function (e) { TPL.forms[e.dataset.form] = e; });
       // the sidebar as drawn (open), and one of its sections as the sample for every bucket
       TPL.sidebar = qa('.vocab-sidebar', doc).filter(function (e) { return e.className === 'vocab-sidebar'; })[0];
       TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
@@ -279,9 +283,27 @@
      name attribute, so every clone needs names of its own, or two open steps would
      share one choice. The gate has one form for every use, so it always opens. */
   var OPENS = { 'image.generate': true, 'gate': true };
+  /* A vocabulary with a form drawn for it (`vocab.default.large (clip.generate)`) opens
+     too. Only the form is its own: the header, the ports and every state stay the ones
+     drawn once, so the form's parts take the place of the plain form below the header.
+     data-form is the address of the form's rules; a running or finished step shows no
+     form and carries none. */
+  function opens(op) { return !!(OPENS[op.name] || (!op.gate && TPL.forms[op.name])); }
+  function withForm(el, form) {
+    var panel = q(':scope > .panel', el), from = q(':scope > .panel', form);
+    if (!panel || !from) return el;
+    qa(':scope > :not(.header)', panel).forEach(function (part) { part.remove(); });
+    qa(':scope > :not(.header)', from).forEach(function (part) { panel.appendChild(part.cloneNode(true)); });
+    el.dataset.form = form.dataset.form;
+    return el;
+  }
   var serial = 0;
   function makeLarge(op, state, label) {
-    var el = dress((tpl(op).largeBy[state] || tpl(op).large).cloneNode(true), op, label), n = ++serial;
+    var face = tpl(op).largeBy[state], form = !face && !op.gate && TPL.forms[op.name];
+    var el = (face || tpl(op).large).cloneNode(true);
+    if (form) withForm(el, form);
+    dress(el, op, label);
+    var n = ++serial;
     qa('input[name]', el).forEach(function (i) { i.name = i.name + '-' + n; });
     qa('[id]', el).forEach(function (i) {
       qa('[for="' + i.id + '"]', el).forEach(function (l) { l.setAttribute('for', i.id + '-' + n); });
@@ -1067,7 +1089,7 @@
   function end() {
     if (!drag) return;
     if (drag.started) drop();
-    else if (drag.fromChain && OPENS[drag.src.dataset.op]) swapFace(drag.src, true);   // a press that went nowhere is a click: open the step
+    else if (drag.fromChain && opens(OPS[drag.src.dataset.op])) swapFace(drag.src, true);   // a press that went nowhere is a click: open the step
     drag = null;
   }
   document.addEventListener('pointerup', end);
