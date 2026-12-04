@@ -70,6 +70,36 @@ def test_an_effect_is_off_unless_asked_for():
     assert declared["animation"].default == "none"
 
 
+def test_a_changed_file_holds_from_the_next_call_on(tmp_path=None):
+    import json
+    import os
+    import tempfile
+
+    folder = tmp_path or tempfile.mkdtemp()
+    path, keep = os.path.join(str(folder), "vocab_defaults.json"), vocab._DEFAULTS_FILE
+
+    def animation():
+        return next(p.default for p in vocab.get_op("clip.generate").params if p.name == "animation")
+
+    def write(text):
+        with open(path + ".tmp", "w") as fh:
+            fh.write(text)
+        os.replace(path + ".tmp", path)   # as the compiler writes it
+    try:
+        vocab._DEFAULTS_FILE = type(keep)(path)
+        assert animation() == "none"                      # no file: the declaration
+        write(json.dumps({"clip.generate": {"animation": "zoom_in"}}))
+        assert animation() == "zoom_in" and vocab.defaults_for("clip.generate")["animation"] == "zoom_in"
+        write("{ broken")
+        assert animation() == "zoom_in"                   # unreadable: what held goes on holding
+        write(json.dumps({"clip.generate": {"animation": "pan"}}))
+        assert animation() == "pan"
+        os.remove(path)
+        assert animation() == "none"                      # taken away: the declaration again
+    finally:
+        vocab._DEFAULTS_FILE = keep
+
+
 if __name__ == "__main__":   # the host has no pytest; the container suite runs it properly
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

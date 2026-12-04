@@ -5426,7 +5426,7 @@ def main():
     ap.add_argument("--out-html", default=os.path.join(UI, "gallery.html"))
     ap.add_argument("--out-components-css", default=os.path.join(UI, "css", "components.css"))
     ap.add_argument("--out-screens", default=os.path.join(UI, "next"), help="folder of the compiled screens (03 screens)")
-    ap.add_argument("--out-defaults", default=os.path.join(HERE, "..", "lib", "mora02_core", "src", "mora02_core", "pipeline", "vocab_defaults.json"),
+    ap.add_argument("--out-defaults", default=os.path.join(HERE, "..", "lib", "mora02_core", "src", "mora02_core", "pipeline", "defaults", "vocab_defaults.json"),
                     help="the values the drawn forms start on, read by the vocabulary as its defaults")
     args = ap.parse_args()
 

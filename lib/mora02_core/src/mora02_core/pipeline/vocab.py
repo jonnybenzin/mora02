@@ -20,6 +20,7 @@ there AND an :class:`Op` here.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -1224,9 +1225,17 @@ _OPS: tuple[Op, ...] = (
 # Which of its allowed values a parameter STARTS on is decided where its form is
 # drawn: a row named `row-pulldown-half (animation=none)` in Penpot. The gallery
 # compiler (scripts/penpot-to-gallery.py) checks such a start against this
-# registry and writes the valid ones to vocab_defaults.json next to this module:
-# {"<op>": {"<param>": <value>}}. That file is laid over the defaults declared
-# above, so there is one place a default is read from - here - whoever set it.
+# registry and writes the valid ones to defaults/vocab_defaults.json next to this
+# module: {"<op>": {"<param>": <value>}}. That file is laid over the defaults
+# declared above, so there is one place a default is read from - here - whoever
+# set it.
+#
+# The file is read again whenever it changes, so a start drawn in Penpot holds
+# from the next compile on, without building or restarting anything. For that
+# a container mounts the folder and names it in MORA02_VOCAB_DEFAULTS_DIR (the
+# folder, not the file: the compiler replaces the file, and a mounted file
+# would keep showing the old one). Without the variable the copy that shipped
+# with the package is read - a fresh clone works, it just is not live.
 #
 # What a parameter IS (type, choices) stays declared above; the file can only
 # pick among what the declaration allows. An entry that does not fit (unknown
@@ -1234,7 +1243,8 @@ _OPS: tuple[Op, ...] = (
 # listed in skipped_defaults(): a stale file must not keep the runner from
 # starting, and must not smuggle in a value the handler never saw.
 
-_DEFAULTS_FILE = Path(__file__).with_name("vocab_defaults.json")
+_DEFAULTS_DIR = os.environ.get("MORA02_VOCAB_DEFAULTS_DIR")
+_DEFAULTS_FILE = (Path(_DEFAULTS_DIR) if _DEFAULTS_DIR else Path(__file__).with_name("defaults")) / "vocab_defaults.json"
 
 
 def _fits(param: Param, value: Any) -> bool:
@@ -1272,17 +1282,45 @@ def _with_defaults(ops: tuple[Op, ...], table: Any) -> tuple[tuple[Op, ...], lis
 
 
 def _read_defaults() -> Any:
-    """The table in the defaults file; {} where there is none or it cannot be read."""
+    """The table in the defaults file; {} where there is none, None where it cannot be read."""
     try:
         return json.loads(_DEFAULTS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError):
+        return None
+
+
+def _stamp() -> Any:
+    """What tells one state of the defaults file from the next (None: no file)."""
+    try:
+        st = _DEFAULTS_FILE.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size, st.st_ino)
 
 
 _DECLARED = _OPS   # as written above, before any drawn form had its say
-_OPS, _SKIPPED_DEFAULTS = _with_defaults(_DECLARED, _read_defaults())
+# (stamp of the file, ops, ops by name, skipped entries): replaced as a whole, never changed
+_STATE: tuple[Any, tuple[Op, ...], dict[str, Op], list[str]] = (object(), _DECLARED, {op.name: op for op in _DECLARED}, [])
 
-_BY_NAME: dict[str, Op] = {op.name: op for op in _OPS}
+
+def _live() -> tuple[Any, tuple[Op, ...], dict[str, Op], list[str]]:
+    """The vocabulary as it holds now: the declaration with the current defaults file over it.
+
+    One stat per call; the file is read again only when it changed. A file that
+    cannot be read just then (half-written, broken) changes nothing: the defaults
+    that held go on holding, and the next change of the file is looked at again."""
+    global _STATE
+    stamp = _stamp()
+    if stamp != _STATE[0]:
+        table = _read_defaults()
+        if table is None:
+            _STATE = (stamp, *_STATE[1:])
+        else:
+            ops, skipped = _with_defaults(_DECLARED, table)
+            _STATE = (stamp, ops, {op.name: op for op in ops}, skipped)
+    return _STATE
 
 
 def defaults_for(name: str) -> dict[str, str]:
@@ -1293,7 +1331,7 @@ def defaults_for(name: str) -> dict[str, str]:
     run, an agent and a slash command all get the same value. Values are strings, the
     way they arrive in a step's query; a param without a default, or with an empty one,
     is left out - "not said" stays "not said" for the handler."""
-    op = _BY_NAME.get(name)
+    op = _live()[2].get(name)
     out: dict[str, str] = {}
     for p in op.params if op else ():
         if p.default is None or p.default == "":
@@ -1304,7 +1342,7 @@ def defaults_for(name: str) -> dict[str, str]:
 
 def skipped_defaults() -> list[str]:
     """Entries of the defaults file that were not taken, with the reason."""
-    return list(_SKIPPED_DEFAULTS)
+    return list(_live()[3])
 
 
 # ============================================================================
@@ -1314,32 +1352,32 @@ def skipped_defaults() -> list[str]:
 
 def all_ops() -> tuple[Op, ...]:
     """Every registered op, in declaration order."""
-    return _OPS
+    return _live()[1]
 
 
 def op_names() -> set[str]:
     """The set of ALL registered op names (wired + planned)."""
-    return set(_BY_NAME)
+    return set(_live()[2])
 
 
 def wired_op_names() -> set[str]:
     """Names of ops that must have a script-runner handler (drift-check target)."""
-    return {op.name for op in _OPS if op.status == "wired"}
+    return {op.name for op in _DECLARED if op.status == "wired"}
 
 
 def get_op(name: str) -> Op | None:
-    return _BY_NAME.get(name)
+    return _live()[2].get(name)
 
 
 def is_wired(name: str) -> bool:
     """True if the op is registered AND runnable today (has a handler)."""
-    op = _BY_NAME.get(name)
+    op = _live()[2].get(name)
     return op is not None and op.status == "wired"
 
 
 def to_dict() -> dict[str, Any]:
     """Serialize the whole vocabulary (for ``GET /pipeline/ops`` / front-ends)."""
-    return {"ops": [op.to_dict() for op in _OPS]}
+    return {"ops": [op.to_dict() for op in _live()[1]]}
 
 
 def slim(after: str | None = None) -> list[dict[str, Any]]:
@@ -1354,9 +1392,10 @@ def slim(after: str | None = None) -> list[dict[str, Any]]:
     fits here" - a choice, which a small model makes well; authorship, which it
     does not (analysis of 2026-08-28).
     """
-    prev = _BY_NAME.get(after) if after else None
+    _, ops_now, by_name, _ = _live()
+    prev = by_name.get(after) if after else None
     out: list[dict[str, Any]] = []
-    for op in _OPS:
+    for op in ops_now:
         if op.status != "wired":
             continue
         if prev is not None and op.consumes != "none" and op.input_type not in ("any", prev.output_type):
@@ -1408,9 +1447,10 @@ def validate_op(
     pass their NAMES in ``ref_params``: they count as present (satisfy required)
     but are not enum/value-checked, since their value is only known at run time.
     """
-    op = _BY_NAME.get(name)
+    by_name = _live()[2]
+    op = by_name.get(name)
     if op is None:
-        known = ", ".join(sorted(_BY_NAME)) or "(none)"
+        known = ", ".join(sorted(by_name)) or "(none)"
         raise PipelineError(f"unknown op {name!r}; known ops: {known}")
 
     known_params = {p.name for p in op.params}
