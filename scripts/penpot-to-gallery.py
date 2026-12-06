@@ -251,13 +251,13 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
     named, starts, todo = {}, {}, [frame]
     while todo:
         for ch in rd.children(todo.pop()):
-            if instance_of(ch):
-                continue   # a copy's inside is the primitive's, not the form's
             param = part_name(ch.get("name"))[1]
             if param:
                 named.setdefault(param, []).append(part_name(ch.get("name"))[0])
                 if part_start(ch.get("name")) is not None:
                     starts.setdefault(param, part_start(ch.get("name")))   # named twice: the first one's, like the finding below says
+            if instance_of(ch):
+                continue   # a copy's inside is its type's, not the form's; its own bracket (a row placed as a copy) was read above
             todo.append(ch)
     try:
         sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
@@ -3213,6 +3213,15 @@ def instance_of(shape: dict):
     name = typename(shape.get("name", ""))
     if (m := SAMPLE.match(name)):
         name = typename(m.group(1))
+    elif part_name(name)[1] and (shape.get("componentId") or shape.get("shapeRef")):
+        # a row of a form that is a copy of its kind, named with the parameter it sets:
+        # `row-slider-third (strength=0.9)`, or with the state Penpot gave the copy,
+        # `row-slider-third.default (strength)`. The bracket is content, like a sample.
+        # Only a real copy counts: a plain frame of that name is drawn where it stands
+        # and is written there (and reported, see read_tree)
+        name = part_name(name)[0]
+        if name in KNOWN_TYPES:
+            return name, "default", ""
     seg = name.split(".")
     if seg[0] not in KNOWN_TYPES or len(seg) < 2:
         return None
@@ -4153,7 +4162,12 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
                 inner.append(f'<span class="{role}{tcls}{hid}">{text}</span>')
         elif instance_of(ch):
             off = disabled or instance_of(ch)[1] == "disabled"
-            inner.append(instance_markup(ch, render_tree(rd, ch, off, copy=True), off, rd))
+            placed = instance_markup(ch, render_tree(rd, ch, off, copy=True), off, rd)
+            if param and SAMPLE.match(typename(ch.get("name", ""))) is None:
+                # a row placed as a copy stands for a parameter like a drawn row does: the
+                # attribute goes on the copy's own element (the first tag of its markup)
+                placed = re.sub(r"^(<[\w-]+)", lambda m: f'{m.group(1)} data-param="{html.escape(param)}"', placed, count=1)
+            inner.append(placed)
         elif norm(ch.get("name", "")).startswith("ico/"):
             inner.append(f'<svg class="{role} ico{hid}" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
         elif any(x.get("fillImage") for x in (ch.get("fills") or [])):
