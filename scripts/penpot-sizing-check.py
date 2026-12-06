@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Watch how the layers of the drawn boards are sized, and report what flipped.
+
+Why: Penpot changes a layer's sizing on its own. Fill needs a layout parent, and
+Fill cannot stand in a parent that fits its content; where the two meet (a frame
+dragged onto another board, pasted, turned into a component), Penpot silently sets
+one of them to Fix. Nothing in the editor says so. The two columns of the form kit
+went from Fill to Fix that way, and it was found a day later, by reading the
+compiled CSS (2026-12-06). This script keeps what every layer said and tells the
+difference on the next run, so a flip is seen within the minute.
+
+Read-only: it never writes to Penpot.
+
+What is kept, per layer under a board of the watched pages: horizontal and
+vertical sizing (fix / fill / auto), least and most width and height, and whether
+a flex frame wraps. Layers are followed by their id, so a rename or a move is the
+same layer; a layer that was deleted and drawn again is a new one and only counted.
+Frames named `playground ...` are sketches and left out, with everything in them.
+
+Two layers, like gallery-check.py:
+
+  flips   compared with the snapshot before: a layer whose sizing changed. A wanted
+          change simply becomes part of the new reference.
+  hints   told on every run, whatever was there before: a layer set to Fix that
+          still carries a least or most size on that axis. The editor asks for
+          those on a Fill layer, so they are the trace a flip leaves behind.
+
+Usage:
+  penpot-sizing-check.py FILE                 snapshot + report against the previous one
+  penpot-sizing-check.py FILE snapshot        snapshot only
+  penpot-sizing-check.py FILE report [A] [B]  compare two snapshot files (default: last two)
+  penpot-sizing-check.py FILE hints           only the hints, on the file as it is now
+Snapshots: output/_default/gallery/sizing/<file>_<YYMMDD-HHMMSS>.json
+
+Exit code 1 when a flip was found, so a caller can stop on it.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from penpot_api import Penpot  # noqa: E402
+
+OUT = os.path.join(HERE, "..", "output", "_default", "gallery", "sizing")
+PAGES = ("01 primitives", "02 components")
+ROOT = "00000000-0000-0000-0000-000000000000"
+# what is watched, by the name the report uses
+WATCHED = {"layoutItemHSizing": "width", "layoutItemVSizing": "height",
+           "layoutItemMinW": "least width", "layoutItemMaxW": "most width",
+           "layoutItemMinH": "least height", "layoutItemMaxH": "most height",
+           "layoutWrapType": "wrap"}
+SIZING_WORD = {"fix": "Fix", "fill": "Fill", "auto": "Fit", None: "-"}
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")
+
+
+def read(api: Penpot, ref: str) -> dict:
+    """{layer id: {"path": ..., <watched attribute>: value}} of the watched pages."""
+    file = api.file(ref)
+    out = {}
+    for page in file["data"]["pagesIndex"].values():
+        if page.get("name") not in PAGES:
+            continue
+        objs = page["objects"]
+
+        def walk(o, path):
+            name = o.get("name", "")
+            if name.replace(" ", "").lower().startswith("playground"):
+                return   # a sketch: looked at, never compiled, not watched
+            here = path + [name]
+            rec = {"path": " / ".join(here), "page": page["name"]}
+            for key in WATCHED:
+                if o.get(key) is not None:
+                    rec[key] = round(o[key], 2) if isinstance(o[key], float) else o[key]
+            out[o["id"]] = rec
+            for kid in o.get("shapes", []):
+                if kid in objs:
+                    walk(objs[kid], here)
+
+        for o in objs.values():
+            if o.get("parentId") == ROOT and o.get("id") != ROOT and o.get("type") == "frame":
+                walk(o, [])
+    return out
+
+
+def say(key: str, value) -> str:
+    if key in ("layoutItemHSizing", "layoutItemVSizing"):
+        return SIZING_WORD.get(value, str(value))
+    return "-" if value is None else str(value)
+
+
+def flips(before: dict, after: dict) -> tuple[list[str], int, int]:
+    """(lines of the report, layers that are new, layers that are gone)."""
+    lines = []
+    for oid, now in after.items():
+        was = before.get(oid)
+        if was is None:
+            continue
+        changed = [(k, was.get(k), now.get(k)) for k in WATCHED if was.get(k) != now.get(k)]
+        if changed:
+            lines.append((now["path"], "; ".join(f"{WATCHED[k]} {say(k, a)} -> {say(k, b)}" for k, a, b in changed)))
+    lines.sort()
+    return ([f"  {path}\n      {what}" for path, what in lines],
+            sum(1 for oid in after if oid not in before), sum(1 for oid in before if oid not in after))
+
+
+def hints(layers: dict) -> list[str]:
+    """Fix on an axis that still carries a least or most size: the editor only asks for
+    those on a Fill layer, so the layer was Fill once. Not proof - a size typed in and
+    never cleared looks the same - but it is what a flip leaves behind."""
+    out = []
+    for rec in layers.values():
+        for sizing, low, high, axis in (("layoutItemHSizing", "layoutItemMinW", "layoutItemMaxW", "width"),
+                                        ("layoutItemVSizing", "layoutItemMinH", "layoutItemMaxH", "height")):
+            if rec.get(sizing) == "fix" and (rec.get(low) is not None or rec.get(high) is not None):
+                bounds = ", ".join(f"{word} {rec[k]}" for k, word in ((low, "least"), (high, "most")) if rec.get(k) is not None)
+                out.append(f"  {rec['path']}\n      {axis} is Fix, but carries {bounds}: was it Fill?")
+    return sorted(out)
+
+
+def snapshots(file_slug: str) -> list[str]:
+    if not os.path.isdir(OUT):
+        return []
+    return sorted(os.path.join(OUT, n) for n in os.listdir(OUT) if n.startswith(file_slug + "_") and n.endswith(".json"))
+
+
+def save(file_slug: str, layers: dict) -> str:
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, f"{file_slug}_{time.strftime('%y%m%d-%H%M%S')}.json")
+    with open(path, "w") as fh:
+        json.dump(layers, fh, indent=0, sort_keys=True)
+    return path
+
+
+def report(a_path: str, b_path: str) -> int:
+    with open(a_path) as fa, open(b_path) as fb:
+        before, after = json.load(fa), json.load(fb)
+    lines, new, gone = flips(before, after)
+    print(f"sizing: {os.path.basename(a_path)} -> {os.path.basename(b_path)}")
+    print(f"  {len(after)} layers watched, {new} new, {gone} gone (a layer drawn again counts as gone and new)")
+    if lines:
+        print(f"FLIPPED: {len(lines)} layer(s) are sized differently")
+        print("\n".join(lines))
+    else:
+        print("no flip: every layer that was there is sized as before")
+    return 1 if lines else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file", help="the Penpot file, by name or id")
+    ap.add_argument("cmd", nargs="?", default="check", choices=("check", "snapshot", "report", "hints"))
+    ap.add_argument("snaps", nargs="*", help="report: two snapshot files to compare")
+    args = ap.parse_args()
+    file_slug = slug(args.file)
+
+    if args.cmd == "report":
+        pair = args.snaps if len(args.snaps) == 2 else snapshots(file_slug)[-2:]
+        if len(pair) < 2:
+            print("sizing: fewer than two snapshots, nothing to compare")
+            return 0
+        return report(*pair)
+
+    layers = read(Penpot(), args.file)
+    if args.cmd == "hints":
+        found = hints(layers)
+        print(f"hints: {len(found)}" + ("" if found else " - no Fix layer carries a least or most size"))
+        print("\n".join(found))
+        return 0
+
+    earlier = snapshots(file_slug)
+    path = save(file_slug, layers)
+    print(f"snapshot: {os.path.relpath(path, os.path.join(HERE, '..'))} ({len(layers)} layers)")
+    if args.cmd == "snapshot":
+        return 0
+    code = report(earlier[-1], path) if earlier else print("sizing: first snapshot, nothing to compare yet") or 0
+    found = hints(layers)
+    if found:
+        print(f"HINTS: {len(found)} Fix layer(s) carry a least or most size")
+        print("\n".join(found))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
