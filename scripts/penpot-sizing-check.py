@@ -25,6 +25,9 @@ Two layers, like gallery-check.py:
           still carries a least or most size on that axis. The editor asks for
           those on a Fill layer, so they are the trace a flip leaves behind.
 
+The compiler runs the same check on every compile (compile_findings) and shows
+the result among its findings.
+
 Usage:
   penpot-sizing-check.py FILE                 snapshot + report against the previous one
   penpot-sizing-check.py FILE snapshot        snapshot only
@@ -61,9 +64,15 @@ def slug(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")
 
 
-def read(api: Penpot, ref: str) -> dict:
-    """{layer id: {"path": ..., <watched attribute>: value}} of the watched pages."""
-    file = api.file(ref)
+def is_board(name: str) -> bool:
+    """`prim / trigger`, `comp / vocab`: the boards the compiler reads. A frame lying
+    loose on the page (a copy put aside) is not watched."""
+    return re.sub(r"\s*/\s*", "/", name or "").strip().startswith(("prim/", "comp/"))
+
+
+def layers_of(file: dict) -> dict:
+    """{layer id: {"path": ..., <watched attribute>: value}} of the watched pages,
+    from a file as Penpot.file() returns it."""
     out = {}
     for page in file["data"]["pagesIndex"].values():
         if page.get("name") not in PAGES:
@@ -85,7 +94,7 @@ def read(api: Penpot, ref: str) -> dict:
                     walk(objs[kid], here)
 
         for o in objs.values():
-            if o.get("parentId") == ROOT and o.get("id") != ROOT and o.get("type") == "frame":
+            if o.get("parentId") == ROOT and o.get("id") != ROOT and o.get("type") == "frame" and is_board(o.get("name")):
                 walk(o, [])
     return out
 
@@ -96,8 +105,8 @@ def say(key: str, value) -> str:
     return "-" if value is None else str(value)
 
 
-def flips(before: dict, after: dict) -> tuple[list[str], int, int]:
-    """(lines of the report, layers that are new, layers that are gone)."""
+def flips(before: dict, after: dict) -> tuple[list[tuple[str, str]], int, int]:
+    """([(path, what changed)], layers that are new, layers that are gone)."""
     lines = []
     for oid, now in after.items():
         was = before.get(oid)
@@ -106,12 +115,15 @@ def flips(before: dict, after: dict) -> tuple[list[str], int, int]:
         changed = [(k, was.get(k), now.get(k)) for k in WATCHED if was.get(k) != now.get(k)]
         if changed:
             lines.append((now["path"], "; ".join(f"{WATCHED[k]} {say(k, a)} -> {say(k, b)}" for k, a, b in changed)))
-    lines.sort()
-    return ([f"  {path}\n      {what}" for path, what in lines],
-            sum(1 for oid in after if oid not in before), sum(1 for oid in before if oid not in after))
+    # layers of one name in one place (the rows of a table) that changed alike are one line
+    count = {}
+    for line in lines:
+        count[line] = count.get(line, 0) + 1
+    lines = [(path, what + (f" ({n} layers of this name)" if n > 1 else "")) for (path, what), n in sorted(count.items())]
+    return lines, sum(1 for oid in after if oid not in before), sum(1 for oid in before if oid not in after)
 
 
-def hints(layers: dict) -> list[str]:
+def hints(layers: dict) -> list[tuple[str, str]]:
     """Fix on an axis that still carries a least or most size: the editor only asks for
     those on a Fill layer, so the layer was Fill once. Not proof - a size typed in and
     never cleared looks the same - but it is what a flip leaves behind."""
@@ -121,8 +133,12 @@ def hints(layers: dict) -> list[str]:
                                         ("layoutItemVSizing", "layoutItemMinH", "layoutItemMaxH", "height")):
             if rec.get(sizing) == "fix" and (rec.get(low) is not None or rec.get(high) is not None):
                 bounds = ", ".join(f"{word} {rec[k]}" for k, word in ((low, "least"), (high, "most")) if rec.get(k) is not None)
-                out.append(f"  {rec['path']}\n      {axis} is Fix, but carries {bounds}: was it Fill?")
-    return sorted(out)
+                out.append((rec["path"], f"{axis} is Fix, but carries {bounds}: was it Fill?"))
+    return sorted(set(out))
+
+
+def shown(pairs: list[tuple[str, str]]) -> str:
+    return "\n".join(f"  {path}\n      {what}" for path, what in pairs)
 
 
 def snapshots(file_slug: str) -> list[str]:
@@ -147,10 +163,33 @@ def report(a_path: str, b_path: str) -> int:
     print(f"  {len(after)} layers watched, {new} new, {gone} gone (a layer drawn again counts as gone and new)")
     if lines:
         print(f"FLIPPED: {len(lines)} layer(s) are sized differently")
-        print("\n".join(lines))
+        print(shown(lines))
     else:
         print("no flip: every layer that was there is sized as before")
     return 1 if lines else 0
+
+
+def compile_findings(file: dict, ref: str, most: int = 12) -> list[str]:
+    """For the compiler (penpot-to-gallery.py), on the file it has just read: take a
+    snapshot, and word what flipped since the one before as findings. The hints are
+    one line with their number; the list is this script's own `hints`. A compile is
+    the moment the drawing is looked at anyway, so a flip is seen then."""
+    file_slug = slug(ref)
+    layers = layers_of(file)
+    earlier = snapshots(file_slug)
+    save(file_slug, layers)
+    out = []
+    if earlier:
+        with open(earlier[-1]) as fh:
+            lines, _, _ = flips(json.load(fh), layers)
+        out += [f"sizing: {path}: {what} since the last compile - yours, or Penpot's?" for path, what in lines[:most]]
+        if len(lines) > most:
+            out.append(f"sizing: {len(lines) - most} more layer(s) flipped; scripts/penpot-sizing-check.py {ref} report lists them")
+    found = hints(layers)
+    if found:
+        out.append(f"sizing: {len(found)} Fix layer(s) still carry a least or most size (were they Fill?), e.g. {found[0][0]}; "
+                   f"scripts/penpot-sizing-check.py {ref} hints lists them")
+    return out
 
 
 def main() -> int:
@@ -168,11 +207,12 @@ def main() -> int:
             return 0
         return report(*pair)
 
-    layers = read(Penpot(), args.file)
+    layers = layers_of(Penpot().file(args.file))
     if args.cmd == "hints":
         found = hints(layers)
         print(f"hints: {len(found)}" + ("" if found else " - no Fix layer carries a least or most size"))
-        print("\n".join(found))
+        if found:
+            print(shown(found))
         return 0
 
     earlier = snapshots(file_slug)
@@ -180,11 +220,15 @@ def main() -> int:
     print(f"snapshot: {os.path.relpath(path, os.path.join(HERE, '..'))} ({len(layers)} layers)")
     if args.cmd == "snapshot":
         return 0
-    code = report(earlier[-1], path) if earlier else print("sizing: first snapshot, nothing to compare yet") or 0
+    if earlier:
+        code = report(earlier[-1], path)
+    else:
+        code = 0
+        print("sizing: first snapshot, nothing to compare yet")
     found = hints(layers)
     if found:
         print(f"HINTS: {len(found)} Fix layer(s) carry a least or most size")
-        print("\n".join(found))
+        print(shown(found))
     return code
 
 

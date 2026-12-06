@@ -5365,6 +5365,24 @@ def motion_token_findings(lookup: dict) -> list[str]:
     return out
 
 
+def sizing_findings(file: dict, ref: str) -> list[str]:
+    """What Penpot (or the designer) changed in the sizing of a layer since the last
+    compile, from scripts/penpot-sizing-check.py.
+
+    Why here: Penpot sets Fill to Fix on its own when a frame is moved, pasted or made a
+    component, and shows it nowhere; the columns of the form kit lost their Fill that way
+    and it was found a day later (2026-12-06). A compile is the moment the drawing is read
+    anyway. The watcher is a check, never a reason to stop: if it fails, that is a finding."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("penpot_sizing_check", os.path.join(HERE, "penpot-sizing-check.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.compile_findings(file, ref)
+    except Exception as exc:   # noqa: BLE001 - see above
+        return [f"sizing: the watcher could not run ({exc}); sizing flips are not checked"]
+
+
 def parse_states(board: dict, rd: Reader) -> dict:
     """{type: {variant: {state: frame}}} for one prim/<family> board.
 
@@ -5551,6 +5569,7 @@ def main():
         findings.extend(copy_findings(board, brd, section_ids))
     findings.extend(motion_board_findings(file, lookup))
     findings.extend(motion_token_findings(lookup))   # after every emitter ran: MOTION_ASKED is complete
+    findings.extend(sizing_findings(file, args.file))
     # read by scripts/penpot-motion-board.py; generated, so it lives with the other output
     slots = os.path.join(HERE, "..", "output", "_default", "gallery", "motion-slots.json")
     try:
