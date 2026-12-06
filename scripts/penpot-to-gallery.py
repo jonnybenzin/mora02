@@ -256,9 +256,9 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
                 named.setdefault(param, []).append(part_name(ch.get("name"))[0])
                 if part_start(ch.get("name")) is not None:
                     starts.setdefault(param, part_start(ch.get("name")))   # named twice: the first one's, like the finding below says
-            if instance_of(ch):
+            if instance_of(ch) and not (ch.get(EXPANDER_KIND) or instance_of(ch)[0].endswith("-expander")):
                 continue   # a copy's inside is its type's, not the form's; its own bracket (a row placed as a copy) was read above
-            todo.append(ch)
+            todo.append(ch)   # also the copy of an expander: what it holds are rows of this form
     try:
         sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
         from mora02_core.pipeline import vocab
@@ -2552,7 +2552,9 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             # whatever the copy holds is its body: setting rows (copies) or the plain
             # frames of a form (testrun, batch); the placeholder sentence is for an
             # expander drawn with the library's own dummy only
-            body, raw = render_tree(rd_, content_), True
+            # rows_off: a row this copy switches off (the form expander draws more rows than
+            # one form uses) is the copy's own choice and gets `is-hidden`
+            body, raw = render_tree(rd_, content_, copy=True, rows_off=True), True
         elif content_ and not rd_.children(content_):
             # drawn empty: the copy reserves the room its content will take (the sessions
             # list), so the placeholder sentence would be wrong; the drawn height stands in
@@ -3211,17 +3213,19 @@ def instance_of(shape: dict):
     if shape["type"] != "frame":
         return None
     name = typename(shape.get("name", ""))
+    role, param = part_name(name)
+    if param and role in KNOWN_TYPES and (shape.get("componentId") or shape.get("shapeRef")):
+        # a row of a form that is a copy of its kind, named with the parameter it sets and
+        # without a state: `row-text-fourth (seed)`, `row-slider-third (strength=0.9)`. The
+        # bracket is content, like a sample, and the copy shows the default state. Only a
+        # real copy counts: a plain frame of that name is drawn where it stands and is
+        # written there (and reported, see read_tree). Asked before the sample below: a
+        # bracket with one word reads as a sample too, and a sample needs a state.
+        return role, "default", ""
     if (m := SAMPLE.match(name)):
         name = typename(m.group(1))
-    elif part_name(name)[1] and (shape.get("componentId") or shape.get("shapeRef")):
-        # a row of a form that is a copy of its kind, named with the parameter it sets:
-        # `row-slider-third (strength=0.9)`, or with the state Penpot gave the copy,
-        # `row-slider-third.default (strength)`. The bracket is content, like a sample.
-        # Only a real copy counts: a plain frame of that name is drawn where it stands
-        # and is written there (and reported, see read_tree)
-        name = part_name(name)[0]
-        if name in KNOWN_TYPES:
-            return name, "default", ""
+    elif param:
+        name = role   # `row-slider-third.default (strength=0.9)`: the name Penpot gave the copy, with a start
     seg = name.split(".")
     if seg[0] not in KNOWN_TYPES or len(seg) < 2:
         return None
@@ -4127,13 +4131,18 @@ def part_classes(name: str) -> str:
     return css_class(t) + (f" {css_class(t)}--{css_class(variant)}" if variant else "") + "".join(f" tone-{css_class(x)}" for x in tones)
 
 
-def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = False, in_field: bool = False, filled: bool = False) -> str:
+def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = False, in_field: bool = False, filled: bool = False,
+                rows_off: bool = False) -> str:
     """The markup inside a frame: texts as spans, instances as their own thing, icons as
     sprite symbols, image slots, plain frames as divs - the drawing itself, by role.
     `disabled`: inside a disabled thing every control is disabled too (a dimmed setting
     row must not switch). `copy`: the markup of a placed copy, where a hidden layer is
     this copy's own choice (a row without a picture) and gets `is-hidden`; in a state
-    frame's own markup the state rule decides, so the element stays switchable."""
+    frame's own markup the state rule decides, so the element stays switchable.
+    `rows_off`: inside the content of a placed expander a COPY with the eye off is hidden
+    too (the rows of the form expander that one form does not use). Elsewhere a hidden
+    copy in a copy stays in the markup as it was: screens place such copies, and whether
+    they are to show is not settled (2026-12-06)."""
     inner = []
     if fitted_slot(rd, shape) is not None:   # the box is the slot (slot_attrs on its own tag)
         return ""
@@ -4163,10 +4172,19 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
         elif instance_of(ch):
             off = disabled or instance_of(ch)[1] == "disabled"
             placed = instance_markup(ch, render_tree(rd, ch, off, copy=True), off, rd)
-            if param and SAMPLE.match(typename(ch.get("name", ""))) is None:
+            if param and (plain in KNOWN_TYPES or "=" in typename(ch.get("name", ""))):
                 # a row placed as a copy stands for a parameter like a drawn row does: the
-                # attribute goes on the copy's own element (the first tag of its markup)
+                # attribute goes on the copy's own element (the first tag of its markup).
+                # With a state and one word in the bracket (`chat-answer.default (prose)`)
+                # the copy is a content sample, as instance_of reads it
                 placed = re.sub(r"^(<[\w-]+)", lambda m: f'{m.group(1)} data-param="{html.escape(param)}"', placed, count=1)
+            if hid and rows_off:
+                # the eye switched off on a row of the expander this form does not use: this
+                # copy's own choice, like on any other part. A rule cannot say it, the rows
+                # of one kind share their selector
+                placed, n = re.subn(r'^(<[\w-]+[^>]*?\bclass=")', lambda m: m.group(1) + "is-hidden ", placed, count=1)
+                if not n:
+                    placed = re.sub(r"^(<[\w-]+)", r'\1 class="is-hidden"', placed, count=1)
             inner.append(placed)
         elif norm(ch.get("name", "")).startswith("ico/"):
             inner.append(f'<svg class="{role} ico{hid}" aria-hidden="true"><use href="icons/icons.svg#{norm(ch["name"])[4:]}"/></svg>')
@@ -4178,14 +4196,14 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
             # sample's own ratio
             own = f"--media-ratio:{img['width']} / {img['height']};" if fit == "ratio" and img.get("width") and img.get("height") else ""
             style = f' style="{own}background-image:url({pic});background-size:cover;background-position:center"' if pic else ""
-            inner.append(f'<div class="{role}{hid}" data-slot="image" data-fit="{fit}"{style}>{render_tree(rd, ch, disabled, copy)}</div>')
+            inner.append(f'<div class="{role}{hid}" data-slot="image" data-fit="{fit}"{style}>{render_tree(rd, ch, disabled, copy, rows_off=rows_off)}</div>')
         else:
             view = VIEW_SLOTS.get(ch["id"])   # a screen's content as one view of several (compile_screens)
             attr = f' data-view="{html.escape(view)}"' if view else ""
             attr += slot_attrs(rd, ch)
             if param:   # the part stands for a parameter of the form's vocabulary (part_name)
                 attr += f' data-param="{html.escape(param)}"'
-            inner.append(f'<div class="{role}{hid}"{attr}>{render_tree(rd, ch, disabled, copy, in_field=role == "field", filled=filled)}</div>'
+            inner.append(f'<div class="{role}{hid}"{attr}>{render_tree(rd, ch, disabled, copy, in_field=role == "field", filled=filled, rows_off=rows_off)}</div>'
                          + (VIEW_MARK if view else ""))
     return "".join(inner)
 
