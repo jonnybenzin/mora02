@@ -1265,6 +1265,50 @@
   align-self: auto;
   --mark-size: var(--icon-lg);
 }
+.vocab--large[data-form="clip.generate"] > .panel > .row-preview-full {
+  padding: 0 var(--space-000);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="clip.generate"] > .panel > .row-preview-full > .cell-field {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 240px;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  box-sizing: border-box;
+}
+.vocab--large[data-form="clip.generate"] > .panel > .row-preview-full > .cell-field > .static-preview {
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
+  align-self: auto;
+  aspect-ratio: var(--media-ratio, 100 / 100);
+  height: auto;
+  width: auto;
+}
 
 /* from vocab.default.large (image.render) */
 .vocab--large[data-form="image.render"] > .panel > .row {
