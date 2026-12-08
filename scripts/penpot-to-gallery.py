@@ -65,11 +65,19 @@ PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "C
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w .-]+)\)\s*$")   # `card-tile.default (long)`, `(no media)` -> name, sample tag
 
 
+PATTERN = "pattern"   # the tag of the pattern form: `vocab.default.large (pattern)`
+
+
 def is_form(tag: str) -> bool:
     """A sample whose tag carries a dot is named after a vocabulary (`vocab.default.large
     (clip.generate)`): not other content in the same build, but that vocabulary's own form.
-    It gets rules of its own (form_rules) and its card says which form it is (data-form)."""
-    return "." in tag
+    It gets rules of its own (form_rules) and its card says which form it is (data-form).
+
+    `(pattern)` is the form no vocabulary owns: one row per KIND of parameter
+    (`row-toggle-fourth.default (bool)`), from which the page puts a form together for
+    every vocabulary that has none drawn. It compiles like any form; what its brackets
+    may say is checked against the kinds (form_params)."""
+    return "." in tag or tag == PATTERN
 # `done` (a step that has run) follows `busy`; `matching` (a carried piece fits its
 # neighbour) follows `dragging`, so a piece that is both carried and matching shows the match.
 # Neither has a real trigger: the script sets `.is-done` / `.is-matching`. `target` (the piece
@@ -273,6 +281,20 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
     try:
         sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
         from mora02_core.pipeline import vocab
+        if label == PATTERN:
+            # the pattern's brackets name kinds of parameter, not parameters; a start means nothing here
+            kinds = list(vocab.PARAM_KINDS)
+            for kind, roles in named.items():
+                if kind not in kinds:
+                    rd.findings.append(f"form (pattern): '{roles[0]} ({kind})' names no kind of parameter (the kinds: {', '.join(kinds)})")
+                elif len(roles) > 1:
+                    rd.findings.append(f"form (pattern): the kind '{kind}' has {len(roles)} rows ({', '.join(roles)}); the first one is taken")
+            if (missing := [k for k in kinds if k not in named]):
+                rd.findings.append(f"form (pattern): no row for the kind {', '.join(missing)}; a parameter of that kind gets the row for 'text'"
+                                   if "text" in named else f"form (pattern): no row for the kind {', '.join(missing)}; name one `row-... ({missing[0]})`")
+            if starts:
+                rd.findings.append(f"form (pattern): a start in a bracket ({', '.join(f'{k}={v}' for k, v in starts.items())}) says nothing in the pattern")
+            return
         op = vocab.get_op(label)
     except Exception as exc:   # noqa: BLE001 - the registry is a check here, never a reason to stop
         rd.findings.append(f"form ({label}): the vocabulary could not be read ({exc}); parameters not checked")
