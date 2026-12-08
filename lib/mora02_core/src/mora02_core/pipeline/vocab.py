@@ -79,6 +79,12 @@ class Param:
     # selection and the op could take more ("more available"). The vocabulary
     # says so because only it knows that its list is short by choice.
     more: str = ""
+    # What a generated form writes beside the field. Empty = made from the name
+    # (param_label); a label drawn in a form of its own always wins.
+    label: str = ""
+    # A text that runs over several lines (a system prompt, a filter): a form
+    # gives it the tall field instead of the one-line one.
+    long: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,9 +140,53 @@ class Op:
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
-        d["params"] = [asdict(p) for p in self.params]
+        # label and kind go out filled in, so no front-end keeps a copy of the rule
+        d["params"] = [{**asdict(p), "label": param_label(p), "kind": param_kind(p)} for p in self.params]
         d["default_id"] = self.default_id
         return d
+
+
+# Labels for parameter names that read badly when simply spelled out. One table
+# for all ops: `cfg` means the same thing wherever it stands.
+_PARAM_LABELS = {
+    "bpm": "BPM", "cfg": "CFG", "cfg_scale": "CFG Scale", "fps": "FPS", "url": "URL",
+    "row_id": "Row ID", "image_id": "Image ID", "image_url": "Image URL",
+    "top_p": "Top P", "top_k": "Top K", "min_p": "Min P",
+    "max_chars": "Max Characters", "max_tokens": "Max Tokens",
+    "bg_color": "Background Color", "ref_audio": "Reference Audio", "testrun": "Test Run",
+    "facedetail": "Face Detail", "fontsize": "Font Size", "negative": "Negative Prompt",
+    "style": "Style Pack", "system": "System Prompt", "batch_size": "Batch Size",
+}
+
+# The kinds of field a form knows, as the pattern form in Penpot names its rows:
+# `vocab.default.large (pattern)` holds one row per kind (`row-toggle-fourth (bool)`),
+# and a form that is not drawn by hand is put together from those.
+PARAM_KINDS = ("takes", "bool", "few", "many", "dial", "number", "long", "text")
+FEW = 4   # up to this many choices lie side by side, more go into a pulldown
+
+
+def param_label(p: Param) -> str:
+    """What a generated form writes beside this parameter's field."""
+    return p.label or _PARAM_LABELS.get(p.name) or p.name.replace("_", " ").title()
+
+
+def param_kind(p: Param) -> str:
+    """Which kind of field this parameter gets (one of PARAM_KINDS).
+
+    A dial is a number one turns by feel - a strength, a weight, a temperature: a
+    fractional number with a declared range. Whole numbers (a duration, steps, a
+    count) are never dials (user 2026-12-08), whatever range they declare."""
+    if p.takes:
+        return "takes"
+    if p.type == "bool":
+        return "bool"
+    if p.choices:
+        return "few" if len(p.choices) <= FEW else "many"
+    if p.type == "int":
+        return "number"
+    if p.min is not None and p.max is not None:
+        return "dial"
+    return "long" if p.long else "text"
 
 
 # ============================================================================
@@ -303,7 +353,7 @@ _OPS: tuple[Op, ...] = (
                   desc="sampler steps; empty = the flow's own (local flows only)"),
             Param("cfg", advanced=True, min=1, max=15, step=0.5,
                   desc="how strictly the picture follows the prompt; empty = the flow's own (local flows only)"),
-            Param("negative", advanced=True,
+            Param("negative", advanced=True, long=True,
                   desc="what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic)"),
             Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic)"),
             Param("style_weight", default="0.7", advanced=True, min=0, max=1, step=0.05,
@@ -405,7 +455,7 @@ _OPS: tuple[Op, ...] = (
             # the pixels the video flows are built for
             Param("format", desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
             Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
-            Param("negative", advanced=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
+            Param("negative", advanced=True, long=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -576,8 +626,8 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("prompt", takes="text", desc="the instruction; with input from a prior step both go to the model, instruction first"),
-            Param("system", desc="system prompt"),
-            Param("temperature", desc="sampling temperature (default 0.7)", advanced=True),
+            Param("system", desc="system prompt", long=True),
+            Param("temperature", desc="how freely the model words its answer (default 0.7)", advanced=True, min=0, max=2, step=0.1),
             # Not "advanced": this is the length dial. Hidden behind a sub-collapse
             # it looks like the model gave up, when the output was simply cut.
             Param("max_tokens", type="int",
@@ -693,7 +743,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("prompt", takes="text", desc="user prompt; falls back to stdin"),
-            Param("system", desc="system prompt"),
+            Param("system", desc="system prompt", long=True),
             Param("model", type="enum", default="sonnet", choices=("haiku", "sonnet", "opus")),
             # No temperature. Anthropic removed the sampling parameters on the
             # current models, and the SDK this runs against no longer accepts the
@@ -751,7 +801,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("table", required=True, desc="table name or numeric id"),
-            Param("filter", desc="filter expression / JSON"),
+            Param("filter", desc="filter expression / JSON", long=True),
             Param("order_by", desc="e.g. -created_at"),
             Param("size", type="int", default="50", desc="rows per page (max 200)"),
             Param("all_pages", type="bool", advanced=True, desc="fetch every matching row, page after page, instead of the first `size`"),

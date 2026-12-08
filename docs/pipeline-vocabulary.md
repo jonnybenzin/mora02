@@ -474,7 +474,7 @@ Asks the local AI to write or answer something freely.
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | the instruction; with input from a prior step both go to the model, instruction first |
 | `system` | string | no |  | system prompt |
-| `temperature` | string | no |  | sampling temperature (default 0.7) |
+| `temperature` | string | no |  | how freely the model words its answer (default 0.7) |
 | `max_tokens` | int | no |  | optional ceiling; empty = the model stops when the answer ends |
 | `think` | bool | no |  | let the model reason before it answers: slower, better on hard questions |
 
