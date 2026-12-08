@@ -2066,6 +2066,7 @@
 .input-slider {
   user-select: none;
   -webkit-user-select: none;
+  height: 16px;
 }
 
 /* input-source */
