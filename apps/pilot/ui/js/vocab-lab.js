@@ -29,6 +29,7 @@
   var chain = q('.lab-chain'), canvas = q('.lab-canvas'), sidebarBox = q('.lab-vocabs'), sidebar = null;   // sidebar: the drawn vocab-sidebar, once it is cloned
   var TPL = {};    // drawn samples, cloned from the compiled gallery
   var OPS = {};    // op name -> op
+  var SIDEBAR = 'sidebar-vocab';   // the sidebar's type name in the compiled gallery (see loadTemplates)
   /* What a person reads for an op: its display label (vocab.py). The op's name is the
      identifier and stands in the tooltip; an op without a label shows its name. */
   function shown(op) { return (op && op.label) || (op && op.name) || ''; }
@@ -60,7 +61,11 @@
       TPL.forms = {};
       qa('.vocab.vocab--large[data-form]', doc).forEach(function (e) { TPL.forms[e.dataset.form] = e; });
       // the sidebar as drawn (open), and one of its sections as the sample for every bucket
-      TPL.sidebar = qa('.vocab-sidebar', doc).filter(function (e) { return e.className === 'vocab-sidebar'; })[0];
+      // (the type is `sidebar-vocab` since the sidebars moved onto one board; a gallery compiled
+      // before that still says `vocab-sidebar` - SIDEBAR is whichever this gallery holds, and
+      // the old name goes once the gallery in the repository is compiled anew)
+      SIDEBAR = q('.sidebar-vocab', doc) ? 'sidebar-vocab' : 'vocab-sidebar';
+      TPL.sidebar = qa('.' + SIDEBAR, doc).filter(function (e) { return e.className === SIDEBAR; })[0];
       TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
       // the port of a step that reads a named step, and an entry of a field's source menu
@@ -347,6 +352,17 @@
           option.dataset.value = choice; option.textContent = word(choice); option.classList.remove('is-disabled');
           if (now != null && String(now) === choice) chosen = option;
         });
+        if (param.more) {
+          // the vocabulary's list is a selection: its note stands below the choices in the
+          // drawn disabled look, and cannot be chosen (base.js skips disabled options)
+          var note = first.cloneNode(true);
+          delete note.dataset.value;
+          note.textContent = param.more;
+          note.classList.remove('is-selected', 'is-focus');
+          note.classList.add('is-disabled');
+          note.setAttribute('aria-disabled', 'true');
+          menu.appendChild(note);
+        }
         window.selectPulldownSet(pulldown, chosen, pulldown.dataset.empty);
       } else if (toggle) {
         toggle.checked = isTrue(now);
@@ -540,13 +556,13 @@
     sidebarBox.insertBefore(sidebar, sidebarBox.firstChild);
     // The drawing knows the folded sidebar as a variant; the lab's switch is data-vocabs
     // (buttons, the grip, a test), so the variant follows it from one place.
-    var follow = function () { sidebar.classList.toggle('vocab-sidebar--closed', lab.dataset.vocabs === 'closed'); };
+    var follow = function () { sidebar.classList.toggle(SIDEBAR + '--closed', lab.dataset.vocabs === 'closed'); };
     new MutationObserver(follow).observe(lab, { attributes: true, attributeFilter: ['data-vocabs'] });
     follow();
     // not drawn: the folded sidebar opens on a click anywhere, the open one folds on its header
     sidebar.addEventListener('click', function (e) {
       if (lab.dataset.vocabs === 'closed') lab.dataset.vocabs = 'open';
-      else if (e.target.closest('.vocab-sidebar > .header')) lab.dataset.vocabs = 'closed';
+      else if (e.target.closest('.' + SIDEBAR + ' > .header')) lab.dataset.vocabs = 'closed';
     });
   }
 
@@ -818,17 +834,22 @@
      vocabulary; the lab takes the field it shows, and only for an op whose input may be
      absent - consumes_optional.)
 
-     The large face is the drawn form of one op with one such field (the row Prompt), so
-     the field is the op's first parameter that takes a value; a form per op is the
-     builder's work. */
+     A form may hold several such fields (music.generate: prompt, lyrics, ref_audio): each
+     row that stands for a parameter (data-param) shows that parameter's source. The op's
+     FIRST parameter that takes a value is the one the input from above is meant for, and
+     only it reads "previous" without being told; another one is "custom" until "previous"
+     is chosen for it (prev in data-sources) - two fields must not both drink from the
+     step above just because its type fits. A face without such rows (the plain large
+     face, one field) shows the first parameter. */
   var ids = 0;
   function idOf(el) { return el.dataset.id || (el.dataset.id = 's' + (++ids)); }
   function sourcesOf(el) { try { return JSON.parse(el.dataset.sources || '{}'); } catch (e) { return {}; } }
   function setSources(el, map) {
-    Object.keys(map).forEach(function (k) { if (!map[k] || (!map[k].from && map[k].text == null)) delete map[k]; });
+    Object.keys(map).forEach(function (k) { if (!map[k] || (!map[k].from && map[k].text == null && !map[k].prev)) delete map[k]; });
     if (Object.keys(map).length) el.dataset.sources = JSON.stringify(map); else delete el.dataset.sources;
   }
   function takers(op) { return (op.params || []).filter(function (p) { return p.takes; }); }
+  function isFirstTaker(op, param) { var first = takers(op)[0]; return !!first && first.name === param.name; }
   function isFanIn(el) { return !!q(':scope > .static-port-in--fan-in', el); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   // a step as a field names it: its place in the chain and its name
@@ -845,12 +866,13 @@
     var mine = sourcesOf(el)[param.name] || {};
     var from = mine.from && candidates(list, index, param).filter(function (s) { return s.dataset.id === mine.from; })[0];
     var prev = index > 0 && fits(above, param.takes);
-    return { mine: mine, from: from || null, prev: prev, source: from ? mine.from : (mine.text != null || !prev) ? 'custom' : 'previous' };
+    var asked = isFirstTaker(OPS[el.dataset.op], param) || !!mine.prev;   // "previous" without a word: the first one only
+    return { mine: mine, from: from || null, prev: prev, source: from ? mine.from : (mine.text != null || !prev || !asked) ? 'custom' : 'previous' };
   }
   function readsAbove(el, list, index, above) {
-    var op = OPS[el.dataset.op], param = takers(op)[0];
-    if (op.gate || !param || !op.consumes_optional) return true;
-    return sourceOf(el, list, index, param, above).source === 'previous';
+    var op = OPS[el.dataset.op], all = takers(op);
+    if (op.gate || !all.length || !op.consumes_optional) return true;
+    return all.some(function (param) { return sourceOf(el, list, index, param, above).source === 'previous'; });
   }
   /* The ports say it. A step with a named source shows the drawn fan-in port with the list
      of its sources; the step that is read shows the fan-out port with the list of its
@@ -927,9 +949,18 @@
     box.addEventListener('scroll', moving);
     to.labFlash = setTimeout(arrived, 100);   // no scroll began: the step is where it was, count from here
   });
+  // every source field of the step, each with the parameter its row stands for
   function showSource(el, list, index) {
-    var root = q('.input-source', el), param = takers(OPS[el.dataset.op])[0];
-    if (!root || !param) return;
+    var op = OPS[el.dataset.op], all = takers(op), roots = qa('.input-source', el), seen = {};
+    roots.forEach(function (root, n) {
+      var part = root.closest('[data-param]'), named = part && el.contains(part) ? all.filter(function (p) { return p.name === part.dataset.param; })[0] : null;
+      var param = named || (!n && !q('[data-param] .input-source', el) ? all[0] : null);
+      if (!param || seen[param.name]) return;   // a row for no parameter of the op, or a second one for the same: left as drawn
+      seen[param.name] = true;
+      showOneSource(el, list, index, root, param);
+    });
+  }
+  function showOneSource(el, list, index, root, param) {
     var is = sourceOf(el, list, index, param, index ? outAt(list[index - 1]) : null), mine = is.mine, menu = q(':scope > .menu', root);
     var entry = function (source, label) {
       var b = TPL.chip.cloneNode(true);
@@ -992,6 +1023,9 @@
     if (source === 'previous') delete mine.text;      // chosen, or the field was emptied (base.js): nothing typed is left
     if (source === 'custom') mine.text = q('.input-source-field', root).textContent;   // the event comes before the lab hears the typing
     if (source === 'previous' || source === 'custom') delete mine.from; else mine.from = source;
+    // "previous" has to be said for a parameter that is not the op's first taker (sourceOf)
+    var param = paramOf(el, root.dataset.param);
+    if (source === 'previous' && param && !isFirstTaker(OPS[el.dataset.op], param)) mine.prev = true; else delete mine.prev;
     map[root.dataset.param] = mine;
     setSources(el, map);
     settle();
