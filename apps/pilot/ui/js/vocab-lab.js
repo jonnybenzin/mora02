@@ -461,8 +461,9 @@
      parameter gets a copy of its kind's row with its own name and label. The first column
      holds the parameters of the main area in the vocabulary's order, the second the
      expander with the advanced ones; a vocabulary without advanced parameters has one
-     column. Dividers stand where the pattern has them: on top of a column and above the
-     expander. A kind the pattern has no row for takes the row for text. The result is
+     column, and so has one with a single advanced parameter: that one stands in the main
+     area, an expander is for two or more. Dividers stand where the pattern has them: on
+     top of a column and above the expander. A kind the pattern has no row for takes the row for text. The result is
      kept: a form is built once per vocabulary. A drawn form always wins. */
   var MADE = {};
   function formFor(op) {
@@ -488,6 +489,9 @@
     };
     var fill = function (box, params) { params.forEach(function (param) { var r = row(param); if (r) box.appendChild(r); }); };
     var main = op.params.filter(function (p) { return !p.advanced; }), more = op.params.filter(function (p) { return p.advanced; });
+    // an expander for one setting hides it behind a click and saves nothing: a single
+    // advanced parameter stands in the main area, after the others (user 2026-12-08)
+    if (more.length === 1) { main = main.concat(more); more = []; }
     cols[0].textContent = ''; cols[1].textContent = ''; inner.textContent = '';
     if (divider) cols[0].appendChild(divider.cloneNode(true));
     fill(cols[0], main);
