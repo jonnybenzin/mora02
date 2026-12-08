@@ -29,6 +29,9 @@
   var chain = q('.lab-chain'), canvas = q('.lab-canvas'), sidebarBox = q('.lab-vocabs'), sidebar = null;   // sidebar: the drawn vocab-sidebar, once it is cloned
   var TPL = {};    // drawn samples, cloned from the compiled gallery
   var OPS = {};    // op name -> op
+  /* What a person reads for an op: its display label (vocab.py). The op's name is the
+     identifier and stands in the tooltip; an op without a label shows its name. */
+  function shown(op) { return (op && op.label) || (op && op.name) || ''; }
 
   /* When the API cannot be reached the lab still has to move something. These are
      stand-ins with made-up names, marked as such in the sidebar - not the vocabulary. */
@@ -87,8 +90,8 @@
     return fetch(API_BASE + '/sr/pipeline/ops').then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
-    }).then(function (d) { return { ops: d.ops || [], live: true }; })
-      .catch(function () { return { ops: STAND_INS, live: false }; });
+    }).then(function (d) { return { ops: d.ops || [], groups: d.groups || [], live: true }; })
+      .catch(function () { return { ops: STAND_INS, groups: [], live: false }; });
   }
 
   /* The ports of an op as the drawing names them. No input = no socket; every type is
@@ -126,10 +129,11 @@
 
   function makePill(op) {
     var el = tpl(op).small.cloneNode(true);
-    q('.name', el).textContent = op.name;
+    q('.name', el).textContent = shown(op);
     el.dataset.op = op.name;
-    // what the vocabulary does, in plain words: the page's tooltip (base.js) shows it
-    if (op.plain) el.dataset.tooltip = op.plain;
+    // the op's name and what it does, in plain words: the page's tooltip (base.js) shows it
+    var tip = (op.label ? [op.name] : []).concat(op.plain ? [op.plain] : []).join(': ');
+    if (tip) el.dataset.tooltip = tip;
     return el;
   }
 
@@ -150,29 +154,29 @@
   function makeStep(op, label) { return dress(tpl(op).medium.cloneNode(true), op, label); }
 
   /* A step can carry a name of its own (data-label). The closed step shows it in place
-     of the vocabulary's name, which then moves into the tooltip. The open step has the
-     drawn title field in its header: the vocabulary's name is the field's label, the
-     step's own name is what stands in the field - an empty field is a step without a
-     name of its own. */
+     of the vocabulary's label; the op's name stands in the tooltip either way. The open
+     step has the drawn title field in its header: the vocabulary's label is the field's
+     label, the step's own name is what stands in the field - an empty field is a step
+     without a name of its own. */
   function clean(label, op) {
     label = (label || '').replace(/\s+/g, ' ').trim();
-    return label === op ? '' : label;
+    return label === op || label === shown(OPS[op]) ? '' : label;
   }
   function titleField(step) { return q(':scope > .panel > .header .input-title-field', step); }
   function setLabel(step, label) {
-    var op = step.dataset.op, field = titleField(step);
+    var op = step.dataset.op, field = titleField(step), word = shown(OPS[op]) || op;
     label = clean(label, op);
     if (label) step.dataset.label = label; else delete step.dataset.label;
     if (field) {
-      q('.label', field.parentNode).textContent = op;
-      field.placeholder = op;          // unseen; it gives the empty field its width
+      q('.label', field.parentNode).textContent = word;
+      field.placeholder = word;        // unseen; it gives the empty field its width
       field.value = label;
       field.readOnly = lab.dataset.run === 'on';   // the Runner shows the chain, nothing is written there
       return step;
     }
     var name = q('.name', step);
-    name.textContent = label || op;
-    if (label) name.dataset.tooltip = op; else delete name.dataset.tooltip;
+    name.textContent = label || word;
+    if (label || word !== op) name.dataset.tooltip = op; else delete name.dataset.tooltip;
     return step;
   }
 
@@ -233,7 +237,7 @@
     list.textContent = '';
     if (!source) return;
     var op = OPS[source.dataset.op];
-    add(null, source.dataset.label || op.name);
+    add(null, source.dataset.label || shown(op));
     (op.params || []).forEach(function (p) { add(p.name, p.default == null ? '\u2013' : String(p.default)); });
     list.appendChild(table);
   }
@@ -474,16 +478,17 @@
     return next;
   }
 
-  /* ── the sidebar: one section per bucket, the ops as pills ─────────────── */
+  /* ── the sidebar: one section per group, the ops as pills ──────────────── */
 
-  /* The search is a filter: every letter typed leaves the pills whose name (or whose
-     section's name) contains the text, and the sections that still hold one. */
+  /* The search is a filter: every letter typed leaves the pills whose label or name (or
+     whose section's name) contains the text, and the sections that still hold one. */
   function filterPills(text) {
     var term = text.trim().toLowerCase(), any = false;
     qa('.view-expander', sidebar).forEach(function (sec) {
-      var bucket = q('.label', sec).textContent.toLowerCase(), left = 0;
+      var group = q('.label', sec).textContent.toLowerCase(), left = 0;
       qa('.content-inner > .vocab', sec).forEach(function (pill) {
-        var hit = !term || pill.dataset.op.toLowerCase().indexOf(term) >= 0 || bucket.indexOf(term) >= 0;
+        var words = pill.dataset.op + ' ' + shown(OPS[pill.dataset.op]) + ' ' + group;
+        var hit = !term || words.toLowerCase().indexOf(term) >= 0;
         pill.classList.toggle('lab-out', !hit);
         if (hit) left++;
       });
@@ -494,10 +499,12 @@
   }
 
   /* The drawn sidebar keeps its header and its search field; its sample sections give
-     way to one section per bucket, the pills straight in the section's content (which
-     wraps them, as drawn). The sections lie in the sidebar's sections part, the drawn place for
-     them below the header and the field. */
-  function fillSidebar(ops, live) {
+     way to one section per group (what a step does for the chain: read, generate, ...),
+     in the order the vocabulary declares, the pills straight in the section's content
+     (which wraps them, as drawn). An op without a group - the stand-ins - falls back to
+     its bucket, after the declared groups. The sections lie in the sidebar's sections
+     part, the drawn place for them below the header and the field. */
+  function fillSidebar(ops, live, groups) {
     sidebar = TPL.sidebar.cloneNode(true);
     // the pills lie close above each other: their tooltips stand left of the sidebar (base.js)
     sidebar.dataset.tooltipSide = 'left';
@@ -517,14 +524,16 @@
     // the gate stands above the sections, always there: the search does not filter it
     OPS.gate = GATE;
     list.insertBefore(makePill(GATE), list.firstChild);
-    var buckets = {};
-    ops.forEach(function (op) { OPS[op.name] = op; (buckets[op.bucket] = buckets[op.bucket] || []).push(op); });
-    Object.keys(buckets).sort().forEach(function (bucket) {
+    var byGroup = {};
+    ops.forEach(function (op) { var g = op.group || op.bucket || ''; OPS[op.name] = op; (byGroup[g] = byGroup[g] || []).push(op); });
+    var order = (groups || []).filter(function (g) { return byGroup[g]; });
+    Object.keys(byGroup).sort().forEach(function (g) { if (order.indexOf(g) < 0) order.push(g); });
+    order.forEach(function (group) {
       var sec = TPL.expander.cloneNode(true);
-      q('.label', sec).textContent = bucket;
+      q('.label', sec).textContent = group.charAt(0).toUpperCase() + group.slice(1);
       var inner = q('.content-inner', sec);
       inner.textContent = '';
-      buckets[bucket].sort(function (a, b) { return a.name.localeCompare(b.name); })
+      byGroup[group].sort(function (a, b) { return shown(a).localeCompare(shown(b)); })
         .forEach(function (op) { inner.appendChild(makePill(op)); });
       list.appendChild(sec);
     });
@@ -823,7 +832,7 @@
   function isFanIn(el) { return !!q(':scope > .static-port-in--fan-in', el); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   // a step as a field names it: its place in the chain and its name
-  function nameAt(el, index) { return two(index + 1) + ' ' + (el.dataset.label || el.dataset.op); }
+  function nameAt(el, index) { return two(index + 1) + ' ' + (el.dataset.label || shown(OPS[el.dataset.op]) || el.dataset.op); }
   // the steps above `index` whose result fits what the parameter takes
   function candidates(list, index, param) {
     return list.slice(0, index).filter(function (el) {
@@ -1284,7 +1293,7 @@
   Promise.all([loadTemplates(), loadOps()]).then(function (res) {
     wireControls();
     setShy();
-    fillSidebar(res[1].ops, res[1].live);
+    fillSidebar(res[1].ops, res[1].live, res[1].groups);
     measureMin();
     wireResize();
     lab.dataset.ready = 'true';

@@ -1504,7 +1504,9 @@ def is_wired(name: str) -> bool:
 
 def to_dict() -> dict[str, Any]:
     """Serialize the whole vocabulary (for ``GET /pipeline/ops`` / front-ends)."""
-    return {"ops": [op.to_dict() for op in _live()[1]]}
+    # `groups` goes along so a front-end lists the vocabulary in the declared
+    # order without keeping a copy of that order itself.
+    return {"groups": list(GROUPS), "ops": [op.to_dict() for op in _live()[1]]}
 
 
 def slim(after: str | None = None) -> list[dict[str, Any]]:
