@@ -20,6 +20,12 @@ only ever touches frames of that name (a second run replaces the op's list).
 Usage:
   penpot-vocab-list.py music.generate --column 2            show the list, write nothing
   penpot-vocab-list.py music.generate --column 2 --write    write it to the board
+  penpot-vocab-list.py --all                                which vocabulary goes into which column
+  penpot-vocab-list.py --all --write                        every list, in one write
+
+`--all` keeps the columns that are taken (FIRST) and fills the rest: the vocabularies
+with many parameters first, then the small ones, those of one family side by side - the
+forms that are alike get built in one go at the end.
 
 Columns count from 0; column 0 and 1 hold the forms that were there first.
 Setup and auth: see penpot_api.py.
@@ -41,6 +47,8 @@ PAGE, BOARD = "02 components", "comp / vocabvariants"
 COL_PITCH, COL_LEFT, TOP = 612, 96, 24     # the pitch and left edge the first two forms stand on
 WIDTH, NOTE_X, PITCH = 580, 300, 16        # a list's width, where the notes start, line height
 FLOW, COMMAND = "vocab.default.large", "vocab.default.command"
+FIRST = ("clip.generate", "image.generate", "music.generate")   # the columns their forms stand in already
+SMALL = 3   # up to this many parameters a vocabulary counts as small
 
 
 def row_for(p, face: str) -> str:
@@ -133,36 +141,17 @@ def find(t: dict, parent: dict, name: str) -> dict | None:
     return next((t[c] for c in parent.get("~:shapes") or [] if t[c]["~:name"] == name), None)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="A vocabulary's work list on comp / vocabvariants.")
-    ap.add_argument("op", help="vocabulary name, e.g. music.generate")
-    ap.add_argument("--column", type=int, required=True, help="column on the board, from 0")
-    ap.add_argument("--file", default="mora02_UI")
-    ap.add_argument("--write", action="store_true", help="write to Penpot (default: show only)")
-    args = ap.parse_args()
+def columns() -> list:
+    """Every vocabulary in the order of its column (see the module text)."""
+    rest = [op for op in vocab.all_ops() if op.name not in FIRST]
+    big = sorted((op for op in rest if len(op.params) > SMALL), key=lambda op: (-len(op.params), op.name))
+    small = sorted((op for op in rest if len(op.params) <= SMALL), key=lambda op: (op.bucket, op.name))
+    return [vocab.get_op(name) for name in FIRST] + big + small
 
-    op = vocab.get_op(args.op)
-    if op is None:
-        sys.exit(f"no vocabulary {args.op!r}")
+
+def list_changes(op, column: int, t: dict, pid: str, content: dict, label0: dict, ink: dict) -> tuple[list, int]:
+    """The changes that put one vocabulary's list into its column, and how many lines it has."""
     lines = lines_for(op)
-    for kind, text, note in lines:
-        print(f"{'' if kind == 'head' else '  '}{text:<50} {note}")
-    if not args.write:
-        print("\n[shown only] --write puts it on the board")
-        return
-
-    api = P.Penpot()
-    fid = api.resolve_file(args.file)
-    file = api.file(fid)
-    pid = P.page_by_name(file, PAGE)["id"]
-    lookup = P.token_lookup(file)
-    ink = {k: P.resolve(lookup[k]["$value"], lookup) for k in ("ink.primary", "ink.secondary")}
-    t = P.transit_objects(api, fid, PAGE)
-    board = next(o for o in t.values() if o.get("~:name") == BOARD and o.get("~:type") == "~:frame")
-    body = find(t, board, "body")
-    content = find(t, body, "content")
-    label0 = next(t[c] for c in find(t, body, "copy")["~:shapes"] if t[c]["~:name"] == "sample body")
-
     name = f"playground list ({op.name})"
     changes = []
     old = find(t, content, name)
@@ -170,7 +159,7 @@ def main() -> None:
         changes += [{"~:type": "~:del-obj", "~:id": c, "~:page-id": f"~u{pid}"} for c in old.get("~:shapes") or []]
         changes.append({"~:type": "~:del-obj", "~:id": old["~:id"], "~:page-id": f"~u{pid}"})
 
-    x0, y0 = content["~:x"] + COL_LEFT + args.column * COL_PITCH, content["~:y"] + TOP
+    x0, y0 = content["~:x"] + COL_LEFT + column * COL_PITCH, content["~:y"] + TOP
     frame = P.t_frame(name, x0, y0, WIDTH, len(lines) * PITCH, content["~:id"], h_sizing="fix", v_sizing="fix")
     for k in [k for k in frame if k.startswith("~:layout") and not k.startswith("~:layout-item-")]:
         frame.pop(k)   # a plain frame: every line stays where it is put
@@ -191,17 +180,62 @@ def main() -> None:
         line(text if kind == "name" else kind, text, 0, i * PITCH, wide, "ink.primary" if kind in ("head", "name") else "ink.secondary")
         if note:
             line("note", note, NOTE_X, i * PITCH, WIDTH - NOTE_X, "ink.secondary")
+    return changes + P.t_add(shapes, pid), len(shapes) - 1
 
-    changes += P.t_add(shapes, pid)
-    api.snapshot(fid, f"before vocab list {op.name}")
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="A vocabulary's work list on comp / vocabvariants.")
+    ap.add_argument("op", nargs="?", help="vocabulary name, e.g. music.generate")
+    ap.add_argument("--column", type=int, help="column on the board, from 0")
+    ap.add_argument("--all", action="store_true", help="every vocabulary, each in its column")
+    ap.add_argument("--file", default="mora02_UI")
+    ap.add_argument("--write", action="store_true", help="write to Penpot (default: show only)")
+    args = ap.parse_args()
+
+    if args.all:
+        todo = list(enumerate(columns()))
+        for column, op in todo:
+            print(f"{column:>3}  {op.name:<20} {len(op.params):>2} parameters  {len(lines_for(op)) * PITCH:>4} high")
+    else:
+        op = vocab.get_op(args.op or "")
+        if op is None or args.column is None:
+            sys.exit("name a vocabulary and its --column, or say --all")
+        todo = [(args.column, op)]
+        for kind, text, note in lines_for(op):
+            print(f"{'' if kind == 'head' else '  '}{text:<50} {note}")
+    if not args.write:
+        print("\n[shown only] --write puts it on the board")
+        return
+
+    api = P.Penpot()
+    fid = api.resolve_file(args.file)
+    file = api.file(fid)
+    pid = P.page_by_name(file, PAGE)["id"]
+    lookup = P.token_lookup(file)
+    ink = {k: P.resolve(lookup[k]["$value"], lookup) for k in ("ink.primary", "ink.secondary")}
+    t = P.transit_objects(api, fid, PAGE)
+    board = next(o for o in t.values() if o.get("~:name") == BOARD and o.get("~:type") == "~:frame")
+    body = find(t, board, "body")
+    content = find(t, body, "content")
+    label0 = next(t[c] for c in find(t, body, "copy")["~:shapes"] if t[c]["~:name"] == "sample body")
+    room = (content["~:width"] - COL_LEFT) // COL_PITCH
+    if max(column for column, _ in todo) >= room:
+        sys.exit(f"the board holds {room:g} columns, column {max(c for c, _ in todo)} is asked for: widen `content` first")
+
+    changes, counts = [], {}
+    for column, op in todo:
+        made, counts[op.name] = list_changes(op, column, t, pid, content, label0, ink)
+        changes += made
+    api.snapshot(fid, "before vocab lists" if args.all else f"before vocab list {todo[0][1].name}")
     revn = api.update_transit(fid, changes)
 
-    # read back in transit terms: the frame is there, plain, with every line in it
+    # read back in transit terms: every frame is there, plain, with every line in it
     t2 = P.transit_objects(api, fid, PAGE)
-    back = next((o for o in t2.values() if o.get("~:name") == name), None)
-    ok = back is not None and "~:layout" not in back and len(back.get("~:shapes") or []) == len(shapes) - 1
-    print(f"\n{'written' if ok else 'WRITTEN BUT NOT AS EXPECTED'}: {name!r}, {len(shapes) - 1} lines, column {args.column}, "
-          f"x {x0:g} y {y0:g}, {len(lines) * PITCH} high, revn {revn}")
+    back = {o["~:name"]: o for o in t2.values() if str(o.get("~:name", "")).startswith("playground list (") and o.get("~:type") == "~:frame"}
+    bad = [name for name, n in counts.items()
+           if (o := back.get(f"playground list ({name})")) is None or "~:layout" in o or len(o.get("~:shapes") or []) != n]
+    print(f"\n{'written' if not bad else 'WRITTEN BUT NOT AS EXPECTED: ' + ', '.join(bad)}: {len(counts)} lists, "
+          f"{sum(counts.values())} lines, revn {revn}")
 
 
 if __name__ == "__main__":
