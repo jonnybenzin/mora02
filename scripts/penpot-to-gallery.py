@@ -200,6 +200,13 @@ def part_name(name: str | None) -> tuple[str, str | None]:
     return (m.group(1), m.group(2)) if m and m.group(1) else (t, None)
 
 
+def is_row(role: str) -> bool:
+    """A part of the row family (board comp / row), with or without its state in the name:
+    `row-text-fourth`, `row-text-fourth.default`. Rows exist to set a parameter, so a
+    bracket behind one always names a parameter, never a content sample."""
+    return role.split(".", 1)[0].startswith("row-") and role.split(".", 1)[0] in KNOWN_TYPES
+
+
 def part_start(name: str | None) -> str | None:
     """The value a part's parameter starts on, written behind the parameter in the bracket:
     `row-pulldown-half (animation=none)`. None where the bracket names the parameter only.
@@ -256,9 +263,13 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
                 named.setdefault(param, []).append(part_name(ch.get("name"))[0])
                 if part_start(ch.get("name")) is not None:
                     starts.setdefault(param, part_start(ch.get("name")))   # named twice: the first one's, like the finding below says
-            if instance_of(ch) and not (ch.get(EXPANDER_KIND) or instance_of(ch)[0].endswith("-expander")):
+            if instance_of(ch) and not (ch.get(EXPANDER_KIND) or instance_of(ch)[0].endswith("-expander")
+                                        or is_row(instance_of(ch)[0])):
                 continue   # a copy's inside is its type's, not the form's; its own bracket (a row placed as a copy) was read above
-            todo.append(ch)   # also the copy of an expander: what it holds are rows of this form
+            # also the copy of an expander: what it holds are rows of this form. And the copy
+            # of a row: a row with two or three fields sets as many parameters, and the
+            # bracket then stands on each cell (`cell-left (seed)`), renamed in the copy
+            todo.append(ch)
     try:
         sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
         from mora02_core.pipeline import vocab
@@ -4172,11 +4183,13 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
         elif instance_of(ch):
             off = disabled or instance_of(ch)[1] == "disabled"
             placed = instance_markup(ch, render_tree(rd, ch, off, copy=True), off, rd)
-            if param and (plain in KNOWN_TYPES or "=" in typename(ch.get("name", ""))):
+            if param and (plain in KNOWN_TYPES or "=" in typename(ch.get("name", "")) or is_row(plain)):
                 # a row placed as a copy stands for a parameter like a drawn row does: the
                 # attribute goes on the copy's own element (the first tag of its markup).
                 # With a state and one word in the bracket (`chat-answer.default (prose)`)
-                # the copy is a content sample, as instance_of reads it
+                # the copy is a content sample, as instance_of reads it - unless it is a
+                # row: Penpot names a row's copy `row-text-fourth.default`, the designer
+                # adds the bracket and leaves the state where it is (is_row)
                 placed = re.sub(r"^(<[\w-]+)", lambda m: f'{m.group(1)} data-param="{html.escape(param)}"', placed, count=1)
             if hid and rows_off:
                 # the eye switched off on a row of the expander this form does not use: this
