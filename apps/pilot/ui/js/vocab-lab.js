@@ -286,6 +286,9 @@
   // the vocabulary's range and unit onto a placed slider or stepped number
   function setRange(root, param) {
     ['min', 'max', 'step'].forEach(function (k) { if (param[k] != null) root.dataset[k] = String(param[k]); });
+    // a whole number counts in ones unless the vocabulary says otherwise: the drawn sample's step
+    // (0.1) would show "8.0" for a limit of 8
+    if (param.type === 'int' && param.step == null) root.dataset.step = '1';
     var unit = q('.value > .unit', root), value = q('.value', root);
     if (unit) unit.textContent = param.unit || '';
     // the widest number the field can show keeps its width still (the compiled twin reads data-widest)
@@ -446,7 +449,51 @@
      drawn once, so the form's parts take the place of the plain form below the header.
      data-form is the address of the form's rules; a running or finished step shows no
      form and carries none. */
-  function opens(op) { return !!(OPENS[op.name] || (!op.gate && TPL.forms[op.name])); }
+  function opens(op) { return !!(OPENS[op.name] || (!op.gate && formFor(op))); }
+  /* A vocabulary without a form of its own gets one put together from the pattern form
+     (`vocab.default.large (pattern)`): one row per KIND of parameter is drawn there
+     (`row-toggle-fourth (bool)`, the kinds are the vocabulary's: param.kind), and every
+     parameter gets a copy of its kind's row with its own name and label. The first column
+     holds the parameters of the main area in the vocabulary's order, the second the
+     expander with the advanced ones; a vocabulary without advanced parameters has one
+     column. Dividers stand where the pattern has them: on top of a column and above the
+     expander. A kind the pattern has no row for takes the row for text. The result is
+     kept: a form is built once per vocabulary. A drawn form always wins. */
+  var MADE = {};
+  function formFor(op) {
+    if (op.gate) return null;
+    if (TPL.forms[op.name]) return TPL.forms[op.name];
+    if (MADE[op.name] !== undefined) return MADE[op.name];
+    return (MADE[op.name] = TPL.forms.pattern && (op.params || []).length ? madeForm(op, TPL.forms.pattern) : null);
+  }
+  function madeForm(op, pattern) {
+    var form = pattern.cloneNode(true), cols = qa(':scope > .panel > .cols > .col', form);
+    var rowOf = function (kind) { return q('[data-param="' + kind + '"]', pattern) || q('[data-param="text"]', pattern); };
+    var divider = q('.static-divider', pattern), expander = q('.view-expander', form);
+    var inner = expander && q('.content-inner', expander), holder = expander;
+    while (holder && holder.parentNode && !holder.parentNode.classList.contains('col')) holder = holder.parentNode;   // the expander with the part that places it
+    if (cols.length < 2 || !expander || !inner || !holder) return null;   // not the build the rule is written for: left to the drawn forms
+    var row = function (param) {
+      var from = rowOf(param.kind);
+      if (!from) return null;
+      var r = from.cloneNode(true), label = q('.cell-label .label', r);
+      r.dataset.param = param.name;
+      if (label) label.textContent = param.label || param.name;
+      return r;
+    };
+    var fill = function (box, params) { params.forEach(function (param) { var r = row(param); if (r) box.appendChild(r); }); };
+    var main = op.params.filter(function (p) { return !p.advanced; }), more = op.params.filter(function (p) { return p.advanced; });
+    cols[0].textContent = ''; cols[1].textContent = ''; inner.textContent = '';
+    if (divider) cols[0].appendChild(divider.cloneNode(true));
+    fill(cols[0], main);
+    if (more.length) {
+      if (divider) cols[1].appendChild(divider.cloneNode(true));
+      fill(inner, more);
+      cols[1].appendChild(holder);
+    } else cols[1].remove();
+    if (!main.length) { cols[0].remove(); }
+    return form;   // data-form stays "pattern": that is the address of the form's rules
+  }
   function withForm(el, form) {
     var panel = q(':scope > .panel', el), from = q(':scope > .panel', form);
     if (!panel || !from) return el;
@@ -457,7 +504,7 @@
   }
   var serial = 0;
   function makeLarge(op, state, label) {
-    var face = tpl(op).largeBy[state], form = !face && !op.gate && TPL.forms[op.name];
+    var face = tpl(op).largeBy[state], form = !face && formFor(op);
     var el = (face || tpl(op).large).cloneNode(true);
     if (form) withForm(el, form);
     dress(el, op, label);
