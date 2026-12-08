@@ -376,6 +376,11 @@
       } else if (number) {
         setRange(number, param);
         if (now != null && !isNaN(parseFloat(now))) window.inputValueSet(number, now);
+        else {
+          // no start: the field is empty - the number the sample was drawn with (1.5) is no value of this parameter
+          var blank = q(':scope > .value > .number > input', number);
+          if (blank) { blank.value = ''; blank.parentNode.dataset.value = ''; delete number.dataset.value; }
+        }
       } else if (text) {
         text.value = now != null ? now : '';
       }
