@@ -266,6 +266,30 @@
   function valuesOf(el) { try { return JSON.parse(el.dataset.values || '{}'); } catch (e) { return {}; } }
   function paramOf(el, name) { return ((OPS[el.dataset.op] || {}).params || []).filter(function (p) { return p.name === name; })[0]; }
   function isTrue(v) { return v === true || v === 'true' || v === 1 || v === '1'; }
+  /* Choices that exist only at run time (param.choices_from in the vocabulary: the tables
+     of the database, the style packs on the disk, the fields of the table another
+     parameter names - "fields:table"). The form asks the script-runner once per source
+     and argument and fills the choice when the answer is there; until then, and when
+     there is nothing to choose, the field says so and offers nothing. A changed `table`
+     asks again for the fields (setValue). */
+  var CHOICES = {};   // "source|argument" -> the values, or 'wait' while the question is out
+  function choiceKey(el, param) {
+    var from = param.choices_from.split(':'), dep = from[1] || '', arg = '';
+    if (dep) { var values = valuesOf(el), other = paramOf(el, dep) || {}; arg = values[dep] != null ? values[dep] : (other.default || ''); }
+    return { source: from[0], dep: dep, arg: String(arg), key: from[0] + '|' + arg };
+  }
+  function dynamicChoices(el, param) {
+    var k = choiceKey(el, param);
+    if (Array.isArray(CHOICES[k.key])) return CHOICES[k.key];
+    if (CHOICES[k.key] !== 'wait') {
+      CHOICES[k.key] = 'wait';
+      fetch(API_BASE + '/sr/pipeline/choices?source=' + encodeURIComponent(k.source) + (k.dep ? '&' + encodeURIComponent(k.dep) + '=' + encodeURIComponent(k.arg) : ''))
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (d) { CHOICES[k.key] = d.choices || []; }, function () { CHOICES[k.key] = []; })   // no answer: nothing to choose, asked once
+        .then(function () { qa(LARGE).forEach(function (step) { if (step.dataset.op === el.dataset.op) fillForm(step); }); });
+    }
+    return null;   // not known yet
+  }
   /* A part that stands for a parameter holds ONE field, and its kind is the drawing's:
      options (radio, check), a pulldown, a toggle, a stepped number (input-value) or a line
      of text (input). What the field offers and where it starts is the vocabulary's. A part
@@ -328,6 +352,8 @@
       // what a row of options or a pulldown offers: the choices, or - where the parameter is free
       // text with named formats (portrait, or a size typed out) - those names
       var choices = param.choices && param.choices.length ? param.choices : Object.keys(param.shapes || {});
+      var asked = param.choices_from ? dynamicChoices(el, param) : undefined;
+      if (param.choices_from) choices = asked || [];
       var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
       var pulldown = q('.select-pulldown', part), toggle = q('.toggle > input', part), number = q('.input-value', part), text = textOf(part);
       var slider = sliderOf(part);
@@ -345,7 +371,18 @@
         });
       } else if (pulldown) {
         var menu = q('.menu', pulldown), first = menu && q('.option', menu);
+        if (first && param.choices_from && !choices.length) {
+          // nothing to offer: the one line says why, and cannot be chosen
+          if (pulldown.dataset.empty == null) pulldown.dataset.empty = q('.value', pulldown).textContent;
+          qa('.option', menu).slice(1).forEach(function (o) { o.remove(); });
+          delete first.dataset.value;
+          first.textContent = asked === null ? 'loading \u2026' : 'nothing to choose';
+          first.classList.remove('is-selected', 'is-focus'); first.classList.add('is-disabled'); first.setAttribute('aria-disabled', 'true');
+          window.selectPulldownSet(pulldown, null, pulldown.dataset.empty);
+          return;
+        }
         if (!first || !choices.length) return;
+        first.removeAttribute('aria-disabled');
         if (pulldown.dataset.empty == null) pulldown.dataset.empty = q('.value', pulldown).textContent;   // the drawn placeholder
         qa('.option', menu).slice(1).forEach(function (o) { o.remove(); });
         var chosen = null;
@@ -396,6 +433,13 @@
     if (value === '' && !(param.choices || []).length) delete values[param.name]; else values[param.name] = value;
     if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
     shapeForm(el);
+    // a choice that hangs on this parameter (the fields of the chosen table) is asked for again
+    var hangs = (OPS[el.dataset.op].params || []).filter(function (p) { return p.choices_from && p.choices_from.split(':')[1] === param.name; });
+    if (hangs.length) {
+      hangs.forEach(function (p) { delete values[p.name]; });   // a field of the table before is no field of this one
+      if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
+      fillForm(el);
+    }
   }
   document.addEventListener('change', function (e) {
     var input = e.target, part = input.closest ? input.closest('[data-param]') : null;
