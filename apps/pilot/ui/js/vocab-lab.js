@@ -100,7 +100,7 @@
      above is a valid wire, and only one symbol can meet the image output. */
   /* The gate is not in the vocabulary (the engine knows it as a pause). It takes whatever
      comes and hands it on unchanged, so its output is the output of the step above. */
-  var GATE = { name: 'gate', gate: true, consumes: 'one', input_type: 'any', output_type: 'any',
+  var GATE = { name: 'gate', label: 'Approval', gate: true, consumes: 'one', input_type: 'any', output_type: 'any',
                plain: 'Stops the run, shows the result so far and waits for your approval.' };
   var STEP = '.lab-chain > .vocab, .lab-chain > .gate';
   var MEDIUM = '.lab-chain > .vocab--medium, .lab-chain > .gate--medium';
