@@ -348,6 +348,12 @@
     qa('[data-param]', el).forEach(function (part) {
       var param = paramOf(el, part.dataset.param);
       if (!param) return;
+      // what the parameter does, in the vocabulary's own words, on its label: the page's
+      // tooltip (base.js) shows it. Nobody knows what "Prepare" does, and there was nowhere
+      // to look it up (user 2026-12-08). A label inside a cell of its own row counts, not
+      // one of a row further in.
+      var name = qa('.cell-label .label', part).filter(function (l) { return l.closest('[data-param]') === part; })[0];
+      if (name && param.desc) name.dataset.tooltip = param.desc;
       var now = values[param.name] != null ? values[param.name] : param.default;
       // what a row of options or a pulldown offers: the choices, or - where the parameter is free
       // text with named formats (portrait, or a size typed out) - those names
