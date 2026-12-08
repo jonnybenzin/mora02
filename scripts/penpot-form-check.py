@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
 from penpot_api import Penpot, pages  # noqa: E402
 from mora02_core.pipeline import vocab  # noqa: E402
 
+PATTERN = "pattern"   # `vocab.default.large (pattern)`: one row per KIND of parameter, no vocabulary's form
 FORM = re.compile(r"^vocab\.[\w-]+(?:\.[\w-]+)*\s*\(([\w.-]+)\)\s*$")          # vocab.default.large (music.generate)
 PARAM = re.compile(r"^(.*?)\s*\(([\w.-]+)(?:\s*=\s*([^()]*?))?\s*\)\s*$")     # as the compiler reads a part's name
 INSIDE = ("cell-label", "cell-field", "label", "field", "value")               # layers a bracket never belongs on
@@ -64,6 +65,14 @@ def start_problem(param, text: str) -> str | None:
         if (param.min is not None and number < param.min) or (param.max is not None and number > param.max):
             return f"lies outside {param.min}..{param.max}"
     return None if text else "has nothing behind the `=`"
+
+
+class _Kinds:
+    """The pattern form told like a vocabulary: its "parameters" are the kinds, free of starts."""
+    name = "the pattern"
+
+    def __init__(self):
+        self.params = [vocab.Param(kind) for kind in vocab.PARAM_KINDS]
 
 
 def check(objs: dict, form: dict, op) -> tuple[list[str], list[str]]:
@@ -100,7 +109,7 @@ def check(objs: dict, form: dict, op) -> tuple[list[str], list[str]]:
                     hint = f" - did you mean `{role} ({near[0]}{'=' + start if start is not None else ''})`?"
                 else:
                     hint = f" (it has: {', '.join(known)})"
-                faults.append(f"`{name}`: {op.name} has no parameter `{param}`{hint}")
+                faults.append(f"`{name}`: {op.name} has no {'kind' if isinstance(op, _Kinds) else 'parameter'} `{param}`{hint}")
                 continue
             if role.split(".")[0] in INSIDE:
                 faults.append(f"`{name}`: the bracket stands on a layer inside the cell - move it up to the cell "
@@ -133,7 +142,7 @@ def main() -> int:
                 continue
             found += 1
             name = typename(o["name"])
-            op = vocab.get_op(m.group(1))
+            op = _Kinds() if m.group(1) == PATTERN else vocab.get_op(m.group(1))
             if op is None:
                 near = difflib.get_close_matches(m.group(1), [x.name for x in vocab.all_ops()], n=1)
                 print(f"\n{name}\n  RENAME  there is no vocabulary `{m.group(1)}`{' - did you mean `' + near[0] + '`?' if near else ''}")
