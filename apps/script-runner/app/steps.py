@@ -19,6 +19,7 @@ import json
 import subprocess
 import mimetypes
 import os
+import re
 import time
 import uuid
 import httpx
@@ -327,6 +328,7 @@ async def _step_llm_complete(inputs: List[str], params: dict) -> dict:
     text, usage = await complete_qwen_usage(
         [{"role": "user", "content": prompt}], system,
         temperature=temperature, max_tokens=max_tokens,
+        think=_on(params.get("think")),
     )
     if not text:
         raise ValueError("llm.complete got an empty completion from qwen")
@@ -548,6 +550,7 @@ async def _step_llm_vision(inputs: List[str], params: dict) -> dict:
         ]}],
         "You are a precise vision assistant.",
         max_tokens=int(params["max_tokens"]) if params.get("max_tokens") else None,
+        temperature=float(params["temperature"]) if params.get("temperature") else 0.7,
         think=False,
     )
     if not text:
@@ -557,21 +560,70 @@ async def _step_llm_vision(inputs: List[str], params: dict) -> dict:
     return {"ok": True, "op": "llm.vision", "out": text, "type": "text", "log": usage}
 
 
+def _on(value) -> bool:
+    """A switch parameter as a form or a flow file writes it: true/1/yes/on."""
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+async def _style_pack(op: str, style: str | None) -> list[str] | None:
+    """The reference images of a style pack (volumes/styles/<name>), uploaded for the IPAdapter."""
+    style = (style or "").strip()
+    if not style:
+        return None
+    problem = segment_problem(style)
+    if problem:
+        raise ValueError(f"{op}: style pack name {problem}")
+    pack = Path(_STYLES_DIR) / style
+    if not pack.is_dir():
+        raise ValueError(f"{op}: style pack {style!r} not found under {_STYLES_DIR} "
+                         "(is volumes/styles mounted into script-runner?)")
+    images = await prepare_style_images_via_api(str(pack), count=4)
+    if not images:
+        raise ValueError(f"{op}: style pack {style!r} holds no images")
+    return images
+
+
 async def _step_image_generate(inputs: List[str], params: dict) -> dict:
     """image.generate — prompt TEXT -> a generated image ref (ComfyUI).
 
     Prompt from stdin (an llm step's value) or `?prompt=`. Params: flow
-    (default "photo"), format, batch_size, testrun=1.
+    (default "photo"), format, batch_size, testrun=1, seed, steps, cfg,
+    negative, style (+ style_weight, style_type), upscale, facedetail.
     """
     prompt = params.get("prompt") or "\n".join(inputs).strip()
     if not prompt:
         raise ValueError("image.generate needs a prompt (on stdin or ?prompt=)")
+
+    def _num(key: str, kind, low=None, high=None):
+        # empty = not set: the flow keeps its own value. Out of range is an error
+        # rather than a silent clamp: a run that quietly used other settings than
+        # the ones written down cannot be repeated.
+        if params.get(key) in (None, ""):
+            return None
+        try:
+            value = kind(str(params[key]).replace(",", "."))
+        except ValueError:
+            raise ValueError(f"image.generate: {key}={params[key]!r} is not a number") from None
+        if (low is not None and value < low) or (high is not None and value > high):
+            raise ValueError(f"image.generate: {key}={value:g} is outside {low:g}..{high:g}")
+        return value
+
+    style_weight = _num("style_weight", float, 0, 1)
     result = await generate_images(
         prompt,
         flow=params.get("flow", "photo"),
         format=params.get("format"),
         batch_size=int(params["batch_size"]) if params.get("batch_size") else None,
         testrun=params.get("testrun") == "1",
+        seed=_num("seed", int),
+        steps=_num("steps", int, 10, 50),
+        cfg=_num("cfg", float, 1, 15),
+        negative=params.get("negative") or None,
+        style_images=await _style_pack("image.generate", params.get("style")),
+        style_weight=style_weight if style_weight is not None else 0.7,
+        style_type=params.get("style_type") or "style transfer",
+        upscale=_on(params.get("upscale")),
+        facedetail=_on(params.get("facedetail")),
     )
     assets = result.get("assets") or []
     if not assets:
@@ -639,19 +691,8 @@ async def _step_image_render(inputs: List[str], params: dict) -> dict:
     if not prompt:
         raise ValueError("image.render needs a prompt (?prompt=) - the look the sketch should get")
 
-    style_images = None
     style = (params.get("style") or "").strip()
-    if style:
-        problem = segment_problem(style)
-        if problem:
-            raise ValueError(f"image.render: style pack name {problem}")
-        pack = Path(_STYLES_DIR) / style
-        if not pack.is_dir():
-            raise ValueError(f"image.render: style pack {style!r} not found under {_STYLES_DIR} "
-                             "(is volumes/styles mounted into script-runner?)")
-        style_images = await prepare_style_images_via_api(str(pack), count=4)
-        if not style_images:
-            raise ValueError(f"image.render: style pack {style!r} holds no images")
+    style_images = await _style_pack("image.render", style)
 
     def _num(key: str, default: float) -> float:
         raw = params.get(key)
@@ -670,6 +711,7 @@ async def _step_image_render(inputs: List[str], params: dict) -> dict:
         image_format=params.get("format") or None,
         seed=int(params["seed"]) if params.get("seed") else None,
         steps=int(params["steps"]) if params.get("steps") else None,
+        cfg=float(params["cfg"]) if params.get("cfg") else None,
         style_images=style_images,
         style_weight=_num("style_weight", 0.7),
     )
@@ -786,6 +828,8 @@ async def _step_image_upscale(inputs: List[str], params: dict) -> dict:
         prompt=params.get("prompt", ""),
         denoise=float(params["denoise"]) if params.get("denoise") else None,
         seed=int(params["seed"]) if params.get("seed") else None,
+        steps=int(params["steps"]) if params.get("steps") else None,
+        cfg=float(params["cfg"]) if params.get("cfg") else None,
     )
     assets = result.get("assets") or []
     if not assets:
@@ -808,6 +852,7 @@ async def _step_image_expand(inputs: List[str], params: dict) -> dict:
         target_size=int(params.get("target_size", 1920)),
         feathering=int(params["feathering"]) if params.get("feathering") else None,
         seed=int(params["seed"]) if params.get("seed") else None,
+        steps=int(params["steps"]) if params.get("steps") else None,
     )
     assets = result.get("assets") or []
     if not assets:
@@ -858,6 +903,11 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
             raise ValueError(f"video.generate length={length}: frames, not seconds - "
                              "17 to 201 (30 fps: 121 frames = 4 s)")
         length = 4 * ((length - 1) // 4) + 1
+    fmt = (params.get("format") or "").strip().lower()
+    if fmt and not re.fullmatch(r"\d{3,4}x\d{3,4}", fmt):
+        # the named formats are image sizes (landscape = 1152x768), far beyond
+        # what the video flows are built for; a video names its size outright
+        raise ValueError(f"video.generate format={fmt!r}: write WIDTHxHEIGHT, e.g. 832x480")
     result = await generate_video(
         prompt or "",
         flow=flow,
@@ -866,6 +916,9 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
         seed=int(params["seed"]) if params.get("seed") else None,
         start_image=start_fn,
         end_image=end_fn,
+        format=fmt or None,
+        steps=int(params["steps"]) if params.get("steps") else None,
+        negative=params.get("negative") or None,
     )
     assets = result.get("assets") or []
     if not assets:
@@ -940,7 +993,8 @@ async def _step_music_generate(inputs: List[str], params: dict) -> dict:
         seed=_i("seed"),
         top_k=_i("top_k"),
         key=params.get("key"),
-        time_signature=params.get("time_signature"),
+        # written as a person writes it ("4/4"), handed on as the beats per bar
+        time_signature=pipeline_vocab.MUSIC_TIME_SIGNATURES.get(ts, ts) if (ts := params.get("time_signature")) else None,
         language=params.get("language"),
         cfg_scale=_f("cfg_scale"),
         temperature=_f("temperature"),
@@ -1255,6 +1309,7 @@ async def _step_db_query(inputs: List[str], params: dict) -> dict:
     rows = await db_api.query(
         table, filter=filt, order_by=params.get("order_by"),
         size=int(params.get("size", 50)),
+        all_pages=_on(params.get("all_pages")),
     )
     return {"ok": True, "op": "db.query", "type": "text",
             "out": json.dumps(rows, ensure_ascii=False), "log": {"rows": len(rows)}}
@@ -1337,7 +1392,8 @@ async def _step_web_search(inputs: List[str], params: dict) -> dict:
     if not query:
         raise ValueError("web.search needs a query (?query= or on stdin)")
     try:
-        found = await web.search(query, categories=params.get("categories", "general"))
+        found = await web.search(query, categories=params.get("categories", "general"),
+                                 limit=int(params["limit"]) if params.get("limit") else 8)
     except web.WebError as e:
         raise ValueError(str(e)) from e
     return {"ok": True, "op": "web.search", "type": "text",

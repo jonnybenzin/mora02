@@ -75,6 +75,7 @@ async def generate_images(
     style_weight: float = 0.7,
     style_type: str = "style transfer",
     *,
+    negative: Optional[str] = None,
     user_id: str = "default",
 ) -> dict:
     """Build → queue → poll → extract → wrap as Assets.
@@ -105,6 +106,7 @@ async def generate_images(
         style_images=style_images,
         style_weight=style_weight,
         style_type=style_type,
+        negative=negative,
     )
     timeout = 120 if flow == "sd15" else 300
     prompt_id = await queue_prompt(workflow, user_id=user_id)
@@ -189,6 +191,7 @@ async def generate_video(
     start_image: Optional[str] = None,
     end_image: Optional[str] = None,
     *,
+    negative: Optional[str] = None,
     user_id: str = "default",
 ) -> dict:
     flow = resolve_flow(flow)
@@ -205,6 +208,7 @@ async def generate_video(
         fps=fps,
         start_image=start_image,
         end_image=end_image,
+        negative=negative,
     )
     prompt_id = await queue_prompt(workflow, user_id=user_id)
     history = await poll_completion(prompt_id, timeout=600, user_id=user_id)

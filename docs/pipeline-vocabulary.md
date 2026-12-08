@@ -140,6 +140,7 @@ Looks up rows in a table that match a filter.
 | `filter` | string | no |  | filter expression / JSON |
 | `order_by` | string | no |  | e.g. -created_at |
 | `size` | int | no | `50` | rows per page (max 200) |
+| `all_pages` | bool | no |  | fetch every matching row, page after page, instead of the first `size` |
 
 #### `db.get` 🟢
 
@@ -202,6 +203,7 @@ Searches the web (via your local SearXNG) and returns the hits.
 |-------|------|----------|---------|-------------|
 | `query` | string | no |  | search query; falls back to stdin |
 | `categories` | string | no | `general` | SearXNG category |
+| `limit` | int | no | `8` | how many hits to return |
 
 #### `web.fetch` 🟢
 
@@ -330,6 +332,15 @@ Makes a brand-new picture from a text description.
 | `format` | string | no |  | portrait|landscape|square or WIDTHxHEIGHT |
 | `batch_size` | int | no |  | number of images to generate |
 | `testrun` | bool | no |  | set '1' for a fast low-quality test run |
+| `seed` | int | no |  | same seed + same settings = the same picture again; empty = random |
+| `steps` | int | no |  | sampler steps; empty = the flow's own (local flows only) |
+| `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own (local flows only) |
+| `negative` | string | no |  | what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic) |
+| `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic) |
+| `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
+| `style_type` | enum | no | `style transfer` | what the reference images hand over: the look only, or the look and the layout (one of: style transfer, strong style transfer, style and composition, composition) |
+| `upscale` | bool | no |  | enlarge the finished picture in the same run (photo, concept, epic) |
+| `facedetail` | bool | no |  | rework the faces in the same run (photo, concept, epic) |
 
 #### `video.generate` 🟢
 
@@ -361,6 +372,9 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `length` | int | no |  | FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101) |
 | `fps` | int | no |  | frames per second 8–60 |
 | `seed` | int | no |  |  |
+| `format` | string | no |  | WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide) |
+| `steps` | int | no |  | sampler steps, split over the two passes; empty = the flow's own |
+| `negative` | string | no |  | what must NOT be in the video; added behind the flow's own negative text |
 
 #### `text.overlay` 🟢
 
@@ -385,6 +399,7 @@ Writes text onto a colored background as a simple image card.
 | `font` | enum | no | `bold` |  (one of: bold, bold-italic, thin, thin-italic) |
 | `fontsize` | string | no | `medium` | small|medium|large or px |
 | `layout` | enum | no | `left` |  (one of: left, centered) |
+| `name` | string | no |  | file name of the result; empty = a generated one |
 
 #### `tts.speak` 🟢
 
@@ -461,6 +476,7 @@ Asks the local AI to write or answer something freely.
 | `system` | string | no |  | system prompt |
 | `temperature` | string | no |  | sampling temperature (default 0.7) |
 | `max_tokens` | int | no |  | optional ceiling; empty = the model stops when the answer ends |
+| `think` | bool | no |  | let the model reason before it answers: slower, better on hard questions |
 
 #### `cloud.complete` 🟢
 
@@ -514,16 +530,16 @@ Composes an original piece of music from a description (mood, tempo, optional ly
 | `lyrics` | string | no |  | lyrics text; empty = instrumental |
 | `duration` | int | no | `30` | length in seconds |
 | `bpm` | int | no | `120` | tempo in beats per minute |
-| `key` | string | no | `C major` | musical key/scale, e.g. 'C major', 'A minor' |
-| `time_signature` | string | no | `4` | time signature (beats per bar) |
-| `language` | string | no | `en` | lyrics language, e.g. en, de |
+| `key` | enum | no | `C major` | musical key and scale (one of: C major, G major, D major, A major, E major, F major, Bb major, Eb major, A minor, E minor, D minor, B minor, C minor, G minor, F# minor, F# major, Eb minor) |
+| `time_signature` | enum | no | `4/4` | time signature: 4/4 is the usual one, 3/4 a waltz, 6/8 swaying (one of: 2/4, 3/4, 4/4, 6/8) |
+| `language` | enum | no | `en` | lyrics language (one of: en, de, fr, es, it, sv, zh, ko) |
 | `steps` | int | no | `8` | sampler steps (turbo default 8) |
 | `seed` | int | no |  |  |
-| `cfg_scale` | string | no |  | text guidance strength (default 2.0) |
-| `temperature` | string | no |  | sampling temperature (default 0.85) |
-| `top_p` | string | no |  | nucleus sampling top-p (default 0.9) |
-| `top_k` | int | no |  | top-k sampling (default 0 = off) |
-| `min_p` | string | no |  | min-p sampling (default 0.0) |
+| `cfg_scale` | string | no |  | how strictly the piece follows prompt and lyrics (flow: 2.0) |
+| `temperature` | string | no |  | how much chance the model allows (flow: 0.85) |
+| `top_p` | string | no |  | only the likeliest continuations, up to this share (flow: 0.9) |
+| `top_k` | int | no |  | only the k likeliest continuations (flow: 0 = off) |
+| `min_p` | string | no |  | drops what is far less likely than the best candidate (flow: 0 = off) |
 | `ref_audio` | string | no |  | optional reference-audio ref for timbre transfer |
 
 #### `pixeltext.render` 🟢
@@ -582,6 +598,8 @@ Enlarges a picture and sharpens it, without making it blurry.
 | `prompt` | string | no |  | optional guidance prompt |
 | `denoise` | string | no |  | refinement denoise 0.05–0.5 (default 0.2) |
 | `seed` | int | no |  |  |
+| `steps` | int | no |  | sampler steps; empty = the flow's own |
+| `cfg` | string | no |  | how strictly the tiles follow the prompt; empty = the flow's own |
 
 #### `image.expand` 🟢
 
@@ -609,6 +627,7 @@ Extends a picture beyond its edges, inventing more scenery around it (outpaintin
 | `target_size` | int | no | `1920` | target long edge in px |
 | `feathering` | string | no |  | edge blend amount |
 | `seed` | int | no |  |  |
+| `steps` | int | no |  | sampler steps; empty = the flow's own |
 
 #### `video.last_frame` 🟢
 
@@ -799,6 +818,7 @@ Takes a drawing as the skeleton and paints a finished picture over it. What it l
 | `format` | enum | no |  | canvas; omit to follow the sketch's own proportions (one of: portrait, landscape, square) |
 | `seed` | int | no |  | fixed seed for a repeatable result |
 | `steps` | int | no |  | sampler steps (flow default when omitted) |
+| `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own |
 
 ### Analyze
 
@@ -923,6 +943,7 @@ Shows the local AI an image and asks it to describe or analyze it. Nothing leave
 |-------|------|----------|---------|-------------|
 | `query` | string | no |  | what to ask about the image; empty = describe it in detail |
 | `max_tokens` | int | no |  | optional ceiling; empty = the model stops where the answer ends |
+| `temperature` | string | no |  | how freely the model words its answer; empty = 0.7 |
 
 ### Combine
 
@@ -972,6 +993,7 @@ Turns several images into one looping animated GIF.
 | `durations` | string | no | `1` | per-frame seconds (single or comma list) |
 | `quality` | enum | no | `medium` |  (one of: low, medium, high, ultra) |
 | `size` | string | no |  | output WxH or width-only |
+| `name` | string | no |  | file name of the result; empty = a generated one |
 
 ### Write
 

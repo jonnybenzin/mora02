@@ -75,6 +75,10 @@ class Param:
     # (a form's preview then keeps the shape it is drawn in). None = this param
     # has nothing to do with the result's shape. For the preview field of a form.
     shapes: dict[str, str] | None = None
+    # A line a front-end shows below the choices, not selectable: the list is a
+    # selection and the op could take more ("more available"). The vocabulary
+    # says so because only it knows that its list is short by choice.
+    more: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +187,18 @@ _PIXELTEXT_TEMPLATES = (
 # this SDK-free vocabulary need not import the tts module; keep in sync by hand.
 # Chatterbox cloned voices are dynamic (managed in the Pilot TTS studio) and are
 # addressed separately, so they are not enumerated here.
+# The keys songs are usually written in, and two far out on the circle of fifths
+# (F# major, Eb minor) for when it should sound unusual. A short list by choice
+# (user 2026-12-08): the encoder takes 34 (TextEncodeAceStepAudio1.5, `keyscale`),
+# another one is one more entry here.
+_MUSIC_KEYS = (
+    "C major", "G major", "D major", "A major", "E major", "F major", "Bb major", "Eb major",
+    "A minor", "E minor", "D minor", "B minor", "C minor", "G minor", "F# minor",
+    "F# major", "Eb minor",
+)
+# how a person writes a time signature -> the beats per bar the encoder takes
+MUSIC_TIME_SIGNATURES = {"2/4": "2", "3/4": "3", "4/4": "4", "6/8": "6"}
+
 _TTS_VOICES = (
     "",                                              # auto by language
     "af_bella", "af_nova", "am_adam", "am_michael",  # en / kokoro
@@ -276,6 +292,29 @@ _OPS: tuple[Op, ...] = (
             Param("format", desc="portrait|landscape|square or WIDTHxHEIGHT", shapes=IMAGE_SHAPES),
             Param("batch_size", type="int", desc="number of images to generate", advanced=True),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
+            # The generator always took these three; the Pilot image page sends them
+            # with the same limits. No start: each flow has its own tuned steps and
+            # cfg in its workflow, and an empty seed means a random one. In the paid
+            # API flows seed and steps do nothing; cfg is their temperature there,
+            # capped by the flow (cfg_max in the registry).
+            Param("seed", type="int", advanced=True,
+                  desc="same seed + same settings = the same picture again; empty = random"),
+            Param("steps", type="int", advanced=True, min=10, max=50, step=1,
+                  desc="sampler steps; empty = the flow's own (local flows only)"),
+            Param("cfg", advanced=True, min=1, max=15, step=0.5,
+                  desc="how strictly the picture follows the prompt; empty = the flow's own (local flows only)"),
+            Param("negative", advanced=True,
+                  desc="what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic)"),
+            Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic)"),
+            Param("style_weight", default="0.7", advanced=True, min=0, max=1, step=0.05,
+                  desc="how strongly the reference images pull, 0-1"),
+            Param("style_type", type="enum", default="style transfer", advanced=True,
+                  choices=("style transfer", "strong style transfer", "style and composition", "composition"),
+                  desc="what the reference images hand over: the look only, or the look and the layout"),
+            Param("upscale", type="bool", advanced=True,
+                  desc="enlarge the finished picture in the same run (photo, concept, epic)"),
+            Param("facedetail", type="bool", advanced=True,
+                  desc="rework the faces in the same run (photo, concept, epic)"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -299,6 +338,8 @@ _OPS: tuple[Op, ...] = (
             Param("prompt", takes="text", desc="optional guidance prompt"),
             Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)", min=0.05, max=0.5, step=0.05),
             Param("seed", type="int"),
+            Param("steps", type="int", advanced=True, min=8, max=40, step=1, desc="sampler steps; empty = the flow's own"),
+            Param("cfg", advanced=True, min=1, max=12, step=0.5, desc="how strictly the tiles follow the prompt; empty = the flow's own"),
         ),
         consumes="one",
         input_type="image",
@@ -325,6 +366,7 @@ _OPS: tuple[Op, ...] = (
             Param("target_size", type="int", default="1920", desc="target long edge in px"),
             Param("feathering", desc="edge blend amount"),
             Param("seed", type="int"),
+            Param("steps", type="int", advanced=True, desc="sampler steps; empty = the flow's own"),
         ),
         consumes="one",
         input_type="image",
@@ -359,6 +401,11 @@ _OPS: tuple[Op, ...] = (
                   desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
             Param("fps", type="int", desc="frames per second 8–60", advanced=True, min=8, max=60, step=1, unit="fps"),
             Param("seed", type="int", advanced=True),
+            # no named formats: portrait/landscape/square are IMAGE sizes (1152x768), three times
+            # the pixels the video flows are built for
+            Param("format", desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
+            Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
+            Param("negative", advanced=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -432,6 +479,7 @@ _OPS: tuple[Op, ...] = (
                   choices=("bold", "bold-italic", "thin", "thin-italic")),
             Param("fontsize", default="medium", desc="small|medium|large or px"),
             Param("layout", type="enum", default="left", choices=("left", "centered")),
+            Param("name", advanced=True, desc="file name of the result; empty = a generated one"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -452,6 +500,7 @@ _OPS: tuple[Op, ...] = (
             Param("quality", type="enum", default="medium",
                   choices=("low", "medium", "high", "ultra")),
             Param("size", desc="output WxH or width-only"),
+            Param("name", advanced=True, desc="file name of the result; empty = a generated one"),
         ),
         consumes="many",
         input_type="image",
@@ -533,6 +582,7 @@ _OPS: tuple[Op, ...] = (
             # it looks like the model gave up, when the output was simply cut.
             Param("max_tokens", type="int",
                   desc="optional ceiling; empty = the model stops when the answer ends"),
+            Param("think", type="bool", advanced=True, desc="let the model reason before it answers: slower, better on hard questions"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -704,6 +754,7 @@ _OPS: tuple[Op, ...] = (
             Param("filter", desc="filter expression / JSON"),
             Param("order_by", desc="e.g. -created_at"),
             Param("size", type="int", default="50", desc="rows per page (max 200)"),
+            Param("all_pages", type="bool", advanced=True, desc="fetch every matching row, page after page, instead of the first `size`"),
         ),
         consumes="none",
         output_type="text",  # JSON rows
@@ -836,6 +887,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("query", takes="text", desc="search query; falls back to stdin"),
             Param("categories", default="general", desc="SearXNG category"),
+            Param("limit", type="int", default="8", desc="how many hits to return"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -1034,16 +1086,25 @@ _OPS: tuple[Op, ...] = (
             Param("lyrics", takes="text", desc="lyrics text; empty = instrumental"),
             Param("duration", type="int", default="30", desc="length in seconds", step=1, unit="s"),
             Param("bpm", type="int", default="120", desc="tempo in beats per minute", step=1, unit="bpm"),
-            Param("key", default="C major", desc="musical key/scale, e.g. 'C major', 'A minor'"),
-            Param("time_signature", default="4", desc="time signature (beats per bar)"),
-            Param("language", default="en", desc="lyrics language, e.g. en, de"),
+            Param("key", type="enum", default="C major", choices=_MUSIC_KEYS, desc="musical key and scale",
+                  more="more available"),
+            Param("time_signature", type="enum", default="4/4", choices=tuple(MUSIC_TIME_SIGNATURES),
+                  desc="time signature: 4/4 is the usual one, 3/4 a waltz, 6/8 swaying"),
+            # A short list by choice (user 2026-12-08): the model takes 50 languages,
+            # a pulldown of 50 helps nobody. Another one is one more entry here; the
+            # full list is the `language` input of TextEncodeAceStepAudio1.5.
+            Param("language", type="enum", default="en",
+                  choices=("en", "de", "fr", "es", "it", "sv", "zh", "ko"),
+                  desc="lyrics language", more="more available"),
             Param("steps", type="int", default="8", desc="sampler steps (turbo default 8)", advanced=True),
             Param("seed", type="int", advanced=True),
-            Param("cfg_scale", desc="text guidance strength (default 2.0)", advanced=True),
-            Param("temperature", desc="sampling temperature (default 0.85)", advanced=True),
-            Param("top_p", desc="nucleus sampling top-p (default 0.9)", advanced=True),
-            Param("top_k", type="int", desc="top-k sampling (default 0 = off)", advanced=True),
-            Param("min_p", desc="min-p sampling (default 0.0)", advanced=True),
+            # Ranges: what the encoder node takes, narrowed where its own limit says
+            # nothing (cfg up to 100, top_p up to 2000). No start: empty = the flow's own.
+            Param("cfg_scale", desc="how strictly the piece follows prompt and lyrics (flow: 2.0)", advanced=True, min=1, max=10, step=0.5),
+            Param("temperature", desc="how much chance the model allows (flow: 0.85)", advanced=True, min=0, max=2, step=0.05),
+            Param("top_p", desc="only the likeliest continuations, up to this share (flow: 0.9)", advanced=True, min=0, max=1, step=0.05),
+            Param("top_k", type="int", desc="only the k likeliest continuations (flow: 0 = off)", advanced=True, min=0, max=100, step=1),
+            Param("min_p", desc="drops what is far less likely than the best candidate (flow: 0 = off)", advanced=True, min=0, max=1, step=0.05),
             Param("ref_audio", takes="audio", desc="optional reference-audio ref for timbre transfer"),
         ),
         consumes="one",
@@ -1305,6 +1366,7 @@ _OPS: tuple[Op, ...] = (
                   desc="canvas; omit to follow the sketch's own proportions", advanced=True),
             Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
             Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
+            Param("cfg", advanced=True, min=1, max=15, step=0.5, desc="how strictly the picture follows the prompt; empty = the flow's own"),
         ),
         consumes="one",
         input_type="image",
@@ -1330,6 +1392,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("query", takes="text", desc="what to ask about the image; empty = describe it in detail"),
             Param("max_tokens", type="int", desc="optional ceiling; empty = the model stops where the answer ends"),
+            Param("temperature", advanced=True, min=0, max=2, step=0.1, desc="how freely the model words its answer; empty = 0.7"),
         ),
         consumes="one",
         input_type="image",

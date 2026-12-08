@@ -90,6 +90,7 @@ def build_workflow(
     style_images: Optional[list[str]] = None,
     style_weight: float = 0.7,
     style_type: str = "style transfer",
+    negative: Optional[str] = None,
 ) -> dict:
     flow = resolve_flow(flow)
     registry = load_registry()
@@ -105,8 +106,10 @@ def build_workflow(
         if pm["node"] in wf:
             wf[pm["node"]]["inputs"][pm["field"]] = full_prompt
 
-    # Negative
-    negative = flow_config.get("negative", "")
+    # Negative: the flow's own text is tuned to its model and stays; what the
+    # caller does not want in THIS picture is added behind it (user 2026-12-08).
+    # Flows without a negative input (flux, the API flows) take none.
+    negative = ", ".join(t for t in (flow_config.get("negative", ""), (negative or "").strip()) if t)
     if "negative" in node_map and negative:
         nm = node_map["negative"]
         if nm["node"] in wf:
@@ -208,6 +211,7 @@ def build_video_workflow(
     fps: Optional[int] = None,
     start_image: Optional[str] = None,
     end_image: Optional[str] = None,
+    negative: Optional[str] = None,
 ) -> dict:
     flow = resolve_flow(flow)
     registry = load_registry()
@@ -219,6 +223,13 @@ def build_video_workflow(
         pm = node_map["prompt"]
         if pm["node"] in wf:
             wf[pm["node"]]["inputs"][pm["field"]] = prompt
+
+    # Negative: added behind the text the workflow file carries, like for images
+    if negative and negative.strip() and "negative" in node_map:
+        nm = node_map["negative"]
+        if nm["node"] in wf:
+            own = str(wf[nm["node"]]["inputs"].get(nm["field"]) or "").strip()
+            wf[nm["node"]]["inputs"][nm["field"]] = ", ".join(t for t in (own, negative.strip()) if t)
 
     actual_seed = seed or random.randint(0, 2**31 - 1)
     if "seed" in node_map:
