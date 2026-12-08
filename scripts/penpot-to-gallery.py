@@ -65,6 +65,42 @@ PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "C
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w .-]+)\)\s*$")   # `card-tile.default (long)`, `(no media)` -> name, sample tag
 
 
+def drop_stale_spacing_tokens(file: dict, lookup: dict) -> list[str]:
+    """Take a margin or padding token off every layer that no longer holds its value.
+
+    Penpot keeps a spacing token applied to a copy after the copy's own value was changed:
+    a row placed in an expander with its margin set to 0 still says `m2: space.020`. The
+    editor shows and lays out the value (0); a compiler that trusts the token writes 20.
+    The value is what the designer sees, so it wins: the token entry goes before anything
+    reads the layer, and every reader keeps its one rule (token, else number). Told once,
+    with a count - it is Penpot's bookkeeping, nothing to repair in the drawing."""
+    worth, count, boards = {}, 0, set()
+
+    def value(name):
+        if name not in worth:
+            try:
+                worth[name] = float(resolve(lookup[name]["$value"], lookup))
+            except (KeyError, TypeError, ValueError):
+                worth[name] = None
+        return worth[name]
+
+    for page in file["data"]["pagesIndex"].values():
+        for o in page["objects"].values():
+            tok = o.get("appliedTokens")
+            if not tok:
+                continue
+            for group, attr in (("m", "layoutItemMargin"), ("p", "layoutPadding")):
+                held = o.get(attr) or {}
+                for key in [group + i for i in "1234"]:
+                    if key in tok and value(tok[key]) is not None and round(value(tok[key])) != round(held.get(key, 0) or 0):
+                        del tok[key]
+                        count += 1
+                        boards.add(page["name"])
+    return [f"spacing: {count} margin/padding token(s) stood on layers that hold another value (a copy whose spacing was changed "
+            f"keeps its main's token in Penpot); the value is compiled - pages: {', '.join(sorted(boards))}"] if count else []
+
+
+EXPANDER_ROW = re.compile(r"^(.* > \.view-expander > \.content > \.content-inner) > \.row-[\w-]+$")   # a row in an expander's content
 PATTERN = "pattern"   # the tag of the pattern form: `vocab.default.large (pattern)`
 
 
@@ -4530,6 +4566,14 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 for path, part in tree.items():
                     base_part = parts[against].get(path)
                     rules.append((at + path_sel(path), clean(part["css"]) if base_part is None else part_diff(part, base_part)))
+                if form_tag == PATTERN:
+                    # The pattern's rows stand in a column; the page also puts rows of every
+                    # kind into the expander (the advanced parameters). How a row sits THERE
+                    # is drawn once, by the one row the pattern shows in its expander - so
+                    # that row's rule is written for whatever lies in the expander's content,
+                    # not for its own kind. The rows switched off there keep their own rules.
+                    rules = [(m.group(1) + " > *", d) if (m := EXPANDER_ROW.match(s_)) and d.get("display") != "none" else (s_, d)
+                             for s_, d in rules]
                 rules = [block(s_, d) for s_, d in rules if d]
                 if rules:
                     out.extend([from_board(frame)] + rules)
@@ -5549,9 +5593,10 @@ def main():
     API = Penpot()
     file = API.file(args.file)
     lookup = token_lookup(file)
+    stale = drop_stale_spacing_tokens(file, lookup)   # before anything reads a layer
     name_icon_copies(file)
     name_expander_kinds(file)
-    findings, pages, outs = [], [], {"prim/": args.out_css, "comp/": args.out_components_css}
+    findings, pages, outs = stale, [], {"prim/": args.out_css, "comp/": args.out_components_css}
     described = []   # (board, its page's reader): style-guide boards, their copy is checked at the end
     pages_css = {}   # prefix -> the rules of that page, as they are written
     for page_name, prefix, title in PAGES:
