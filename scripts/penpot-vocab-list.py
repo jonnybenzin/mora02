@@ -5,13 +5,14 @@ Why: a form is built by placing row copies and naming each after the parameter i
 sets (`row-text-fourth.default (seed)`); the compiler takes the bracket literally and
 checks it against the vocabulary. Looking the names up in vocab.py for 42 vocabularies
 is where typos come from. This puts the names on the board, one column per vocabulary,
-at the place where its forms get built: the frame name of the form, then one line per
+at the place where its form gets built: the frame name of the form, then one line per
 parameter with the layer name to give its row, split into main area and advanced.
-Below that the same for the slash-command face of the vocabulary.
+(The slash-command face needs no list: it is the same rows in the shell
+`vocab.default.command`, drawn once.)
 
-Which KIND of row a parameter gets is a proposal derived from its type (see
-`row_for`); the designer may take another kind or another ratio - only the bracket
-has to stay as written.
+Which row a parameter gets is the row its kind has in the pattern form (ROW_OF_KIND);
+the designer may take another row or another ratio in a hand-built form - only the
+bracket has to stay as written.
 
 The list is a frame named `playground list (<op>)`: the compiler and the watchers
 skip `playground` frames, so it is never compiled and reports nothing. The script
@@ -46,45 +47,29 @@ from mora02_core.pipeline import vocab  # noqa: E402
 PAGE, BOARD = "02 components", "comp / vocabvariants"
 COL_PITCH, COL_LEFT, TOP = 612, 96, 24     # the pitch and left edge the first two forms stand on
 WIDTH, NOTE_X, PITCH = 580, 300, 16        # a list's width, where the notes start, line height
-FLOW, COMMAND = "vocab.default.large", "vocab.default.command"
+FLOW = "vocab.default.large"
 FIRST = ("clip.generate", "image.generate", "music.generate")   # the columns their forms stand in already
 SMALL = 3   # up to this many parameters a vocabulary counts as small
 
 
-def row_for(p, face: str) -> str:
-    """The row kind proposed for a parameter. `face` is "flow" or "command".
+# The row each kind of parameter gets in the pattern form `vocab.default.large (pattern)`
+# as it is drawn today. The kind is the vocabulary's (vocab.param_kind); which row a kind
+# gets is the designer's, in the pattern - this table only repeats it for the lists, so a
+# hand-built form starts from the same rows as a generated one.
+ROW_OF_KIND = {"takes": "row-source-fourth", "bool": "row-toggle-fourth", "few": "row-radio-fourth",
+               "many": "row-pulldown-half", "dial": "row-slider-third", "number": "row-value-half",
+               "long": "row-textarea-full", "text": "row-text-half"}
 
-    A parameter that can take the result of a step gets the source row in a flow; a
-    slash command has no step above it, so there it is a text area (text) or a drop
-    field (a file). A slider is for a dial one turns by feel - a strength, a weight, a
-    temperature: a fractional number with a declared range. Whole numbers (a duration,
-    steps, a count) are never sliders (user 2026-12-08): stepped when they have a start
-    or a range, a plain line when they have neither (a seed is typed, not stepped)."""
-    if p.takes:
-        if face == "flow":
-            return "row-source-fourth"
-        return "row-textarea-fourth" if p.takes in ("text", "any") else "row-drop-fourth"
-    if p.type == "bool":
-        return "row-toggle-fourth"
-    if p.choices:
-        return "row-radio-fourth" if len(p.choices) <= 4 else "row-pulldown-half"
-    ranged = p.min is not None and p.max is not None
-    if ranged and p.type != "int":
-        return "row-slider-third"
-    if p.type == "int" and (ranged or p.default not in (None, "")):
-        return "row-value-half"
-    return "row-text-fourth"
+
+def row_for(p) -> str:
+    """The row proposed for a parameter: the one its kind has in the pattern form."""
+    return ROW_OF_KIND[vocab.param_kind(p)]
 
 
 def note_for(p) -> str:
-    bits = []
-    if p.takes:
-        bits.append(f"takes {p.takes}")
-    elif p.choices:
-        bits.append(f"{len(p.choices)} options")
-    else:
-        ranged = p.min is not None or p.max is not None
-        bits.append({"int": "whole number", "bool": "on / off"}.get(p.type, "number" if ranged else "text"))
+    kind = vocab.param_kind(p)
+    bits = [{"takes": f"takes {p.takes}", "bool": "on / off", "dial": "dial", "number": "number", "long": "long text", "text": "text"}.get(kind)
+            or (f"choice, asked at run time ({p.choices_from.split(':')[0]})" if p.choices_from else f"{len(p.choices)} options")]
     if p.default not in (None, ""):
         bits.append(f"starts on {p.default}{' ' + p.unit if p.unit else ''}")
     if p.min is not None or p.max is not None:
@@ -98,28 +83,23 @@ def lines_for(op) -> list[tuple[str, str, str]]:
     """(kind, text, note): kind is head | name | plain | gap."""
     main = [p for p in op.params if not p.advanced]
     adv = [p for p in op.params if p.advanced]
+    if len(adv) == 1:   # an expander is for two or more: a single advanced setting stands in the main area
+        main, adv = main + adv, []
     reads = "nothing" if op.consumes == "none" else op.input_type + (" (optional)" if op.consumes_optional else "")
     out = [("head", f"{op.label}  ·  {op.name}", ""),
            ("plain", f"group {op.group}  ·  in: {reads}  ·  out: {op.output_type}", ""),
-           ("gap", "", "")]
-
-    def face(title, frame, which, tail):
-        out.append(("head", title, ""))
-        out.append(("name", f"{frame} ({op.name})", "name of the form's frame"))
-        out.append(("plain", "rows in panel / cols / col:" if main else "no rows in the main area", ""))
-        out.extend(("name", f"{row_for(p, which)}.default ({p.name})", note_for(p)) for p in main)
-        if adv:
-            out.append(("plain", "rows in form-expander.default.open:", ""))
-            out.extend(("name", f"{row_for(p, which)}.default ({p.name})", note_for(p)) for p in adv)
-        out.extend(tail)
-        out.append(("gap", "", ""))
-
-    face("FLOW FORM", FLOW, "flow", [])
-    face("SLASH COMMAND", COMMAND, "command",
-         [("plain", "last row, no bracket:", ""),
-          ("name", "row-trigger-full.default", "Generate, Add to bucket"),
-          ("plain", "no ports, no source rows", "")])
-    out.append(("plain", "another start: write it behind the name, e.g. (duration=45)", ""))
+           ("gap", "", ""),
+           ("head", "FORM  (drawn by hand; without one the form is put together from the pattern)", ""),
+           ("name", f"{FLOW} ({op.name})", "name of the form's frame"),
+           ("plain", "rows in panel / cols / col:" if main else "no rows in the main area", "")]
+    out.extend(("name", f"{row_for(p)}.default ({p.name})", note_for(p)) for p in main)
+    if adv:
+        out.append(("plain", "rows in form-expander.default.open:", ""))
+        out.extend(("name", f"{row_for(p)}.default ({p.name})", note_for(p)) for p in adv)
+    out.append(("gap", "", ""))
+    out.append(("plain", "several in one row: the bracket goes on each cell, `cell-left (seed)`", ""))
+    out.append(("plain", "another start: write it behind the name, `(duration=45)`", ""))
+    out.append(("plain", "check the names: python3 scripts/penpot-form-check.py " + op.name, ""))
     return out
 
 
