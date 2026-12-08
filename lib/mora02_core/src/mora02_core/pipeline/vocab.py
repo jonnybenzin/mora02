@@ -147,7 +147,7 @@ class Op:
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         # label and kind go out filled in, so no front-end keeps a copy of the rule
-        d["params"] = [{**asdict(p), "label": param_label(p), "kind": param_kind(p)} for p in self.params]
+        d["params"] = [{**asdict(p), "label": param_label(p), "kind": param_kind(p), "desc": param_desc(p)} for p in self.params]
         d["default_id"] = self.default_id
         return d
 
@@ -163,6 +163,31 @@ _PARAM_LABELS = {
     "facedetail": "Face Detail", "fontsize": "Font Size", "negative": "Negative Prompt",
     "style": "Style Pack", "system": "System Prompt", "batch_size": "Batch Size",
 }
+
+# What a parameter does, for the ones declared without a description of their own. A form
+# shows this as the tooltip of the field's label; a field nobody can look up is a field
+# nobody dares to touch (user 2026-12-08). By name: a seed is a seed in every op.
+_PARAM_DESCS = {
+    "seed": "same seed + same settings = the same result again; empty = random",
+    "table": "the table of the database",
+    "row_id": "the number of the row",
+    "model": "which model answers",
+    "max_tokens": "the most the answer may be long, in tokens (a word is about 1.3)",
+    "font": "the typeface",
+    "layout": "where the text stands on the card",
+    "quality": "smaller file or better picture",
+    "format": "the file format of the result",
+    "engine": "which speech engine reads; auto picks by language",
+    "source": "which stock site",
+    "count": "how many results",
+    "orientation": "upright, wide or square pictures",
+}
+
+
+def param_desc(p: Param) -> str:
+    """What this parameter does, in one line: its own description, else the one of its name."""
+    return p.desc or _PARAM_DESCS.get(p.name, "")
+
 
 # The kinds of field a form knows, as the pattern form in Penpot names its rows:
 # `vocab.default.large (pattern)` holds one row per kind (`row-toggle-fourth (bool)`),

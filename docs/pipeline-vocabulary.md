@@ -160,8 +160,8 @@ Fetches one specific row from a table by its id.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | string | yes |  |  |
-| `row_id` | int | yes |  |  |
+| `table` | string | yes |  | the table of the database |
+| `row_id` | int | yes |  | the number of the row |
 
 #### `db.list_fields` 🟢
 
@@ -181,7 +181,7 @@ Lists the columns (fields) a table has.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | string | yes |  |  |
+| `table` | string | yes |  | the table of the database |
 
 #### `web.search` 🟢
 
@@ -247,9 +247,9 @@ Searches stock-photo sites (Pexels/Pixabay) for pictures matching a query.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | no |  | search term; falls back to stdin |
-| `source` | enum | no | `pexels` |  (one of: pexels, pixabay) |
-| `count` | int | no | `5` |  |
-| `orientation` | enum | no | `landscape` |  (one of: landscape, portrait, square) |
+| `source` | enum | no | `pexels` | which stock site (one of: pexels, pixabay) |
+| `count` | int | no | `5` | how many results |
+| `orientation` | enum | no | `landscape` | upright, wide or square pictures (one of: landscape, portrait, square) |
 
 #### `stock.download` 🟢
 
@@ -272,7 +272,7 @@ Downloads a chosen stock photo into your library so later steps can use it.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `source` | enum | yes |  |  (one of: pexels, pixabay) |
+| `source` | enum | yes |  | which stock site (one of: pexels, pixabay) |
 | `image_url` | string | yes |  | full image URL |
 | `image_id` | string | no |  | stock API image id |
 
@@ -371,7 +371,7 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `motion` | enum | no | `fast` | fast = 4-step distillation, the prompt barely steers the movement; faithful = camera and motion follow the prompt, 2-3x the time (i2v only) (one of: fast, faithful) |
 | `length` | int | no |  | FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101) |
 | `fps` | int | no |  | frames per second 8–60 |
-| `seed` | int | no |  |  |
+| `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
 | `format` | string | no |  | WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide) |
 | `steps` | int | no |  | sampler steps, split over the two passes; empty = the flow's own |
 | `negative` | string | no |  | what must NOT be in the video; added behind the flow's own negative text |
@@ -396,9 +396,9 @@ Writes text onto a colored background as a simple image card.
 | `text` | string | no |  | the text; falls back to stdin |
 | `size` | string | no | `1080x1080` | canvas WxH |
 | `template` | enum | no | `dark` | background theme (one of: dark, darker, light, black) |
-| `font` | enum | no | `bold` |  (one of: bold, bold-italic, thin, thin-italic) |
+| `font` | enum | no | `bold` | the typeface (one of: bold, bold-italic, thin, thin-italic) |
 | `fontsize` | string | no | `medium` | small|medium|large or px |
-| `layout` | enum | no | `left` |  (one of: left, centered) |
+| `layout` | enum | no | `left` | where the text stands on the card (one of: left, centered) |
 | `name` | string | no |  | file name of the result; empty = a generated one |
 
 #### `tts.speak` 🟢
@@ -424,8 +424,8 @@ Reads text out loud and saves it as an audio file (text-to-speech).
 | `text` | string | no |  | text to speak; falls back to stdin |
 | `language` | enum | no | `en` | the language of the text; the voices follow it (one of: en, de) |
 | `voice` | enum | no | `` | named voice (en=kokoro af_*/am_*, de=piper thorsten/kerstin); empty = auto by language (one of: , af_bella, af_nova, am_adam, am_michael, thorsten, thorsten_emotional, kerstin) |
-| `format` | enum | no | `wav` |  (one of: wav, mp3) |
-| `engine` | enum | no | `auto` |  (one of: auto, piper, kokoro, chatterbox) |
+| `format` | enum | no | `wav` | the file format of the result (one of: wav, mp3) |
+| `engine` | enum | no | `auto` | which speech engine reads; auto picks by language (one of: auto, piper, kokoro, chatterbox) |
 | `speed` | string | no |  | rate multiplier (default 1.0) |
 
 #### `llm.image_prompt` 🟢
@@ -502,8 +502,8 @@ Asks a cloud AI (Claude) to write or answer something, for the few tasks the loc
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | user prompt; falls back to stdin |
 | `system` | string | no |  | system prompt |
-| `model` | enum | no | `sonnet` |  (one of: haiku, sonnet, opus) |
-| `max_tokens` | int | no |  |  |
+| `model` | enum | no | `sonnet` | which model answers (one of: haiku, sonnet, opus) |
+| `max_tokens` | int | no |  | the most the answer may be long, in tokens (a word is about 1.3) |
 
 #### `music.generate` 🟢
 
@@ -534,7 +534,7 @@ Composes an original piece of music from a description (mood, tempo, optional ly
 | `time_signature` | enum | no | `4/4` | time signature: 4/4 is the usual one, 3/4 a waltz, 6/8 swaying (one of: 2/4, 3/4, 4/4, 6/8) |
 | `language` | enum | no | `en` | lyrics language (one of: en, de, fr, es, it, sv, zh, ko) |
 | `steps` | int | no | `8` | sampler steps (turbo default 8) |
-| `seed` | int | no |  |  |
+| `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
 | `cfg_scale` | string | no |  | how strictly the piece follows prompt and lyrics (flow: 2.0) |
 | `temperature` | string | no |  | how much chance the model allows (flow: 0.85) |
 | `top_p` | string | no |  | only the likeliest continuations, up to this share (flow: 0.9) |
@@ -597,7 +597,7 @@ Enlarges a picture and sharpens it, without making it blurry.
 | `factor` | int | no | `2` | scale factor 1.5–4.0 |
 | `prompt` | string | no |  | optional guidance prompt |
 | `denoise` | string | no |  | refinement denoise 0.05–0.5 (default 0.2) |
-| `seed` | int | no |  |  |
+| `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
 | `steps` | int | no |  | sampler steps; empty = the flow's own |
 | `cfg` | string | no |  | how strictly the tiles follow the prompt; empty = the flow's own |
 
@@ -626,7 +626,7 @@ Extends a picture beyond its edges, inventing more scenery around it (outpaintin
 | `prompt` | string | no |  | what to paint into the new area |
 | `target_size` | int | no | `1920` | target long edge in px |
 | `feathering` | string | no |  | edge blend amount |
-| `seed` | int | no |  |  |
+| `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
 | `steps` | int | no |  | sampler steps; empty = the flow's own |
 
 #### `video.last_frame` 🟢
@@ -892,7 +892,7 @@ Shows a cloud AI (Claude) an image and asks it to describe or analyze it.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | no |  | what to ask about the image |
-| `model` | enum | no | `haiku` |  (one of: haiku, sonnet, opus) |
+| `model` | enum | no | `haiku` | which model answers (one of: haiku, sonnet, opus) |
 | `max_tokens` | int | no |  | optional ceiling; empty = 1024 (cloud answers cost money) |
 
 #### `data.pick` 🟢
@@ -991,7 +991,7 @@ Turns several images into one looping animated GIF.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `durations` | string | no | `1` | per-frame seconds (single or comma list) |
-| `quality` | enum | no | `medium` |  (one of: low, medium, high, ultra) |
+| `quality` | enum | no | `medium` | smaller file or better picture (one of: low, medium, high, ultra) |
 | `size` | string | no |  | output WxH or width-only |
 | `name` | string | no |  | file name of the result; empty = a generated one |
 
@@ -1046,7 +1046,7 @@ Adds a new row to a table.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | string | yes |  |  |
+| `table` | string | yes |  | the table of the database |
 | `data` | string | no |  | JSON field values; falls back to stdin |
 
 #### `db.update` 🟢
@@ -1068,8 +1068,8 @@ Changes fields on an existing row.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | string | yes |  |  |
-| `row_id` | int | yes |  |  |
+| `table` | string | yes |  | the table of the database |
+| `row_id` | int | yes |  | the number of the row |
 | `data` | string | no |  | JSON field values; falls back to stdin |
 
 #### `db.delete` 🟢
@@ -1094,8 +1094,8 @@ Removes a row from a table.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | string | yes |  |  |
-| `row_id` | int | yes |  |  |
+| `table` | string | yes |  | the table of the database |
+| `row_id` | int | yes |  | the number of the row |
 
 #### `notify` 🟢
 

@@ -223,8 +223,12 @@ def wire_type(suffix_or_path) -> str:
 
 
 def stores() -> list[str]:
-    """The logical stores this build knows, in the order they are declared."""
-    return list(_DEFAULT_STORE_ROOTS)
+    """The logical stores this container can reach: the declared ones, then those that
+    exist only by their mount (``MORA02_ASSET_STORE_LIBRARY=/library`` - the library
+    has no default root, and it is the store source.find starts on)."""
+    prefix = "MORA02_ASSET_STORE_"
+    mounted = sorted(k[len(prefix):].lower() for k, v in os.environ.items() if k.startswith(prefix) and v)
+    return list(_DEFAULT_STORE_ROOTS) + [s for s in mounted if s not in _DEFAULT_STORE_ROOTS]
 
 
 def store_root(store: str) -> Path:
