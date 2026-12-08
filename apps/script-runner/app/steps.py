@@ -1897,6 +1897,39 @@ async def pipeline_ops():
     return pipeline_vocab.to_dict()
 
 
+@router.get("/pipeline/choices")
+async def pipeline_choices(source: str, table: str = ""):
+    """The values a parameter may take when they exist only at run time (Param.choices_from).
+
+    A form asks here instead of offering a text field: the tables of the database,
+    the fields of one table (for `order_by`; with a minus in front for downwards), the
+    asset stores, the style packs on the disk. Read-only; an unknown source is a 400,
+    a source that cannot be reached a 502 with the reason - an empty list would look
+    like "there is nothing to choose".
+    """
+    if source == "tables":
+        from mora02_core.db import schema as db_schema
+        return {"source": source, "choices": sorted(db_schema.TABLE_IDS)}
+    if source == "stores":
+        return {"source": source, "choices": asset_refs.stores()}
+    if source == "styles":
+        root = Path(_STYLES_DIR)
+        return {"source": source, "choices": sorted(d.name for d in root.iterdir() if d.is_dir() and not d.name.startswith("."))
+                if root.is_dir() else []}
+    if source == "fields":
+        if not table:
+            return {"source": source, "choices": []}   # no table chosen yet: nothing to sort by
+        try:
+            fields = await db_api.list_fields(table)
+        except KeyError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except Exception as e:  # noqa: BLE001 - the database's own failure, told as it is
+            raise HTTPException(status_code=502, detail=f"fields of {table!r}: {e}") from e
+        names = [f["name"] for f in fields]
+        return {"source": source, "table": table, "choices": names + ["-" + n for n in names]}
+    raise HTTPException(status_code=400, detail=f"unknown source {source!r}; one of {list(pipeline_vocab.CHOICE_SOURCES)}")
+
+
 def _ref_name(value):
     """Filename tail of an asset ref (asset://store/name) — None for non-refs."""
     if isinstance(value, str) and value.startswith("asset://"):

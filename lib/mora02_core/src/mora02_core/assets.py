@@ -222,6 +222,11 @@ def wire_type(suffix_or_path) -> str:
     return WIRE_TYPES.get(suffix.lower(), "any")
 
 
+def stores() -> list[str]:
+    """The logical stores this build knows, in the order they are declared."""
+    return list(_DEFAULT_STORE_ROOTS)
+
+
 def store_root(store: str) -> Path:
     """Resolve a logical store name to this container's mount root."""
     root = os.environ.get(f"MORA02_ASSET_STORE_{store.upper()}") or _DEFAULT_STORE_ROOTS.get(store)

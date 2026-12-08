@@ -85,6 +85,12 @@ class Param:
     # A text that runs over several lines (a system prompt, a filter): a form
     # gives it the tall field instead of the one-line one.
     long: bool = False
+    # The values exist only at run time: the tables of the database, the style packs
+    # on the disk, the fields of the table another parameter names. A front-end asks
+    # for them (GET /pipeline/choices) and shows a choice instead of a text field -
+    # nobody can type the name of a style pack they have not seen. One of
+    # CHOICE_SOURCES; "fields:table" = the fields of the table in the parameter `table`.
+    choices_from: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +168,13 @@ _PARAM_LABELS = {
 # `vocab.default.large (pattern)` holds one row per kind (`row-toggle-fourth (bool)`),
 # and a form that is not drawn by hand is put together from those.
 PARAM_KINDS = ("takes", "bool", "few", "many", "dial", "number", "long", "text")
+# where a parameter's values come from when they are not written down here (Param.choices_from)
+CHOICE_SOURCES = ("tables", "fields", "stores", "styles")
+# Dial or number is about the parameter, not about whole or fractional (user 2026-12-08):
+# a dial is turned by feel, more or less of something; a number is a value that matters
+# as that value - a cfg of 7.5, a seed, 30 steps. By name, like the labels: `temperature`
+# is the same kind of thing wherever it stands.
+_DIALS = frozenset({"temperature", "strength", "style_weight", "denoise", "end_percent"})
 FEW = 4   # up to this many choices lie side by side, more go into a pulldown
 
 
@@ -173,19 +186,21 @@ def param_label(p: Param) -> str:
 def param_kind(p: Param) -> str:
     """Which kind of field this parameter gets (one of PARAM_KINDS).
 
-    A dial is a number one turns by feel - a strength, a weight, a temperature: a
-    fractional number with a declared range. Whole numbers (a duration, steps, a
-    count) are never dials (user 2026-12-08), whatever range they declare."""
+    Wherever the values are limited the field is a choice: written down here (choices)
+    or asked for at run time (choices_from, always a pulldown - their number is not
+    known). A dial needs its range; without one it is a number like any other."""
     if p.takes:
         return "takes"
     if p.type == "bool":
         return "bool"
+    if p.choices_from:
+        return "many"
     if p.choices:
         return "few" if len(p.choices) <= FEW else "many"
-    if p.type == "int":
-        return "number"
-    if p.min is not None and p.max is not None:
+    if p.name in _DIALS and p.min is not None and p.max is not None:
         return "dial"
+    if p.type == "int" or p.min is not None or p.max is not None:
+        return "number"
     return "long" if p.long else "text"
 
 
@@ -274,7 +289,7 @@ _OPS: tuple[Op, ...] = (
             'pick=latest looks at image files only.',
         ),
         params=(
-            Param("store", default="comfyui", desc="logical store to read from"),
+            Param("store", default="comfyui", desc="logical store to read from", choices_from="stores"),
             Param("name", desc="exact filename; omit to auto-pick from the store"),
             Param("pick", type="enum", default="latest", choices=("latest", "oldest"),
                   desc="which file to pick when 'name' is omitted (by mtime)"),
@@ -355,7 +370,7 @@ _OPS: tuple[Op, ...] = (
                   desc="how strictly the picture follows the prompt; empty = the flow's own (local flows only)"),
             Param("negative", advanced=True, long=True,
                   desc="what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic)"),
-            Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic)"),
+            Param("style", choices_from="styles", desc="a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic)"),
             Param("style_weight", default="0.7", advanced=True, min=0, max=1, step=0.05,
                   desc="how strongly the reference images pull, 0-1"),
             Param("style_type", type="enum", default="style transfer", advanced=True,
@@ -570,7 +585,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("text", takes="text", desc="text to speak; falls back to stdin"),
-            Param("language", default="en", desc="e.g. en, de"),
+            Param("language", type="enum", default="en", choices=("en", "de"), desc="the language of the text; the voices follow it"),
             Param("voice", type="enum", default="", choices=_TTS_VOICES,
                   desc="named voice (en=kokoro af_*/am_*, de=piper thorsten/kerstin); "
                   "empty = auto by language"),
@@ -800,9 +815,9 @@ _OPS: tuple[Op, ...] = (
             'BASEROW_TOKEN',
         ),
         params=(
-            Param("table", required=True, desc="table name or numeric id"),
+            Param("table", required=True, desc="table name or numeric id", choices_from="tables"),
             Param("filter", desc="filter expression / JSON", long=True),
-            Param("order_by", desc="e.g. -created_at"),
+            Param("order_by", desc="the field to sort by; a minus in front sorts downwards", choices_from="fields:table"),
             Param("size", type="int", default="50", desc="rows per page (max 200)"),
             Param("all_pages", type="bool", advanced=True, desc="fetch every matching row, page after page, instead of the first `size`"),
         ),
@@ -823,7 +838,7 @@ _OPS: tuple[Op, ...] = (
             'BASEROW_TOKEN',
         ),
         params=(
-            Param("table", required=True),
+            Param("table", required=True, choices_from="tables"),
             Param("row_id", type="int", required=True),
         ),
         consumes="none",
@@ -847,7 +862,7 @@ _OPS: tuple[Op, ...] = (
             'BASEROW_TOKEN',
         ),
         params=(
-            Param("table", required=True),
+            Param("table", required=True, choices_from="tables"),
             Param("data", takes="text", desc="JSON field values; falls back to stdin"),
         ),
         consumes="one",
@@ -870,7 +885,7 @@ _OPS: tuple[Op, ...] = (
             'BASEROW_TOKEN',
         ),
         params=(
-            Param("table", required=True),
+            Param("table", required=True, choices_from="tables"),
             Param("row_id", type="int", required=True),
             Param("data", takes="text", desc="JSON field values; falls back to stdin"),
         ),
@@ -897,7 +912,7 @@ _OPS: tuple[Op, ...] = (
             'BASEROW_TOKEN',
         ),
         params=(
-            Param("table", required=True),
+            Param("table", required=True, choices_from="tables"),
             Param("row_id", type="int", required=True),
         ),
         consumes="none",
@@ -916,7 +931,7 @@ _OPS: tuple[Op, ...] = (
             'Baserow running',
             'BASEROW_TOKEN',
         ),
-        params=(Param("table", required=True),),
+        params=(Param("table", required=True, choices_from="tables"),),
         consumes="none",
         output_type="text",
     ),
@@ -936,7 +951,9 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("query", takes="text", desc="search query; falls back to stdin"),
-            Param("categories", default="general", desc="SearXNG category"),
+            Param("categories", type="enum", default="general",
+                  choices=("general", "news", "images", "videos", "science", "it", "map", "music", "files", "social media"),
+                  desc="where to search", more="more available"),
             Param("limit", type="int", default="8", desc="how many hits to return"),
         ),
         consumes="one",
@@ -1073,7 +1090,7 @@ _OPS: tuple[Op, ...] = (
             'for channel=email: MORA02_SMTP_HOST/USER/PASSWORD and MORA02_EMAIL_TARGET',
         ),
         params=(
-            Param("channel", default="signal", desc="notify channel: signal (gateway) or email (SMTP)"),
+            Param("channel", type="enum", default="signal", choices=("signal", "email"), desc="notify channel: signal (gateway) or email (SMTP)"),
             Param("target", desc="recipient (number or mail address); falls back to env MORA02_<CHANNEL>_TARGET"),
             Param("message", takes="text", desc="optional caption / text body"),
             Param("title", desc="optional title prepended to message"),
@@ -1377,7 +1394,7 @@ _OPS: tuple[Op, ...] = (
         ),
         status="wired",
         params=(
-            Param("store", default="library", desc="logical store to look in"),
+            Param("store", default="library", desc="logical store to look in", choices_from="stores"),
             Param("path", desc="exact path inside the store, e.g. kunde-a/produktfotos/4711.png"),
             Param("match", desc="glob instead of an exact path, e.g. kunde-a/produktfotos/*.png"),
             Param("pick", type="enum", default="one", choices=("one", "first", "last", "all",), desc="what to do when the pattern matches more than one file"),
@@ -1410,7 +1427,7 @@ _OPS: tuple[Op, ...] = (
             Param("prepare", type="bool", default="true", advanced=True,
                   desc="turn the sketch into white lines on black first (what the control heads expect); off for a map you made yourself"),
             Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True, min=0, max=1, step=0.05),
-            Param("style", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
+            Param("style", choices_from="styles", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
             Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True, min=0, max=1, step=0.05),
             Param("format", type="enum", choices=("portrait", "landscape", "square",), shapes=IMAGE_SHAPES,
                   desc="canvas; omit to follow the sketch's own proportions", advanced=True),

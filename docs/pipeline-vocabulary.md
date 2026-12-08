@@ -138,7 +138,7 @@ Looks up rows in a table that match a filter.
 |-------|------|----------|---------|-------------|
 | `table` | string | yes |  | table name or numeric id |
 | `filter` | string | no |  | filter expression / JSON |
-| `order_by` | string | no |  | e.g. -created_at |
+| `order_by` | string | no |  | the field to sort by; a minus in front sorts downwards |
 | `size` | int | no | `50` | rows per page (max 200) |
 | `all_pages` | bool | no |  | fetch every matching row, page after page, instead of the first `size` |
 
@@ -202,7 +202,7 @@ Searches the web (via your local SearXNG) and returns the hits.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | no |  | search query; falls back to stdin |
-| `categories` | string | no | `general` | SearXNG category |
+| `categories` | enum | no | `general` | where to search (one of: general, news, images, videos, science, it, map, music, files, social media) |
 | `limit` | int | no | `8` | how many hits to return |
 
 #### `web.fetch` 🟢
@@ -422,7 +422,7 @@ Reads text out loud and saves it as an audio file (text-to-speech).
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `text` | string | no |  | text to speak; falls back to stdin |
-| `language` | string | no | `en` | e.g. en, de |
+| `language` | enum | no | `en` | the language of the text; the voices follow it (one of: en, de) |
 | `voice` | enum | no | `` | named voice (en=kokoro af_*/am_*, de=piper thorsten/kerstin); empty = auto by language (one of: , af_bella, af_nova, am_adam, am_michael, thorsten, thorsten_emotional, kerstin) |
 | `format` | enum | no | `wav` |  (one of: wav, mp3) |
 | `engine` | enum | no | `auto` |  (one of: auto, piper, kokoro, chatterbox) |
@@ -1121,7 +1121,7 @@ Sends the previous step's result (image/video/text) to a chat or by mail without
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `channel` | string | no | `signal` | notify channel: signal (gateway) or email (SMTP) |
+| `channel` | enum | no | `signal` | notify channel: signal (gateway) or email (SMTP) (one of: signal, email) |
 | `target` | string | no |  | recipient (number or mail address); falls back to env MORA02_<CHANNEL>_TARGET |
 | `message` | string | no |  | optional caption / text body |
 | `title` | string | no |  | optional title prepended to message |
