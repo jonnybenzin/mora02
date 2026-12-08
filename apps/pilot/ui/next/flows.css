@@ -197,9 +197,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: stretch;
   width: auto;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs > .list > .list-row:nth-child(1) {
-  display: none;
-}
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] {
   padding-bottom: var(--space-200);
 }
@@ -246,10 +243,228 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .vocab {
   min-width: 0;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .vocab.vocab--large {
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 500px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .static-port-in {
+  min-width: 0;
+  width: 50px;
+  height: 25px;
+  align-self: center;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel {
+  background: var(--color-black-40);
+  padding-top: var(--space-008);
+  padding-bottom: var(--space-020);
+  border-radius: var(--radius-delg);
+  outline: var(--stroke-large) solid var(--ink-muted);
+  outline-offset: calc(-1 * var(--stroke-large));
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .header {
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 460px;
+  align-self: flex-start;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .header > .input-title {
+  min-width: 0;
+  min-height: auto;
+  height: 36px;
+  --mark-size: var(--icon-sm);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .header > .static-dot {
+  min-width: 0;
+  align-self: auto;
+  width: var(--icon-md);
+  height: var(--icon-esm);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .static-divider {
   min-width: 0;
   width: 500px;
+  height: 2px;
   align-self: auto;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .row {
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: center;
+  width: 460px;
+  height: 50px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .row > .col-1 {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .row > .col-1 > .label {
+  color: var(--ink-secondary);
+  min-height: auto;
+  align-self: center;
+  height: auto;
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .row > .col-3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 3 1 0;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .row > .col-3 > .input-source {
+  min-height: 50px;
+  width: 361px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .flow {
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .flow > .body {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-004);
+  align-items: flex-start;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .flow > .body > .row {
+  display: flex;
+  align-items: center;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .flow > .body > .row > .label {
+  color: var(--ink-secondary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .flow > .body > .row > .select-pulldown {
+  min-width: 0;
+  width: 230px;
+  --mark-size: var(--icon-sm);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format {
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-004);
+  align-items: flex-start;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row1 {
+  margin-bottom: var(--space-012);
+  display: flex;
+  column-gap: var(--space-004);
+  align-items: center;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row1 > .label {
+  color: var(--ink-secondary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row1 > .select-radio {
+  height: 24px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row1 > .name {
+  color: var(--ink-secondary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row1 > .select-radio.select-radio--on {
+  height: 24px;
+  --mark-size: var(--icon-lg);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row2 {
+  display: flex;
+  column-gap: var(--space-004);
+  align-items: center;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row2 > .input {
+  min-width: 0;
+  min-height: auto;
+  width: 218px;
+  height: 50px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .format > .body > .row2 > .ico-close {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--ink-primary);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced {
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 460px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander {
+  width: 460px;
+  --mark-size: var(--icon-sm);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-012);
+  align-items: flex-start;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .row-text-half {
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .row-text-third {
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .row-text-fourth {
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .static-port-out {
+  min-width: 0;
+  width: 50px;
+  height: 25px;
+  align-self: center;
 }
 body[data-screen="flows"][data-state="default"][data-view="catalogue"] > .page > .main > .row > .body > .content:not([data-view="catalogue"]) {
   display: none;

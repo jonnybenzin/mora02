@@ -1,5 +1,9 @@
 {
  "clip.generate": {
   "animation": "none"
+ },
+ "music.generate": {
+  "bpm": 120,
+  "duration": 60
  }
 }
