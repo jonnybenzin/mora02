@@ -2,7 +2,8 @@
 """Generate docs/pipeline-vocabulary.md from the pipeline op registry.
 
 The vocabulary is single-source-of-truth in mora02_core.pipeline.vocab; this
-renders the human-readable reference from it, grouped by bucket (semantic unit).
+renders the human-readable reference from it, grouped by use-case group (what a
+step does for the chain), each op under its display label.
 Re-run after changing an op:
 
     python3 scripts/gen-pipeline-vocab-doc.py
@@ -22,24 +23,10 @@ from mora02_core.pipeline import vocab  # noqa: E402
 
 OUT = REPO / "docs" / "pipeline-vocabulary.md"
 
-# Bucket -> readable section title, in the order they should appear. Buckets not
-# listed here are appended at the end under their raw name (so a new bucket never
-# vanishes from the doc — it just lands last until this list is updated).
-BUCKET_TITLES: list[tuple[str, str]] = [
-    ("source", "Sources"),
-    ("image", "Image generation"),
-    ("video", "Video"),
-    ("blender", "3D text (Blender / PixelText)"),
-    ("media", "Media finishing"),
-    ("audio", "Audio"),
-    ("llm", "Local LLM"),
-    ("cloud", "Cloud LLM"),
-    ("db", "Data (tables)"),
-    ("data", "Values (picking fields apart)"),
-    ("web", "Web & stock"),
-    ("publish", "Publishing"),
-    ("delivery", "Delivery / notify"),
-]
+# Sections follow vocab.GROUPS, the same groups and order the front-ends list
+# the vocabulary in, so the doc and the side bar read alike. An op whose group
+# is not in GROUPS is appended last under its raw group name - it never
+# vanishes from the doc.
 
 BADGE = {"wired": "🟢", "planned": "🟡"}
 
@@ -49,21 +36,13 @@ def _anchor(name: str) -> str:
 
 
 def _grouped_ops() -> list[tuple[str, str, list]]:
-    """Return [(bucket, title, [ops...])] in display order (non-empty groups)."""
+    """Return [(group, title, [ops...])] in display order (non-empty groups)."""
     ops = [op.to_dict() for op in vocab.all_ops()]
-    by_bucket: dict[str, list] = {}
+    by_group: dict[str, list] = {}
     for d in ops:
-        by_bucket.setdefault(d["bucket"], []).append(d)
-    seen = set()
-    out: list[tuple[str, str, list]] = []
-    for bucket, title in BUCKET_TITLES:
-        if bucket in by_bucket:
-            out.append((bucket, title, by_bucket[bucket]))
-            seen.add(bucket)
-    for bucket in by_bucket:  # any bucket not in BUCKET_TITLES, appended last
-        if bucket not in seen:
-            out.append((bucket, bucket.title(), by_bucket[bucket]))
-    return out
+        by_group.setdefault(d["group"], []).append(d)
+    order = [g for g in vocab.GROUPS if g in by_group] + [g for g in by_group if g not in vocab.GROUPS]
+    return [(g, g.title() or "Ungrouped", by_group[g]) for g in order]
 
 
 def _param_row(p: dict) -> str:
@@ -84,8 +63,9 @@ def render() -> str:
     )
     L.append("")
     L.append(
-        "The step *ops* a mora02 pipeline is built from, grouped by kind. Each op "
-        "has a plain-language line (what it does) and the technical contract "
+        "The step *ops* a mora02 pipeline is built from, grouped by what a step does "
+        "for the chain. Each op has a display label (what the front-ends show), "
+        "a plain-language line (what it does) and the technical contract "
         "(what it reads/emits, its parameters). A pipeline spec lists steps by op "
         "name; the compiler validates each against this vocabulary and emits a "
         "Lobster workflow. Step outputs are named refs — by default a step's id is "
@@ -114,18 +94,18 @@ def render() -> str:
 
     groups = _grouped_ops()
 
-    # ---- At a glance: one plain-language table per bucket --------------------
+    # ---- At a glance: one plain-language table per group ---------------------
     L.append("## At a glance")
     L.append("")
     for _bucket, title, ops in groups:
         L.append(f"### {title}")
         L.append("")
-        L.append("| Op | What it does | Status |")
-        L.append("|----|--------------|--------|")
+        L.append("| Label | Op | What it does | Status |")
+        L.append("|-------|----|--------------|--------|")
         for d in ops:
             plain = d.get("plain") or d["summary"]
             st = BADGE.get(d["status"], "")
-            L.append(f"| [`{d['name']}`](#{_anchor(d['name'])}) | {plain} | {st} |")
+            L.append(f"| {d.get('label') or ''} | [`{d['name']}`](#{_anchor(d['name'])}) | {plain} | {st} |")
         L.append("")
 
     # ---- Reference: full per-op detail, grouped ------------------------------
@@ -137,6 +117,9 @@ def render() -> str:
         for d in ops:
             L.append(f"#### `{d['name']}` {BADGE.get(d['status'], '')}")
             L.append("")
+            if d.get("label"):
+                L.append(f"**{d['label']}**")
+                L.append("")
             if d.get("plain"):
                 L.append(d["plain"])
                 L.append("")
@@ -145,6 +128,7 @@ def render() -> str:
             consumes = d["consumes"] + (" (optional)" if d["consumes_optional"] else "")
             L.append(
                 f"- **Default step id:** `{d['default_id']}`  "
+                f"\n- **Service family (bucket):** {d['bucket']}  "
                 f"\n- **Consumes (stdin):** {consumes} ({d['input_type']})  "
                 f"\n- **Emits (stdout):** {d['output_type']}"
             )

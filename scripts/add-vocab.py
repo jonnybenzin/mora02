@@ -30,6 +30,7 @@ JSON spec shape:
     "summary": "Burn subtitles into a video.",
     "plain": "Writes the spoken words into the picture so they can be read.",
     "bucket": "media",
+    "group": "transform", "label": "Burn Subtitles",
     "consumes": "one", "consumes_optional": false,
     "input_type": "video", "output_type": "video",
     "params": [
@@ -102,6 +103,10 @@ def interview() -> dict:
     # the very places a human meets it.
     spec["plain"] = _ask("plain-language line (what it does, for a non-programmer)")
     spec["bucket"] = _ask("bucket (service family)", default=spec["name"].split(".")[0])
+    # What a person sees in the side bar: the group they look under and the
+    # label they read. The op name stays the identifier and becomes the tooltip.
+    spec["group"] = _ask("group (what it does for the chain)", choices=_vocab.GROUPS)
+    spec["label"] = _ask("label (verb first, Title Case, e.g. 'Generate Image')")
 
     # What the VOCABULARY table needs and nothing can measure: where the work
     # happens, whether money moves, whether it can be undone. Asked here because
@@ -183,6 +188,8 @@ def render_op(spec: dict) -> str:
     lines.append(f"        summary={_s(spec['summary'])},")
     lines.append(f"        plain={_s(spec['plain'])},")
     lines.append(f"        bucket={_s(spec.get('bucket', ''))},")
+    lines.append(f"        group={_s(spec.get('group', ''))},")
+    lines.append(f"        label={_s(spec.get('label', ''))},")
     lines.append(f"        runs_on={_s(spec.get('runs_on', ''))},")
     lines.append(f"        service={_s(spec.get('service', ''))},")
     if spec.get("cost", "free") != "free":
@@ -242,6 +249,14 @@ def validate(spec: dict) -> None:
             "error: plain is required — the flow-builder palette and the generated "
             "doc both lead with it; an op without one is mute where humans meet it"
         )
+    if spec.get("group") not in _vocab.GROUPS:
+        raise SystemExit(f"error: group must be one of {_vocab.GROUPS} - the side bar lists ops by group")
+    label = (spec.get("label") or "").strip()
+    if not label:
+        raise SystemExit("error: label is required - it is what the side bar shows instead of the op name")
+    taken = next((o.name for o in _vocab.all_ops() if o.label.lower() == label.lower()), None)
+    if taken:
+        raise SystemExit(f"error: label {label!r} is already the label of {taken!r}")
     if spec.get("consumes", "none") not in _CONSUMES:
         raise SystemExit(f"error: consumes must be one of {_CONSUMES}")
     # Prove the rendered Op source is valid Python that builds an Op.

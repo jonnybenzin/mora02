@@ -352,3 +352,16 @@ def test_a_ref_to_an_unknown_step_is_still_refused_when_dotted():
     }
     with pytest.raises(PipelineError, match="unknown or later"):
         compile_to_lobster(spec)
+
+
+def test_every_op_has_a_group_and_a_label_of_its_own():
+    # Front-ends list the vocabulary by group and show the label instead of the
+    # name: an op without either would vanish from the list or show up twice.
+    from mora02_core.pipeline import vocab
+
+    ops = vocab._DECLARED
+    assert [o.name for o in ops if o.group not in vocab.GROUPS] == []
+    assert [o.name for o in ops if not o.label] == []
+    labels = [o.label for o in ops]
+    assert sorted(set(labels)) == sorted(labels)
+    assert all(g in {o.group for o in ops} for g in vocab.GROUPS)
