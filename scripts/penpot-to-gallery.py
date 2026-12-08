@@ -4903,7 +4903,16 @@ def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     own = [] if said else [block(f".{ptype} > .track > .fill", {"width": at})]
     # dragging must not select text or scroll the page; the whole track takes the pointer
     own.append(block(f".{ptype} > .track", {"cursor": "pointer", "touch-action": "none"}))
-    own.append(block(f".{ptype}", {"user-select": "none", "-webkit-user-select": "none"}))
+    still = {"user-select": "none", "-webkit-user-select": "none"}
+    if track.get("parentId") == default.get("id") and track.get("layoutItemVSizing") == "fill":
+        # The track fills the slider's height, the knob the track's: the slider itself has
+        # to say how high that is. A placed copy takes no height from where it stands (a
+        # primitive keeps its own), so without this line a slider in a form's row was as
+        # high as its fill, 2 px, and the knob with it (user 2026-12-08). As `height`, not
+        # `min-height`: a placement repeats the lines its type sets, and every placement
+        # carries `min-height: auto` - that would take a least height away again.
+        still["height"] = f"{round(default['height'])}px"
+    own.append(block(f".{ptype}", still))
     if text:
         # the least the text is wide is its drawn (widest) value as the browser sets it, not
         # Penpot's pixel count of it: the two differ by a pixel, and one pixel is a track that
