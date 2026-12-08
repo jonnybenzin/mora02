@@ -5401,6 +5401,24 @@ def sizing_findings(file: dict, ref: str) -> list[str]:
         return [f"sizing: the watcher could not run ({exc}); sizing flips are not checked"]
 
 
+def component_findings(file: dict, ref: str) -> list[str]:
+    """Copies without a main and components lost since the last compile, from
+    scripts/penpot-component-check.py.
+
+    Why here: cutting and pasting a frame that holds mains deletes the components and
+    leaves copies that look the same; the mains of prim / input went that way and it was
+    found two days later (2026-12-06). Like the sizing watcher this is a check, never a
+    reason to stop: if it fails, that is a finding."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("penpot_component_check", os.path.join(HERE, "penpot-component-check.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.compile_findings(file, ref)
+    except Exception as exc:   # noqa: BLE001 - see above
+        return [f"components: the watcher could not run ({exc}); lost mains are not checked"]
+
+
 def parse_states(board: dict, rd: Reader) -> dict:
     """{type: {variant: {state: frame}}} for one prim/<family> board.
 
@@ -5588,6 +5606,7 @@ def main():
     findings.extend(motion_board_findings(file, lookup))
     findings.extend(motion_token_findings(lookup))   # after every emitter ran: MOTION_ASKED is complete
     findings.extend(sizing_findings(file, args.file))
+    findings.extend(component_findings(file, args.file))
     # read by scripts/penpot-motion-board.py; generated, so it lives with the other output
     slots = os.path.join(HERE, "..", "output", "_default", "gallery", "motion-slots.json")
     try:
