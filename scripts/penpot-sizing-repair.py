@@ -13,11 +13,21 @@ layer said before.
 What it sets back, and nothing else - three kinds of damage, each with a mark that a
 wanted change does not carry:
 
-  Fill -> Fix     width or height the snapshot knows as Fill and the file holds as Fix
+  Fill -> Fix     width or height the snapshot knows as Fill and the file holds as Fix,
+                  where the layer stands in a layout (without one Fill cannot hold: a
+                  main component lying on its board is Fix, and setting it so is a
+                  correction, not damage)
   Fit -> Fix      the same from Fit, but only in a copy whose main still says Fit (in a
                   main or a plain frame, fixing a size is what a designer does)
   spacing lost    a margin or padding side that had a value and has none now, while the
                   same token still stands on that side
+  margin behind   a row standing directly in a column (`col`) whose margin carries the
+                  same token as its main but another value. Penpot's sync hands a copy
+                  the main's token and not the main's value (seen 2026-12-09 on 24
+                  copies, margin only; "Improve sync of layout item attributes",
+                  penpot#12851, reads like the fix, in 2.19.1). Needs no snapshot: the
+                  main is the witness. Only in a column, because the rows inside an
+                  expander stand at 0 on purpose - their frame carries the inset.
 
 Every other change since the snapshot is listed as "taken as yours" and left alone.
 
@@ -84,14 +94,14 @@ def transit_layers(api, fid) -> dict:
     return out
 
 
-def damage(was: dict, now: dict, main: dict | None) -> tuple[list, list[str]]:
+def damage(was: dict, now: dict, main: dict | None, parent: str = "", in_layout: bool = True) -> tuple[list, list[str]]:
     """(operations that set this layer back, what they do in words)."""
     ops, words = [], []
     sized = []
     for snap, attr, word in AXES:
         if now.get(attr) != "~:fix":
             continue
-        if was.get(snap) == "fill":
+        if was.get(snap) == "fill" and in_layout:
             ops.append((attr, "~:fill"))
             words.append(f"{word} Fix -> Fill")
             sized.append(attr)
@@ -110,6 +120,11 @@ def damage(was: dict, now: dict, main: dict | None) -> tuple[list, list[str]]:
             if before and not (held.get(f"~:{key}") or 0) and token and token == tokens_was.get(key):
                 back[f"~:{key}"] = before
                 words.append(f"{word} {side} 0 -> {before:g} ({token})")
+            elif letter == "m" and parent == "col" and main is not None and token and token == (main.get("~:applied-tokens") or {}).get(f"~:{key}"):
+                theirs = (main.get(attr) or {}).get(f"~:{key}") or 0
+                if theirs != (held.get(f"~:{key}") or 0):
+                    back[f"~:{key}"] = theirs
+                    words.append(f"{word} {side} {held.get(f'~:{key}') or 0:g} -> {theirs:g} ({token}, as its main)")
         if back:
             ops.append((attr, {**held, **back}))
     return [(ops, sized)] if ops else [], words
@@ -157,13 +172,21 @@ def main() -> int:
             continue
         ref = now.get("~:shape-ref")
         main_shape = layers.get(ref[2:] if isinstance(ref, str) and ref.startswith("~u") else ref, (None, None))[1] if ref else None
-        found, words = damage(was, now, main_shape)
+        pref = now.get("~:parent-id")
+        above = layers.get(pref[2:] if isinstance(pref, str) and pref.startswith("~u") else pref, (None, {}))[1]
+        found, words = damage(was, now, main_shape, above.get("~:name", ""), bool(above.get("~:layout")))
         if not found:
             continue
         ops, sized = found[0]
         touched = now.get("~:touched")
         names = list(touched[2]) if touched else []
-        left = [n for n in names if n not in sized]
+        # A sizing set back in a copy is an override only where the main says something
+        # else (a row is Fix in its main and Fill in a form): there it must stay among
+        # the copy's overrides, or the next sync takes it away again. Where the main
+        # says the same, it must not stand there, so the copy follows its main again.
+        back = dict((attr, val) for attr, val in ops if attr in sized)
+        same = [attr for attr in sized if main_shape is not None and main_shape.get(attr) == back[attr]]
+        left = sorted(set(n for n in names if n not in same) | (set(sized) - set(same) if ref else set()))
         where = (after.get(lid) or was)["path"]   # as the layer is called now: it may have been renamed since
         todo.append((pid, lid, where, ops, bool(ref), names, left, words))
         per_frame[" / ".join(where.split(" / ")[:5])] += 1
@@ -202,8 +225,8 @@ def main() -> int:
     changes = []
     for pid, lid, _, ops, in_copy, names, left, _ in todo:
         operations = [{"~:type": "~:set", "~:attr": attr, "~:val": val} for attr, val in ops]
-        if in_copy and len(left) != len(names):
-            # the flip put the sizing attribute among the copy's overrides; without it the copy follows its main again
+        if in_copy and sorted(left) != sorted(names):
+            # said outright, after the values: which of them are the copy's own (see above)
             operations.append({"~:type": "~:set", "~:attr": "~:touched", "~:val": ("TAG", "set", left) if left else None})
         changes.append({"~:type": "~:mod-obj", "~:id": f"~u{lid}", "~:page-id": f"~u{pid}", "~:operations": operations})
     api.snapshot(fid, "before sizing repair")
@@ -215,7 +238,9 @@ def main() -> int:
     for _, lid, where, ops, _, _, left, _ in todo:
         now = layers.get(lid, (None, {}))[1]
         still = list(now["~:touched"][2]) if now.get("~:touched") else []
-        wrong = sorted(still) != sorted(left)
+        # the overrides are checked for the sizing only: what Penpot notes for a margin it was handed is its own business
+        watched = {attr for _, attr, _ in AXES}
+        wrong = sorted(n for n in still if n in watched) != sorted(n for n in left if n in watched)
         for attr, val in ops:
             held = now.get(attr)
             if isinstance(val, dict):
