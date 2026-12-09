@@ -1258,12 +1258,14 @@ _OPS: tuple[Op, ...] = (
             Param("steps", type="int", default="8", desc="sampler steps (turbo default 8)", advanced=True),
             Param("seed", type="int", advanced=True),
             # Ranges: what the encoder node takes, narrowed where its own limit says
-            # nothing (cfg up to 100, top_p up to 2000). No start: empty = the flow's own.
+            # nothing (cfg up to 100, top_p up to 2000). cfg_scale and temperature have
+            # no start: empty = the flow's own. The three sieves show the flow's values
+            # (user 2026-12-09); test_vocab_defaults holds them against ace_music.json.
             Param("cfg_scale", desc="how strictly the piece follows prompt and lyrics (flow: 2.0)", advanced=True, min=1, max=10, step=0.5),
             Param("temperature", desc="how much chance the model allows (flow: 0.85)", advanced=True, min=0, max=2, step=0.05),
-            Param("top_p", desc="only the likeliest continuations, up to this share (flow: 0.9)", advanced=True, min=0, max=1, step=0.05),
-            Param("top_k", type="int", desc="only the k likeliest continuations (flow: 0 = off)", advanced=True, min=0, max=100, step=1),
-            Param("min_p", desc="drops what is far less likely than the best candidate (flow: 0 = off)", advanced=True, min=0, max=1, step=0.05),
+            Param("top_p", default="0.9", desc="only the likeliest continuations, up to this share", advanced=True, min=0, max=1, step=0.05),
+            Param("top_k", type="int", default="0", desc="only the k likeliest continuations (0 = off)", advanced=True, min=0, max=100, step=1),
+            Param("min_p", default="0", desc="drops what is far less likely than the best candidate (0 = off)", advanced=True, min=0, max=1, step=0.05),
             Param("ref_audio", takes="audio", desc="optional reference-audio ref for timbre transfer"),
         ),
         consumes="one",

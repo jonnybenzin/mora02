@@ -88,6 +88,20 @@ def test_the_named_shapes_are_the_ones_the_code_sizes_by():
     assert vocab.IMAGE_SIZES == {name: f"{w}x{h}" for name, (w, h) in FORMATS.items()}
 
 
+def test_the_shown_music_starts_are_the_flows_own():
+    # A start shown in the form is written twice: here and in the ComfyUI flow.
+    import json
+    from pathlib import Path
+    import mora02_core.comfyui as comfyui
+    flow = json.loads((Path(comfyui.__file__).parent / "workflows" / "ace_music.json").read_text())
+    node = next(n["inputs"] for n in flow.values()
+                if isinstance(n, dict) and n.get("class_type") == "TextEncodeAceStepAudio1.5")
+    op = next(o for o in vocab._DECLARED if o.name == "music.generate")
+    for p in op.params:
+        if p.name in ("cfg_scale", "temperature", "top_p", "top_k", "min_p") and p.default:
+            assert float(p.default) == float(node[p.name]), p.name
+
+
 def test_at_most_one_param_of_an_op_decides_its_shape():
     for op in vocab._DECLARED:
         # a free size beside it (SIZE_ONLY, no names) is the same question asked in pixels

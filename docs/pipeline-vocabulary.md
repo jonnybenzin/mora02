@@ -538,9 +538,9 @@ Composes an original piece of music from a description (mood, tempo, optional ly
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
 | `cfg_scale` | string | no |  | how strictly the piece follows prompt and lyrics (flow: 2.0) |
 | `temperature` | string | no |  | how much chance the model allows (flow: 0.85) |
-| `top_p` | string | no |  | only the likeliest continuations, up to this share (flow: 0.9) |
-| `top_k` | int | no |  | only the k likeliest continuations (flow: 0 = off) |
-| `min_p` | string | no |  | drops what is far less likely than the best candidate (flow: 0 = off) |
+| `top_p` | string | no | `0.9` | only the likeliest continuations, up to this share |
+| `top_k` | int | no | `0` | only the k likeliest continuations (0 = off) |
+| `min_p` | string | no | `0` | drops what is far less likely than the best candidate (0 = off) |
 | `ref_audio` | string | no |  | optional reference-audio ref for timbre transfer |
 
 #### `pixeltext.render` 🟢
