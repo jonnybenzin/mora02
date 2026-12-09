@@ -991,6 +991,7 @@
   column-gap: var(--space-012);
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   min-width: 240px;
   flex: 1 1 0;
   height: 50px;
@@ -1038,6 +1039,7 @@
   column-gap: var(--space-012);
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   min-width: 240px;
   flex: 1 1 0;
   height: 50px;
