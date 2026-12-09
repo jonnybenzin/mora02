@@ -84,6 +84,8 @@ def test_the_named_shapes_are_the_ones_the_code_sizes_by():
     except ImportError:
         FORMATS = {"portrait": (768, 1152), "landscape": (1152, 768), "square": (1024, 1024)}
     same(vocab.IMAGE_SHAPES, FORMATS)
+    # the pixels a form shows for a ratio are the ones the generator makes
+    assert vocab.IMAGE_SIZES == {name: f"{w}x{h}" for name, (w, h) in FORMATS.items()}
 
 
 def test_at_most_one_param_of_an_op_decides_its_shape():

@@ -32,6 +32,9 @@ from mora02_core.pipeline._errors import PipelineError
 # pictures (comfyui.builders.FORMATS, media.clipper.RESOLUTION_PRESETS): this module stays
 # free of both, and tests/test_vocab_defaults.py holds the two against these tables.
 IMAGE_SHAPES = {"portrait": "2 / 3", "landscape": "3 / 2", "square": "1 / 1"}
+# the pixels a named ratio makes, for the size fields of a form (a copy of
+# comfyui.builders.FORMATS, held against it by tests/test_vocab_defaults.py)
+IMAGE_SIZES = {"square": "1024x1024", "portrait": "768x1152", "landscape": "1152x768"}
 CLIP_SHAPES = {"landscape": "16 / 9", "square": "1 / 1", "portrait": "9 / 16"}
 # A clip's size preset names its SHORT side; the ratio says which way the long one
 # goes (user 2026-12-09: ratio is ratio, 1080p/720p/4k are sizes).
@@ -45,6 +48,10 @@ def clip_size(ratio: str | None, preset: str | None) -> str:
     short = CLIP_PRESETS[preset or "1080p"]
     a, b = (int(x) for x in CLIP_SHAPES[ratio or "landscape"].split("/"))
     return f"{short * a // b}x{short}" if a >= b else f"{short}x{short * b // a}"
+
+
+# every size a clip's ratio and preset make, {ratio: {preset: "WxH"}}
+CLIP_SIZES = {r: {p: clip_size(r, p) for p in CLIP_PRESETS} for r in CLIP_SHAPES}
 SIZE_ONLY: dict[str, str] = {}   # no named formats: the value itself is the size, "WxH"
 
 # Cardinality of what a step reads from stdin (the previous step's output ref/value).
@@ -119,6 +126,22 @@ class Param:
     # ONE value made of two numbers, joined by this sign ("x": 1024x768): a form
     # gives it two fields side by side. Empty = not a pair.
     pair: str = ""
+    # Parameters of one op that hang together (user 2026-12-09: size, ratio and size
+    # preset condition each other). `follows` names the parameters this one is made
+    # from, `sizes` the value each of their combinations stands for - one level of
+    # the table per followed parameter. A form shows that value in this field while
+    # nobody typed one, and a click on a followed parameter takes a typed one away:
+    # the last click decides. Display only: the handler makes the pixels itself.
+    follows: tuple[str, ...] = ()
+    sizes: dict[str, Any] | None = None
+    # Other parameters a choice of this one puts on a value: a size preset is
+    # named for its landscape form (4k = 3840x2160), so picking one turns the
+    # ratio there; the ratio is then free to be turned again.
+    sets: dict[str, str] | None = None
+    # Where the step runs when this value is chosen, where that differs from the
+    # op's own runs_on ({"nanban": "cloud"}): a form shows it at once, the dot
+    # of a step says "this costs money" before the run, not after.
+    runs_on: dict[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -411,11 +434,12 @@ _OPS: tuple[Op, ...] = (
             Param("prompt", takes="text", desc="prompt text; falls back to the stdin value if omitted"),
             # "model", not "flow": a flow is what the builder makes (user 2026-12-09)
             Param("model", type="enum", default="photo", choices=_IMAGE_FLOWS, was=("flow",),
+                  runs_on={"nanban": "cloud", "nanban-pro": "cloud", "flux-ultra": "cloud"},
                   desc="which model makes the picture (local diffusion or external API)"),
             # `format` held either a name or the pixels; two questions, two fields (user 2026-12-09)
             Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
                   desc="the proportions of the picture; empty = the model's own"),
-            Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, advanced=True,
+            Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, advanced=True, follows=("ratio",), sizes=IMAGE_SIZES,
                   desc="exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio"),
             Param("batch_size", type="int", desc="number of images to generate", advanced=True),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
@@ -579,9 +603,9 @@ _OPS: tuple[Op, ...] = (
             # `resolution` mixed three questions in one word (1080p, story, 1280x720)
             Param("ratio", type="enum", default="landscape", choices=tuple(CLIP_SHAPES), shapes=CLIP_SHAPES,
                   was=("resolution",), was_values=_CLIP_RATIO_WAS, desc="the proportions of the clip: 16:9, 1:1 or 9:16"),
-            Param("size_preset", type="enum", default="1080p", choices=tuple(CLIP_PRESETS), was=("resolution",),
+            Param("size_preset", type="enum", default="1080p", choices=tuple(CLIP_PRESETS), was=("resolution",), sets={"ratio": "landscape"},
                   desc="how large: the short side in pixels (4k = 2160)"),
-            Param("size", pair="x", was=("resolution",), shapes=SIZE_ONLY,
+            Param("size", pair="x", was=("resolution",), shapes=SIZE_ONLY, follows=("ratio", "size_preset"), sizes=CLIP_SIZES,
                   desc="exact pixels, WIDTHxHEIGHT, e.g. 1280x720; overrides ratio and size preset"),
             Param("durations", default="4", desc="per-input seconds (single or comma list)"),
             # an effect is off unless somebody asks for it (user 2026-12-04; was: pan)
