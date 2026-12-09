@@ -2,8 +2,23 @@
  "clip.generate": {
   "animation": "none"
  },
+ "image.generate": {
+  "batch_size": 1,
+  "cfg": "7",
+  "steps": 25
+ },
+ "image.render": {
+  "cfg": "7",
+  "steps": 25
+ },
  "music.generate": {
   "bpm": 120,
-  "duration": 60
+  "cfg_scale": "2",
+  "duration": 60,
+  "min_p": "0",
+  "steps": 8,
+  "temperature": "0.85",
+  "top_k": 0,
+  "top_p": "0.9"
  }
 }
