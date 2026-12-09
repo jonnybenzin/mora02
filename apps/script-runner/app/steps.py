@@ -1403,7 +1403,7 @@ async def _step_web_search(inputs: List[str], params: dict) -> dict:
     if not query:
         raise ValueError("web.search needs a query (?query= or on stdin)")
     try:
-        found = await web.search(query, categories=params.get("categories", "general"),
+        found = await web.search(query, categories=",".join(c.strip() for c in params.get("categories", "general").split(",") if c.strip()),
                                  limit=int(params["limit"]) if params.get("limit") else 8)
     except web.WebError as e:
         raise ValueError(str(e)) from e

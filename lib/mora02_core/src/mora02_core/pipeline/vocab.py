@@ -113,6 +113,12 @@ class Param:
     # one the rest. `was_values` names old values that read differently today
     # ({"story": "portrait"}).
     was_values: dict[str, str] | None = None
+    # Several of the choices at once, written as a comma list ("news,science"): a
+    # form gives it chips that stay pressed. Needs choices or choices_from.
+    multi: bool = False
+    # ONE value made of two numbers, joined by this sign ("x": 1024x768): a form
+    # gives it two fields side by side. Empty = not a pair.
+    pair: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,7 +220,7 @@ def param_desc(p: Param) -> str:
 # The kinds of field a form knows, as the pattern form in Penpot names its rows:
 # `vocab.default.large (pattern)` holds one row per kind (`row-toggle-fourth (bool)`),
 # and a form that is not drawn by hand is put together from those.
-PARAM_KINDS = ("takes", "bool", "few", "many", "dial", "number", "long", "text")
+PARAM_KINDS = ("takes", "bool", "few", "many", "multi", "dial", "number", "pair", "long", "text")
 # where a parameter's values come from when they are not written down here (Param.choices_from)
 CHOICE_SOURCES = ("tables", "fields", "stores", "styles")
 # Dial or number is about the parameter, not about whole or fractional (user 2026-12-08):
@@ -240,10 +246,14 @@ def param_kind(p: Param) -> str:
         return "takes"
     if p.type == "bool":
         return "bool"
+    if p.multi and (p.choices or p.choices_from):
+        return "multi"
     if p.choices_from:
         return "many"
     if p.choices:
         return "few" if len(p.choices) <= FEW else "many"
+    if p.pair:
+        return "pair"
     if p.name in _DIALS and p.min is not None and p.max is not None:
         return "dial"
     if p.type == "int" or p.min is not None or p.max is not None:
@@ -405,7 +415,7 @@ _OPS: tuple[Op, ...] = (
             # `format` held either a name or the pixels; two questions, two fields (user 2026-12-09)
             Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
                   desc="the proportions of the picture; empty = the model's own"),
-            Param("size", was=("format",), shapes=SIZE_ONLY, advanced=True,
+            Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, advanced=True,
                   desc="exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio"),
             Param("batch_size", type="int", desc="number of images to generate", advanced=True),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
@@ -520,7 +530,7 @@ _OPS: tuple[Op, ...] = (
             Param("seed", type="int", advanced=True),
             # no named formats: portrait/landscape/square are IMAGE sizes (1152x768), three times
             # the pixels the video flows are built for
-            Param("size", was=("format",), desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
+            Param("size", pair="x", was=("format",), desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
             Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
             Param("negative", advanced=True, long=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
         ),
@@ -571,7 +581,7 @@ _OPS: tuple[Op, ...] = (
                   was=("resolution",), was_values=_CLIP_RATIO_WAS, desc="the proportions of the clip: 16:9, 1:1 or 9:16"),
             Param("size_preset", type="enum", default="1080p", choices=tuple(CLIP_PRESETS), was=("resolution",),
                   desc="how large: the short side in pixels (4k = 2160)"),
-            Param("size", was=("resolution",), shapes=SIZE_ONLY,
+            Param("size", pair="x", was=("resolution",), shapes=SIZE_ONLY,
                   desc="exact pixels, WIDTHxHEIGHT, e.g. 1280x720; overrides ratio and size preset"),
             Param("durations", default="4", desc="per-input seconds (single or comma list)"),
             # an effect is off unless somebody asks for it (user 2026-12-04; was: pan)
@@ -1009,7 +1019,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("query", takes="text", desc="search query; falls back to stdin"),
-            Param("categories", type="enum", default="general",
+            Param("categories", type="enum", default="general", multi=True,
                   choices=("general", "news", "images", "videos", "science", "it", "map", "music", "files", "social media"),
                   desc="where to search", more="more available"),
             Param("limit", type="int", default="8", desc="how many hits to return"),
@@ -1557,6 +1567,8 @@ _DEFAULTS_FILE = (Path(_DEFAULTS_DIR) if _DEFAULTS_DIR else Path(__file__).with_
 
 def _fits(param: Param, value: Any) -> bool:
     """Whether `value` is one this parameter can start on."""
+    if param.choices and param.multi:
+        return isinstance(value, str) and value != "" and all(v.strip() in param.choices for v in value.split(","))
     if param.choices:
         return value in param.choices
     if param.min is not None or param.max is not None:
@@ -1816,7 +1828,8 @@ def validate_op(
     for p in op.params:
         if p.required and p.name not in params and p.name not in ref_params:
             raise PipelineError(f"op {name!r}: missing required param {p.name!r}")
-        if p.choices and p.name in params and str(params[p.name]) not in p.choices:
+        said = [v.strip() for v in str(params[p.name]).split(",")] if p.multi and p.name in params else [str(params.get(p.name))]
+        if p.choices and p.name in params and not all(v in p.choices for v in said):
             raise PipelineError(
                 f"op {name!r}: param {p.name!r}={params[p.name]!r} not in "
                 f"{list(p.choices)}"

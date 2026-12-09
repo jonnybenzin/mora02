@@ -57,8 +57,8 @@ SMALL = 3   # up to this many parameters a vocabulary counts as small
 # gets is the designer's, in the pattern - this table only repeats it for the lists, so a
 # hand-built form starts from the same rows as a generated one.
 ROW_OF_KIND = {"takes": "row-source-fourth", "bool": "row-toggle-fourth", "few": "row-radio-fourth",
-               "many": "row-pulldown-half", "dial": "row-slider-third", "number": "row-value-half",
-               "long": "row-textarea-full", "text": "row-text-half"}
+               "many": "row-pulldown-half", "multi": "row-selectchip-fourth", "dial": "row-slider-third",
+               "number": "row-value-half", "pair": "row-pair-fourth", "long": "row-textarea-full", "text": "row-text-half"}
 
 
 def row_for(p) -> str:
@@ -68,7 +68,7 @@ def row_for(p) -> str:
 
 def note_for(p) -> str:
     kind = vocab.param_kind(p)
-    bits = [{"takes": f"takes {p.takes}", "bool": "on / off", "dial": "dial", "number": "number", "long": "long text", "text": "text"}.get(kind)
+    bits = [{"takes": f"takes {p.takes}", "bool": "on / off", "dial": "dial", "number": "number", "pair": f"two numbers, {p.pair}", "long": "long text", "text": "text"}.get(kind)
             or (f"choice, asked at run time ({p.choices_from.split(':')[0]})" if p.choices_from else f"{len(p.choices)} options")]
     if p.default not in (None, ""):
         bits.append(f"starts on {p.default}{' ' + p.unit if p.unit else ''}")
