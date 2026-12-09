@@ -265,13 +265,13 @@ services:
  # ============================================================================
 
   penpot-backend:
-    image: penpotapp/backend:2.17.2 
+    image: penpotapp/backend:2.19.5
     container_name: penpot-backend
     restart: unless-stopped
     volumes:
       - /opt/mora02/volumes/penpot-assets:/opt/data/assets
     environment:
-      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-smtp disable-google-fonts-provider enable-access-tokens"
+      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-smtp disable-google-fonts-provider enable-access-tokens disable-admin-console"
       PENPOT_PUBLIC_URI: "http://localhost:8101"
       PENPOT_DATABASE_URI: "postgresql://postgres-tools/penpot"
       PENPOT_DATABASE_USERNAME: penpot
@@ -288,7 +288,7 @@ services:
       - mora02-net
 
   penpot-exporter:
-    image: penpotapp/exporter:2.17.2
+    image: penpotapp/exporter:2.19.5
     container_name: penpot-exporter
     restart: unless-stopped
     extra_hosts:
@@ -305,7 +305,7 @@ services:
       - mora02-net
 
   penpot-frontend:
-    image: penpotapp/frontend:2.17.2
+    image: penpotapp/frontend:2.19.5
     container_name: penpot-frontend
     restart: unless-stopped
     ports:
@@ -313,7 +313,7 @@ services:
     volumes:
       - /opt/mora02/volumes/penpot-assets:/opt/data/assets
     environment:
-      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-google-fonts-provider enable-access-tokens"
+      PENPOT_FLAGS: "enable-registration enable-login-with-password disable-email-verification disable-google-fonts-provider enable-access-tokens disable-admin-console"
       PENPOT_PUBLIC_URI: "http://localhost:8101"
       PENPOT_BACKEND_URI: "http://penpot-backend:6060"
       PENPOT_EXPORTER_URI: "http://penpot-exporter:6061"

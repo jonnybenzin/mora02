@@ -39,6 +39,21 @@ def read_token() -> str:
     return tok
 
 
+def _one_stroke_token(file: dict) -> dict:
+    """Since Penpot 2.19 a stroke-width token stands on each side of a shape
+    (strokeWidthTop/Right/Bottom/Left) and `strokeWidth` is gone. Every reader here
+    asks for the one width a stroke has: where the four sides carry the same token it
+    is put back under the old name. Sides that differ are left alone - nothing here
+    compiles a stroke per side, and the missing token then shows up as a finding."""
+    sides = ("strokeWidthTop", "strokeWidthRight", "strokeWidthBottom", "strokeWidthLeft")
+    for page in ((file.get("data") or {}).get("pagesIndex") or {}).values():
+        for shape in (page.get("objects") or {}).values():
+            tokens = shape.get("appliedTokens")
+            if tokens and "strokeWidth" not in tokens and len({tokens.get(k) for k in sides}) == 1 and tokens.get(sides[0]):
+                tokens["strokeWidth"] = tokens[sides[0]]
+    return file
+
+
 class Penpot:
     def __init__(self):
         self.base = os.environ.get("PENPOT_URL", "http://127.0.0.1:8101").rstrip("/")
@@ -87,7 +102,7 @@ class Penpot:
         return hits[0]["id"]
 
     def file(self, ref: str) -> dict:
-        return self.rpc("get-file", {"id": self.resolve_file(ref)})
+        return _one_stroke_token(self.rpc("get-file", {"id": self.resolve_file(ref)}))
 
     def font_ids(self, team_id: str) -> dict[str, str]:
         """family name -> font id, for the fonts uploaded to the team.
