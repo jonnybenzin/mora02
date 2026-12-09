@@ -53,7 +53,7 @@ GOOD = {"name": "probe-good", "description": "probe", "steps": [
     {"llm.image_prompt": {"id": "prompt", "subject": {"arg": "subject", "default": "x"}}},
     {"image.generate": {"id": "picture", "model": "photo"}},
     {"review": "ok?"},
-    {"clip.generate": {"id": "clip", "resolution": "720p"}},
+    {"clip.generate": {"id": "clip", "size_preset": "720p"}},
 ]}
 
 

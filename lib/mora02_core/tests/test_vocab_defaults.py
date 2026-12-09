@@ -74,7 +74,11 @@ def test_the_named_shapes_are_the_ones_the_code_sizes_by():
             a, b = (int(x) for x in shapes[name].split("/"))
             assert Fraction(a, b) == Fraction(w, h), name
 
-    same(vocab.CLIP_SHAPES, RESOLUTION_PRESETS)
+    # every one-word resolution of old lands, split into ratio and preset, on the pixels it meant
+    for old, (w, h) in RESOLUTION_PRESETS.items():
+        now = vocab.current_names("clip.generate", {"resolution": old})
+        assert set(now) <= {"ratio", "size_preset"}, old
+        assert vocab.clip_size(now.get("ratio"), now.get("size_preset")) == f"{w}x{h}", old
     try:   # the ComfyUI side pulls in its HTTP client; where that is missing the table is checked by hand below
         from mora02_core.comfyui.builders import FORMATS
     except ImportError:
@@ -84,7 +88,8 @@ def test_the_named_shapes_are_the_ones_the_code_sizes_by():
 
 def test_at_most_one_param_of_an_op_decides_its_shape():
     for op in vocab._DECLARED:
-        assert sum(1 for p in op.params if p.shapes is not None) <= 1, op.name
+        # a free size beside it (SIZE_ONLY, no names) is the same question asked in pixels
+        assert sum(1 for p in op.params if p.shapes) <= 1, op.name
 
 
 def test_a_file_that_is_no_table_changes_nothing():

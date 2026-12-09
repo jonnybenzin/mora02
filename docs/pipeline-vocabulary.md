@@ -328,8 +328,9 @@ Makes a brand-new picture from a text description.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | prompt text; falls back to the stdin value if omitted |
-| `flow` | enum | no | `photo` | model/flow preset (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, nanban, nanban-pro, flux-ultra) |
-| `format` | string | no |  | portrait|landscape|square or WIDTHxHEIGHT |
+| `model` | enum | no | `photo` | which model makes the picture (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, nanban, nanban-pro, flux-ultra) |
+| `ratio` | enum | no |  | the proportions of the picture; empty = the model's own (one of: square, portrait, landscape) |
+| `size` | string | no |  | exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio |
 | `batch_size` | int | no |  | number of images to generate |
 | `testrun` | bool | no |  | set '1' for a fast low-quality test run |
 | `seed` | int | no |  | same seed + same settings = the same picture again; empty = random |
@@ -372,7 +373,7 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `length` | int | no |  | FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101) |
 | `fps` | int | no |  | frames per second 8–60 |
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
-| `format` | string | no |  | WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide) |
+| `size` | string | no |  | WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide) |
 | `steps` | int | no |  | sampler steps, split over the two passes; empty = the flow's own |
 | `negative` | string | no |  | what must NOT be in the video; added behind the flow's own negative text |
 
@@ -528,7 +529,7 @@ Composes an original piece of music from a description (mood, tempo, optional ly
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | music style/genre tags; falls back to the stdin value |
 | `lyrics` | string | no |  | lyrics text; empty = instrumental |
-| `duration` | int | no | `30` | length in seconds |
+| `duration` | int | no | `60` | length in seconds |
 | `bpm` | int | no | `120` | tempo in beats per minute |
 | `key` | enum | no | `C major` | musical key and scale (one of: C major, G major, D major, A major, E major, F major, Bb major, Eb major, A minor, E minor, D minor, B minor, C minor, G minor, F# minor, F# major, Eb minor) |
 | `time_signature` | enum | no | `4/4` | time signature: 4/4 is the usual one, 3/4 a waltz, 6/8 swaying (one of: 2/4, 3/4, 4/4, 6/8) |
@@ -711,8 +712,8 @@ Changes a picture you already have — e.g. put a blue hat on the rabbit — ins
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | yes |  | what to change about the incoming image, e.g. 'add a blue hat' |
-| `flow` | enum | no | `nanban` | editing model (external API) (one of: nanban, nanban-pro) |
-| `format` | string | no |  | portrait|landscape|square — omit to keep the source shape |
+| `model` | enum | no | `nanban` | editing model (external API) (one of: nanban, nanban-pro) |
+| `ratio` | enum | no |  | the proportions of the result; empty = keep the source's (one of: square, portrait, landscape) |
 | `temperature` | string | no |  | how freely the model reinterprets, 0.0-2.0 |
 
 #### `image.cutout` 🟢
@@ -808,14 +809,14 @@ Takes a drawing as the skeleton and paints a finished picture over it. What it l
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | yes |  | the look: style, colours, mood, materials - the composition comes from the sketch |
-| `flow` | enum | no | `concept` | the SDXL checkpoint = the look family: photo, epic realism, concept art (one of: photo, epic, concept) |
+| `model` | enum | no | `concept` | the SDXL checkpoint = the look family: photo, epic realism, concept art (one of: photo, epic, concept) |
 | `strength` | string | no | `0.7` | how firmly the model keeps to the lines, 0-1 |
 | `control` | enum | no | `scribble` | which head of the Union model reads the drawing: scribble for loose strokes, lineart for clean lines (one of: scribble, lineart, canny, auto) |
 | `prepare` | bool | no | `true` | turn the sketch into white lines on black first (what the control heads expect); off for a map you made yourself |
 | `end_percent` | string | no | `0.7` | after this share of the denoising the lines may be let go, 0-1 |
 | `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter |
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
-| `format` | enum | no |  | canvas; omit to follow the sketch's own proportions (one of: portrait, landscape, square) |
+| `ratio` | enum | no |  | the proportions of the canvas; empty = the sketch's own (one of: square, portrait, landscape) |
 | `seed` | int | no |  | fixed seed for a repeatable result |
 | `steps` | int | no |  | sampler steps (flow default when omitted) |
 | `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own |
@@ -968,7 +969,9 @@ Stitches several videos together into one clip, optionally laying a music track 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `name` | string | no |  | output filename; auto-generated if omitted |
-| `resolution` | string | no | `1080p` | 1080p|720p|4k|square|story|reels or WxH |
+| `ratio` | enum | no | `landscape` | the proportions of the clip: 16:9, 1:1 or 9:16 (one of: landscape, square, portrait) |
+| `size_preset` | enum | no | `1080p` | how large: the short side in pixels (4k = 2160) (one of: 720p, 1080p, 4k) |
+| `size` | string | no |  | exact pixels, WIDTHxHEIGHT, e.g. 1280x720; overrides ratio and size preset |
 | `durations` | string | no | `4` | per-input seconds (single or comma list) |
 | `animation` | enum | no | `none` | motion style (one of: pan, zoom_in, zoom_out, none) |
 | `soundtrack` | string | no |  | optional audio ref to lay over the clip as its music track (handler support planned) |

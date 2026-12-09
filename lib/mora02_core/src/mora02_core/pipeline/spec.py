@@ -30,7 +30,7 @@ Spec shape (JSON is the documented default; YAML is accepted, being a superset):
         {"image.generate": {"model": "photo"}},
         {"notify.image": {"target": "+49...", "message": "approve?"}},
         {"gate": "Approve the generated image (check your phone)?"},
-        {"clip.generate": {"in": "image", "resolution": "720p", "durations": "3"}}
+        {"clip.generate": {"in": "image", "size_preset": "720p", "durations": "3"}}
       ]
     }
 

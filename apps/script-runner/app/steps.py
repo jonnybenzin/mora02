@@ -612,7 +612,7 @@ async def _step_image_generate(inputs: List[str], params: dict) -> dict:
     result = await generate_images(
         prompt,
         flow=params.get("model", "photo"),
-        format=params.get("format"),
+        format=params.get("size") or params.get("ratio"),
         batch_size=int(params["batch_size"]) if params.get("batch_size") else None,
         testrun=params.get("testrun") == "1",
         seed=_num("seed", int),
@@ -655,7 +655,7 @@ async def _step_image_edit(inputs: List[str], params: dict) -> dict:
         src,
         prompt,
         flow=params.get("model", "nanban"),
-        image_format=params.get("format"),
+        image_format=params.get("ratio"),
         temperature=float(params["temperature"]) if params.get("temperature") else None,
     )
     assets = result.get("assets") or []
@@ -708,7 +708,7 @@ async def _step_image_render(inputs: List[str], params: dict) -> dict:
         end_percent=_num("end_percent", 0.7),
         control=params.get("control") or "scribble",
         prepare=str(params.get("prepare", "true")).lower() not in ("false", "0", "no", "off"),
-        image_format=params.get("format") or None,
+        image_format=params.get("ratio") or None,
         seed=int(params["seed"]) if params.get("seed") else None,
         steps=int(params["steps"]) if params.get("steps") else None,
         cfg=float(params["cfg"]) if params.get("cfg") else None,
@@ -903,11 +903,11 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
             raise ValueError(f"video.generate length={length}: frames, not seconds - "
                              "17 to 201 (30 fps: 121 frames = 4 s)")
         length = 4 * ((length - 1) // 4) + 1
-    fmt = (params.get("format") or "").strip().lower()
+    fmt = (params.get("size") or "").strip().lower()
     if fmt and not re.fullmatch(r"\d{3,4}x\d{3,4}", fmt):
         # the named formats are image sizes (landscape = 1152x768), far beyond
         # what the video flows are built for; a video names its size outright
-        raise ValueError(f"video.generate format={fmt!r}: write WIDTHxHEIGHT, e.g. 832x480")
+        raise ValueError(f"video.generate size={fmt!r}: write WIDTHxHEIGHT, e.g. 832x480")
     result = await generate_video(
         prompt or "",
         flow=flow,
@@ -1106,12 +1106,23 @@ async def _step_clip_generate(inputs: List[str], params: dict) -> dict:
     """clip.generate — assemble input image/video refs into one MP4 (Ken-Burns).
 
     Inputs: one or more asset refs on stdin (newline-separated). Params:
-    resolution, durations, animation (passed to media.create_clip). Output lands
+    ratio, size_preset, size, durations, animation (passed to media.create_clip). Output lands
     in the "clipper" store. The blocking ffmpeg work runs in a worker thread.
     """
     if not inputs:
         raise ValueError("clip.generate needs at least one input ref on stdin")
     input_paths = [asset_refs.resolve_ref(r) for r in inputs if r.strip()]
+    # `size` wins; without it ratio and preset make the pixels. A former one-word
+    # resolution (story, 4k) can still arrive in `size`, from a run-time value.
+    size = (params.get("size") or "").strip().lower()
+    if size in pipeline_vocab.CLIP_PRESETS:
+        size = pipeline_vocab.clip_size(params.get("ratio"), size)
+    elif size in ("square", "story", "reels", "landscape", "portrait"):
+        size = pipeline_vocab.clip_size({"story": "portrait", "reels": "portrait"}.get(size, size), params.get("size_preset"))
+    elif size and not re.fullmatch(r"\d{2,4}x\d{2,4}", size):
+        # the clipper falls back to 1920x1080 on anything it cannot read, without a word
+        raise ValueError(f"clip.generate size={size!r}: write WIDTHxHEIGHT, e.g. 1280x720")
+    resolution = size or pipeline_vocab.clip_size(params.get("ratio"), params.get("size_preset"))
     out_store = "clipper"
     out_path = step_out_path(out_store, params.get("name"), f"pipe_{uuid.uuid4().hex[:8]}.mp4")
     out_name = out_path.name
@@ -1119,7 +1130,7 @@ async def _step_clip_generate(inputs: List[str], params: dict) -> dict:
         create_clip,
         input_paths,
         out_path,
-        resolution=params.get("resolution", "1080p"),
+        resolution=resolution,
         durations=params.get("durations", "4"),
         animation=params.get("animation", "pan"),
     )

@@ -32,7 +32,19 @@ from mora02_core.pipeline._errors import PipelineError
 # pictures (comfyui.builders.FORMATS, media.clipper.RESOLUTION_PRESETS): this module stays
 # free of both, and tests/test_vocab_defaults.py holds the two against these tables.
 IMAGE_SHAPES = {"portrait": "2 / 3", "landscape": "3 / 2", "square": "1 / 1"}
-CLIP_SHAPES = {"1080p": "16 / 9", "720p": "16 / 9", "4k": "16 / 9", "square": "1 / 1", "story": "9 / 16", "reels": "9 / 16"}
+CLIP_SHAPES = {"landscape": "16 / 9", "square": "1 / 1", "portrait": "9 / 16"}
+# A clip's size preset names its SHORT side; the ratio says which way the long one
+# goes (user 2026-12-09: ratio is ratio, 1080p/720p/4k are sizes).
+CLIP_PRESETS = {"720p": 720, "1080p": 1080, "4k": 2160}
+# what `resolution` named in one word before it was split into ratio and size_preset
+_CLIP_RATIO_WAS = {"story": "portrait", "reels": "portrait"}
+
+
+def clip_size(ratio: str | None, preset: str | None) -> str:
+    """The pixels of a clip, "WxH", for a ratio and a size preset (the defaults where empty)."""
+    short = CLIP_PRESETS[preset or "1080p"]
+    a, b = (int(x) for x in CLIP_SHAPES[ratio or "landscape"].split("/"))
+    return f"{short * a // b}x{short}" if a >= b else f"{short}x{short * b // a}"
 SIZE_ONLY: dict[str, str] = {}   # no named formats: the value itself is the size, "WxH"
 
 # Cardinality of what a step reads from stdin (the previous step's output ref/value).
@@ -96,6 +108,11 @@ class Param:
     # parsed); forms, lists and handlers only ever see `name`. A rename must not
     # break the flows people already built.
     was: tuple[str, ...] = ()
+    # Where a former parameter was split in two, each part takes the old values
+    # that are its own: the one with choices those among its choices, the free
+    # one the rest. `was_values` names old values that read differently today
+    # ({"story": "portrait"}).
+    was_values: dict[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -385,7 +402,11 @@ _OPS: tuple[Op, ...] = (
             # "model", not "flow": a flow is what the builder makes (user 2026-12-09)
             Param("model", type="enum", default="photo", choices=_IMAGE_FLOWS, was=("flow",),
                   desc="which model makes the picture (local diffusion or external API)"),
-            Param("format", desc="portrait|landscape|square or WIDTHxHEIGHT", shapes=IMAGE_SHAPES),
+            # `format` held either a name or the pixels; two questions, two fields (user 2026-12-09)
+            Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
+                  desc="the proportions of the picture; empty = the model's own"),
+            Param("size", was=("format",), shapes=SIZE_ONLY, advanced=True,
+                  desc="exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio"),
             Param("batch_size", type="int", desc="number of images to generate", advanced=True),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
             # The generator always took these three; the Pilot image page sends them
@@ -499,7 +520,7 @@ _OPS: tuple[Op, ...] = (
             Param("seed", type="int", advanced=True),
             # no named formats: portrait/landscape/square are IMAGE sizes (1152x768), three times
             # the pixels the video flows are built for
-            Param("format", desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
+            Param("size", was=("format",), desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
             Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
             Param("negative", advanced=True, long=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
         ),
@@ -545,7 +566,13 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("name", desc="output filename; auto-generated if omitted", advanced=True),
-            Param("resolution", default="1080p", desc="1080p|720p|4k|square|story|reels or WxH", shapes=CLIP_SHAPES),
+            # `resolution` mixed three questions in one word (1080p, story, 1280x720)
+            Param("ratio", type="enum", default="landscape", choices=tuple(CLIP_SHAPES), shapes=CLIP_SHAPES,
+                  was=("resolution",), was_values=_CLIP_RATIO_WAS, desc="the proportions of the clip: 16:9, 1:1 or 9:16"),
+            Param("size_preset", type="enum", default="1080p", choices=tuple(CLIP_PRESETS), was=("resolution",),
+                  desc="how large: the short side in pixels (4k = 2160)"),
+            Param("size", was=("resolution",), shapes=SIZE_ONLY,
+                  desc="exact pixels, WIDTHxHEIGHT, e.g. 1280x720; overrides ratio and size preset"),
             Param("durations", default="4", desc="per-input seconds (single or comma list)"),
             # an effect is off unless somebody asks for it (user 2026-12-04; was: pan)
             Param("animation", type="enum", default="none",
@@ -1321,8 +1348,8 @@ _OPS: tuple[Op, ...] = (
                   desc="what to change about the incoming image, e.g. 'add a blue hat'"),
             Param("model", type="enum", default="nanban", was=("flow",),
                   choices=("nanban", "nanban-pro"), desc="editing model (external API)"),
-            Param("format", shapes=IMAGE_SHAPES, desc="portrait|landscape|square — omit to keep the source shape",
-                  advanced=True),
+            Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
+                  desc="the proportions of the result; empty = keep the source's", advanced=True),
             Param("temperature", desc="how freely the model reinterprets, 0.0-2.0",
                   advanced=True, min=0, max=2, step=0.1),
         ),
@@ -1460,8 +1487,8 @@ _OPS: tuple[Op, ...] = (
             Param("end_percent", default="0.7", desc="after this share of the denoising the lines may be let go, 0-1", advanced=True, min=0, max=1, step=0.05),
             Param("style", choices_from="styles", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
             Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True, min=0, max=1, step=0.05),
-            Param("format", type="enum", choices=("portrait", "landscape", "square",), shapes=IMAGE_SHAPES,
-                  desc="canvas; omit to follow the sketch's own proportions", advanced=True),
+            Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
+                  desc="the proportions of the canvas; empty = the sketch's own", advanced=True),
             Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
             Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
             Param("cfg", advanced=True, min=1, max=15, step=0.5, desc="how strictly the picture follows the prompt; empty = the flow's own"),
@@ -1727,19 +1754,35 @@ def slim(after: str | None = None) -> list[dict[str, Any]]:
 def current_names(name: str, params: dict[str, Any]) -> dict[str, Any]:
     """`params` with every former parameter name (Param.was) replaced by today's.
 
-    An unknown op or key is left as it is: saying so is validate_op's job. Writing
-    the old and the new name side by side is refused - nobody can tell which counts.
+    Where one former name now belongs to several parameters (format -> ratio, size)
+    the VALUE decides: a parameter with choices takes the values among its choices
+    (or its was_values, translated), the free one takes the rest - also a value
+    only known at run time ({"from": ...}, {"arg": ...}), which is why the handlers
+    still read a name in the free field. An unknown op or key is left as it is:
+    saying so is validate_op's job. Writing the old and the new name side by side
+    is refused - nobody can tell which counts.
     """
     op = _live()[2].get(name)
     if op is None:
         return params
-    renamed = {old: p.name for p in op.params for old in p.was}
+    heirs: dict[str, list[Param]] = {}
+    for p in op.params:
+        for old in p.was:
+            heirs.setdefault(old, []).append(p)
     out: dict[str, Any] = {}
     for key, value in params.items():
-        new = renamed.get(key, key)
-        if new in out:
-            old = next(o for o, n in renamed.items() if n == new and o in params)
-            raise PipelineError(f"op {name!r}: {old!r} is the former name of {new!r}; write only {new!r}")
+        new = key
+        if key in heirs:
+            word = value.strip().lower() if isinstance(value, str) else None
+            picky = [p for p in heirs[key] if p.choices]
+            free = [p for p in heirs[key] if not p.choices]
+            heir = next((p for p in picky if word is not None and (word in p.choices or word in (p.was_values or {}))), None)
+            heir = heir or (free or picky)[0]
+            if heir.choices and word is not None:
+                value = (heir.was_values or {}).get(word, word)
+            new = heir.name
+        if new in out or (new != key and new in params):
+            raise PipelineError(f"op {name!r}: {key!r} is the former name of {new!r}; write only {new!r}")
         out[new] = value
     return out
 

@@ -281,7 +281,7 @@ def tier2() -> None:
     t = 2
     check("image.generate", t, [TEXT_SEED, {"image.generate": {
         "id": "probe", "in": "none", "prompt": "a small red lighthouse, plain background",
-        "model": "sd15", "format": "square"}}], "image", timeout=900)
+        "model": "sd15", "ratio": "square"}}], "image", timeout=900)
     for op in ("image.cutout", "image.erase", "image.upscale", "image.expand",
                "image.facefix"):
         check(op, t, [PIC_SEED, {op: {"id": "probe", "in": "pic"}}], "image", timeout=900)
@@ -324,7 +324,7 @@ def tier4() -> None:
                             "prompt": "slow gentle motion"}},
         {"video.last_frame": {"id": "probe", "in": "vid"}}], "image", timeout=1800)
     check("clip.generate", t, [PIC_SEED, {"clip.generate": {
-        "id": "probe", "in": ["pic"], "resolution": "720p", "durations": "2"}}],
+        "id": "probe", "in": ["pic"], "size_preset": "720p", "durations": "2"}}],
         "video", timeout=900)
 
 
