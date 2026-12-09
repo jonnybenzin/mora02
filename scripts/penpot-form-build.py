@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Build the raw form of a vocabulary in Penpot: the rows its parameters need, named.
+
+    penpot-form-build.py FILE VOCAB            show what would be built
+    penpot-form-build.py FILE VOCAB --write    build it (the file's tab must be closed)
+
+What a designer does by hand for every new form - copy a form, delete rows, copy the
+right ones in, rename, sort - done from the vocabulary:
+
+  skeleton   a clone of a detached form (`--like`, default image.render): the plain frames
+             form, panel, header, cols, col, advanced, expander, content, with the copies
+             they hold (ports, title, dot, divider, chevron). Its rows are left out.
+  rows       one per parameter, in the vocabulary's order: a clone of the row its kind has
+             in the pattern form `vocab.default.large (pattern)` (the same table the lists
+             on the board use, penpot-vocab-list.ROW_OF_KIND), named
+             `<row>.default (<parameter>)`. A row stays a copy of its main component, so it
+             can be swapped as any other.
+  where      parameters marked `advanced` go into the expander's content with side margin 0
+             (token space.000), the others into the first column with 20 (space.020) - the
+             arrangement penpot-sizing-repair.py holds. An expander needs two rows: a single
+             advanced parameter stands in the column, after the others, as in the lab.
+
+Nothing existing is changed: every change is an add-obj. Penpot does not lay out what a
+script adds, so the positions are worked out here (the frames of the skeleton are stacks:
+top padding, a child's margins, the row gap) and every clone is moved as a whole, its
+paths and text positions included.
+
+  texts      the title is the vocabulary's label, a row's label the parameter's, and the
+             options of a radio row read the parameter's choices (more drawn options than
+             choices: the rest is hidden; choices asked at run time: left as drawn). The
+             vocabulary fills all of these at run time anyway - they are written so the
+             form can be read on the board. A changed text loses its position data, the
+             editor measures it again; its width here is an estimate from the old text.
+
+Not done here, on purpose: a start in a bracket (`(steps=25)`), which option of a radio
+row is the chosen one (the first, as drawn), the type of the two ports (they stay the
+skeleton's).
+"""
+import argparse
+import base64
+import copy
+import importlib.util
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
+
+from penpot_api import Penpot, t_add, t_uuid, transit_body   # noqa: E402
+from mora02_core.pipeline import vocab   # noqa: E402
+
+PAGE = "02 components"
+PATTERN = "vocab.default.large (pattern)"
+GAP_TO_NEIGHBOUR = 100
+
+
+def row_of_kind() -> dict:
+    """ROW_OF_KIND of penpot-vocab-list.py (its name has hyphens, so no plain import)."""
+    spec = importlib.util.spec_from_file_location("vocab_list", os.path.join(HERE, "penpot-vocab-list.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.ROW_OF_KIND
+
+
+def page_objects(api: Penpot, fid: str) -> tuple[str, dict]:
+    """(page id, {id: shape}) of the components page, read in transit. The page is found
+    by its name with runs of spaces read as one: a slip of the hand in the page list
+    (`02  components`) must not stop the build."""
+    index = transit_body(transit_body(api.file_transit(fid))["~:data"]["~:pages-index"])
+    for pid, page in index.items():
+        page = transit_body(page)
+        if " ".join(str(page.get("~:name", "")).split()) == PAGE:
+            return pid[2:], {k: transit_body(v) for k, v in page["~:objects"].items()}
+    sys.exit(f"no page named {PAGE!r}")
+
+
+# --- geometry ----------------------------------------------------------------
+
+def rect_of(o: dict) -> dict:
+    return transit_body(o["~:selrect"])
+
+
+def shift_path(content, dx: float, dy: float):
+    """A path's segments, moved. Penpot stores them packed: 28 bytes each, a type
+    (1 move, 2 line, 3 curve, 4 close) and six floats c1x c1y c2x c2y x y."""
+    if not (isinstance(content, tuple) and content[1] == "penpot/path-data"):
+        return content
+    raw = bytearray(base64.b64decode(content[2][2:]))
+    if len(raw) % 28:
+        sys.exit(f"path data of {len(raw)} bytes is not a row of 28-byte segments; not moved, nothing written")
+    for at in range(0, len(raw), 28):
+        kind = struct.unpack_from("<H", raw, at)[0]
+        vals = list(struct.unpack_from("<6f", raw, at + 4))
+        if kind == 3:
+            vals = [vals[0] + dx, vals[1] + dy, vals[2] + dx, vals[3] + dy, vals[4] + dx, vals[5] + dy]
+        elif kind in (1, 2):
+            vals[4] += dx
+            vals[5] += dy
+        struct.pack_into("<6f", raw, at + 4, *vals)
+    return ("TAG", "penpot/path-data", "~b" + base64.b64encode(bytes(raw)).decode())
+
+
+def move(objs: dict, sid: str, dx: float, dy: float) -> None:
+    """Move a shape and everything in it, as one piece."""
+    if not dx and not dy:
+        return
+    o = objs[sid]
+    for k, d in (("~:x", dx), ("~:y", dy)):   # a group or a path may carry none of its own
+        if isinstance(o.get(k), (int, float)):
+            o[k] += d
+    r = rect_of(o)
+    for k, d in (("~:x", dx), ("~:x1", dx), ("~:x2", dx), ("~:y", dy), ("~:y1", dy), ("~:y2", dy)):
+        r[k] += d
+    for p in o.get("~:points", []):
+        p = transit_body(p)
+        p["~:x"] += dx
+        p["~:y"] += dy
+    for p in o.get("~:position-data") or []:
+        p = transit_body(p)
+        p["~:x"] += dx
+        p["~:y"] += dy
+    if o["~:type"] in ("~:path", "~:bool"):
+        o["~:content"] = shift_path(o.get("~:content"), dx, dy)
+    for c in o.get("~:shapes", []):
+        move(objs, c, dx, dy)
+
+
+def set_height(o: dict, h: float) -> None:
+    r = rect_of(o)
+    o["~:height"] = h
+    r["~:height"] = h
+    r["~:y2"] = r["~:y1"] + h
+    pts = [transit_body(p) for p in o["~:points"]]
+    pts[2]["~:y"] = pts[3]["~:y"] = r["~:y1"] + h
+
+
+def set_width(o: dict, w: float) -> None:
+    r = rect_of(o)
+    o["~:width"] = w
+    r["~:width"] = w
+    r["~:x2"] = r["~:x1"] + w
+    pts = [transit_body(p) for p in o["~:points"]]
+    pts[1]["~:x"] = pts[2]["~:x"] = r["~:x1"] + w
+
+
+def text_of(o: dict) -> str:
+    return "".join(str(leaf.get("~:text", "")) for ps in o["~:content"].get("~:children", [])
+                   for para in ps.get("~:children", []) for leaf in para.get("~:children", []))
+
+
+def set_text(o: dict, words: str) -> float:
+    """Write a text into a text layer of a copy, as an override. Returns by how much the
+    layer grew wider (only a one-line text that hugs its words changes its width)."""
+    was = text_of(o)
+    if was == words:
+        return 0
+    para = o["~:content"]["~:children"][0]["~:children"][0]
+    para["~:children"] = [{**para["~:children"][0], "~:text": words}]
+    o["~:content"]["~:children"][0]["~:children"] = [para]
+    o["~:content"]["~:children"] = o["~:content"]["~:children"][:1]
+    o.pop("~:position-data", None)   # stale glyph boxes would show the old words; the editor measures again
+    groups, grew = ["~:content-group", "~:text-content-text"], 0
+    if str(o.get("~:grow-type", "")).endswith("auto-width") and was:
+        old = rect_of(o)["~:width"]
+        new = max(1, round(old / len(was) * len(words)))
+        grew = new - old
+        set_width(o, new)
+        groups.append("~:geometry-group")
+    o["~:touched"] = touched_with(o, *groups)
+    return grew
+
+
+def kids(objs: dict, o: dict, name: str = "", kind: str = "") -> list:
+    """Children top-down, optionally those whose name starts with `name` / of a type."""
+    return [objs[c] for c in reversed(o.get("~:shapes", []))
+            if str(objs[c].get("~:name", "")).startswith(name) and (not kind or objs[c]["~:type"] == f"~:{kind}")]
+
+
+def grow_hug(objs: dict, o: dict, by: float) -> None:
+    """A frame that hugs its content follows a text in it that grew."""
+    if by and str(o.get("~:layout-item-h-sizing", "")).endswith("auto"):
+        set_width(o, rect_of(o)["~:width"] + by)
+        o["~:touched"] = touched_with(o, "~:geometry-group")
+
+
+def flow_row(objs: dict, frame: dict) -> float:
+    """Place the visible children of a row frame again after their widths changed: in
+    lines (when the frame wraps), each line set as the frame justifies. Returns by how
+    much the frame grew higher."""
+    items = [o for o in kids(objs, frame) if not o.get("~:hidden")]
+    if not items:
+        return 0
+    r, pad, gaps = rect_of(frame), frame.get("~:layout-padding") or {}, frame.get("~:layout-gap") or {}
+    left, right = r["~:x1"] + pad.get("~:p4", 0), r["~:x2"] - pad.get("~:p2", 0)
+    gap, row_gap = gaps.get("~:column-gap", 0), gaps.get("~:row-gap", 0)
+    wraps = str(frame.get("~:layout-wrap-type", "")).endswith(":wrap")
+    lines, line, used = [], [], 0
+    for o in items:
+        w = rect_of(o)["~:width"]
+        if line and wraps and used + gap + w > right - left + 0.5:
+            lines.append(line)
+            line, used = [], 0
+        used += (gap if line else 0) + w
+        line.append(o)
+    lines.append(line)
+    line_h = max(rect_of(o)["~:height"] for o in items)
+    top = min(rect_of(o)["~:y1"] for o in items)
+    justify = str(frame.get("~:layout-justify-content", "")).split(":")[-1]
+    for n, line in enumerate(lines):
+        total = sum(rect_of(o)["~:width"] for o in line) + gap * (len(line) - 1)
+        x = {"end": right - total, "center": (left + right - total) / 2}.get(justify, left)
+        for o in line:
+            orr = rect_of(o)
+            move(objs, o["~:id"], x - orr["~:x1"], top + n * (line_h + row_gap) - orr["~:y1"])
+            x += orr["~:width"] + gap
+    extra = (len(lines) - 1) * (line_h + row_gap)
+    if extra:
+        set_height(frame, r["~:height"] + extra)
+    return extra
+
+
+def label_row(objs: dict, head: dict, p) -> None:
+    """The texts of a row: its label, and for a radio row its options."""
+    for cell in kids(objs, head, "cell-label"):
+        for label in kids(objs, cell, "label", "text"):
+            grow_hug(objs, cell, set_text(label, vocab.param_label(p)))
+    if vocab.param_kind(p) != "few" or not p.choices:
+        return
+    for cell in kids(objs, head, "cell-field"):
+        options = kids(objs, cell, "select-radio-option")
+        for i, option in enumerate(options):
+            if i >= len(p.choices):
+                option["~:hidden"] = True
+                option["~:touched"] = touched_with(option, "~:visibility-group")
+                continue
+            if option.get("~:hidden"):
+                option["~:hidden"] = False
+                option["~:touched"] = touched_with(option, "~:visibility-group")
+            for label in kids(objs, option, "label", "text"):
+                grow_hug(objs, option, set_text(label, str(p.choices[i])))
+        extra = flow_row(objs, cell) if options else 0
+        if extra:   # a second line of options: the row is that much higher
+            set_height(head, rect_of(head)["~:height"] + extra)
+
+
+def stack(objs: dict, sid: str, stacks: set, rows: set) -> None:
+    """Lay a frame out as the column it is: children from the top, each after its
+    margins and the gap; the frame is then as high as what it holds. Frames inside that
+    are stacks themselves come first, so their height is known."""
+    o = objs[sid]
+    r = rect_of(o)
+    pad = o.get("~:layout-padding") or {}
+    gap = (o.get("~:layout-gap") or {}).get("~:row-gap", 0)
+    y = r["~:y1"] + pad.get("~:p1", 0)
+    shown = [c for c in reversed(o.get("~:shapes", [])) if not objs[c].get("~:hidden")]
+    for i, c in enumerate(shown):
+        if c in stacks:
+            stack(objs, c, stacks, rows)
+        ch = objs[c]
+        cr = rect_of(ch)
+        m = ch.get("~:layout-item-margin") or {}
+        y += m.get("~:m1", 0)
+        dx = (r["~:x1"] + pad.get("~:p4", 0) + m.get("~:m4", 0) - cr["~:x1"]) if c in rows else 0
+        move(objs, c, dx, y - cr["~:y1"])
+        y += cr["~:height"] + m.get("~:m3", 0) + (gap if i < len(shown) - 1 else 0)
+    if shown and str(o.get("~:layout-item-v-sizing", "")).endswith("auto"):
+        set_height(o, y + pad.get("~:p3", 0) - r["~:y1"])
+
+
+# --- cloning -----------------------------------------------------------------
+
+def clone(objs: dict, root: str, parent: str, frame: str, leave_out=lambda o: False) -> tuple[list, dict]:
+    """A deep copy of a shape tree under new ids: (shapes, parents first; {old id: new id}).
+    Links to main components (shape-ref, component-id) stay as they are - that is what
+    makes the clone a copy of the same component, as Penpot's own duplicate does."""
+    ids, order = {}, []
+
+    def walk(sid):
+        o = objs[sid]
+        ids[sid] = t_uuid()
+        order.append(sid)
+        for c in o.get("~:shapes", []):
+            if not leave_out(objs[c]):
+                walk(c)
+
+    walk(root)
+    out = []
+    for sid in order:
+        o = copy.deepcopy(objs[sid])
+        o["~:id"] = ids[sid]
+        o["~:parent-id"] = ids.get(o["~:parent-id"], parent)
+        o["~:frame-id"] = ids.get(o["~:frame-id"], frame)
+        if "~:shapes" in o:
+            o["~:shapes"] = [ids[c] for c in o["~:shapes"] if c in ids]
+        out.append(o)
+    return out, ids
+
+
+def is_row(o: dict) -> bool:
+    return o.get("~:type") == "~:frame" and str(o.get("~:name", "")).startswith("row-")
+
+
+def touched_with(o: dict, *groups: str) -> tuple:
+    """The overrides of a copy's head, without the swap slot of the place it came from."""
+    was = transit_body(o["~:touched"]) if isinstance(o.get("~:touched"), tuple) else []
+    keep = [t for t in was if not str(t).startswith("~:swap-slot")]
+    return ("TAG", "set", keep + [g for g in groups if g not in keep])
+
+
+def frame_named(objs: dict, name: str) -> dict:
+    hits = [o for o in objs.values() if o.get("~:name") == name and o.get("~:type") == "~:frame"]
+    if len(hits) != 1:
+        sys.exit(f"{len(hits)} frame(s) named {name!r} on page {PAGE!r}; one is needed")
+    return hits[0]
+
+
+def child_named(objs: dict, parent: dict, name: str, nth: int = 0) -> dict:
+    hits = [objs[c] for c in reversed(parent.get("~:shapes", [])) if str(objs[c].get("~:name", "")).startswith(name)]
+    if len(hits) <= nth:
+        sys.exit(f"{parent.get('~:name')!r} holds no {name!r} (number {nth + 1}); the skeleton is not built as expected")
+    return hits[nth]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file")
+    ap.add_argument("vocab")
+    ap.add_argument("--like", default="image.render", help="the detached form whose skeleton is cloned")
+    ap.add_argument("--write", action="store_true")
+    args = ap.parse_args()
+
+    op = next((o for o in vocab.all_ops() if o.name == args.vocab), None)
+    if not op:
+        sys.exit(f"no vocabulary named {args.vocab!r}")
+    kinds = row_of_kind()
+    api = Penpot()
+    fid = api.resolve_file(args.file)
+    page_id, objs = page_objects(api, fid)
+
+    name = f"vocab.default.large ({op.name})"
+    if any(o.get("~:name") == name and o.get("~:type") == "~:frame" for o in objs.values()):
+        sys.exit(f"{name!r} is drawn already; this script builds new forms only")
+    like = frame_named(objs, f"vocab.default.large ({args.like})")
+    if like.get("~:shape-ref") or like.get("~:component-id"):
+        sys.exit(f"the form of {args.like} is a copy of a component; a detached one is needed as the skeleton")
+    pattern = frame_named(objs, PATTERN)
+    pattern_rows = {}
+
+    def collect(sid):
+        for c in objs[sid].get("~:shapes", []):
+            if is_row(objs[c]):
+                pattern_rows[objs[c]["~:name"]] = objs[c]
+            else:
+                collect(c)
+
+    collect(pattern["~:id"])
+
+    plain = [p for p in op.params if not p.advanced]
+    adv = [p for p in op.params if p.advanced]
+    if len(adv) < 2:   # an expander for one row hides more than it tidies: it stands with the others, last
+        plain, adv = plain + adv, []
+    plan = []
+    for p in op.params:
+        kind = vocab.param_kind(p)
+        src = f"{kinds[kind]}.default ({kind})"
+        if src not in pattern_rows:
+            sys.exit(f"the pattern has no row {src!r} for {p.name} ({kind})")
+        plan.append((p, kind, src))
+
+    # the skeleton: the form without its rows, with one divider per column
+    parent, board = like["~:parent-id"], like["~:frame-id"]
+    seen_divider = set()
+
+    def leave_out(o):
+        if is_row(o):
+            return True
+        if "static-divider" in str(o.get("~:name", "")) and objs[o["~:parent-id"]].get("~:name") == "col":
+            if o["~:parent-id"] in seen_divider:
+                return True
+            # shapes are listed bottom-up: the first divider of a column is the last one met
+            last = [c for c in objs[o["~:parent-id"]]["~:shapes"] if "static-divider" in str(objs[c].get("~:name", ""))][-1]
+            if o["~:id"] != last:
+                return True
+            seen_divider.add(o["~:parent-id"])
+        return False
+
+    shapes, ids = clone(objs, like["~:id"], parent, board, leave_out)
+    new = {o["~:id"]: o for o in shapes}
+    form = new[ids[like["~:id"]]]
+    form["~:name"] = name
+    panel = child_named(new, form, "panel")
+    cols = child_named(new, panel, "cols")
+    col_a = child_named(new, cols, "col", 0)
+    col_b = child_named(new, cols, "col", 1)
+    advanced = child_named(new, col_b, "advanced")
+    expander = child_named(new, advanced, "form-expander")
+    content = child_named(new, expander, "content")
+    for title in kids(new, child_named(new, panel, "header"), "input-title"):
+        for words in kids(new, title, "", "text"):
+            grow_hug(new, title, set_text(words, op.label or op.name))
+    if not adv:   # no second column without advanced parameters
+        gone = set()
+
+        def drop(sid):
+            gone.add(sid)
+            for c in new[sid].get("~:shapes", []):
+                drop(c)
+
+        drop(col_b["~:id"])
+        cols["~:shapes"] = [c for c in cols["~:shapes"] if c != col_b["~:id"]]
+        shapes = [o for o in shapes if o["~:id"] not in gone]
+        new = {o["~:id"]: o for o in shapes}
+
+    row_ids = set()
+
+    def add_rows(params, into, in_expander):
+        heads = []
+        for p, kind, src in [t for p_ in params for t in plan if t[0] is p_]:
+            rs, rids = clone(objs, pattern_rows[src]["~:id"], into["~:id"], into["~:id"])
+            head = rs[0]
+            head["~:name"] = f"{kinds[kind]}.default ({p.name})"
+            head["~:component-root"] = True
+            side = 0 if in_expander else 20
+            head["~:layout-item-margin"] = {**(head.get("~:layout-item-margin") or {}), "~:m2": side, "~:m4": side}
+            token = "space.000" if in_expander else "space.020"
+            head["~:applied-tokens"] = {**(head.get("~:applied-tokens") or {}), "~:m2": token, "~:m4": token}
+            head["~:touched"] = touched_with(head, "~:name-group", *(["~:layout-item-margin"] if in_expander else []))
+            for o in rs:
+                new[o["~:id"]] = o
+            label_row(new, head, p)
+            shapes.extend(rs)
+            heads.append(head["~:id"])
+            row_ids.add(head["~:id"])
+        # a frame lists its children bottom-up: what is there (the divider) stays on top
+        into["~:shapes"] = list(reversed(heads)) + into["~:shapes"]
+
+    add_rows(plain, col_a, False)
+    if adv:
+        add_rows(adv, content, True)
+
+    # place: right of everything on the board's content frame, then stack from the top down
+    host = objs[parent]
+    right = max(rect_of(objs[c])["~:x2"] for c in host["~:shapes"])
+    lr = rect_of(like)
+    move(new, form["~:id"], right + GAP_TO_NEIGHBOUR - lr["~:x1"], 0)
+    stacks = {o["~:id"] for o in (form, panel, cols, col_a) + ((col_b, advanced, expander, content) if adv else ())}
+    stack(new, form["~:id"], stacks, row_ids)
+
+    fr = rect_of(form)
+    print(f"{name}  ({op.label})")
+    print(f"  skeleton of {args.like}: {len(shapes) - sum(1 for o in shapes if o['~:id'] in row_ids)} layers besides the row heads")
+    for title, params in (("column", plain), ("expander", adv)):
+        print(f"  {title}:")
+        for p, kind, src in [t for p_ in params for t in plan if t[0] is p_]:
+            o = new[[i for i in row_ids if new[i]["~:name"].endswith(f"({p.name})")][0]]
+            print(f"    {o['~:name']:<46} {kind:<7} y {rect_of(o)['~:y1']:.0f}  h {rect_of(o)['~:height']:.0f}")
+    print(f"  {len(shapes)} layers, at x {fr['~:x1']:.0f} y {fr['~:y1']:.0f}, {fr['~:width']:.0f} x {fr['~:height']:.0f}")
+    if not args.write:
+        print("\n[shown only] --write builds it")
+        return
+
+    api.snapshot(fid, f"before form-build {op.name}")
+    changes = t_add(shapes, page_id)
+    host_now = [c for c in host["~:shapes"]]
+    revn = api.update_transit(fid, changes)
+    after = page_objects(api, fid)[1]
+    missing = [o["~:name"] for o in shapes if o["~:id"] not in after]
+    wrong = [o["~:name"] for o in shapes if o["~:id"] in after and after[o["~:id"]].get("~:parent-id") != o["~:parent-id"]]
+    order_off = [o["~:name"] for o in shapes if o["~:id"] in after and "~:shapes" in o
+                 and after[o["~:id"]].get("~:shapes") != o["~:shapes"]]
+    print(f"\nwritten, revision {revn}: {len(shapes) - len(missing)} of {len(shapes)} layers are there")
+    for label, names in (("missing", missing), ("under another parent", wrong), ("children in another order", order_off)):
+        if names:
+            print(f"  NOT AS EXPECTED, {label}: {names[:8]}{' ...' if len(names) > 8 else ''}")
+    if form["~:id"] not in after[parent].get("~:shapes", []):
+        print(f"  NOT AS EXPECTED: {host.get('~:name')!r} does not list the form (it had {len(host_now)} children)")
+    if not (missing or wrong or order_off):
+        print("  parents and order as planned (read back in transit)")
+
+
+if __name__ == "__main__":
+    main()
