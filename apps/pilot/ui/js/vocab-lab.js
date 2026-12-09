@@ -145,15 +145,32 @@
   /* The step: the drawn medium vocabulary with this op's name, ports and tone. The tone
      says where the step runs (green = on this machine, pink = an API that costs money);
      the dot stays in its "off" look until a run lights it. */
+  /* Where a step runs is the op's word (runs_on) unless a chosen value says otherwise:
+     image.generate runs on this machine, but not with the model nanban (the parameter's
+     runs_on, {value: place}, from the vocabulary). The dot says so as soon as the value
+     is picked - that a step costs money is worth knowing before the run. */
+  function runsOn(el, op) {
+    var place = op.runs_on || '', values = {};
+    try { values = JSON.parse(el.dataset.values || '{}'); } catch (e) { values = {}; }
+    (op.params || []).forEach(function (p) {
+      if (!p.runs_on) return;
+      var now = values[p.name] != null ? values[p.name] : p.default;
+      if (now != null && p.runs_on[now]) place = p.runs_on[now];
+    });
+    return place;
+  }
+  function restDot(el, op) {
+    var dot = q('.static-dot', el), place = runsOn(el, op);
+    if (!dot || !place) return;
+    dot.className = 'static-dot static-dot--' + (place === 'cloud' ? 'pink' : place.indexOf('local') === 0 ? 'green' : 'gray');
+    dot.dataset.rest = dot.className;
+  }
   function dress(el, op, label) {
     el.dataset.op = op.name;
     setLabel(el, label);
     setPort(el, 'in', portIn(op));
     setPort(el, 'out', portOut(op));
-    var dot = q('.static-dot', el);
-    if (dot && op.runs_on) {
-      dot.className = 'static-dot static-dot--' + (op.runs_on === 'cloud' ? 'pink' : op.runs_on.indexOf('local') === 0 ? 'green' : 'gray');
-    }
+    restDot(el, op);
     return el;
   }
   function makeStep(op, label) { return dress(tpl(op).medium.cloneNode(true), op, label); }
@@ -253,6 +270,8 @@
     if (from.dataset.values) to.dataset.values = from.dataset.values;
     if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
     if (from.dataset.stamp && to.dataset.state !== 'idle') to.dataset.stamp = from.dataset.stamp;   // a resting gate is undecided
+    // the dot of a resting step follows the values it now carries (a paid model: pink)
+    if ((!to.dataset.state || to.dataset.state === 'idle') && OPS[to.dataset.op] && !OPS[to.dataset.op].gate) restDot(to, OPS[to.dataset.op]);
     return fillGate(fillForm(to));
   }
   /* A form says how a parameter is laid out, the vocabulary says what it holds (user
@@ -323,6 +342,19 @@
     var node = [].filter.call(chip.childNodes, function (n) { return n.nodeType === 3; })[0];
     if (node) node.nodeValue = text; else chip.insertBefore(document.createTextNode(text), chip.firstChild);
   }
+  /* A parameter can be made from others (vocabulary: follows, sizes - a size from ratio
+     and size preset). While nobody typed a value of its own, its field shows what the
+     others make; it is not the step's value then, the handler makes it the same way. */
+  function madeFrom(el, param) {
+    if (!param.follows || !param.follows.length || !param.sizes) return null;
+    var values = valuesOf(el), at = param.sizes;
+    for (var i = 0; i < param.follows.length && at; i++) {
+      var other = paramOf(el, param.follows[i]) || {};
+      var now = values[other.name] != null ? values[other.name] : other.default;
+      at = now == null ? null : at[now];
+    }
+    return typeof at === 'string' ? at : null;
+  }
   function listOf(value) { return value == null ? [] : String(value).split(',').map(function (v) { return v.trim(); }).filter(Boolean); }
   function sliderOf(part) {
     var all = qa('[role="slider"]', part);
@@ -390,7 +422,8 @@
       var slider = sliderOf(part);
       var pair = pairOf(part, param), chips = chipsOf(part, param);
       if (pair) {
-        var halves = now == null ? [] : String(now).toLowerCase().split(param.pair);
+        var shown = now != null ? now : madeFrom(el, param);
+        var halves = shown == null ? [] : String(shown).toLowerCase().split(param.pair);
         var names = PAIR_LABELS[param.pair] || [];
         pair.forEach(function (field, i) {
           field.value = halves.length === 2 ? halves[i].trim() : '';
@@ -418,13 +451,18 @@
         var input = q('input', sample);
         if (param.type === 'bool') { input.checked = isTrue(now); return; }
         if (!choices.length) return;
-        var last = sample, group = 'param-' + idOf(el) + '-' + param.name;
+        var last = sample, group = 'param-' + idOf(el) + '-' + param.name, boxes = [];
         choices.forEach(function (choice, i) {
           var option = i ? sample.cloneNode(true) : sample, box = q('input', option), label = q('.label', option);
           if (i) { last.parentNode.insertBefore(option, last.nextSibling); last = option; }
-          box.name = group; box.value = choice; box.checked = String(now) === choice;
+          box.name = group; box.value = choice; box.removeAttribute('checked');
+          boxes.push(box);
           if (label) label.textContent = word(choice);
         });
+        // only once all of them stand in the group: a checked sample cloned into its own
+        // radio group takes the mark away from the one before, and a form filled a second
+        // time (a linked parameter) ended with nothing chosen
+        boxes.forEach(function (box) { box.checked = String(now) === box.value; });
       } else if (pulldown) {
         var menu = q('.menu', pulldown), first = menu && q('.option', menu);
         if (first && param.choices_from && !choices.length) {
@@ -487,8 +525,19 @@
     if (!param) return;
     var values = valuesOf(el);
     if (value === '' && (!(param.choices || []).length || param.kind === 'multi')) delete values[param.name]; else values[param.name] = value;
+    // parameters that hang together (vocabulary: sets, follows): a size preset turns the
+    // ratio to the form it is named for, and a value typed into a field made from this
+    // parameter gives way - the last click decides
+    var all = OPS[el.dataset.op].params || [], linked = false;
+    Object.keys(param.sets || {}).forEach(function (name) { if (paramOf(el, name)) { values[name] = param.sets[name]; linked = true; } });
+    var moved = [param.name].concat(Object.keys(param.sets || {}));
+    all.forEach(function (p) {
+      if (p !== param && (p.follows || []).some(function (name) { return moved.indexOf(name) >= 0; })) { delete values[p.name]; linked = true; }
+    });
     if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
     shapeForm(el);
+    if (param.runs_on) restDot(el, OPS[el.dataset.op]);
+    if (linked) fillForm(el);
     // a choice that hangs on this parameter (the fields of the chosen table) is asked for again
     var hangs = (OPS[el.dataset.op].params || []).filter(function (p) { return p.choices_from && p.choices_from.split(':')[1] === param.name; });
     if (hangs.length) {
@@ -1348,7 +1397,7 @@
      its own), the run goes on; Decline = done in red, nothing below it runs. A gate on
      top of the chain has nothing to check and fails. */
   var STEP_MS = 1400, run = 0, waiting = null;   // waiting: the decision the run stands on, a function (approved)
-  function toneOf(op) { return op.gate ? 'blue' : op.runs_on === 'cloud' ? 'pink' : 'green'; }
+  function toneOf(op, el) { return op.gate ? 'blue' : (el ? runsOn(el, op) : op.runs_on) === 'cloud' ? 'pink' : 'green'; }
   function setLook(el, state) {
     var op = OPS[el.dataset.op], dot = q('.static-dot', el), rest = dot ? dot.dataset.rest || (dot.dataset.rest = dot.className) : '';
     el.classList.remove('is-busy', 'is-done', 'tone-green', 'tone-pink', 'tone-red');
@@ -1356,11 +1405,11 @@
     if (state === 'idle') delete el.dataset.stamp;
     if (state === 'busy') el.classList.add('is-busy');
     if (state === 'done') el.classList.add('is-done');
-    if (state === 'done' && !op.gate) el.classList.add('tone-' + toneOf(op));
+    if (state === 'done' && !op.gate) el.classList.add('tone-' + toneOf(op, el));
     if (state === 'failed') el.classList.add('is-done', 'tone-red');
     if (dot) {
-      dot.className = state === 'busy' ? 'static-dot static-dot--' + toneOf(op) + ' is-pulse'
-        : state === 'done' ? 'static-dot static-dot--' + toneOf(op) + ' is-active'
+      dot.className = state === 'busy' ? 'static-dot static-dot--' + toneOf(op, el) + ' is-pulse'
+        : state === 'done' ? 'static-dot static-dot--' + toneOf(op, el) + ' is-active'
         : state === 'failed' ? 'static-dot static-dot--red is-active' : rest;
     }
     return el;
