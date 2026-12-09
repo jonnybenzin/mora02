@@ -303,6 +303,27 @@
     var fields = qa('.input', part);
     return fields.length === 1 && !q('.input-source', part) ? q('.input-field', fields[0]) : null;
   }
+  /* Two more kinds of field (vocabulary: param.kind). A PAIR is one value made of two
+     numbers, joined by the parameter's sign (pair: "x" -> 1024x768): the part holds two
+     text fields, and only both together are a value. MULTI is several of the choices at
+     once, written as a comma list: the part holds chips that stay pressed (select-chip,
+     base.js flips aria-pressed), one per choice; the drawn ones are samples. */
+  function pairOf(part, param) {
+    var fields = qa('.input', part);
+    return param && param.pair && fields.length === 2 && !q('.input-source', part)
+      ? fields.map(function (f) { return q('.input-field', f); }) : null;
+  }
+  // what the two fields of a pair are called: a size is the only pair there is so far
+  var PAIR_LABELS = { x: ['Width', 'Height'] };
+  function chipsOf(part, param) {
+    var chips = qa('.select-chip', part).filter(function (c) { return !c.classList.contains('select-chip--removable'); });
+    return param && param.kind === 'multi' && chips.length ? chips : null;
+  }
+  function chipText(chip, text) {
+    var node = [].filter.call(chip.childNodes, function (n) { return n.nodeType === 3; })[0];
+    if (node) node.nodeValue = text; else chip.insertBefore(document.createTextNode(text), chip.firstChild);
+  }
+  function listOf(value) { return value == null ? [] : String(value).split(',').map(function (v) { return v.trim(); }).filter(Boolean); }
   function sliderOf(part) {
     var all = qa('[role="slider"]', part);
     return all.length === 1 ? all[0] : null;
@@ -328,7 +349,11 @@
      away and the preview keeps the shape it is drawn in. */
   function shapeForm(el) {
     var op = OPS[el.dataset.op], values = valuesOf(el), ratio = '';
-    ((op && op.params) || []).forEach(function (param) {
+    // exact pixels win over a named ratio, as in the handler: the parameter without
+    // names (a size, WxH) is asked first, whatever the order of declaration
+    var deciding = ((op && op.params) || []).filter(function (p) { return p.shapes; });
+    deciding.sort(function (a, b) { return Object.keys(a.shapes).length - Object.keys(b.shapes).length; });
+    deciding.forEach(function (param) {
       if (!param.shapes || ratio) return;
       var now = values[param.name] != null ? values[param.name] : param.default, size;
       if (now == null) return;
@@ -363,6 +388,31 @@
       var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
       var pulldown = q('.select-pulldown', part), toggle = q('.toggle > input', part), number = q('.input-value', part), text = textOf(part);
       var slider = sliderOf(part);
+      var pair = pairOf(part, param), chips = chipsOf(part, param);
+      if (pair) {
+        var halves = now == null ? [] : String(now).toLowerCase().split(param.pair);
+        var names = PAIR_LABELS[param.pair] || [];
+        pair.forEach(function (field, i) {
+          field.value = halves.length === 2 ? halves[i].trim() : '';
+          field.setAttribute('inputmode', 'numeric');
+          var label = q('.label', field.parentNode);
+          if (label && names[i]) label.textContent = names[i];
+        });
+        return;
+      }
+      if (chips) {
+        if (!choices.length) return;   // nothing to choose (yet): the samples stay as drawn
+        var pressed = listOf(now), first = chips[0];
+        chips.slice(1).forEach(function (c) { c.remove(); });
+        choices.forEach(function (choice, i) {
+          var chip = i ? first.cloneNode(true) : first;
+          if (i) first.parentNode.appendChild(chip);
+          chip.dataset.value = choice;
+          chipText(chip, word(choice));
+          chip.setAttribute('aria-pressed', pressed.indexOf(choice) >= 0 ? 'true' : 'false');
+        });
+        return;
+      }
       if (sample) {
         options.slice(1).forEach(function (o) { o.remove(); });
         var input = q('input', sample);
@@ -436,7 +486,7 @@
     var param = el && paramOf(el, part.dataset.param);
     if (!param) return;
     var values = valuesOf(el);
-    if (value === '' && !(param.choices || []).length) delete values[param.name]; else values[param.name] = value;
+    if (value === '' && (!(param.choices || []).length || param.kind === 'multi')) delete values[param.name]; else values[param.name] = value;
     if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
     shapeForm(el);
     // a choice that hangs on this parameter (the fields of the chosen table) is asked for again
@@ -459,7 +509,26 @@
   document.addEventListener('value-change', function (e) { if (e.target.closest('.input-value, [role="slider"]')) setValue(e.target, e.detail.value); });
   document.addEventListener('input', function (e) {
     var part = e.target.closest ? e.target.closest('[data-param]') : null;
-    if (part && e.target === textOf(part)) setValue(e.target, e.target.value);
+    if (!part) return;
+    if (e.target === textOf(part)) { setValue(e.target, e.target.value); return; }
+    var el = part.closest(STEP), param = el && paramOf(el, part.dataset.param), pair = pairOf(part, param);
+    if (pair && pair.indexOf(e.target) >= 0) {
+      // digits only, and a value only when both halves are there: "1024x" is no size
+      e.target.value = e.target.value.replace(/\D/g, '');
+      setValue(e.target, pair[0].value && pair[1].value ? pair[0].value + param.pair + pair[1].value : '');
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('[data-param] .select-chip') : null;
+    if (!chip || chip.disabled) return;
+    var part = chip.closest('[data-param]'), el = part.closest(STEP), param = el && paramOf(el, part.dataset.param);
+    if (!chipsOf(part, param)) return;
+    // after base.js has flipped the chip, whichever of the two listeners ran first
+    setTimeout(function () {
+      var said = chipsOf(part, param).filter(function (c) { return c.getAttribute('aria-pressed') === 'true'; }).map(function (c) { return c.dataset.value; });
+      setValue(chip, said.join(','));
+      if (!said.length) fillForm(el);   // nothing pressed is no value: the default shows again
+    }, 0);
   });
   function instructionOf(e) { return e.target.closest ? e.target.closest('.lab-chain > .gate--large > .panel > .instruction') : null; }
   document.addEventListener('input', function (e) {
