@@ -98,7 +98,7 @@ def create_text_frame(
         template: color preset — "dark", "darker", "light", "black".
         font: font preset — "bold", "bold-italic", "thin", "thin-italic".
         fontsize: "small", "medium", "large", or a pixel value as string.
-        layout: text alignment — "left" or "centered".
+        layout: text alignment — "left", "centered" or "right".
         fonts_dir: optional override for the directory holding the font files.
         user_id: multi-user preparation (E7), default "default".
 
@@ -147,6 +147,10 @@ def create_text_frame(
                 bbox = draw.textbbox((0, 0), line, font=pil_font)
                 line_width = bbox[2] - bbox[0]
                 x = (width - line_width) / 2
+            elif layout == "right":
+                # the same edge distance as on the left, measured from the right
+                bbox = draw.textbbox((0, 0), line, font=pil_font)
+                x = width - (bbox[2] - bbox[0]) - padding_x
             else:
                 x = padding_x
             draw.text((x, y), line, font=pil_font, fill=text_color)

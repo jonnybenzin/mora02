@@ -629,13 +629,16 @@ _OPS: tuple[Op, ...] = (
         service='Pillow',
         params=(
             Param("text", takes="text", desc="the text; falls back to stdin"),
-            Param("size", default="1080x1080", desc="canvas WxH", shapes=SIZE_ONLY),
+            Param("size", pair="x", default="1080x1080", desc="the card, WIDTHxHEIGHT in px", shapes=SIZE_ONLY),
             Param("template", type="enum", default="dark",
                   choices=("dark", "darker", "light", "black"), desc="background theme"),
             Param("font", type="enum", default="bold",
                   choices=("bold", "bold-italic", "thin", "thin-italic")),
-            Param("fontsize", default="medium", desc="small|medium|large or px"),
-            Param("layout", type="enum", default="left", choices=("left", "centered")),
+            # A value in px (user 2026-12-09). The words small, medium, large still read in
+            # a flow written before; they follow the card's height, a number does not.
+            Param("fontsize", type="int", desc="font size in px; empty = a twelfth of the card's height",
+                  min=8, step=1, unit="px"),
+            Param("layout", type="enum", default="left", choices=("left", "centered", "right")),
             Param("name", advanced=True, desc="file name of the result; empty = a generated one"),
         ),
         consumes="one",
@@ -656,7 +659,8 @@ _OPS: tuple[Op, ...] = (
             Param("durations", default="1", desc="per-frame seconds (single or comma list)"),
             Param("quality", type="enum", default="medium",
                   choices=("low", "medium", "high", "ultra")),
-            Param("size", desc="output WxH or width-only"),
+            # The form asks for both numbers; a flow may still give the width alone.
+            Param("size", pair="x", desc="WIDTHxHEIGHT in px; empty = the size of the images"),
             Param("name", advanced=True, desc="file name of the result; empty = a generated one"),
         ),
         consumes="many",

@@ -47,7 +47,7 @@ class TyperRequest(BaseModel):
     template: str = "light"  # dark, darker, light, black
     font: str = "bold"  # bold, bold-italic, thin, thin-italic
     fontsize: str = "large"  # small, medium, large or pixel value
-    layout: str = "left"  # left, centered
+    layout: str = "left"  # left, centered, right
 
 class ClipperRequest(BaseModel):
     session_id: str

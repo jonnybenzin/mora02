@@ -331,11 +331,11 @@ Makes a brand-new picture from a text description.
 | `model` | enum | no | `photo` | which model makes the picture (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, nanban, nanban-pro, flux-ultra) |
 | `ratio` | enum | no |  | the proportions of the picture; empty = the model's own (one of: square, portrait, landscape) |
 | `size` | string | no |  | exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio |
-| `batch_size` | int | no |  | number of images to generate |
+| `batch_size` | int | no | `1` | number of images to generate |
 | `testrun` | bool | no |  | set '1' for a fast low-quality test run |
 | `seed` | int | no |  | same seed + same settings = the same picture again; empty = random |
-| `steps` | int | no |  | sampler steps; empty = the flow's own (local flows only) |
-| `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own (local flows only) |
+| `steps` | int | no | `25` | sampler steps; empty = the flow's own (local flows only) |
+| `cfg` | string | no | `7` | how strictly the picture follows the prompt; empty = the flow's own (local flows only) |
 | `negative` | string | no |  | what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic) |
 | `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic) |
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
@@ -395,11 +395,11 @@ Writes text onto a colored background as a simple image card.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `text` | string | no |  | the text; falls back to stdin |
-| `size` | string | no | `1080x1080` | canvas WxH |
+| `size` | string | no | `1080x1080` | the card, WIDTHxHEIGHT in px |
 | `template` | enum | no | `dark` | background theme (one of: dark, darker, light, black) |
 | `font` | enum | no | `bold` | the typeface (one of: bold, bold-italic, thin, thin-italic) |
-| `fontsize` | string | no | `medium` | small|medium|large or px |
-| `layout` | enum | no | `left` | where the text stands on the card (one of: left, centered) |
+| `fontsize` | int | no |  | font size in px; empty = a twelfth of the card's height |
+| `layout` | enum | no | `left` | where the text stands on the card (one of: left, centered, right) |
 | `name` | string | no |  | file name of the result; empty = a generated one |
 
 #### `tts.speak` 🟢
@@ -536,8 +536,8 @@ Composes an original piece of music from a description (mood, tempo, optional ly
 | `language` | enum | no | `en` | lyrics language (one of: en, de, fr, es, it, sv, zh, ko) |
 | `steps` | int | no | `8` | sampler steps (turbo default 8) |
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
-| `cfg_scale` | string | no |  | how strictly the piece follows prompt and lyrics (flow: 2.0) |
-| `temperature` | string | no |  | how much chance the model allows (flow: 0.85) |
+| `cfg_scale` | string | no | `2` | how strictly the piece follows prompt and lyrics (flow: 2.0) |
+| `temperature` | string | no | `0.85` | how much chance the model allows (flow: 0.85) |
 | `top_p` | string | no | `0.9` | only the likeliest continuations, up to this share |
 | `top_k` | int | no | `0` | only the k likeliest continuations (0 = off) |
 | `min_p` | string | no | `0` | drops what is far less likely than the best candidate (0 = off) |
@@ -818,8 +818,8 @@ Takes a drawing as the skeleton and paints a finished picture over it. What it l
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
 | `ratio` | enum | no |  | the proportions of the canvas; empty = the sketch's own (one of: square, portrait, landscape) |
 | `seed` | int | no |  | fixed seed for a repeatable result |
-| `steps` | int | no |  | sampler steps (flow default when omitted) |
-| `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own |
+| `steps` | int | no | `25` | sampler steps (flow default when omitted) |
+| `cfg` | string | no | `7` | how strictly the picture follows the prompt; empty = the flow's own |
 
 ### Analyze
 
@@ -995,7 +995,7 @@ Turns several images into one looping animated GIF.
 |-------|------|----------|---------|-------------|
 | `durations` | string | no | `1` | per-frame seconds (single or comma list) |
 | `quality` | enum | no | `medium` | smaller file or better picture (one of: low, medium, high, ultra) |
-| `size` | string | no |  | output WxH or width-only |
+| `size` | string | no |  | WIDTHxHEIGHT in px; empty = the size of the images |
 | `name` | string | no |  | file name of the result; empty = a generated one |
 
 ### Write
