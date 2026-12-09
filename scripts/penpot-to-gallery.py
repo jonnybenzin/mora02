@@ -4955,8 +4955,10 @@ def emit_input_slider(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
 def emit_select_option(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
     """prim/select, select-radio-option and select-check-option: a mark with its word, one
     thing to click. Drawn as a copy of the mark (select-radio, select-check) beside a text
-    `label`; on and off are the same option with the mark's copy swapped, so only the off
-    frame is read for the look - what is checked is the mark's own business (its input).
+    `label`; on and off are the same option with the mark's copy swapped, so the off frame
+    is read for the look - what is checked is the mark's own business (its input). The one
+    thing the on frame says of its own is the ink of the word: a chosen option is drawn in
+    another ink than the ones beside it, and that follows the mark's input (:has).
     The option is the <label>, so a click on the word checks the mark; the mark inside it
     is a <span> (a label in a label is no HTML). Radio options placed side by side in one
     hull are one group and share a name from that hull."""
@@ -4967,6 +4969,13 @@ def emit_select_option(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
         rd.findings.append(f"{ptype}: no {ptype}.default.off frame; nothing compiled")
         return "", []
     css, _ = emit_component(ptype, {"": {"default": off}}, rd, lookup, siblings, tag="label", interactive=False)
+    chosen = []
+    word_off, word_on = rd.part(off, "label"), rd.part(on, "label") if on else None
+    if word_off and word_on:
+        ink_off = rd.text(word_off, f"{ptype}.default.off/label").get("color")
+        ink_on = rd.text(word_on, f"{ptype}.default.on/label").get("color")
+        if ink_on and ink_on != ink_off:
+            chosen.append(f"/* from {ptype}.default.on */\n" + block(f".{ptype}:has(> .{mark} > input:checked) > .label", {"color": ink_on}))
 
     def working(inner: str, group: str = "", cls: str = ptype) -> str:
         inner = re.sub(rf'<label class="({mark}(?: [^"]*)?)">(.*?)</label>', r'<span class="\1">\2</span>', inner, flags=re.S)
@@ -4985,7 +4994,7 @@ def emit_select_option(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
     samples = [working(render_tree(rd, f), "demo-option") for f in ([on] if on else []) + [off, off]]
     live = (f'<div class="cell"><span style="display:inline-flex;gap:{space_var(lookup, 12)}">{"".join(samples)}</span>'
             f'<span class="cap typo-meta">click on mark or word, Tab + {"arrows" if mark.endswith("radio") else "Space"}</span></div>')
-    return "\n".join([css, block(f".{ptype}", {"cursor": "pointer"})]), [("", live)]
+    return "\n".join([css, *chosen, block(f".{ptype}", {"cursor": "pointer"})]), [("", live)]
 
 
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
