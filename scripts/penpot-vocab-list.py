@@ -56,7 +56,7 @@ SMALL = 3   # up to this many parameters a vocabulary counts as small
 # as it is drawn today. The kind is the vocabulary's (vocab.param_kind); which row a kind
 # gets is the designer's, in the pattern - this table only repeats it for the lists, so a
 # hand-built form starts from the same rows as a generated one.
-ROW_OF_KIND = {"takes": "row-source-fourth", "bool": "row-toggle-fourth", "few": "row-radio-fourth",
+ROW_OF_KIND = {"takes": "row-source-fourth", "bool": "row-toggle-half", "few": "row-radio-fourth",
                "many": "row-pulldown-half", "multi": "row-selectchip-fourth", "dial": "row-slider-third",
                "number": "row-value-half", "pair": "row-pair-fourth", "long": "row-textarea-full", "text": "row-text-half"}
 
