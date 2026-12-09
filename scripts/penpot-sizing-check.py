@@ -19,8 +19,8 @@ Frames named `playground ...` are sketches and left out, with everything in them
 
 Two layers, like gallery-check.py:
 
-  flips   compared with the snapshot before: a layer whose sizing changed. A wanted
-          change simply becomes part of the new reference.
+  flips   compared with the snapshot before: a layer whose sizing, margin or padding
+          changed. A wanted change simply becomes part of the new reference.
   hints   told on every run, whatever was there before: a layer set to Fix that
           still carries a least or most size on that axis. The editor asks for
           those on a Fill layer, so they are the trace a flip leaves behind.
@@ -58,6 +58,13 @@ WATCHED = {"layoutItemHSizing": "width", "layoutItemVSizing": "height",
            "layoutItemMinH": "least height", "layoutItemMaxH": "most height",
            "layoutWrapType": "wrap"}
 SIZING_WORD = {"fix": "Fix", "fill": "Fill", "auto": "Fit", None: "-"}
+# Margin and padding per side, and the spacing token that stands on the side. Penpot
+# drops the VALUE of a margin on rows inside copies and leaves the token on the layer
+# (2026-12-09, six rows): the token field looks right, the row sits 20 px off. A
+# snapshot that knows the value is the only thing that can say so. p1/m1 = top,
+# 2 = right, 3 = bottom, 4 = left.
+SIDES = {"1": "top", "2": "right", "3": "bottom", "4": "left"}
+SPACING = (("layoutItemMargin", "m", "margin"), ("layoutPadding", "p", "padding"))
 
 
 def slug(name: str) -> str:
@@ -88,6 +95,13 @@ def layers_of(file: dict) -> dict:
             for key in WATCHED:
                 if o.get(key) is not None:
                     rec[key] = round(o[key], 2) if isinstance(o[key], float) else o[key]
+            # always there, also empty: a snapshot from before 2026-12-09 has no such key,
+            # and what it does not know cannot have changed
+            rec["spacing"] = {f"{letter}{n}": round(v, 2) for attr, letter, _ in SPACING
+                              for n in SIDES if (v := (o.get(attr) or {}).get(f"{letter}{n}")) is not None}
+            tokens = {k: v for k, v in (o.get("appliedTokens") or {}).items() if k in rec["spacing"] or (k[:1] in "mp" and k[1:] in SIDES)}
+            if tokens:
+                rec["spacing_tokens"] = tokens
             out[o["id"]] = rec
             for kid in o.get("shapes", []):
                 if kid in objs:
@@ -105,6 +119,31 @@ def say(key: str, value) -> str:
     return "-" if value is None else str(value)
 
 
+def spacing_changes(was: dict, now: dict) -> list[tuple[str, float, float, str | None]]:
+    """[(side key, value before, value now, token still on the side)] of one layer. No
+    value and 0 are the same distance; a snapshot that never looked says nothing."""
+    if "spacing" not in was or "spacing" not in now:
+        return []
+    out = []
+    for _, letter, _ in SPACING:
+        for n in SIDES:
+            key = f"{letter}{n}"
+            a, b = was["spacing"].get(key) or 0, now["spacing"].get(key) or 0
+            if a != b:
+                token = (now.get("spacing_tokens") or {}).get(key)
+                out.append((key, a, b, token if token == (was.get("spacing_tokens") or {}).get(key) else None))
+    return out
+
+
+def say_spacing(changes: list) -> list[str]:
+    words = dict((letter, word) for _, letter, word in SPACING)
+    said = {}
+    for key, a, b, token in changes:   # left and right that changed alike are one line
+        said.setdefault((key[0], a, b, token), []).append(SIDES[key[1]])
+    return [f"{words[letter]} {'/'.join(sides)} {a:g} -> {b:g}" + (f" (token {token} still on it)" if token else "")
+            for (letter, a, b, token), sides in said.items()]
+
+
 def flips(before: dict, after: dict) -> tuple[list[tuple[str, str]], int, int]:
     """([(path, what changed)], layers that are new, layers that are gone)."""
     lines = []
@@ -113,8 +152,9 @@ def flips(before: dict, after: dict) -> tuple[list[tuple[str, str]], int, int]:
         if was is None:
             continue
         changed = [(k, was.get(k), now.get(k)) for k in WATCHED if was.get(k) != now.get(k)]
-        if changed:
-            lines.append((now["path"], "; ".join(f"{WATCHED[k]} {say(k, a)} -> {say(k, b)}" for k, a, b in changed)))
+        words = [f"{WATCHED[k]} {say(k, a)} -> {say(k, b)}" for k, a, b in changed] + say_spacing(spacing_changes(was, now))
+        if words:
+            lines.append((now["path"], "; ".join(words)))
     # layers of one name in one place (the rows of a table) that changed alike are one line
     count = {}
     for line in lines:
