@@ -91,6 +91,11 @@ class Param:
     # nobody can type the name of a style pack they have not seen. One of
     # CHOICE_SOURCES; "fields:table" = the fields of the table in the parameter `table`.
     choices_from: str = ""
+    # Names this parameter went by before. A saved flow that still writes one of
+    # them is read as if it wrote `name` (current_names, applied where a spec is
+    # parsed); forms, lists and handlers only ever see `name`. A rename must not
+    # break the flows people already built.
+    was: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -377,8 +382,9 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("prompt", takes="text", desc="prompt text; falls back to the stdin value if omitted"),
-            Param("flow", type="enum", default="photo", choices=_IMAGE_FLOWS,
-                  desc="model/flow preset (local diffusion or external API)"),
+            # "model", not "flow": a flow is what the builder makes (user 2026-12-09)
+            Param("model", type="enum", default="photo", choices=_IMAGE_FLOWS, was=("flow",),
+                  desc="which model makes the picture (local diffusion or external API)"),
             Param("format", desc="portrait|landscape|square or WIDTHxHEIGHT", shapes=IMAGE_SHAPES),
             Param("batch_size", type="int", desc="number of images to generate", advanced=True),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
@@ -1313,7 +1319,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("prompt", takes="text", required=True,
                   desc="what to change about the incoming image, e.g. 'add a blue hat'"),
-            Param("flow", type="enum", default="nanban",
+            Param("model", type="enum", default="nanban", was=("flow",),
                   choices=("nanban", "nanban-pro"), desc="editing model (external API)"),
             Param("format", shapes=IMAGE_SHAPES, desc="portrait|landscape|square — omit to keep the source shape",
                   advanced=True),
@@ -1444,7 +1450,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("prompt", takes="text", required=True, desc="the look: style, colours, mood, materials - the composition comes from the sketch"),
             # concept: what the handler ran on while this said "photo" (audit 2026-12-04)
-            Param("flow", type="enum", default="concept", choices=("photo", "epic", "concept",),
+            Param("model", type="enum", default="concept", choices=("photo", "epic", "concept",), was=("flow",),
                   desc="the SDXL checkpoint = the look family: photo, epic realism, concept art"),
             Param("strength", default="0.7", desc="how firmly the model keeps to the lines, 0-1", min=0, max=1, step=0.05),
             Param("control", type="enum", default="scribble", choices=("scribble", "lineart", "canny", "auto"),
@@ -1715,6 +1721,26 @@ def slim(after: str | None = None) -> list[dict[str, Any]]:
         if may:
             entry["may"] = may
         out.append(entry)
+    return out
+
+
+def current_names(name: str, params: dict[str, Any]) -> dict[str, Any]:
+    """`params` with every former parameter name (Param.was) replaced by today's.
+
+    An unknown op or key is left as it is: saying so is validate_op's job. Writing
+    the old and the new name side by side is refused - nobody can tell which counts.
+    """
+    op = _live()[2].get(name)
+    if op is None:
+        return params
+    renamed = {old: p.name for p in op.params for old in p.was}
+    out: dict[str, Any] = {}
+    for key, value in params.items():
+        new = renamed.get(key, key)
+        if new in out:
+            old = next(o for o, n in renamed.items() if n == new and o in params)
+            raise PipelineError(f"op {name!r}: {old!r} is the former name of {new!r}; write only {new!r}")
+        out[new] = value
     return out
 
 

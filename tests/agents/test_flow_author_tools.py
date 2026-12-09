@@ -51,7 +51,7 @@ def call(name: str, args: dict) -> dict:
 
 GOOD = {"name": "probe-good", "description": "probe", "steps": [
     {"llm.image_prompt": {"id": "prompt", "subject": {"arg": "subject", "default": "x"}}},
-    {"image.generate": {"id": "picture", "flow": "photo"}},
+    {"image.generate": {"id": "picture", "model": "photo"}},
     {"review": "ok?"},
     {"clip.generate": {"id": "clip", "resolution": "720p"}},
 ]}
@@ -68,7 +68,7 @@ def main() -> int:
     sample = ops.get("image.generate", {})
     record(all(k in sample for k in ("does", "in", "out", "cost", "effect")),
            "each entry says what it does, what goes in and out, and what it costs", str(list(sample))[:80])
-    flow_param = next((p for p in sample.get("needs", []) + sample.get("may", []) if p["name"] == "flow"), None)
+    flow_param = next((p for p in sample.get("needs", []) + sample.get("may", []) if p["name"] == "model"), None)
     record(bool(flow_param and flow_param.get("choices")), "a parameter with choices lists them",
            str(flow_param)[:80])
     record(json.dumps(out) and len(json.dumps(out)) < 20000,
@@ -87,9 +87,9 @@ def main() -> int:
     # --- flow_check: every problem at once, in words ---------------------------
     bad = {"name": "probe-bad", "steps": [
         {"llm.image_prompt": {"id": "prompt", "subjekt": "x"}},          # misspelled param
-        {"image.generate": {"id": "picture", "flow": "phot"}},           # bad choice
+        {"image.generate": {"id": "picture", "model": "phot"}},           # bad choice
         {"clip.generate": {"id": "clip", "in": "later"}},                # forward reference
-        {"image.generate": {"id": "later", "flow": "photo"}},
+        {"image.generate": {"id": "later", "model": "photo"}},
     ]}
     out = call("flow_check", {"spec": bad})
     probs = " | ".join(out.get("problems", []))

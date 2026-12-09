@@ -266,10 +266,22 @@ def test_a_replayed_step_still_obeys_a_gate_that_is_asked_again():
 
 def test_overrides_reach_both_the_command_and_the_wiring():
     steps = compile_to_lobster(
-        _REVIEW_SPEC, overrides={"img": {"flow": "nanban"}}
+        _REVIEW_SPEC, overrides={"img": {"model": "nanban"}}
     )["steps"]
     img = next(st for st in steps if st["id"] == "img")
-    assert "flow=nanban" in img["run"]
+    assert "model=nanban" in img["run"]
+
+
+def test_a_former_parameter_name_is_read_as_todays():
+    # image.generate's `model` was `flow`: saved flows and overrides still say so
+    spec = {"name": "old", "steps": [{"image.generate": {"id": "img", "prompt": "a cat", "flow": "epic"}}]}
+    img = compile_to_lobster(spec)["steps"][0]
+    assert "model=epic" in img["run"] and "flow=" not in img["run"]
+    img = compile_to_lobster(spec, overrides={"img": {"flow": "nanban"}})["steps"][0]
+    assert "model=nanban" in img["run"]
+    both = {"name": "both", "steps": [{"image.generate": {"prompt": "a cat", "flow": "epic", "model": "photo"}}]}
+    with pytest.raises(PipelineError, match="former name"):
+        compile_to_lobster(both)
 
 
 def test_reuse_without_a_source_run_is_refused():

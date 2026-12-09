@@ -611,7 +611,7 @@ async def _step_image_generate(inputs: List[str], params: dict) -> dict:
     style_weight = _num("style_weight", float, 0, 1)
     result = await generate_images(
         prompt,
-        flow=params.get("flow", "photo"),
+        flow=params.get("model", "photo"),
         format=params.get("format"),
         batch_size=int(params["batch_size"]) if params.get("batch_size") else None,
         testrun=params.get("testrun") == "1",
@@ -654,7 +654,7 @@ async def _step_image_edit(inputs: List[str], params: dict) -> dict:
     result = await edit_image(
         src,
         prompt,
-        flow=params.get("flow", "nanban"),
+        flow=params.get("model", "nanban"),
         image_format=params.get("format"),
         temperature=float(params["temperature"]) if params.get("temperature") else None,
     )
@@ -703,7 +703,7 @@ async def _step_image_render(inputs: List[str], params: dict) -> dict:
 
     result = await render_sketch(
         src, prompt,
-        flow=params.get("flow", "concept"),
+        flow=params.get("model", "concept"),
         strength=_num("strength", 0.7),
         end_percent=_num("end_percent", 0.7),
         control=params.get("control") or "scribble",

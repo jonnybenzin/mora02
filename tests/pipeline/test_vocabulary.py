@@ -281,7 +281,7 @@ def tier2() -> None:
     t = 2
     check("image.generate", t, [TEXT_SEED, {"image.generate": {
         "id": "probe", "in": "none", "prompt": "a small red lighthouse, plain background",
-        "flow": "sd15", "format": "square"}}], "image", timeout=900)
+        "model": "sd15", "format": "square"}}], "image", timeout=900)
     for op in ("image.cutout", "image.erase", "image.upscale", "image.expand",
                "image.facefix"):
         check(op, t, [PIC_SEED, {op: {"id": "probe", "in": "pic"}}], "image", timeout=900)

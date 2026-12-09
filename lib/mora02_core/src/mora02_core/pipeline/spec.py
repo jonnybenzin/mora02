@@ -27,7 +27,7 @@ Spec shape (JSON is the documented default; YAML is accepted, being a superset):
       "steps": [
         {"llm.image_prompt": {"subject": "a red fox in deep snow at dawn"}},
         {"gate": "Approve this image prompt before generating?"},
-        {"image.generate": {"flow": "photo"}},
+        {"image.generate": {"model": "photo"}},
         {"notify.image": {"target": "+49...", "message": "approve?"}},
         {"gate": "Approve the generated image (check your phone)?"},
         {"clip.generate": {"in": "image", "resolution": "720p", "durations": "3"}}
@@ -65,7 +65,7 @@ from typing import Any, Union
 from urllib.parse import quote
 
 from mora02_core.pipeline._errors import PipelineError
-from mora02_core.pipeline.vocab import get_op, is_wired, validate_op
+from mora02_core.pipeline.vocab import current_names, get_op, is_wired, validate_op
 
 # Where a compiled step's curl call is sent. The step endpoint lives in
 # script-runner (the executor, ADR-020); override for tests / a moved service.
@@ -450,7 +450,8 @@ def _parse_step(index: int, raw: Any) -> Union[OpStep, GateStep, ReviewStep]:
         raise PipelineError(f"step {index} ({key!r}): value must be a mapping of params")
     step_id = value.get("id") or key.split(".")[0]
     in_ = value.get("in")
-    params = {k: v for k, v in value.items() if k not in _CONTROL_KEYS}
+    # a flow saved before a parameter was renamed still writes the old name
+    params = current_names(key, {k: v for k, v in value.items() if k not in _CONTROL_KEYS})
     return OpStep(id=str(step_id), op=key, params=params, in_=in_)
 
 
@@ -994,7 +995,7 @@ def compile_to_lobster(
         for step in spec.steps:
             patch = overrides.get(step.id)
             if patch and isinstance(step, OpStep):
-                step.params = {**step.params, **patch}
+                step.params = {**step.params, **current_names(step.op, patch)}
     # One walk resolves every edge; the loop below only renders and validates.
     wiring = {w.step_id: w for w in resolve_wiring(spec)}
     reuse_ids = set(reuse or ())
