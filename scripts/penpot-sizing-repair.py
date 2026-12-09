@@ -22,12 +22,16 @@ wanted change does not carry:
   spacing lost    a margin or padding side that had a value and has none now, while the
                   same token still stands on that side
   margin behind   a row standing directly in a column (`col`) whose margin carries the
-                  same token as its main but another value. Penpot's sync hands a copy
-                  the main's token and not the main's value (seen 2026-12-09 on 24
-                  copies, margin only; "Improve sync of layout item attributes",
-                  penpot#12851, reads like the fix, in 2.19.1). Needs no snapshot: the
-                  main is the witness. Only in a column, because the rows inside an
-                  expander stand at 0 on purpose - their frame carries the inset.
+                  same token as its main but another value. Penpot's sync up to 2.17
+                  handed a copy the main's token and not the main's value (seen
+                  2026-12-09, margin only; fixed in 2.19.1, penpot#12851). Needs no
+                  snapshot: the main component of the row is the witness.
+  expander row    a row in an expander's `content` whose side margin is not 0 under
+                  the token space.000. There the frame around the expander carries
+                  the inset, for the header and the rows alike, so a row has none of
+                  its own - and says so, value and token (user 2026-12-09, after a try
+                  at the opposite). A row swapped into an expander arrives with its
+                  main's 20 and is set to 0 by this. Needs no snapshot either.
 
 Every other change since the snapshot is listed as "taken as yours" and left alone.
 
@@ -94,7 +98,8 @@ def transit_layers(api, fid) -> dict:
     return out
 
 
-def damage(was: dict, now: dict, main: dict | None, parent: str = "", in_layout: bool = True) -> tuple[list, list[str]]:
+def damage(was: dict, now: dict, main: dict | None, row_slot: bool = False, in_layout: bool = True,
+           root: dict | None = None, expander_row: bool = False) -> tuple[list, list[str]]:
     """(operations that set this layer back, what they do in words)."""
     ops, words = [], []
     sized = []
@@ -120,13 +125,26 @@ def damage(was: dict, now: dict, main: dict | None, parent: str = "", in_layout:
             if before and not (held.get(f"~:{key}") or 0) and token and token == tokens_was.get(key):
                 back[f"~:{key}"] = before
                 words.append(f"{word} {side} 0 -> {before:g} ({token})")
-            elif letter == "m" and parent == "col" and main is not None and token and token == (main.get("~:applied-tokens") or {}).get(f"~:{key}"):
-                theirs = (main.get(attr) or {}).get(f"~:{key}") or 0
+            elif letter == "m" and row_slot and main is not None and token and token == ((root or main).get("~:applied-tokens") or {}).get(f"~:{key}"):
+                # the row's own main component says the value; a copy in between may be behind as well
+                theirs = ((root or main).get(attr) or {}).get(f"~:{key}") or 0
                 if theirs != (held.get(f"~:{key}") or 0):
                     back[f"~:{key}"] = theirs
                     words.append(f"{word} {side} {held.get(f'~:{key}') or 0:g} -> {theirs:g} ({token}, as its main)")
         if back:
             ops.append((attr, {**held, **back}))
+    if expander_row:
+        held, tokens = dict(now.get("~:layout-item-margin") or {}), dict(now.get("~:applied-tokens") or {})
+        off = [k for k in ("~:m2", "~:m4") if (held.get(k) or 0) != 0]
+        named = [k for k in ("~:m2", "~:m4") if tokens.get(k) != "space.000"]
+        ops = [(attr, val) for attr, val in ops if attr != "~:layout-item-margin"]   # this rule has the last word on the margin here
+        if off:
+            ops.append(("~:layout-item-margin", {**held, "~:m2": 0, "~:m4": 0}))
+            words.append(f"margin right/left {held.get('~:m4') or 0:g} -> 0 (a row in an expander)")
+        if named:
+            ops.append(("~:applied-tokens", {**tokens, "~:m2": "space.000", "~:m4": "space.000"}))
+            words.append(f"margin token {tokens.get('~:m4') or 'none'} -> space.000")
+        words = [w for w in words if "as its main" not in w]
     return [(ops, sized)] if ops else [], words
 
 
@@ -167,14 +185,27 @@ def main() -> int:
     per_frame = collections.Counter()
     repaired_paths = set()
     for lid, (pid, now) in layers.items():
-        was = before.get(lid)
-        if not was or not was.get("path", "").startswith(args.under):
+        # the rules that need no snapshot also hold for a layer drawn since it was taken
+        was = before.get(lid) or {}
+        here = (after.get(lid) or was).get("path", "")
+        if not here or not here.startswith(args.under):
             continue
         ref = now.get("~:shape-ref")
         main_shape = layers.get(ref[2:] if isinstance(ref, str) and ref.startswith("~u") else ref, (None, None))[1] if ref else None
         pref = now.get("~:parent-id")
-        above = layers.get(pref[2:] if isinstance(pref, str) and pref.startswith("~u") else pref, (None, {}))[1]
-        found, words = damage(was, now, main_shape, above.get("~:name", ""), bool(above.get("~:layout")))
+        def shape_of(key):
+            return layers.get(key[2:] if isinstance(key, str) and key.startswith("~u") else key, (None, {}))[1]
+        above = shape_of(pref)
+        is_row = str(now.get("~:name", "")).startswith("row-")
+        in_expander = above.get("~:name") == "content" and "expander" in str(shape_of(above.get("~:parent-id")).get("~:name", ""))
+        root, hops = main_shape, 0
+        while root is not None and root.get("~:shape-ref") and hops < 8:   # down the chain of copies to the row's own main
+            nxt = shape_of(root["~:shape-ref"])
+            if not nxt:
+                break
+            root, hops = nxt, hops + 1
+        found, words = damage(was, now, main_shape, is_row and above.get("~:name") == "col", bool(above.get("~:layout")), root,
+                              is_row and in_expander and bool(ref))
         if not found:
             continue
         ops, sized = found[0]
@@ -187,7 +218,7 @@ def main() -> int:
         back = dict((attr, val) for attr, val in ops if attr in sized)
         same = [attr for attr in sized if main_shape is not None and main_shape.get(attr) == back[attr]]
         left = sorted(set(n for n in names if n not in same) | (set(sized) - set(same) if ref else set()))
-        where = (after.get(lid) or was)["path"]   # as the layer is called now: it may have been renamed since
+        where = here   # as the layer is called now: it may have been renamed since
         todo.append((pid, lid, where, ops, bool(ref), names, left, words))
         per_frame[" / ".join(where.split(" / ")[:5])] += 1
         repaired_paths.add(where)
