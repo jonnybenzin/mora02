@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -1704,6 +1704,52 @@
   vertical-align: middle;
   width: 40px;
   height: 40px;
+}
+
+/* static-error */
+/* from static-error.default */
+.static-error {
+  background: var(--color-black-60);
+  padding: var(--space-004) var(--space-008);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--glow-red);
+  outline: 1px solid var(--color-red-40);
+  outline-offset: calc(-1 * 1px);
+  display: inline-flex;
+  flex-direction: row;
+  column-gap: var(--space-004);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+  vertical-align: middle;
+  height: var(--icon-lg);
+}
+.static-error > .label {
+  color: var(--ink-primary);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.static-error > .trigger {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: var(--icon-esm);
+  height: 10px;
+  align-self: auto;
+  --mark-size: var(--icon-esm);
+}
+.static-error > .trigger > .ico {
+  color: var(--ink-primary);
 }
 
 /* toggle */

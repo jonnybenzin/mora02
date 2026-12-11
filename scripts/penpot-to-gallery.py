@@ -4434,7 +4434,12 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 # the hull carries its size as a token (static-dot: icon.sm on the frame, the
                 # mark fills it): a copy resizes by setting another token on the hull, not by
                 # reaching into the icon (user, 2026-11-04)
-                r["width"] = var(tok.get("width") or tok["height"])
+                # One token stands for both sides - unless the hull hugs its content across:
+                # static-error carries a height (icon.lg) and is as wide as its message. It
+                # compiled to a square of 24px with the text cut off (2026-12-11).
+                # (asked of the frame itself: `hugs` is not kept for inline statics)
+                if tok.get("width") or not (frame.get("layout") and frame.get("layoutItemHSizing") == "auto"):
+                    r["width"] = var(tok.get("width") or tok["height"])
                 r["height"] = var(tok.get("height") or tok["width"])
             elif not rd.children(frame) or fade:   # a divider, an avatar, a fade: the drawn size is the thing itself
                 r["width"] = f"{round(frame['width'])}px"
@@ -4574,6 +4579,18 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     # not for its own kind. The rows switched off there keep their own rules.
                     rules = [(m.group(1) + " > *", d) if (m := EXPANDER_ROW.match(s_)) and d.get("display") != "none" else (s_, d)
                              for s_, d in rules]
+                    # The error row (row-error) is put into ANY form by the page, behind the
+                    # row its reason is about (user 2026-12-11). How it sits in a column and
+                    # in an expander is drawn once, here in the pattern: those rules are
+                    # written again for every form, or the row lies at the left edge of a
+                    # form drawn for a vocabulary, without the margins of a row.
+                    anywhere = sel(variant, "default")[1] + "[data-form]"
+                    for s_, d in list(rules):
+                        rest = s_[len(at):] if s_.startswith(at) else ""
+                        if " > .row-error" in rest:
+                            rules.append((anywhere + rest, d))
+                        elif rest.endswith(" > .content-inner > *"):
+                            rules.append((anywhere + rest[:-1] + ".row-error", d))
                 rules = [block(s_, d) for s_, d in rules if d]
                 if rules:
                     out.extend([from_board(frame)] + rules)
