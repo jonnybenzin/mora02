@@ -81,6 +81,13 @@ def layers_of(file: dict) -> dict:
     """{layer id: {"path": ..., <watched attribute>: value}} of the watched pages,
     from a file as Penpot.file() returns it."""
     out = {}
+    # A watched page that is not there (renamed, deleted) must stop the run: without it
+    # the comparison finds nothing that changed and says "no flip" about a page nobody read.
+    there = {page.get("name") for page in file["data"]["pagesIndex"].values()}
+    missing = [name for name in PAGES if name not in there]
+    if missing:
+        raise SystemExit(f"sizing: watched page(s) not in the file: {', '.join(missing)} "
+                         f"(the file has: {', '.join(sorted(n for n in there if n))}). Nothing compared.")
     for page in file["data"]["pagesIndex"].values():
         if page.get("name") not in PAGES:
             continue
@@ -184,7 +191,10 @@ def shown(pairs: list[tuple[str, str]]) -> str:
 def snapshots(file_slug: str) -> list[str]:
     if not os.path.isdir(OUT):
         return []
-    return sorted(os.path.join(OUT, n) for n in os.listdir(OUT) if n.startswith(file_slug + "_") and n.endswith(".json"))
+    # only the stamped ones, as save() names them: a file kept under a name of its own
+    # (mora02-UI_raw-before-update_...) sorts behind every date and was taken for the latest
+    stamped = re.compile(re.escape(file_slug) + r"_\d{6}-\d{6}\.json$")
+    return sorted(os.path.join(OUT, n) for n in os.listdir(OUT) if stamped.match(n))
 
 
 def save(file_slug: str, layers: dict) -> str:

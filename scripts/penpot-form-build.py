@@ -3,6 +3,12 @@
 
     penpot-form-build.py FILE VOCAB            show what would be built
     penpot-form-build.py FILE VOCAB --write    build it (the file's tab must be closed)
+    penpot-form-build.py FILE VOCAB --replace --write
+                                               build it again after the vocabulary changed:
+                                               the form this script built goes, the new one
+                                               comes, in one write. Never for a form drawn
+                                               by hand (HAND_DRAWN) - whatever was moved or
+                                               swapped in the old form is gone with it.
 
 What a designer does by hand for every new form - copy a form, delete rows, copy the
 right ones in, rename, sort - done from the vocabulary:
@@ -54,6 +60,13 @@ from mora02_core.pipeline import vocab   # noqa: E402
 PAGE = "02 components"
 PATTERN = "vocab.default.large (pattern)"
 GAP_TO_NEIGHBOUR = 100
+
+
+# the row two numbers share (--double); its copy in the pattern has no bracket
+DOUBLE_ROW = "row-value-double.default"
+
+# drawn by hand, never replaced by --replace
+HAND_DRAWN = ("clip.generate", "image.generate", "music.generate", "image.render")
 
 
 def row_of_kind() -> dict:
@@ -329,6 +342,10 @@ def main() -> None:
     ap.add_argument("vocab")
     ap.add_argument("--like", default="image.render", help="the detached form whose skeleton is cloned")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--replace", action="store_true", help="delete the form this script built before, then build it anew")
+    ap.add_argument("--double", action="append", default=[], metavar="A,B",
+                    help="two number parameters that stand next to each other in the vocabulary share one row "
+                         "(row-value-double: `cell-left (A)`, `cell-right (B)`); may be given several times")
     args = ap.parse_args()
 
     op = next((o for o in vocab.all_ops() if o.name == args.vocab), None)
@@ -340,8 +357,24 @@ def main() -> None:
     page_id, objs = page_objects(api, fid)
 
     name = f"vocab.default.large ({op.name})"
-    if any(o.get("~:name") == name and o.get("~:type") == "~:frame" for o in objs.values()):
+    drawn = [o for o in objs.values() if o.get("~:name") == name and o.get("~:type") == "~:frame"]
+    if drawn and not args.replace:
         sys.exit(f"{name!r} is drawn already; this script builds new forms only")
+    if drawn and (op.name in HAND_DRAWN or len(drawn) > 1):
+        sys.exit(f"{name!r} is not replaced: " + ("drawn by hand" if op.name in HAND_DRAWN else f"{len(drawn)} frames carry the name"))
+    old_form = []   # the old form, children before their parents
+
+    def fell(sid):
+        for c in objs[sid].get("~:shapes", []):
+            if c in objs:
+                fell(c)
+        old_form.append(sid)
+
+    if drawn:
+        fell(drawn[0]["~:id"])
+        # out of the picture before anything is planned: the new form must not be placed around the old one
+        host_of_old = objs[drawn[0]["~:parent-id"]]
+        host_of_old["~:shapes"] = [c for c in host_of_old["~:shapes"] if c != drawn[0]["~:id"]]
     like = frame_named(objs, f"vocab.default.large ({args.like})")
     if like.get("~:shape-ref") or like.get("~:component-id"):
         sys.exit(f"the form of {args.like} is a copy of a component; a detached one is needed as the skeleton")
@@ -368,6 +401,23 @@ def main() -> None:
         if src not in pattern_rows:
             sys.exit(f"the pattern has no row {src!r} for {p.name} ({kind})")
         plan.append((p, kind, src))
+    # Two parameters in one row (--double length,fps). Which ones is the designer's call,
+    # not the vocabulary's, so it is said on the command line. The row is cloned from the
+    # copy of row-value-double in the pattern, which carries no bracket of its own: the
+    # brackets go on its two cells.
+    second_of = {}
+    for pair in args.double:
+        a, b = (x.strip() for x in pair.split(","))
+        names = [q.name for q in op.params]
+        if a not in names or b not in names or names.index(b) != names.index(a) + 1:
+            sys.exit(f"--double {pair}: both must be parameters of {op.name}, {b} right behind {a}")
+        pa, pb = op.params[names.index(a)], op.params[names.index(b)]
+        if any(vocab.param_kind(q) != "number" for q in (pa, pb)) or (pa in adv) != (pb in adv):
+            sys.exit(f"--double {pair}: two numbers of the same part of the form (column or expander) are needed")
+        if DOUBLE_ROW not in pattern_rows:
+            sys.exit(f"the pattern has no row {DOUBLE_ROW!r}; place a copy of it there")
+        second_of[a] = pb
+    seconds = {q.name for q in second_of.values()}
 
     # the skeleton: the form without its rows, with one divider per column
     parent, board = like["~:parent-id"], like["~:frame-id"]
@@ -418,9 +468,12 @@ def main() -> None:
     def add_rows(params, into, in_expander):
         heads = []
         for p, kind, src in [t for p_ in params for t in plan if t[0] is p_]:
-            rs, rids = clone(objs, pattern_rows[src]["~:id"], into["~:id"], into["~:id"])
+            if p.name in seconds:
+                continue   # stands in the row of the parameter before it
+            both = (p, second_of[p.name]) if p.name in second_of else None
+            rs, rids = clone(objs, pattern_rows[DOUBLE_ROW if both else src]["~:id"], into["~:id"], into["~:id"])
             head = rs[0]
-            head["~:name"] = f"{kinds[kind]}.default ({p.name})"
+            head["~:name"] = DOUBLE_ROW if both else f"{kinds[kind]}.default ({p.name})"
             head["~:component-root"] = True
             side = 0 if in_expander else 20
             head["~:layout-item-margin"] = {**(head.get("~:layout-item-margin") or {}), "~:m2": side, "~:m4": side}
@@ -429,7 +482,16 @@ def main() -> None:
             head["~:touched"] = touched_with(head, "~:name-group", *(["~:layout-item-margin"] if in_expander else []))
             for o in rs:
                 new[o["~:id"]] = o
-            label_row(new, head, p)
+            if both:
+                for side, q in zip(("cell-left", "cell-right"), both):
+                    cell = kids(new, head, side)[0]
+                    cell["~:name"] = f"{side} ({q.name})"
+                    cell["~:touched"] = touched_with(cell, "~:name-group")
+                    for held in kids(new, cell, "cell-label"):
+                        for label in kids(new, held, "label", "text"):
+                            grow_hug(new, held, set_text(label, vocab.param_label(q)))
+            else:
+                label_row(new, head, p)
             shapes.extend(rs)
             heads.append(head["~:id"])
             row_ids.add(head["~:id"])
@@ -440,11 +502,19 @@ def main() -> None:
     if adv:
         add_rows(adv, content, True)
 
-    # place: right of everything on the board's content frame, then stack from the top down
+    # place: in the column of the vocabulary's own list (`playground list (<op>)`, written by
+    # penpot-vocab-list.py at the place where the form gets built), on the height the forms
+    # stand on; without a list right of everything on the board's content frame. The content
+    # frame is Fix: forty forms in a row to the right would run out of it. Then stack from
+    # the top down.
     host = objs[parent]
-    right = max(rect_of(objs[c])["~:x2"] for c in host["~:shapes"])
     lr = rect_of(like)
-    move(new, form["~:id"], right + GAP_TO_NEIGHBOUR - lr["~:x1"], 0)
+    own_list = [objs[c] for c in host["~:shapes"] if objs[c].get("~:name") == f"playground list ({op.name})"]
+    if own_list:
+        left = rect_of(own_list[0])["~:x1"]
+    else:
+        left = max(rect_of(objs[c])["~:x2"] for c in host["~:shapes"]) + GAP_TO_NEIGHBOUR
+    move(new, form["~:id"], left - lr["~:x1"], 0)
     stacks = {o["~:id"] for o in (form, panel, cols, col_a) + ((col_b, advanced, expander, content) if adv else ())}
     stack(new, form["~:id"], stacks, row_ids)
 
@@ -454,15 +524,25 @@ def main() -> None:
     for title, params in (("column", plain), ("expander", adv)):
         print(f"  {title}:")
         for p, kind, src in [t for p_ in params for t in plan if t[0] is p_]:
-            o = new[[i for i in row_ids if new[i]["~:name"].endswith(f"({p.name})")][0]]
-            print(f"    {o['~:name']:<46} {kind:<7} y {rect_of(o)['~:y1']:.0f}  h {rect_of(o)['~:height']:.0f}")
+            if p.name in seconds:
+                continue
+            if p.name in second_of:
+                cell = [o for o in new.values() if o.get("~:name") == f"cell-left ({p.name})"][0]
+                o, kind = new[cell["~:parent-id"]], "number"
+                shown = f"{o['~:name']}: ({p.name}) | ({second_of[p.name].name})"
+            else:
+                o = new[[i for i in row_ids if new[i]["~:name"].endswith(f"({p.name})")][0]]
+                shown = o["~:name"]
+            print(f"    {shown:<46} {kind:<7} y {rect_of(o)['~:y1']:.0f}  h {rect_of(o)['~:height']:.0f}")
     print(f"  {len(shapes)} layers, at x {fr['~:x1']:.0f} y {fr['~:y1']:.0f}, {fr['~:width']:.0f} x {fr['~:height']:.0f}")
+    if old_form:
+        print(f"  replaces the form that is there: {len(old_form)} layers go")
     if not args.write:
         print("\n[shown only] --write builds it")
         return
 
     api.snapshot(fid, f"before form-build {op.name}")
-    changes = t_add(shapes, page_id)
+    changes = [{"~:type": "~:del-obj", "~:id": sid, "~:page-id": f"~u{page_id}"} for sid in old_form] + t_add(shapes, page_id)
     host_now = [c for c in host["~:shapes"]]
     revn = api.update_transit(fid, changes)
     after = page_objects(api, fid)[1]
@@ -476,7 +556,10 @@ def main() -> None:
             print(f"  NOT AS EXPECTED, {label}: {names[:8]}{' ...' if len(names) > 8 else ''}")
     if form["~:id"] not in after[parent].get("~:shapes", []):
         print(f"  NOT AS EXPECTED: {host.get('~:name')!r} does not list the form (it had {len(host_now)} children)")
-    if not (missing or wrong or order_off):
+    left = [sid for sid in old_form if sid in after]
+    if left:
+        print(f"  NOT AS EXPECTED: {len(left)} layers of the old form are still there")
+    if not (missing or wrong or order_off or left):
         print("  parents and order as planned (read back in transit)")
 
 
