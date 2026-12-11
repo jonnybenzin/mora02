@@ -2760,6 +2760,7 @@
 .vocab--large[data-form="stock.search"],
 .vocab--large[data-form="data.pick"],
 .vocab--large[data-form="stock.download"],
+.vocab--large[data-form="notify"],
 .vocab--large[data-form="llm.switch"],
 .vocab--large[data-form="publish.linkedin"] {
   background: #1a1a1a;
@@ -2793,6 +2794,7 @@
 .vocab--large[data-form="stock.search"] > .panel > .cols,
 .vocab--large[data-form="data.pick"] > .panel > .cols,
 .vocab--large[data-form="stock.download"] > .panel > .cols,
+.vocab--large[data-form="notify"] > .panel > .cols,
 .vocab--large[data-form="llm.switch"] > .panel > .cols,
 .vocab--large[data-form="publish.linkedin"] > .panel > .cols,
 .vocab--large[data-form="pixeltext.render"] > .panel > .cols,
@@ -3321,6 +3323,20 @@
   width: auto;
 }
 .vocab--large[data-form="stock.download"] > .panel > .cols > .col > .row-text-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (notify) */
+.vocab--large[data-form="notify"] > .panel > .cols > .col > .static-divider {
+  align-self: stretch;
+  width: auto;
+}
+.vocab--large[data-form="notify"] > .panel > .cols > .col > .row-text-half {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -5733,36 +5749,6 @@
   width: auto;
   padding-right: var(--space-120);
   --mark-size: var(--icon-md);
-}
-
-/* vocab.default.large (notify) staged on this board */
-.vocab > .static-port-in {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  width: 50px;
-  height: 25px;
-  align-self: center;
-}
-.select-radio-option > .select-radio {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  height: 24px;
-  align-self: auto;
-}
-.input-source > .select-chip-step {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-}
-.vocab > .static-port-out {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  width: 50px;
-  height: 25px;
-  align-self: center;
 }
 
 /* view-expander.default.open staged on this board */

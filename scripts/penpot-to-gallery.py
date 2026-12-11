@@ -113,7 +113,26 @@ def is_form(tag: str) -> bool:
     (`row-toggle-fourth.default (bool)`), from which the page puts a form together for
     every vocabulary that has none drawn. It compiles like any form; what its brackets
     may say is checked against the kinds (form_params)."""
-    return "." in tag or tag == PATTERN
+    return "." in tag or tag == PATTERN or tag in _dotless_ops()
+
+
+_DOTLESS_OPS = None
+
+
+def _dotless_ops() -> frozenset:
+    """The vocabularies whose name carries no dot (`notify`): a form is named after its
+    vocabulary, and the dot was only ever how most of those names happen to look.
+    `vocab.default.large (notify)` compiled as a content sample, not as that vocabulary's
+    form (2026-12-11). Without the vocabulary at hand the dot stays the only sign."""
+    global _DOTLESS_OPS
+    if _DOTLESS_OPS is None:
+        try:
+            sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
+            from mora02_core.pipeline import vocab
+            _DOTLESS_OPS = frozenset(n for n in vocab.op_names() if "." not in n)
+        except Exception:  # noqa: BLE001 - the compiler must run without the vocabulary too
+            _DOTLESS_OPS = frozenset()
+    return _DOTLESS_OPS
 # `done` (a step that has run) follows `busy`; `matching` (a carried piece fits its
 # neighbour) follows `dragging`, so a piece that is both carried and matching shows the match.
 # Neither has a real trigger: the script sets `.is-done` / `.is-matching`. `target` (the piece
