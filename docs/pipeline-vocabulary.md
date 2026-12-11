@@ -370,10 +370,12 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `start_image` | string | no |  | start frame ref (i2v / i2i2v) |
 | `end_image` | string | no |  | end frame ref (i2i2v) |
 | `motion` | enum | no | `fast` | fast = 4-step distillation, the prompt barely steers the movement; faithful = camera and motion follow the prompt, 2-3x the time (i2v only) (one of: fast, faithful) |
+| `ratio` | enum | no |  | the proportions of the video; empty = the flow's own (square, start+end: landscape) (one of: landscape, square, portrait) |
+| `size` | string | no |  | exact pixels, WIDTHxHEIGHT, e.g. 832x480; overrides ratio and size preset. 1280x720 runs and takes long, 1080x1080 was too much for this machine |
+| `size_preset` | enum | no | `480p` | how large: the short side in pixels. 720p takes several times as long as 480p (one of: 480p, 720p) |
 | `length` | int | no |  | FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101) |
 | `fps` | int | no |  | frames per second 8–60 |
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
-| `size` | string | no |  | WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide) |
 | `steps` | int | no |  | sampler steps, split over the two passes; empty = the flow's own |
 | `negative` | string | no |  | what must NOT be in the video; added behind the flow's own negative text |
 
@@ -566,13 +568,30 @@ Renders your word(s) as chunky 3D pixel-cube typography, as a short animated vid
 |-------|------|----------|---------|-------------|
 | `text` | string | no |  | the word(s) to render; falls back to stdin. In multi mode, split on '/' into a word sequence |
 | `mode` | enum | no | `single` | single word, or a multi-word transition sequence (split text on '/'). multi animates on its own; single is static unless an effect_* below is on (one of: single, multi) |
-| `template` | enum | no | `` | Blender .blend template (empty = worker procedural default) (one of: , default.blend, test3.blend, test4.blend, test5.blend) |
-| `render_format` | enum | no | `MP4` | animated MP4 or single-frame PNG (one of: MP4, PNG) |
+| `template` | enum | no | `` | Blender .blend template (empty = worker procedural default); a template brings its own colours, material, camera and render quality (one of: , default.blend, test3.blend, test4.blend, test5.blend) |
+| `transition` | enum | no | `shuffle` | how one word gives way to the next: random in/out, random stagger, or a wave (one of: shuffle, fade, wave) |
+| `hold_time` | string | no | `2` | how long each word stays, in seconds |
+| `transition_time` | string | no | `1` | how long the change from word to word takes, in seconds |
+| `duration` | int | no | `5` | length of the clip in seconds (single mode) |
 | `cube_color` | string | no | `#FFFFFF` | pixel cube color (hex) |
 | `bg_color` | string | no | `#000000` | background color (hex) |
-| `duration` | int | no | `5` | seconds (single mode / per-word hold) |
-| `effect_pulse` | bool | no | `False` | single mode: pulse cube size — adds motion |
-| `effect_float` | bool | no | `False` | single mode: bob/float the cubes — adds motion |
+| `size` | string | no | `1080x1080` | the picture, WIDTHxHEIGHT in px (320-3840 wide, 240-2160 high) |
+| `fps` | enum | no | `30` | frames per second (one of: 24, 30, 60) |
+| `render_format` | enum | no | `MP4` | animated MP4 or single-frame PNG (one of: MP4, PNG) |
+| `quality` | enum | no | `mid` | render samples: low is quick and grainy, high takes longest (one of: low, mid, high) |
+| `emission` | string | no | `0` | how strongly the cubes glow by themselves (0 = lit by the lamps only) |
+| `gap` | string | no | `0` | space between the cubes; 1 = one full cube apart |
+| `camera` | enum | no | `PERSP` | perspective or flat (orthographic) view (one of: PERSP, ORTHO) |
+| `camera_distance` | string | no | `0` | how far the camera stands back; 0 = fitted to the text |
+| `spread` | string | no | `1` | how far the cubes fly apart in a shuffle (1 = as built) |
+| `motion_blur` | bool | no | `False` | blur moving cubes as a camera would |
+| `motion_blur_shutter` | string | no | `0.5` | how long the shutter stays open: more = longer streaks |
+| `loop` | bool | no | `False` | the last word gives way to the first again, so the clip can run in a loop |
+| `effect_pulse` | bool | no | `False` | pulse the cube size while a word stands - adds motion |
+| `pulse_min` | string | no | `0.7` | smallest cube size of a pulse (1 = full size) |
+| `pulse_max` | string | no | `1.3` | largest cube size of a pulse (1 = full size) |
+| `effect_float` | bool | no | `False` | bob/float the cubes while a word stands - adds motion |
+| `float_amplitude` | string | no | `0.3` | how far the cubes bob |
 | `effect_shuffle` | bool | no | `False` | single mode: random blink in/out loop — adds motion |
 
 ### Transform
@@ -595,7 +614,7 @@ Enlarges a picture and sharpens it, without making it blurry.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `factor` | int | no | `2` | scale factor 1.5–4.0 |
+| `factor` | string | no | `2` | scale factor 1.5–4.0 |
 | `prompt` | string | no |  | optional guidance prompt |
 | `denoise` | string | no |  | refinement denoise 0.05–0.5 (default 0.2) |
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
@@ -626,7 +645,7 @@ Extends a picture beyond its edges, inventing more scenery around it (outpaintin
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | what to paint into the new area |
 | `target_size` | int | no | `1920` | target long edge in px |
-| `feathering` | string | no |  | edge blend amount |
+| `feathering` | int | no |  | edge blend amount in px |
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
 | `steps` | int | no |  | sampler steps; empty = the flow's own |
 
@@ -690,8 +709,8 @@ Translates text into another language.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `to` | string | yes |  | target language, e.g. de, en |
-| `from` | string | no |  | source language; auto-detect if omitted |
+| `to` | enum | yes |  | target language (one of: German, English, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Turkish, Russian, Ukrainian, Chinese, Japanese, Korean, Arabic) |
+| `from` | enum | no | `` | source language; empty = the model finds out (one of: , German, English, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Turkish, Russian, Ukrainian, Chinese, Japanese, Korean, Arabic) |
 
 #### `image.edit` 🟢
 
@@ -1024,7 +1043,7 @@ Sends an image to your phone chat so you can look at it, then passes it along un
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `target` | string | no |  | E.164 recipient; falls back to env MORA02_SIGNAL_TARGET |
-| `channel` | string | no | `signal` | notify channel |
+| `channel` | enum | no | `signal` | notify channel: signal (gateway) or email (SMTP, the image as attachment) (one of: signal, email) |
 | `message` | string | no |  | optional caption sent with the image |
 
 #### `db.insert` 🟢

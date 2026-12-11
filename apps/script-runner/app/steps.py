@@ -908,6 +908,16 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
         # the named formats are image sizes (landscape = 1152x768), far beyond
         # what the video flows are built for; a video names its size outright
         raise ValueError(f"video.generate size={fmt!r}: write WIDTHxHEIGHT, e.g. 832x480")
+    if not fmt and params.get("ratio"):
+        # a ratio names one of the sizes the flows are built for, the size preset says
+        # which; exact pixels (size) win. Without a ratio the flow keeps its own size: the
+        # preset alone must not decide, it always arrives (the runner fills in the
+        # vocabulary's default), and a flow saved before ratios existed has to run as it did
+        try:
+            fmt = pipeline_vocab.video_size(params.get("ratio"), params.get("size_preset"))
+        except KeyError as e:
+            raise ValueError(f"video.generate: no size for ratio={params.get('ratio')!r}, "
+                             f"size_preset={params.get('size_preset')!r}") from e
     result = await generate_video(
         prompt or "",
         flow=flow,
@@ -1632,8 +1642,9 @@ async def _step_pixeltext_render(inputs: List[str], params: dict) -> dict:
     """pixeltext.render — 3D pixel-cube text animation via the Blender worker.
 
     Text from ?text= or stdin. In multi mode the text is split on '/' into a word
-    sequence. Slim param surface (mode/template/format/colors/duration); all other
-    look knobs fall back to the worker's template defaults. Returns an MP4 (or PNG)
+    sequence. The params are the knobs of the Pilot's PixelText page (timing,
+    colours, material, camera, render, effects); what is not given falls back to
+    the worker's defaults. Returns an MP4 (or PNG)
     ref in the 'pixeltext' store (files land under <job_id>/<file>).
     """
     text = (params.get("text") or "\n".join(inputs)).strip()
@@ -1661,9 +1672,32 @@ async def _step_pixeltext_render(inputs: List[str], params: dict) -> dict:
         config["bg_color"] = params["bg_color"]
     if params.get("duration"):
         config["single_duration_sec"] = int(params["duration"])
+    # The look and timing knobs of the Pilot's PixelText page, under the worker's own names.
+    # A value that is not given is not sent: the worker's defaults (and a template's own
+    # settings) stay in charge.
+    def _number(key: str, kind=float):
+        try:
+            return kind(str(params[key]).replace(",", "."))
+        except ValueError:
+            raise ValueError(f"pixeltext.render: {key}={params[key]!r} is not a number") from None
+    for key, name, kind in (("transition", "transition_style", str), ("hold_time", "hold_sec", float),
+                            ("transition_time", "transition_sec", float), ("fps", "fps", int),
+                            ("quality", "quality", str), ("emission", "emission_strength", float),
+                            ("gap", "gap", float), ("camera", "camera_type", str),
+                            ("camera_distance", "camera_distance", float), ("spread", "spread", float),
+                            ("motion_blur_shutter", "motion_blur_shutter", float), ("pulse_min", "pulse_min", float),
+                            ("pulse_max", "pulse_max", float), ("float_amplitude", "float_amplitude", float)):
+        if params.get(key) not in (None, ""):
+            config[name] = params[key] if kind is str else _number(key, kind)
+    size = (params.get("size") or "").strip().lower()
+    if size:
+        m = re.fullmatch(r"(\d{3,4})x(\d{3,4})", size)
+        if not m or not (320 <= int(m[1]) <= 3840 and 240 <= int(m[2]) <= 2160):
+            raise ValueError(f"pixeltext.render size={size!r}: write WIDTHxHEIGHT, 320-3840 wide and 240-2160 high")
+        config["render_width"], config["render_height"] = int(m[1]), int(m[2])
     # Single-mode motion toggles (bool params arrive as strings). Without one of
     # these a single word renders motionless; multi mode animates on its own.
-    for eff in ("effect_pulse", "effect_float", "effect_shuffle"):
+    for eff in ("effect_pulse", "effect_float", "effect_shuffle", "motion_blur", "loop"):
         if params.get(eff) is not None:
             config[eff] = str(params[eff]).strip().lower() in ("1", "true", "on", "yes")
 

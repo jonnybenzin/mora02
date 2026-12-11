@@ -53,6 +53,22 @@ def clip_size(ratio: str | None, preset: str | None) -> str:
 # every size a clip's ratio and preset make, {ratio: {preset: "WxH"}}
 CLIP_SIZES = {r: {p: clip_size(r, p) for p in CLIP_PRESETS} for r in CLIP_SHAPES}
 SIZE_ONLY: dict[str, str] = {}   # no named formats: the value itself is the size, "WxH"
+# A video's size preset names its short side as a clip's does, but the pixels are written
+# out: they are the sizes the WAN flows are built for (832x480, not 854x480; three flows
+# stand on 640x640, the start+end one on 832x480). Measured on this machine on 2026-12-11
+# (user): 1280x720 runs and takes long, 1080x1080 aborts - 960x960 has the pixels of
+# 1280x720 and is not measured.
+VIDEO_SIZES = {
+    "landscape": {"480p": "832x480", "720p": "1280x720"},
+    "square": {"480p": "640x640", "720p": "960x960"},
+    "portrait": {"480p": "480x832", "720p": "720x1280"},
+}
+VIDEO_PRESETS = ("480p", "720p")
+
+
+def video_size(ratio: str | None, preset: str | None) -> str:
+    """The pixels of a video, "WxH", for a ratio and a size preset (landscape, 480p where empty)."""
+    return VIDEO_SIZES[ratio or "landscape"][preset or "480p"]
 
 # Cardinality of what a step reads from stdin (the previous step's output ref/value).
 Consumes = str  # "none" | "one" | "many"
@@ -142,6 +158,11 @@ class Param:
     # op's own runs_on ({"nanban": "cloud"}): a form shows it at once, the dot
     # of a step says "this costs money" before the run, not after.
     runs_on: dict[str, str] | None = None
+    # This parameter counts only while another one holds one of these values
+    # ({"mode": ("i2v", "i2i2v")}): a start image says nothing to text-to-video. A form
+    # shows its row disabled otherwise (user 2026-12-11). For forms and authoring: the
+    # handler stays the one that refuses a combination.
+    only_when: dict[str, tuple[str, ...]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +271,9 @@ CHOICE_SOURCES = ("tables", "fields", "stores", "styles")
 # a dial is turned by feel, more or less of something; a number is a value that matters
 # as that value - a cfg of 7.5, a seed, 30 steps. By name, like the labels: `temperature`
 # is the same kind of thing wherever it stands.
-_DIALS = frozenset({"temperature", "strength", "style_weight", "denoise", "end_percent"})
+_DIALS = frozenset({"temperature", "strength", "style_weight", "denoise", "end_percent",
+                    # the look knobs of pixeltext.render, sliders in the Pilot's PixelText page as well
+                    "emission", "gap", "spread", "pulse_min", "pulse_max", "float_amplitude", "motion_blur_shutter"})
 FEW = 4   # up to this many choices lie side by side, more go into a pulldown
 
 
@@ -327,6 +350,14 @@ _PIXELTEXT_TEMPLATES = (
     "", "default.blend", "test3.blend", "test4.blend", "test5.blend",
 )
 
+# The languages llm.translate offers. Names, not codes: the handler writes the value
+# into the prompt as it stands ("into German"), and saved flows say "German". A short
+# list by choice - the model takes more, another one is one more entry here.
+_TRANSLATE_LANGUAGES = (
+    "German", "English", "French", "Spanish", "Italian", "Portuguese", "Dutch", "Polish",
+    "Swedish", "Danish", "Turkish", "Russian", "Ukrainian", "Chinese", "Japanese", "Korean", "Arabic",
+)
+
 # Named TTS voices for tts.speak (empty = auto by language). Mirrors the VOICES
 # catalog in mora02_core/media/tts.py (kokoro EN + piper DE) — kept static here so
 # this SDK-free vocabulary need not import the tts module; keep in sync by hand.
@@ -397,7 +428,8 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("target", desc="E.164 recipient; falls back to env MORA02_SIGNAL_TARGET"),
-            Param("channel", default="signal", desc="notify channel"),
+            Param("channel", type="enum", default="signal", choices=("signal", "email"),
+                  desc="notify channel: signal (gateway) or email (SMTP, the image as attachment)"),
             Param("message", takes="text", desc="optional caption sent with the image"),
         ),
         consumes="one",
@@ -441,7 +473,7 @@ _OPS: tuple[Op, ...] = (
                   desc="the proportions of the picture; empty = the model's own"),
             Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, advanced=True, follows=("ratio",), sizes=IMAGE_SIZES,
                   desc="exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio"),
-            Param("batch_size", type="int", desc="number of images to generate", advanced=True),
+            Param("batch_size", type="int", desc="number of images to generate", advanced=True, min=1, step=1),
             Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
             # The generator always took these three; the Pilot image page sends them
             # with the same limits. No start: each flow has its own tuned steps and
@@ -485,7 +517,8 @@ _OPS: tuple[Op, ...] = (
             'ComfyUI running',
         ),
         params=(
-            Param("factor", type="int", default="2", desc="scale factor 1.5–4.0"),
+            # the range is the clamp in comfyui/transforms.py
+            Param("factor", default="2", desc="scale factor 1.5–4.0", min=1.5, max=4, step=0.5),
             Param("prompt", takes="text", desc="optional guidance prompt"),
             Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)", min=0.05, max=0.5, step=0.05),
             Param("seed", type="int"),
@@ -514,8 +547,8 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("prompt", takes="text", desc="what to paint into the new area"),
-            Param("target_size", type="int", default="1920", desc="target long edge in px"),
-            Param("feathering", desc="edge blend amount"),
+            Param("target_size", type="int", default="1920", desc="target long edge in px", min=1, step=1, unit="px"),
+            Param("feathering", type="int", desc="edge blend amount in px", min=0, step=1, unit="px"),
             Param("seed", type="int"),
             Param("steps", type="int", advanced=True, desc="sampler steps; empty = the flow's own"),
         ),
@@ -543,18 +576,29 @@ _OPS: tuple[Op, ...] = (
             Param("prompt", takes="text", desc="prompt; falls back to stdin"),
             Param("mode", type="enum", default="t2v", choices=("t2v", "i2v", "i2i2v"),
                   desc="t2v=text only, i2v=from start image, i2i2v=start+end frames"),
-            Param("start_image", takes="image", desc="start frame ref (i2v / i2i2v)"),
-            Param("end_image", takes="image", desc="end frame ref (i2i2v)"),
-            Param("motion", type="enum", default="fast", choices=("fast", "faithful"),
+            Param("start_image", takes="image", desc="start frame ref (i2v / i2i2v)",
+                  only_when={"mode": ("i2v", "i2i2v")}),
+            Param("end_image", takes="image", desc="end frame ref (i2i2v)", only_when={"mode": ("i2i2v",)}),
+            # the row counts for i2v only: the other modes have the fast graph and no other
+            Param("motion", type="enum", default="fast", choices=("fast", "faithful"), only_when={"mode": ("i2v",)},
                   desc="fast = 4-step distillation, the prompt barely steers the movement; "
                        "faithful = camera and motion follow the prompt, 2-3x the time (i2v only)"),
-            Param("length", type="int", advanced=True,
+            # Ratio, size and size preset as a clip has them (user 2026-12-11). The names stand
+            # for VIDEO sizes (VIDEO_SIZES): portrait/landscape/square as an image has them are
+            # 1152x768, three times the pixels the video flows are built for. Nothing chosen =
+            # the size the flow is built for, as before.
+            Param("ratio", type="enum", choices=tuple(VIDEO_SIZES), shapes=CLIP_SHAPES,
+                  desc="the proportions of the video; empty = the flow's own (square, start+end: landscape)"),
+            Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, follows=("ratio", "size_preset"), sizes=VIDEO_SIZES,
+                  desc="exact pixels, WIDTHxHEIGHT, e.g. 832x480; overrides ratio and size preset. "
+                       "1280x720 runs and takes long, 1080x1080 was too much for this machine"),
+            Param("size_preset", type="enum", default="480p", choices=VIDEO_PRESETS, sets={"ratio": "landscape"},
+                  desc="how large: the short side in pixels. 720p takes several times as long as 480p"),
+            # not advanced: how long and how smooth is what a video is asked for first (user 2026-12-11)
+            Param("length", type="int", min=17, max=201, step=4, unit="frames",
                   desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
-            Param("fps", type="int", desc="frames per second 8–60", advanced=True, min=8, max=60, step=1, unit="fps"),
+            Param("fps", type="int", desc="frames per second 8–60", min=8, max=60, step=1, unit="fps"),
             Param("seed", type="int", advanced=True),
-            # no named formats: portrait/landscape/square are IMAGE sizes (1152x768), three times
-            # the pixels the video flows are built for
-            Param("size", pair="x", was=("format",), desc="WIDTHxHEIGHT, e.g. 832x480; empty = the size the flow is built for (640 wide)", shapes=SIZE_ONLY),
             Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
             Param("negative", advanced=True, long=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
         ),
@@ -688,7 +732,8 @@ _OPS: tuple[Op, ...] = (
             Param("format", type="enum", default="wav", choices=("wav", "mp3")),
             Param("engine", type="enum", default="auto",
                   choices=("auto", "piper", "kokoro", "chatterbox")),
-            Param("speed", desc="rate multiplier (default 1.0)"),
+            # a value that matters as that value, not a dial (user 2026-12-11)
+            Param("speed", desc="rate multiplier (default 1.0)", min=0.5, max=2, step=0.1),
         ),
         consumes="one",
         consumes_optional=True,
@@ -825,8 +870,10 @@ _OPS: tuple[Op, ...] = (
             'llama-server running — llm.switch names the active profile',
         ),
         params=(
-            Param("to", required=True, desc="target language, e.g. de, en"),
-            Param("from", desc="source language; auto-detect if omitted"),
+            Param("to", type="enum", required=True, choices=_TRANSLATE_LANGUAGES,
+                  desc="target language", more="more available"),
+            Param("from", type="enum", default="", choices=("", *_TRANSLATE_LANGUAGES),
+                  desc="source language; empty = the model finds out", more="more available"),
         ),
         consumes="one",
         input_type="text",
@@ -914,7 +961,7 @@ _OPS: tuple[Op, ...] = (
             Param("table", required=True, desc="table name or numeric id", choices_from="tables"),
             Param("filter", desc="filter expression / JSON", long=True),
             Param("order_by", desc="the field to sort by; a minus in front sorts downwards", choices_from="fields:table"),
-            Param("size", type="int", default="50", desc="rows per page (max 200)"),
+            Param("size", type="int", default="50", desc="rows per page (max 200)", min=1, max=200, step=1),
             Param("all_pages", type="bool", advanced=True, desc="fetch every matching row, page after page, instead of the first `size`"),
         ),
         consumes="none",
@@ -1050,7 +1097,7 @@ _OPS: tuple[Op, ...] = (
             Param("categories", type="enum", default="general", multi=True,
                   choices=("general", "news", "images", "videos", "science", "it", "map", "music", "files", "social media"),
                   desc="where to search", more="more available"),
-            Param("limit", type="int", default="8", desc="how many hits to return"),
+            Param("limit", type="int", default="8", desc="how many hits to return", min=1, step=1),
         ),
         consumes="one",
         consumes_optional=True,
@@ -1072,7 +1119,7 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("url", takes="text", desc="page URL; falls back to stdin"),
-            Param("max_chars", type="int", default="20000",
+            Param("max_chars", type="int", default="20000", min=1, step=1,
                   desc="length ceiling; a cut page reports its true length"),
         ),
         consumes="one",
@@ -1095,7 +1142,7 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("query", takes="text", desc="search term; falls back to stdin"),
             Param("source", type="enum", default="pexels", choices=("pexels", "pixabay")),
-            Param("count", type="int", default="5"),
+            Param("count", type="int", default="5", desc="how many results", min=1, step=1),
             Param("orientation", type="enum", default="landscape",
                   choices=("landscape", "portrait", "square")),
         ),
@@ -1336,6 +1383,12 @@ _OPS: tuple[Op, ...] = (
             'the Blender worker container',
         ),
         params=(
+            # Everything the Pilot's PixelText page sets (pages/pixeltext.html, pxBuildConfig) and
+            # the Blender script reads (apps/blender-worker/scripts/pixeltext_blender.py): the
+            # form shows what the op can do (user 2026-12-11). Starts and ranges are the page's
+            # and the script's own, so a step that says nothing renders as before. `only_when`
+            # repeats what the page hides and the script ignores: timing per mode, and the look
+            # a .blend template brings along itself.
             Param("text", takes="text", desc="the word(s) to render; falls back to stdin. In "
                   "multi mode, split on '/' into a word sequence"),
             Param("mode", type="enum", default="single", choices=("single", "multi"),
@@ -1343,20 +1396,53 @@ _OPS: tuple[Op, ...] = (
                   "text on '/'). multi animates on its own; single is static "
                   "unless an effect_* below is on"),
             Param("template", type="enum", default="", choices=_PIXELTEXT_TEMPLATES,
-                  desc="Blender .blend template (empty = worker procedural default)"),
+                  desc="Blender .blend template (empty = worker procedural default); a template "
+                       "brings its own colours, material, camera and render quality"),
+            Param("transition", type="enum", default="shuffle", choices=("shuffle", "fade", "wave"),
+                  only_when={"mode": ("multi",)}, desc="how one word gives way to the next: random in/out, random stagger, or a wave"),
+            Param("hold_time", default="2", min=0.5, max=10, step=0.5, unit="s", only_when={"mode": ("multi",)},
+                  desc="how long each word stays, in seconds"),
+            Param("transition_time", default="1", min=0.3, max=5, step=0.1, unit="s", only_when={"mode": ("multi",)},
+                  desc="how long the change from word to word takes, in seconds"),
+            Param("duration", type="int", default=5, min=1, max=30, step=1, unit="s", only_when={"mode": ("single",)},
+                  desc="length of the clip in seconds (single mode)"),
+            Param("cube_color", default="#FFFFFF", only_when={"template": ("",)}, desc="pixel cube color (hex)"),
+            Param("bg_color", default="#000000", only_when={"template": ("",)}, desc="background color (hex)"),
+            Param("size", pair="x", default="1080x1080", shapes=SIZE_ONLY,
+                  desc="the picture, WIDTHxHEIGHT in px (320-3840 wide, 240-2160 high)"),
+            Param("fps", type="enum", default="30", choices=("24", "30", "60"), desc="frames per second"),
             Param("render_format", type="enum", default="MP4", choices=("MP4", "PNG"),
                   desc="animated MP4 or single-frame PNG"),
-            Param("cube_color", default="#FFFFFF", desc="pixel cube color (hex)"),
-            Param("bg_color", default="#000000", desc="background color (hex)"),
-            Param("duration", type="int", default=5,
-                  desc="seconds (single mode / per-word hold)", advanced=True, step=1, unit="s"),
-            # Single-mode motion: without one of these, a single word renders as a
+            Param("quality", type="enum", default="mid", choices=("low", "mid", "high"), only_when={"template": ("",)},
+                  desc="render samples: low is quick and grainy, high takes longest"),
+            Param("emission", default="0", min=0, max=10, step=0.5, advanced=True, only_when={"template": ("",)},
+                  desc="how strongly the cubes glow by themselves (0 = lit by the lamps only)"),
+            Param("gap", default="0", min=0, max=1, step=0.05, advanced=True, only_when={"template": ("",)},
+                  desc="space between the cubes; 1 = one full cube apart"),
+            Param("camera", type="enum", default="PERSP", choices=("PERSP", "ORTHO"), advanced=True, only_when={"template": ("",)},
+                  desc="perspective or flat (orthographic) view"),
+            Param("camera_distance", default="0", min=0, step=1, advanced=True,
+                  desc="how far the camera stands back; 0 = fitted to the text"),
+            Param("spread", default="1", min=0.5, max=5, step=0.5, advanced=True,
+                  desc="how far the cubes fly apart in a shuffle (1 = as built)"),
+            Param("motion_blur", type="bool", default=False, advanced=True, desc="blur moving cubes as a camera would"),
+            Param("motion_blur_shutter", default="0.5", min=0.1, max=2, step=0.1, advanced=True,
+                  only_when={"motion_blur": ("true",)}, desc="how long the shutter stays open: more = longer streaks"),
+            Param("loop", type="bool", default=False, advanced=True, only_when={"mode": ("multi",)},
+                  desc="the last word gives way to the first again, so the clip can run in a loop"),
+            # Motion while a word stands: without one of these a single word renders as a
             # motionless clip. multi mode animates via word transitions regardless.
             Param("effect_pulse", type="bool", default=False,
-                  desc="single mode: pulse cube size — adds motion", advanced=True),
+                  desc="pulse the cube size while a word stands - adds motion", advanced=True),
+            Param("pulse_min", default="0.7", min=0.3, max=1, step=0.05, advanced=True, only_when={"effect_pulse": ("true",)},
+                  desc="smallest cube size of a pulse (1 = full size)"),
+            Param("pulse_max", default="1.3", min=1, max=2, step=0.05, advanced=True, only_when={"effect_pulse": ("true",)},
+                  desc="largest cube size of a pulse (1 = full size)"),
             Param("effect_float", type="bool", default=False,
-                  desc="single mode: bob/float the cubes — adds motion", advanced=True),
-            Param("effect_shuffle", type="bool", default=False,
+                  desc="bob/float the cubes while a word stands - adds motion", advanced=True),
+            Param("float_amplitude", default="0.3", min=0.1, max=1, step=0.05, advanced=True, only_when={"effect_float": ("true",)},
+                  desc="how far the cubes bob"),
+            Param("effect_shuffle", type="bool", default=False, only_when={"mode": ("single",)},
                   desc="single mode: random blink in/out loop — adds motion", advanced=True),
         ),
         consumes="one",
