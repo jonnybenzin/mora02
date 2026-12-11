@@ -269,6 +269,7 @@
     if (from.dataset.sources) to.dataset.sources = from.dataset.sources;
     if (from.dataset.values) to.dataset.values = from.dataset.values;
     if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
+    if (from.dataset.error && to.dataset.state === 'failed') to.dataset.error = from.dataset.error;
     if (from.dataset.stamp && to.dataset.state !== 'idle') to.dataset.stamp = from.dataset.stamp;   // a resting gate is undecided
     // the dot of a resting step follows the values it now carries (a paid model: pink)
     if ((!to.dataset.state || to.dataset.state === 'idle') && OPS[to.dataset.op] && !OPS[to.dataset.op].gate) restDot(to, OPS[to.dataset.op]);
@@ -355,6 +356,20 @@
     }
     return typeof at === 'string' ? at : null;
   }
+  /* A parameter can count only while another one holds certain values (vocabulary:
+     only_when - a start image says nothing to text-to-video). Its row is out of reach
+     meanwhile: `inert` takes it from pointer and keyboard, and base.css dims an inert row
+     as a whole with the token alpha.disabled (user 2026-12-11: disabled is an alpha on
+     the whole thing, no component of its own). The fields inside are left as they are:
+     switched to their own disabled state they would be dimmed twice. */
+  function counts(el, param) {
+    var when = param.only_when, values = valuesOf(el);
+    return !when || Object.keys(when).every(function (name) {
+      var other = paramOf(el, name) || {}, now = values[name] != null ? values[name] : other.default;
+      return when[name].indexOf(String(now)) >= 0;
+    });
+  }
+  function reach(part, on) { part.inert = !on; }
   function listOf(value) { return value == null ? [] : String(value).split(',').map(function (v) { return v.trim(); }).filter(Boolean); }
   function sliderOf(part) {
     var all = qa('[role="slider"]', part);
@@ -396,8 +411,39 @@
     if (ratio) el.style.setProperty('--media-ratio', ratio); else el.style.removeProperty('--media-ratio');
     return el;
   }
+  /* Why a step failed, as a row of its own in the form (row-error; a copy of it stands in
+     the pattern form, that is where it is taken from): right behind the row of the
+     parameter the reason is about, or on top of the first column where it is about none.
+     The reason is the step's (data-error: {param, text}) and goes when the state does. */
+  function errorRow(el) {
+    qa('.row-error', el).forEach(function (r) { r.remove(); });
+    var said = null;
+    try { said = JSON.parse(el.dataset.error || 'null'); } catch (e) { said = null; }
+    var sample = TPL.forms.pattern && q('.row-error', TPL.forms.pattern);
+    if (!said || !said.text || !sample || el.dataset.state !== 'failed') return;
+    var row = sample.cloneNode(true), label = q('.label', row);
+    if (label) label.textContent = said.text;
+    var at = said.param ? q('[data-param="' + said.param + '"]', el) : null;
+    // a parameter that shares a row (a cell of a double row): the reason goes behind the whole row
+    while (at && !/(^|\s)row-/.test(at.className) && at.parentNode && at.parentNode !== el) at = at.parentNode;
+    var col = q('.cols > .col', el);
+    if (at && at.parentNode && /(^|\s)row-/.test(at.className)) at.parentNode.insertBefore(row, at.nextSibling);
+    else if (col) {
+      // on top of the column, below the divider that opens it
+      var top = col.firstElementChild;
+      col.insertBefore(row, top && top.classList.contains('static-divider') ? top.nextSibling : top);
+    }
+  }
+  // the cross on the message puts it away; the step stays failed (its edge and dot say so)
+  document.addEventListener('click', function (e) {
+    var cross = e.target.closest ? e.target.closest('.lab-chain .row-error .trigger') : null, el = cross && cross.closest(STEP);
+    if (!el) return;
+    delete el.dataset.error;
+    errorRow(el);
+  });
   function fillForm(el) {
     shapeForm(el);
+    errorRow(el);
     // a slider that comes into the page after it was loaded has not been put yet (base.js sweeps once)
     qa('[role="slider"]', el).forEach(function (r) { if (q(':scope > .track', r)) window.inputSliderSet(r); });
     if (!el.dataset.form) return el;
@@ -405,6 +451,7 @@
     qa('[data-param]', el).forEach(function (part) {
       var param = paramOf(el, part.dataset.param);
       if (!param) return;
+      reach(part, counts(el, param));
       // what the parameter does, in the vocabulary's own words, on its label: the page's
       // tooltip (base.js) shows it. Nobody knows what "Prepare" does, and there was nowhere
       // to look it up (user 2026-12-08). A label inside a cell of its own row counts, not
@@ -534,6 +581,8 @@
     all.forEach(function (p) {
       if (p !== param && (p.follows || []).some(function (name) { return moved.indexOf(name) >= 0; })) { delete values[p.name]; linked = true; }
     });
+    // a row that counts only for some values of this parameter (only_when) is looked at again
+    if (all.some(function (p) { return p.only_when && p.only_when[param.name]; })) linked = true;
     if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
     shapeForm(el);
     if (param.runs_on) restDot(el, OPS[el.dataset.op]);
@@ -681,7 +730,11 @@
   }
   var serial = 0;
   function makeLarge(op, state, label) {
-    var face = tpl(op).largeBy[state], form = !face && formFor(op);
+    // A step that failed shows its FORM again, not a face of its own (user 2026-12-11): the
+    // reason stands as a row at the place it is about, and the value can be put right there.
+    // That the step failed shows in its red edge and dot, which the classes of the drawn
+    // vocab.done.large.red give the panel. A gate has no form and keeps its own face.
+    var face = state === 'failed' && !op.gate ? null : tpl(op).largeBy[state], form = !face && formFor(op);
     var el = (face || tpl(op).large).cloneNode(true);
     if (form) withForm(el, form);
     dress(el, op, label);
@@ -1414,8 +1467,10 @@
     }
     return el;
   }
-  function setState(el, state) {
+  function setState(el, state, why) {
     if ((el.dataset.state || 'idle') === state) return el;
+    // why it failed ({param, text}) is the step's own while it is failed
+    if (state === 'failed' && why) el.dataset.error = JSON.stringify(why); else delete el.dataset.error;
     if (!isLarge(el)) { setLook(el, state); syncSources(); return el; }   // its readers show the new state in their lists
     var next = keep(el, setLook(makeLarge(OPS[el.dataset.op], state, el.dataset.label), state));
     chain.replaceChild(next, el);
@@ -1437,7 +1492,11 @@
       if (mine !== run || !el) return;
       // a step that reads the step above and gets a type it does not take: the engine refuses that wire
       var above = i ? outAt(steps()[i - 1]) : null;
-      if (i && relation(above, portIn(OPS[el.dataset.op])) === 'miss' && readsAbove(el, steps(), i, above)) { setState(el, 'failed'); return; }
+      if (i && relation(above, portIn(OPS[el.dataset.op])) === 'miss' && readsAbove(el, steps(), i, above)) {
+        var taker = takers(OPS[el.dataset.op])[0];
+        setState(el, 'failed', { param: taker && taker.name, text: 'Takes ' + portIn(OPS[el.dataset.op]) + ', the step above gives ' + above + '.' });
+        return;
+      }
       if (OPS[el.dataset.op].gate) {
         if (!i) { setState(el, 'failed'); return; }
         el = setState(el, 'busy');
@@ -1456,7 +1515,7 @@
       setState(el, 'busy');
       setTimeout(function () {
         if (mine !== run || !steps()[i]) return;
-        if (i + 1 === failAt) { setState(steps()[i], 'failed'); return; }
+        if (i + 1 === failAt) { setState(steps()[i], 'failed', { text: 'The step failed (set to fail in the lab).' }); return; }
         setState(steps()[i], 'done');
         next(i + 1);
       }, STEP_MS);

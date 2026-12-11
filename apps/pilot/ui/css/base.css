@@ -43,4 +43,10 @@ textarea.field::placeholder, .field > textarea::placeholder { color: var(--ink-m
    of the slot's colour (list thumbnails), ratio = the slot itself takes the medium's shape
    through --media-ratio, so cover and contain are the same there. */
 [data-slot=image] > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* A row of a form whose parameter does not count right now (the vocabulary's only_when:
+   a start image in text-to-video) is inert, set by the page. It is dimmed as a whole with
+   the token every drawn disabled state uses (alpha.disabled), so no row and no field
+   needs a disabled variant of its own for this. */
+[data-param][inert] { opacity: var(--alpha-disabled); }
 [data-slot=image][data-fit=contain] > img { object-fit: contain; }
