@@ -99,7 +99,7 @@ def transit_layers(api, fid) -> dict:
 
 
 def damage(was: dict, now: dict, main: dict | None, row_slot: bool = False, in_layout: bool = True,
-           root: dict | None = None, expander_row: bool = False) -> tuple[list, list[str]]:
+           root: dict | None = None, expander_row: bool = False, token_value=None) -> tuple[list, list[str]]:
     """(operations that set this layer back, what they do in words)."""
     ops, words = [], []
     sized = []
@@ -128,6 +128,12 @@ def damage(was: dict, now: dict, main: dict | None, row_slot: bool = False, in_l
             elif letter == "m" and row_slot and main is not None and token and token == ((root or main).get("~:applied-tokens") or {}).get(f"~:{key}"):
                 # the row's own main component says the value; a copy in between may be behind as well
                 theirs = ((root or main).get(attr) or {}).get(f"~:{key}") or 0
+                # A main component that stands free on its board cannot hold a margin: the
+                # token is on it, the value behind it stays 0 (row-error, user 2026-12-11).
+                # What the token says is the value then, and a copy that holds it is right.
+                said = token_value(token) if token_value else None
+                if said is not None and theirs != said:
+                    theirs = said
                 if theirs != (held.get(f"~:{key}") or 0):
                     back[f"~:{key}"] = theirs
                     words.append(f"{word} {side} {held.get(f'~:{key}') or 0:g} -> {theirs:g} ({token}, as its main)")
@@ -180,7 +186,16 @@ def main() -> int:
         print(f"note: {os.path.basename(path)} is from before margins and paddings were watched; only sizing can be set back from it")
 
     layers = transit_layers(api, fid)
-    after = W.layers_of(api.file(fid))
+    whole = api.file(fid)
+    after = W.layers_of(whole)
+    tokens = P.token_lookup(whole)
+
+    def token_value(name):
+        """The number a spacing token stands for, None where it cannot be told."""
+        try:
+            return float(str(P.resolve(tokens[name]["$value"], tokens)).replace("px", ""))
+        except (KeyError, ValueError, TypeError):
+            return None
     todo = []                      # (page id, layer id, path, ops, sizing attrs set, in a copy, touched, touched after)
     per_frame = collections.Counter()
     repaired_paths = set()
@@ -205,7 +220,7 @@ def main() -> int:
                 break
             root, hops = nxt, hops + 1
         found, words = damage(was, now, main_shape, is_row and above.get("~:name") == "col", bool(above.get("~:layout")), root,
-                              is_row and in_expander and bool(ref))
+                              is_row and in_expander and bool(ref), token_value)
         if not found:
             continue
         ops, sized = found[0]
