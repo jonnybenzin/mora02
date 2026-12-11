@@ -32,7 +32,11 @@ apps/pilot/data/
 
 # Generated / large app data (keep out of repo)
 apps/batch-imagegen/
-apps/blender-worker/
+# blender-worker: its code is tracked, its templates are not - 314 MB of .blend
+# files and downloaded HDR/material assets. The worker generates default.blend
+# itself at its first start. (Until 2026-12-11 the whole folder was ignored, and
+# the render script had no history.)
+apps/blender-worker/templates/
 
 # Laufzeit-Daten
 volumes/
