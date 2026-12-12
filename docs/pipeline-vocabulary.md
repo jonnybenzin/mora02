@@ -137,7 +137,9 @@ Looks up rows in a table that match a filter.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `table` | string | yes |  | table name or numeric id |
-| `filter` | string | no |  | filter expression / JSON |
+| `filter_field` | string | no |  | only rows where this field meets the condition; empty = every row |
+| `filter_op` | enum | no | `equal` | how the field is compared with the value (one of: equal, not_equal, contains, contains_not, higher_than, lower_than, date_after, date_before, empty, not_empty) |
+| `filter_value` | string | no |  | what the field is compared with; a date as 2026-05-01, a yes/no field as true or false |
 | `order_by` | string | no |  | the field to sort by; a minus in front sorts downwards |
 | `size` | int | no | `50` | rows per page (max 200) |
 | `all_pages` | bool | no |  | fetch every matching row, page after page, instead of the first `size` |

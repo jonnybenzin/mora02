@@ -966,7 +966,19 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("table", required=True, desc="table name or numeric id", choices_from="tables"),
-            Param("filter", desc="filter expression / JSON", long=True),
+            # One condition a row must meet: a field, how it is compared, the value. It was a
+            # line of JSON to be typed (`{"Status": "new"}`): nobody knows a table's fields or
+            # Baserow's comparisons by heart (user 2026-12-12). The handler still reads a
+            # `filter` given as JSON, for a flow written before.
+            Param("filter_field", choices_from="fields:table", label="Filter",
+                  desc="only rows where this field meets the condition; empty = every row"),
+            Param("filter_op", type="enum", default="equal", label="Comparison",
+                  choices=("equal", "not_equal", "contains", "contains_not", "higher_than", "lower_than",
+                           "date_after", "date_before", "empty", "not_empty"),
+                  desc="how the field is compared with the value"),
+            Param("filter_value", label="Value", only_when={"filter_op": ("equal", "not_equal", "contains", "contains_not",
+                                                                          "higher_than", "lower_than", "date_after", "date_before")},
+                  desc="what the field is compared with; a date as 2026-05-01, a yes/no field as true or false"),
             Param("order_by", desc="the field to sort by; a minus in front sorts downwards", choices_from="fields:table"),
             Param("size", type="int", default="50", desc="rows per page (max 200)", min=1, max=200, step=1),
             Param("all_pages", type="bool", advanced=True, desc="fetch every matching row, page after page, instead of the first `size`"),

@@ -1331,11 +1331,23 @@ async def _step_db_query(inputs: List[str], params: dict) -> dict:
     if not table:
         raise ValueError("db.query needs ?table=")
     filt = None
-    if params.get("filter"):
+    if params.get("filter"):   # a flow written before the three filter parameters: a line of JSON
         try:
             filt = json.loads(params["filter"])
         except json.JSONDecodeError as e:
             raise ValueError(f"invalid filter JSON: {e}")
+    field = params.get("filter_field")
+    if field:
+        op = params.get("filter_op") or "equal"
+        value = params.get("filter_value")
+        if op in ("empty", "not_empty"):
+            value = ""   # these two ask about the field alone
+        elif value in (None, ""):
+            raise ValueError(f"db.query: the filter on {field!r} ({op}) needs a value")
+        elif op == "equal" and str(value).strip().lower() in ("true", "false"):
+            value = str(value).strip().lower() == "true"   # a yes/no field: db_api compares it as a boolean
+        key = field if isinstance(value, bool) else f"{field}__{op}"
+        filt = {**(filt or {}), key: value}
     rows = await db_api.query(
         table, filter=filt, order_by=params.get("order_by"),
         size=int(params.get("size", 50)),
