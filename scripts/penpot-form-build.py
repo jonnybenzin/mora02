@@ -891,11 +891,14 @@ def main() -> None:
             if o.get("~:shape-ref"):
                 o["~:touched"] = touched_with(o, "~:visibility-group")
     if not adv and not is_pattern:
+        # no advanced parameters: the part and the line above it are switched off, not taken
+        # out - every form keeps the whole frame, as it does with the footer
         parts = list(reversed(panel["~:shapes"]))
-        above = parts[parts.index(advanced["~:id"]) - 1]
-        if "static-divider" in str(new[above].get("~:name", "")):
-            drop(new[above])
-        drop(advanced)
+        above = new[parts[parts.index(advanced["~:id"]) - 1]]
+        for o in [advanced] + ([above] if "static-divider" in str(above.get("~:name", "")) else []):
+            o["~:hidden"] = True
+            if o.get("~:shape-ref"):
+                o["~:touched"] = touched_with(o, "~:visibility-group")
         advanced = expander = ecols = ecol_a = ecol_b = None
 
     # Place: in the column of the vocabulary's own list (`playground list (<op>)`, written by
