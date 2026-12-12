@@ -1,0 +1,55 @@
+{
+  "_": "How each vocabulary's form is built by penpot-form-build.py: the designer's calls that the vocabulary does not make (which parameters share a row, a switch instead of radios, two columns). A vocabulary that is not listed is built without options. Read by penpot-form-build-all.py.",
+  "video.generate": [
+    "--double",
+    "length,fps"
+  ],
+  "pixeltext.render": [
+    "--wide",
+    "--double",
+    "hold_time,transition_time",
+    "--double",
+    "cube_color,bg_color",
+    "--triple",
+    "motion_blur=Blur,effect_pulse=Pulse,effect_float=Float",
+    "--many",
+    "camera_distance,emission,gap,spread",
+    "--many",
+    "motion_blur_shutter,pulse_min,pulse_max,float_amplitude",
+    "--switch",
+    "mode,transition,fps,render_format,quality,camera",
+    "--preview"
+  ],
+  "image.generate": [
+    "--triple",
+    "seed,steps,cfg",
+    "--row",
+    "model=row-pulldown-third,style=row-pulldown-third,negative=row-source-fourth",
+    "--start",
+    "batch_size=1,cfg=7,steps=25"
+  ],
+  "image.render": [
+    "--triple",
+    "seed,steps,cfg",
+    "--row",
+    "model=row-pulldown-third,style=row-pulldown-third",
+    "--start",
+    "cfg=7,steps=25"
+  ],
+  "music.generate": [
+    "--double",
+    "duration,bpm",
+    "--triple",
+    "seed,steps,cfg_scale",
+    "--triple",
+    "top_p,top_k,min_p",
+    "--start",
+    "bpm=120,cfg_scale=2,duration=60,min_p=0,steps=8,temperature=0.85,top_k=0,top_p=0.9"
+  ],
+  "clip.generate": [
+    "--row",
+    "durations=row-list-full,soundtrack=row-source-half",
+    "--start",
+    "animation=none"
+  ]
+}
