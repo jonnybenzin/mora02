@@ -94,7 +94,11 @@ PREVIEW_TRIGGER = "Render Preview"
 OLD_PATTERN = "playground pattern (old)"
 
 # drawn by hand, never replaced by --replace
-HAND_DRAWN = ("clip.generate", "image.generate", "music.generate", "image.render")
+# (the four first forms were drawn by hand once and are built from penpot-form-options.json
+# since the frame of a step changed, 2026-12-12; pixeltext.render was built by the script
+# and then rearranged by hand: its advanced rows stand in the second column, the expander
+# is switched off)
+HAND_DRAWN = ("pixeltext.render",)
 
 
 def row_of_kind() -> dict:
@@ -211,7 +215,21 @@ def set_text(o: dict, words: str) -> float:
     para["~:children"] = [{**para["~:children"][0], "~:text": words}]
     o["~:content"]["~:children"][0]["~:children"] = [para]
     o["~:content"]["~:children"] = o["~:content"]["~:children"][:1]
-    o.pop("~:position-data", None)   # stale glyph boxes would show the old words; the editor measures again
+    # Penpot draws a text from its measured glyph boxes (position-data): stale ones show the
+    # old words, and without any the text stands in a stand-in face until the layer is
+    # entered (user 2026-12-12: labels looked condensed on the board). A one-line text
+    # keeps its box with the new words and a width estimated from the old ones - the
+    # right face from the start; the editor measures exactly at the first touch. Anything
+    # else (several lines or runs) is dropped as before.
+    boxes = o.get("~:position-data") or []
+    if len(boxes) == 1 and was:
+        box = transit_body(boxes[0])
+        scale = len(words) / len(was)
+        box["~:text"] = words
+        box["~:width"] = box["~:width"] * scale
+        box["~:x2"] = box["~:x1"] + box["~:width"]
+    else:
+        o.pop("~:position-data", None)
     groups, grew = ["~:content-group", "~:text-content-text"], 0
     if str(o.get("~:grow-type", "")).endswith("auto-width") and was:
         old = rect_of(o)["~:width"]

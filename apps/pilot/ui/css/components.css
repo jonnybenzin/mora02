@@ -2598,7 +2598,8 @@
 .vocab--large[data-form="publish.linkedin"] > .panel > .static-divider:nth-child(4),
 .vocab--large[data-form="publish.linkedin"] > .panel > .footer,
 .vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-trigger-full > .cell-label,
-.vocab--large[data-form="pixeltext.render"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-many > .cell-label,
+.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-slider-many > .cell-label,
+.vocab--large[data-form="pixeltext.render"] > .panel > .advanced,
 .vocab--large[data-form="pixeltext.render"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="pixeltext.render"] > .panel > .footer,
 .vocab--large[data-form="image.edit"] > .panel > .static-divider:nth-child(6),
@@ -2770,7 +2771,9 @@
 /* from vocab.default.large (video.generate) */
 .vocab--large[data-form="video.generate"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-textarea-full,
 .vocab--large[data-form="llm.complete"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-third,
-.vocab--large[data-form="llm.complete"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-toggle-half {
+.vocab--large[data-form="llm.complete"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-toggle-half,
+.vocab--large[data-form="image.edit"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-radio-fourth,
+.vocab--large[data-form="image.edit"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-third {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -2899,38 +2902,15 @@
 }
 .vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-color-double,
 .vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-preview-full,
-.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-trigger-full {
+.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-trigger-full,
+.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-toggle-tripple,
+.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-slider-many {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
   width: auto;
   margin-right: var(--space-020);
   margin-left: var(--space-020);
-}
-.vocab--large[data-form="pixeltext.render"] > .panel > .advanced > .view-expander,
-.vocab--large[data-form="image.generate"] > .panel > .advanced > .view-expander {
-  --mark-size: var(--icon-lg);
-}
-.vocab--large[data-form="pixeltext.render"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-select-switch-fourth {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-000);
-  margin-left: var(--space-000);
-  --mark-size: var(--icon-lg);
-}
-.vocab--large[data-form="pixeltext.render"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-toggle-half,
-.vocab--large[data-form="pixeltext.render"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-many,
-.vocab--large[data-form="pixeltext.render"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-toggle-tripple,
-.vocab--large[data-form="image.edit"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-radio-fourth,
-.vocab--large[data-form="image.edit"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-third {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-000);
-  margin-left: var(--space-000);
 }
 
 /* from vocab.default.large (image.cutout) */
@@ -3014,6 +2994,9 @@
   margin-right: var(--space-020);
   margin-left: var(--space-020);
   --mark-size: var(--icon-sm);
+}
+.vocab--large[data-form="image.generate"] > .panel > .advanced > .view-expander {
+  --mark-size: var(--icon-lg);
 }
 .vocab--large[data-form="image.generate"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-pair-fourth {
   min-width: 0;
