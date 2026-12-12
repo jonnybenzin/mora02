@@ -82,6 +82,7 @@ COLOR_ROW = "row-color-double.default"     # --double: two colours, a cell each
 TRIPLE_ROW = "row-toggle-tripple.default"  # --triple: three toggles, a cell each
 VALUE_TRIPLE = "row-value-tripple.default"  # --triple: three numbers, a cell each
 MANY_ROW = "row-slider-many.default"       # --many: sliders one below the other, each with its own label
+FILTER_ROW = "row-filter-full.default"     # --filter: field, comparison and value of one condition, a cell each
 CELLS = {2: ("cell-left", "cell-right"), 3: ("cell-left", "cell-middle", "cell-right")}
 # --switch: the options of a choice as the keys of a switch instead of radios
 SWITCH_ROW = "row-select-switch-fourth.default"
@@ -607,6 +608,8 @@ def main() -> None:
     ap.add_argument("--many", action="append", default=[], metavar="[TITLE:]A,B,...",
                     help="dials next to each other in the vocabulary share one row, one slider below the other "
                          "(row-slider-many: `input-slider-labeled (A)`); without a title the row's label is hidden")
+    ap.add_argument("--filter", action="append", default=[], metavar="[TITLE:]A,B,C",
+                    help="a field, how it is compared and the value share one row under one label (row-filter-full)")
     ap.add_argument("--switch", action="append", default=[], metavar="A[,B...]",
                     help="choices that get the keys of a switch (row-select-switch-fourth) instead of radios")
     ap.add_argument("--row", action="append", default=[], metavar="A=ROW[,B=ROW]",
@@ -655,15 +658,23 @@ def main() -> None:
     like = frame_named(objs, SHELL)
     pattern = frame_named(objs, PATTERN)
     pattern_rows = {}
+    frozen = set()   # rows of the pattern itself: a copy of the same name elsewhere does not replace them
 
     def collect(sid):
         for c in objs[sid].get("~:shapes", []):
             if is_row(objs[c]):
-                pattern_rows[objs[c]["~:name"]] = objs[c]
+                if not (frozen and objs[c]["~:name"] in frozen):
+                    pattern_rows[objs[c]["~:name"]] = objs[c]
             else:
                 collect(c)
 
     collect(pattern["~:id"])
+    # A row placed in the pattern that was there before the frame changed (OLD_PATTERN) still
+    # counts, and is said: it belongs into the pattern that is read.
+    frozen.update(pattern_rows)
+    for old in [o for o in objs.values() if o.get("~:name") == OLD_PATTERN and o.get("~:type") == "~:frame"]:
+        collect(old["~:id"])
+    stray = sorted(set(pattern_rows) - frozen)
 
     plain = [p for p in op.params if not p.advanced]
     adv = [p for p in op.params if p.advanced]
@@ -723,6 +734,8 @@ def main() -> None:
         share("--triple", raw, TRIPLE_ROW if toggles else VALUE_TRIPLE, ("bool",) if toggles else numbers, (3,))
     for raw in args.many:
         share("--many", raw, MANY_ROW, ("dial",), range(2, 99))
+    for raw in args.filter:   # a field, how it is compared, the value: three cells under one label
+        share("--filter", raw, FILTER_ROW, ("many", "few", "text", "number"), (3,))
     # --row: the designer takes another row for a parameter than its kind has in the pattern
     # (a pulldown at a third, a list for a text). The row is the pattern's copy of that
     # name without a bracket; what the field in it offers stays the vocabulary's.
@@ -937,8 +950,13 @@ def main() -> None:
                 # the row is a stack itself: fewer sliders or no label make it lower
                 stack(new, head["~:id"], {head["~:id"], field["~:id"]}, set())
             elif row:
+                if row == FILTER_ROW:   # one label for the three: the title, or the first parameter's
+                    for held in kids(new, head, "cell-label"):
+                        for label in kids(new, held, "label", "text"):
+                            grow_hug(new, held, set_text(label, title or labels.get(ps[0].name) or vocab.param_label(ps[0])))
                 for side, q in zip(CELLS[len(ps)], ps):
-                    cell = kids(new, head, side)[0]
+                    # the cells stand in the row itself or one frame further in (row-filter-full: `row`)
+                    cell = (kids(new, head, side) or [c for inner in kids(new, head) for c in kids(new, inner, side)])[0]
                     cell["~:name"] = f"{side} ({tag(q)})"
                     cell["~:touched"] = touched_with(cell, "~:name-group")
                     for held in kids(new, cell, "cell-label"):
@@ -1102,6 +1120,9 @@ def main() -> None:
         print(f"  replaces the form that is there: {len(old_form)} layers go")
     if is_pattern and drawn:
         print(f"  the pattern that is there stays and is renamed {OLD_PATTERN!r}")
+    used_stray = [k for k in stray if any(str(new[i].get("~:name", "")).split(" (")[0] == k.split(" (")[0] for i in row_ids)]
+    if used_stray:
+        print(f"  taken from {OLD_PATTERN!r}, move a copy into the pattern: {', '.join(used_stray)}")
     if not args.write:
         print("\n[shown only] --write builds it")
         return

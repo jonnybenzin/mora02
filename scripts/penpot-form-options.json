@@ -79,5 +79,9 @@
   "llm.switch": [
     "--switch",
     "profile"
+  ],
+  "db.query": [
+    "--filter",
+    "filter_field,filter_op,filter_value"
   ]
 }

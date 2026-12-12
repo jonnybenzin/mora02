@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-list-full, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-vocab, .vocab),
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-list-full, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-vocab, .vocab) * {
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-vocab, .vocab),
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-vocab, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -1607,6 +1607,76 @@
   --mark-size: var(--icon-sm);
 }
 
+/* row-filter-full */
+/* from row-filter-full.default */
+.row-filter-full {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-000);
+  align-items: center;
+  align-self: start;
+}
+.row-filter-full > .cell-label {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  height: 50px;
+}
+.row-filter-full > .cell-label > .label {
+  color: var(--ink-secondary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+.row-filter-full > .row {
+  display: flex;
+  column-gap: var(--space-012);
+  align-items: flex-start;
+  align-self: stretch;
+  height: 50px;
+}
+.row-filter-full > .row > .cell-left,
+.row-filter-full > .row > .cell-middle,
+.row-filter-full > .row > .cell-right {
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: center;
+  flex: 1 1 0;
+  height: 50px;
+}
+.row-filter-full > .row > .cell-left > .cell-field {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  height: 50px;
+  align-self: center;
+}
+.row-filter-full > .row > .cell-left > .cell-field > .select-pulldown,
+.row-filter-full > .row > .cell-middle > .cell-field > .select-pulldown {
+  min-width: 0;
+  flex: 1 1 0;
+  --mark-size: var(--icon-sm);
+}
+.row-filter-full > .row > .cell-middle > .cell-field,
+.row-filter-full > .row > .cell-right > .cell-field {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 0;
+  height: 50px;
+  align-self: center;
+}
+.row-filter-full > .row > .cell-right > .cell-field > .input {
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  height: 50px;
+}
+
 /* row-toggle-tripple */
 /* from row-toggle-tripple.default */
 .row-toggle-tripple {
@@ -2506,9 +2576,7 @@
   margin-left: var(--space-020);
   --mark-size: var(--icon-lg);
 }
-.vocab > .panel > .cols > .col > .row-list-full,
-.vocab--large[data-form="image.upscale"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-value-half,
-.vocab--large[data-form="video.generate"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-value-half {
+.vocab > .panel > .cols > .col > .row-list-full {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -2535,93 +2603,167 @@
 }
 .vocab > .panel > .cols > .col > .row-trigger-full > .cell-label,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-trigger-full > .cell-label,
-.vocab--large[data-form="source.file"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="source.file"] > .panel > .footer,
-.vocab--large[data-form="notify.image"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="notify.image"] > .panel > .footer,
-.vocab--large[data-form="image.upscale"] > .panel > .static-divider:nth-child(6),
-.vocab--large[data-form="image.upscale"] > .panel > .footer,
-.vocab--large[data-form="image.expand"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="image.expand"] > .panel > .footer,
-.vocab--large[data-form="video.generate"] > .panel > .static-divider:nth-child(6),
-.vocab--large[data-form="video.generate"] > .panel > .footer,
-.vocab--large[data-form="video.last_frame"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="video.last_frame"] > .panel > .footer,
-.vocab--large[data-form="text.overlay"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="text.overlay"] > .panel > .footer,
-.vocab--large[data-form="gif.create"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="gif.create"] > .panel > .footer,
-.vocab--large[data-form="tts.speak"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="tts.speak"] > .panel > .footer,
-.vocab--large[data-form="llm.image_prompt"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.image_prompt"] > .panel > .footer,
-.vocab--large[data-form="llm.complete"] > .panel > .static-divider:nth-child(6),
-.vocab--large[data-form="llm.complete"] > .panel > .footer,
-.vocab--large[data-form="llm.summarize"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.summarize"] > .panel > .footer,
-.vocab--large[data-form="llm.classify"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.classify"] > .panel > .footer,
-.vocab--large[data-form="llm.extract"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.extract"] > .panel > .footer,
-.vocab--large[data-form="llm.translate"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.translate"] > .panel > .footer,
-.vocab--large[data-form="cloud.complete"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="cloud.complete"] > .panel > .footer,
-.vocab--large[data-form="cloud.vision"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="cloud.vision"] > .panel > .footer,
-.vocab--large[data-form="db.query"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="db.query"] > .panel > .footer,
-.vocab--large[data-form="db.get"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="db.get"] > .panel > .footer,
-.vocab--large[data-form="db.insert"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="db.insert"] > .panel > .footer,
-.vocab--large[data-form="db.update"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="db.update"] > .panel > .footer,
-.vocab--large[data-form="db.delete"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="db.delete"] > .panel > .footer,
-.vocab--large[data-form="db.list_fields"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="db.list_fields"] > .panel > .footer,
-.vocab--large[data-form="web.search"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="web.search"] > .panel > .footer,
-.vocab--large[data-form="web.fetch"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="web.fetch"] > .panel > .footer,
-.vocab--large[data-form="stock.search"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="stock.search"] > .panel > .footer,
-.vocab--large[data-form="data.pick"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="data.pick"] > .panel > .footer,
-.vocab--large[data-form="stock.download"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="stock.download"] > .panel > .footer,
-.vocab--large[data-form="notify"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="notify"] > .panel > .footer,
-.vocab--large[data-form="llm.switch"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.switch"] > .panel > .footer,
-.vocab--large[data-form="publish.linkedin"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="publish.linkedin"] > .panel > .footer,
 .vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-trigger-full > .cell-label,
 .vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-slider-many > .cell-label,
 .vocab--large[data-form="pixeltext.render"] > .panel > .advanced,
 .vocab--large[data-form="pixeltext.render"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="pixeltext.render"] > .panel > .footer,
+.vocab--large[data-form="source.file"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="source.file"] > .panel > .advanced,
+.vocab--large[data-form="source.file"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="source.file"] > .panel > .footer,
+.vocab--large[data-form="notify.image"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="notify.image"] > .panel > .advanced,
+.vocab--large[data-form="notify.image"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="notify.image"] > .panel > .footer,
+.vocab--large[data-form="image.generate"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="image.generate"] > .panel > .footer,
+.vocab--large[data-form="image.upscale"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="image.upscale"] > .panel > .advanced,
+.vocab--large[data-form="image.upscale"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="image.upscale"] > .panel > .footer,
+.vocab--large[data-form="image.expand"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="image.expand"] > .panel > .advanced,
+.vocab--large[data-form="image.expand"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="image.expand"] > .panel > .footer,
+.vocab--large[data-form="video.generate"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="video.generate"] > .panel > .footer,
+.vocab--large[data-form="video.last_frame"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="video.last_frame"] > .panel > .advanced,
+.vocab--large[data-form="video.last_frame"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="video.last_frame"] > .panel > .footer,
+.vocab--large[data-form="clip.generate"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="clip.generate"] > .panel > .advanced,
+.vocab--large[data-form="clip.generate"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="clip.generate"] > .panel > .footer,
+.vocab--large[data-form="text.overlay"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="text.overlay"] > .panel > .advanced,
+.vocab--large[data-form="text.overlay"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="text.overlay"] > .panel > .footer,
+.vocab--large[data-form="gif.create"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="gif.create"] > .panel > .advanced,
+.vocab--large[data-form="gif.create"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="gif.create"] > .panel > .footer,
+.vocab--large[data-form="tts.speak"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="tts.speak"] > .panel > .advanced,
+.vocab--large[data-form="tts.speak"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="tts.speak"] > .panel > .footer,
+.vocab--large[data-form="llm.image_prompt"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.image_prompt"] > .panel > .advanced,
+.vocab--large[data-form="llm.image_prompt"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.image_prompt"] > .panel > .footer,
+.vocab--large[data-form="llm.complete"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.complete"] > .panel > .advanced,
+.vocab--large[data-form="llm.complete"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.complete"] > .panel > .footer,
+.vocab--large[data-form="llm.summarize"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.summarize"] > .panel > .advanced,
+.vocab--large[data-form="llm.summarize"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.summarize"] > .panel > .footer,
+.vocab--large[data-form="llm.classify"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.classify"] > .panel > .advanced,
+.vocab--large[data-form="llm.classify"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.classify"] > .panel > .footer,
+.vocab--large[data-form="llm.extract"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.extract"] > .panel > .advanced,
+.vocab--large[data-form="llm.extract"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.extract"] > .panel > .footer,
+.vocab--large[data-form="llm.translate"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.translate"] > .panel > .advanced,
+.vocab--large[data-form="llm.translate"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.translate"] > .panel > .footer,
+.vocab--large[data-form="cloud.complete"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="cloud.complete"] > .panel > .advanced,
+.vocab--large[data-form="cloud.complete"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="cloud.complete"] > .panel > .footer,
+.vocab--large[data-form="cloud.vision"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="cloud.vision"] > .panel > .advanced,
+.vocab--large[data-form="cloud.vision"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="cloud.vision"] > .panel > .footer,
+.vocab--large[data-form="db.get"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="db.get"] > .panel > .advanced,
+.vocab--large[data-form="db.get"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="db.get"] > .panel > .footer,
+.vocab--large[data-form="db.insert"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="db.insert"] > .panel > .advanced,
+.vocab--large[data-form="db.insert"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="db.insert"] > .panel > .footer,
+.vocab--large[data-form="db.update"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="db.update"] > .panel > .advanced,
+.vocab--large[data-form="db.update"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="db.update"] > .panel > .footer,
+.vocab--large[data-form="db.delete"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="db.delete"] > .panel > .advanced,
+.vocab--large[data-form="db.delete"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="db.delete"] > .panel > .footer,
+.vocab--large[data-form="db.list_fields"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="db.list_fields"] > .panel > .advanced,
+.vocab--large[data-form="db.list_fields"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="db.list_fields"] > .panel > .footer,
+.vocab--large[data-form="web.search"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="web.search"] > .panel > .advanced,
+.vocab--large[data-form="web.search"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="web.search"] > .panel > .footer,
+.vocab--large[data-form="web.fetch"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="web.fetch"] > .panel > .advanced,
+.vocab--large[data-form="web.fetch"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="web.fetch"] > .panel > .footer,
+.vocab--large[data-form="stock.search"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="stock.search"] > .panel > .advanced,
+.vocab--large[data-form="stock.search"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="stock.search"] > .panel > .footer,
+.vocab--large[data-form="data.pick"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="data.pick"] > .panel > .advanced,
+.vocab--large[data-form="data.pick"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="data.pick"] > .panel > .footer,
+.vocab--large[data-form="stock.download"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="stock.download"] > .panel > .advanced,
+.vocab--large[data-form="stock.download"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="stock.download"] > .panel > .footer,
+.vocab--large[data-form="notify"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="notify"] > .panel > .advanced,
+.vocab--large[data-form="notify"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="notify"] > .panel > .footer,
+.vocab--large[data-form="llm.switch"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.switch"] > .panel > .advanced,
+.vocab--large[data-form="llm.switch"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.switch"] > .panel > .footer,
+.vocab--large[data-form="music.generate"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="music.generate"] > .panel > .footer,
+.vocab--large[data-form="publish.linkedin"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="publish.linkedin"] > .panel > .advanced,
+.vocab--large[data-form="publish.linkedin"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="publish.linkedin"] > .panel > .footer,
+.vocab--large[data-form="image.edit"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="image.edit"] > .panel > .advanced,
 .vocab--large[data-form="image.edit"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="image.edit"] > .panel > .footer,
 .vocab--large[data-form="image.cutout"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="image.cutout"] > .panel > .advanced,
+.vocab--large[data-form="image.cutout"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="image.cutout"] > .panel > .footer,
+.vocab--large[data-form="image.erase"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="image.erase"] > .panel > .advanced,
 .vocab--large[data-form="image.erase"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="image.erase"] > .panel > .footer,
+.vocab--large[data-form="image.facefix"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="image.facefix"] > .panel > .advanced,
 .vocab--large[data-form="image.facefix"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="image.facefix"] > .panel > .footer,
 .vocab--large[data-form="source.find"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="source.find"] > .panel > .advanced,
+.vocab--large[data-form="source.find"] > .panel > .static-divider:nth-child(6),
 .vocab--large[data-form="source.find"] > .panel > .footer,
-.vocab--large[data-form="llm.vision"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="llm.vision"] > .panel > .footer,
-.vocab--large[data-form="image.generate"] > .panel > .static-divider:nth-child(6),
-.vocab--large[data-form="image.generate"] > .panel > .footer,
-.vocab--large[data-form="clip.generate"] > .panel > .static-divider:nth-child(4),
-.vocab--large[data-form="clip.generate"] > .panel > .footer,
-.vocab--large[data-form="music.generate"] > .panel > .static-divider:nth-child(6),
-.vocab--large[data-form="music.generate"] > .panel > .footer,
 .vocab--large[data-form="image.render"] > .panel > .static-divider:nth-child(6),
-.vocab--large[data-form="image.render"] > .panel > .footer {
+.vocab--large[data-form="image.render"] > .panel > .footer,
+.vocab--large[data-form="llm.vision"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="llm.vision"] > .panel > .advanced,
+.vocab--large[data-form="llm.vision"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="llm.vision"] > .panel > .footer,
+.vocab--large[data-form="db.query"] > .panel > .static-divider:nth-child(4),
+.vocab--large[data-form="db.query"] > .panel > .advanced,
+.vocab--large[data-form="db.query"] > .panel > .static-divider:nth-child(6),
+.vocab--large[data-form="db.query"] > .panel > .footer {
   display: none;
 }
 
@@ -2669,8 +2811,7 @@
   margin-right: var(--space-020);
   margin-left: var(--space-020);
 }
-.vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-select-switch-fourth,
-.vocab--large[data-form="video.generate"] > .panel > .cols > .col > .row-radio-fourth:nth-child(4) {
+.vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-select-switch-fourth {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -2716,171 +2857,13 @@
   --mark-size: var(--icon-esm);
 }
 
-/* from vocab.default.large (source.file) */
-.vocab--large[data-form="source.file"] > .panel > .cols > .col > .row-pulldown-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-.vocab--large[data-form="source.file"] > .panel > .cols > .col > .row-text-half,
-.vocab--large[data-form="notify.image"] > .panel > .cols > .col > .row-text-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
-/* from vocab.default.large (image.upscale) */
-.vocab--large[data-form="image.upscale"] > .panel > .cols > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-.vocab--large[data-form="image.upscale"] > .panel > .cols > .col > .row-slider-third {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
-/* from vocab.default.large (image.expand) */
-.vocab--large[data-form="image.expand"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="video.generate"] > .panel > .cols > .col > .row-value-double,
-.vocab--large[data-form="text.overlay"] > .panel > .cols > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-
-/* from vocab.default.large (video.generate) */
-.vocab--large[data-form="video.generate"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-textarea-full,
-.vocab--large[data-form="llm.complete"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-third,
-.vocab--large[data-form="llm.complete"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-toggle-half,
-.vocab--large[data-form="image.edit"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-radio-fourth,
-.vocab--large[data-form="image.edit"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-third {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-000);
-  margin-left: var(--space-000);
-}
-
-/* from vocab.default.large (text.overlay) */
-.vocab--large[data-form="text.overlay"] > .panel > .cols > .col > .row-text-half,
-.vocab--large[data-form="gif.create"] > .panel > .cols > .col > .row-text-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
-/* from vocab.default.large (tts.speak) */
-.vocab--large[data-form="tts.speak"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="tts.speak"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="llm.complete"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="llm.summarize"] > .panel > .cols > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-
-/* from vocab.default.large (llm.classify) */
-.vocab--large[data-form="llm.classify"] > .panel > .cols > .col > .row-text-half,
-.vocab--large[data-form="llm.extract"] > .panel > .cols > .col > .row-text-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
-/* from vocab.default.large (llm.translate) */
-.vocab--large[data-form="llm.translate"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="cloud.complete"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="cloud.vision"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="db.query"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="db.query"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="db.get"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="db.get"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="db.insert"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="db.update"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="db.update"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="db.delete"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="db.delete"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="db.list_fields"] > .panel > .cols > .col > .row-pulldown-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-
-/* from vocab.default.large (web.search) */
-.vocab--large[data-form="web.search"] > .panel > .cols > .col > .row-selectchip-fourth {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-.vocab--large[data-form="web.search"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="web.fetch"] > .panel > .cols > .col > .row-value-half,
-.vocab--large[data-form="stock.search"] > .panel > .cols > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-
-/* from vocab.default.large (data.pick) */
-.vocab--large[data-form="data.pick"] > .panel > .cols > .col > .row-text-half,
-.vocab--large[data-form="stock.download"] > .panel > .cols > .col > .row-text-half,
-.vocab--large[data-form="notify"] > .panel > .cols > .col > .row-text-half,
-.vocab--large[data-form="publish.linkedin"] > .panel > .cols > .col > .row-text-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
 /* from vocab.default.large (pixeltext.render) */
 .vocab.vocab--large[data-form="pixeltext.render"],
 .vocab--large[data-form="pixeltext.render"] > .panel > .static-divider {
   width: 1012px;
 }
-.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-select-switch-fourth {
+.vocab--large[data-form="pixeltext.render"] > .panel > .cols > .col > .row-select-switch-fourth,
+.vocab--large[data-form="video.generate"] > .panel > .cols > .col > .row-radio-fourth:nth-child(4) {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -2913,10 +2896,8 @@
   margin-left: var(--space-020);
 }
 
-/* from vocab.default.large (image.cutout) */
-.vocab--large[data-form="image.cutout"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="image.erase"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="source.find"] > .panel > .cols > .col > .row-pulldown-half {
+/* from vocab.default.large (source.file) */
+.vocab--large[data-form="source.file"] > .panel > .cols > .col > .row-pulldown-half {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -2925,58 +2906,8 @@
   margin-left: var(--space-020);
   --mark-size: var(--icon-sm);
 }
-
-/* from vocab.default.large (image.erase) */
-.vocab--large[data-form="image.erase"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-000);
-  margin-left: var(--space-000);
-  --mark-size: var(--icon-sm);
-}
-
-/* from vocab.default.large (image.facefix) */
-.vocab--large[data-form="image.facefix"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-slider-third {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-000);
-  margin-left: var(--space-000);
-}
-.vocab--large[data-form="image.facefix"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-000);
-  margin-left: var(--space-000);
-  --mark-size: var(--icon-sm);
-}
-
-/* from vocab.default.large (source.find) */
-.vocab--large[data-form="source.find"] > .panel > .cols > .col > .row-text-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
-/* from vocab.default.large (llm.vision) */
-.vocab--large[data-form="llm.vision"] > .panel > .cols > .col > .row-value-half {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-  --mark-size: var(--icon-sm);
-}
-.vocab--large[data-form="llm.vision"] > .panel > .cols > .col > .row-slider-third {
+.vocab--large[data-form="source.file"] > .panel > .cols > .col > .row-text-half,
+.vocab--large[data-form="notify.image"] > .panel > .cols > .col > .row-text-half {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -2986,7 +2917,8 @@
 }
 
 /* from vocab.default.large (image.generate) */
-.vocab--large[data-form="image.generate"] > .panel > .cols > .col > .row-pulldown-third {
+.vocab--large[data-form="image.generate"] > .panel > .cols > .col > .row-pulldown-third,
+.vocab--large[data-form="image.upscale"] > .panel > .cols > .col > .row-value-half {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -3052,6 +2984,47 @@
   --mark-size: var(--icon-lg);
 }
 
+/* from vocab.default.large (image.upscale) */
+.vocab--large[data-form="image.upscale"] > .panel > .cols > .col > .row-slider-third {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+.vocab--large[data-form="image.upscale"] > .panel > .cols > .col > .row-value-tripple,
+.vocab--large[data-form="image.expand"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="image.expand"] > .panel > .cols > .col > .row-value-double,
+.vocab--large[data-form="video.generate"] > .panel > .cols > .col > .row-value-double {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (video.generate) */
+.vocab--large[data-form="video.generate"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-000);
+  margin-left: var(--space-000);
+  --mark-size: var(--icon-sm);
+}
+.vocab--large[data-form="video.generate"] > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-textarea-full {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-000);
+  margin-left: var(--space-000);
+}
+
 /* from vocab.default.large (clip.generate) */
 .vocab--large[data-form="clip.generate"] > .panel > .cols > .col > .row-list-full {
   margin-right: var(--space-020);
@@ -3067,10 +3040,161 @@
   margin-left: var(--space-020);
 }
 
+/* from vocab.default.large (text.overlay) */
+.vocab--large[data-form="text.overlay"] > .panel > .cols > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+.vocab--large[data-form="text.overlay"] > .panel > .cols > .col > .row-text-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (gif.create) */
+.vocab--large[data-form="gif.create"] > .panel > .cols > .col > .row-list-full {
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+.vocab--large[data-form="gif.create"] > .panel > .cols > .col > .row-text-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (tts.speak) */
+.vocab--large[data-form="tts.speak"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="tts.speak"] > .panel > .cols > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (llm.complete) */
+.vocab--large[data-form="llm.complete"] > .panel > .cols > .col > .row-slider-third {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+.vocab--large[data-form="llm.complete"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="llm.summarize"] > .panel > .cols > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (llm.classify) */
+.vocab--large[data-form="llm.classify"] > .panel > .cols > .col > .row-text-half,
+.vocab--large[data-form="llm.extract"] > .panel > .cols > .col > .row-text-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (llm.translate) */
+.vocab--large[data-form="llm.translate"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="cloud.complete"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="cloud.vision"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="db.get"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="db.get"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="db.insert"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="db.update"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="db.update"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="db.delete"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="db.delete"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="db.list_fields"] > .panel > .cols > .col > .row-pulldown-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (web.search) */
+.vocab--large[data-form="web.search"] > .panel > .cols > .col > .row-selectchip-fourth {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+.vocab--large[data-form="web.search"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="web.fetch"] > .panel > .cols > .col > .row-value-half,
+.vocab--large[data-form="stock.search"] > .panel > .cols > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (data.pick) */
+.vocab--large[data-form="data.pick"] > .panel > .cols > .col > .row-text-half,
+.vocab--large[data-form="stock.download"] > .panel > .cols > .col > .row-text-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (notify) */
+.vocab--large[data-form="notify"] > .panel > .cols > .col > .row-text-third,
+.vocab--large[data-form="notify"] > .panel > .cols > .col > .row-text-third:nth-child(3) {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  display: none;
+}
+
+/* from vocab.default.large (llm.switch) */
+.vocab--large[data-form="llm.switch"] > .panel > .cols > .col > .row-select-switch-fourth {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-lg);
+}
+
 /* from vocab.default.large (music.generate) */
 .vocab--large[data-form="music.generate"] > .panel > .cols > .col > .row-value-double,
-.vocab--large[data-form="music.generate"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="image.render"] > .panel > .cols > .col > .row-pulldown-third {
+.vocab--large[data-form="music.generate"] > .panel > .cols > .col > .row-pulldown-half {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -3099,7 +3223,70 @@
   margin-left: var(--space-000);
 }
 
+/* from vocab.default.large (publish.linkedin) */
+.vocab--large[data-form="publish.linkedin"] > .panel > .cols > .col > .row-text-half,
+.vocab--large[data-form="image.edit"] > .panel > .cols > .col > .row-slider-third {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (image.cutout) */
+.vocab--large[data-form="image.cutout"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="image.erase"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="image.erase"] > .panel > .cols > .col > .row-value-tripple {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (image.facefix) */
+.vocab--large[data-form="image.facefix"] > .panel > .cols > .col > .row-slider-third {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+.vocab--large[data-form="image.facefix"] > .panel > .cols > .col > .row-value-double,
+.vocab--large[data-form="source.find"] > .panel > .cols > .col > .row-pulldown-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (source.find) */
+.vocab--large[data-form="source.find"] > .panel > .cols > .col > .row-text-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
 /* from vocab.default.large (image.render) */
+.vocab--large[data-form="image.render"] > .panel > .cols > .col > .row-pulldown-third {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
 .vocab--large[data-form="image.render"] > .panel > .cols > .col > .row-slider-third {
   min-width: 0;
   flex: 0 0 auto;
@@ -3132,6 +3319,38 @@
   width: auto;
   margin-right: var(--space-000);
   margin-left: var(--space-000);
+  --mark-size: var(--icon-sm);
+}
+
+/* from vocab.default.large (llm.vision) */
+.vocab--large[data-form="llm.vision"] > .panel > .cols > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+  --mark-size: var(--icon-sm);
+}
+.vocab--large[data-form="llm.vision"] > .panel > .cols > .col > .row-slider-third {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (db.query) */
+.vocab--large[data-form="db.query"] > .panel > .cols > .col > .row-pulldown-half,
+.vocab--large[data-form="db.query"] > .panel > .cols > .col > .row-filter-full,
+.vocab--large[data-form="db.query"] > .panel > .cols > .col > .row-value-half {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  margin-right: var(--space-020);
+  margin-left: var(--space-020);
   --mark-size: var(--icon-sm);
 }
 
