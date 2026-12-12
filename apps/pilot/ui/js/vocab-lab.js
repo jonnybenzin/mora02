@@ -720,12 +720,18 @@
     return (MADE[op.name] = TPL.forms.pattern && (op.params || []).length ? madeForm(op, TPL.forms.pattern) : null);
   }
   function madeForm(op, pattern) {
+    /* The frame of a step: header, cols (the parameters), advanced (an expander over the
+       whole width whose content is laid out in columns again) and footer, lines between
+       them. Both pairs of columns are rows that wrap: at the width of a step the second
+       column stands below the first, wider they stand side by side. The parameters fill
+       the columns of `cols` half and half, the advanced ones those of the expander, as
+       scripts/penpot-form-build.py does for a drawn form. Without advanced parameters the
+       part and the line above it go, and so does a second column that got nothing. */
     var form = pattern.cloneNode(true), cols = qa(':scope > .panel > .cols > .col', form);
     var rowOf = function (kind) { return q('[data-param="' + kind + '"]', pattern) || q('[data-param="text"]', pattern); };
-    var divider = q('.static-divider', pattern), expander = q('.view-expander', form);
-    var inner = expander && q('.content-inner', expander), holder = expander;
-    while (holder && holder.parentNode && !holder.parentNode.classList.contains('col')) holder = holder.parentNode;   // the expander with the part that places it
-    if (cols.length < 2 || !expander || !inner || !holder) return null;   // not the build the rule is written for: left to the drawn forms
+    var advanced = q(':scope > .panel > .advanced', form), expander = advanced && q('.view-expander', advanced);
+    var inner = expander ? qa('.content-inner > .col', expander) : [];
+    if (!cols.length || !expander || !inner.length) return null;   // not the build the rule is written for: left to the drawn forms
     var row = function (param) {
       var from = rowOf(param.kind);
       if (!from) return null;
@@ -739,15 +745,22 @@
     // an expander for one setting hides it behind a click and saves nothing: a single
     // advanced parameter stands in the main area, after the others (user 2026-12-08)
     if (more.length === 1) { main = main.concat(more); more = []; }
-    cols[0].textContent = ''; cols[1].textContent = ''; inner.textContent = '';
-    if (divider) cols[0].appendChild(divider.cloneNode(true));
-    fill(cols[0], main);
-    if (more.length) {
-      if (divider) cols[1].appendChild(divider.cloneNode(true));
-      fill(inner, more);
-      cols[1].appendChild(holder);
-    } else cols[1].remove();
-    if (!main.length) { cols[0].remove(); }
+    // a column keeps the line it is drawn with on top; its sample rows go
+    var spread = function (pair, params) {
+      pair.slice(2).forEach(function (c) { c.remove(); });
+      pair = pair.slice(0, 2);
+      pair.forEach(function (c) { qa(':scope > :not(.static-divider)', c).forEach(function (r) { r.remove(); }); });
+      var half = pair.length > 1 ? Math.ceil(params.length / 2) : params.length;
+      fill(pair[0], params.slice(0, half));
+      if (pair[1]) { if (params.length > half) fill(pair[1], params.slice(half)); else pair[1].remove(); }
+    };
+    spread(cols, main);
+    if (more.length) spread(inner, more);
+    else {
+      var line = advanced.previousElementSibling;
+      if (line && line.classList.contains('static-divider')) line.remove();
+      advanced.remove();
+    }
     return form;   // data-form stays "pattern": that is the address of the form's rules
   }
   function withForm(el, form) {
