@@ -432,6 +432,40 @@
   window.selectSwitchChoose = function (key) { choose(key, false); };   // a page sets the mode without firing the event
 })();
 
+/* select-color: a swatch that shows the colour that is chosen and its hex (`.value`); a
+ * click opens the browser's colour picker (the <input type=color> lies over the swatch,
+ * compiled). This paints the swatch, writes the hex and picks black or white for the
+ * text, whichever can be read on the colour, and fires `color-change` {value: "#RRGGBB"}
+ * on the swatch while the picker moves. */
+(function () {
+  function put(el, colour) {
+    var hex = /^#?([0-9a-f]{6})$/i.exec(String(colour || '').trim());
+    if (!hex) return null;
+    hex = '#' + hex[1].toUpperCase();
+    var input = el.querySelector('.select-color-input'), value = el.querySelector('.value');
+    var n = parseInt(hex.slice(1), 16), light = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150;
+    el.style.background = hex;
+    el.dataset.value = hex;
+    if (input) input.value = hex.toLowerCase();
+    if (value) { value.textContent = hex.slice(1); value.style.color = light ? '#000' : '#fff'; }
+    return hex;
+  }
+  document.addEventListener('input', function (e) {
+    var input = e.target, el = input.classList && input.classList.contains('select-color-input') ? input.closest('.select-color') : null;
+    if (!el) return;
+    var hex = put(el, input.value);
+    if (hex) el.dispatchEvent(new CustomEvent('color-change', { bubbles: true, detail: { value: hex } }));
+  });
+  function sweep() {   // the drawn sample's own hex, shown as a colour
+    document.querySelectorAll('.select-color').forEach(function (el) {
+      var input = el.querySelector('.select-color-input');
+      if (input && !el.dataset.value) put(el, input.value);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sweep); else sweep();
+  window.selectColorSet = function (el, colour) { return put(el, colour); };   // a page sets the colour without firing the event
+})();
+
 /* view-expander: the header toggles .is-open on the root; the compiled CSS turns the
  * chevron and folds the content. aria-expanded follows for assistive tech. */
 (function () {

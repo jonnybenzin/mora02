@@ -372,6 +372,8 @@
   function reach(part, on) { part.inert = !on; }
   function listOf(value) { return value == null ? [] : String(value).split(',').map(function (v) { return v.trim(); }).filter(Boolean); }
   function sliderOf(part) {
+    // a slider that stands for a parameter itself (one of several in a row-slider-many)
+    if (part.getAttribute('role') === 'slider') return part;
     var all = qa('[role="slider"]', part);
     return all.length === 1 ? all[0] : null;
   }
@@ -493,6 +495,32 @@
         });
         return;
       }
+      // a colour (select-color): the swatch shows the step's colour; base.js paints it
+      var swatch = q('.select-color', part);
+      if (swatch) { if (window.selectColorSet) window.selectColorSet(swatch, now || '#000000'); return; }
+      /* A switch (select-switch, row-select-switch-fourth) is a row of options in another
+         dress: one key per choice, the chosen one lit (aria-checked). The first drawn key
+         is the sample; base.js lights the key that is clicked and says so (switch-change). */
+      var rail = q('.select-switch', part);
+      if (rail) {
+        if (!choices.length) return;
+        // the sample is the key that is drawn lit, where there is one: it carries the tone the
+        // lit key has in this switch (a gray switch lights gray)
+        var keys = qa(':scope > .select-switch-option', rail);
+        var firstKey = keys.filter(function (k) { return k.getAttribute('aria-checked') === 'true' && !k.classList.contains('is-hidden'); })[0] || keys[0];
+        if (!firstKey) return;
+        keys.forEach(function (k) { if (k !== firstKey) k.remove(); });
+        choices.forEach(function (choice, i) {
+          var key = i ? firstKey.cloneNode(true) : firstKey, words = q('.label', key), lit = String(now) === choice;
+          if (i) rail.appendChild(key);
+          key.dataset.value = choice;
+          key.classList.remove('is-in', 'is-hidden');
+          if (words) words.textContent = word(choice);
+          key.setAttribute('aria-checked', String(lit));
+          key.setAttribute('tabindex', lit ? '0' : '-1');
+        });
+        return;
+      }
       if (sample) {
         options.slice(1).forEach(function (o) { o.remove(); });
         var input = q('input', sample);
@@ -604,6 +632,8 @@
     setValue(input, param && param.type === 'bool' ? input.checked : input.value);
   });
   document.addEventListener('pulldown-change', function (e) { setValue(e.target, e.detail.value); });
+  document.addEventListener('color-change', function (e) { if (e.target.closest && e.target.closest('[data-param]')) setValue(e.target, e.detail.value); });
+  document.addEventListener('switch-change', function (e) { if (e.target.closest && e.target.closest('[data-param]')) setValue(e.target, e.detail.value); });
   document.addEventListener('value-change', function (e) { if (e.target.closest('.input-value, [role="slider"]')) setValue(e.target, e.detail.value); });
   document.addEventListener('input', function (e) {
     var part = e.target.closest ? e.target.closest('[data-param]') : null;
