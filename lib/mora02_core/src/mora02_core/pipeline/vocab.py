@@ -264,7 +264,7 @@ def param_desc(p: Param) -> str:
 # The kinds of field a form knows, as the pattern form in Penpot names its rows:
 # `vocab.default.large (pattern)` holds one row per kind (`row-toggle-fourth (bool)`),
 # and a form that is not drawn by hand is put together from those.
-PARAM_KINDS = ("takes", "bool", "few", "many", "multi", "dial", "number", "pair", "long", "text")
+PARAM_KINDS = ("takes", "bool", "few", "many", "multi", "dial", "number", "pair", "color", "long", "text")
 # where a parameter's values come from when they are not written down here (Param.choices_from)
 CHOICE_SOURCES = ("tables", "fields", "stores", "styles")
 # Dial or number is about the parameter, not about whole or fractional (user 2026-12-08):
@@ -273,7 +273,8 @@ CHOICE_SOURCES = ("tables", "fields", "stores", "styles")
 # is the same kind of thing wherever it stands.
 _DIALS = frozenset({"temperature", "strength", "style_weight", "denoise", "end_percent",
                     # the look knobs of pixeltext.render, sliders in the Pilot's PixelText page as well
-                    "emission", "gap", "spread", "pulse_min", "pulse_max", "float_amplitude", "motion_blur_shutter"})
+                    "emission", "gap", "spread", "pulse_min", "pulse_max", "float_amplitude", "motion_blur_shutter",
+                    "camera_distance"})
 FEW = 4   # up to this many choices lie side by side, more go into a pulldown
 
 
@@ -304,6 +305,8 @@ def param_kind(p: Param) -> str:
         return "dial"
     if p.type == "int" or p.min is not None or p.max is not None:
         return "number"
+    if p.type == "color":
+        return "color"   # a colour as #RRGGBB: picked, not typed
     return "long" if p.long else "text"
 
 
@@ -1406,8 +1409,8 @@ _OPS: tuple[Op, ...] = (
                   desc="how long the change from word to word takes, in seconds"),
             Param("duration", type="int", default=5, min=1, max=30, step=1, unit="s", only_when={"mode": ("single",)},
                   desc="length of the clip in seconds (single mode)"),
-            Param("cube_color", default="#FFFFFF", only_when={"template": ("",)}, desc="pixel cube color (hex)"),
-            Param("bg_color", default="#000000", only_when={"template": ("",)}, desc="background color (hex)"),
+            Param("cube_color", type="color", default="#FFFFFF", only_when={"template": ("",)}, desc="pixel cube color (hex)"),
+            Param("bg_color", type="color", default="#000000", only_when={"template": ("",)}, desc="background color (hex)"),
             Param("size", pair="x", default="1080x1080", shapes=SIZE_ONLY,
                   desc="the picture, WIDTHxHEIGHT in px (320-3840 wide, 240-2160 high)"),
             Param("fps", type="enum", default="30", choices=("24", "30", "60"), desc="frames per second"),
@@ -1415,31 +1418,31 @@ _OPS: tuple[Op, ...] = (
                   desc="animated MP4 or single-frame PNG"),
             Param("quality", type="enum", default="mid", choices=("low", "mid", "high"), only_when={"template": ("",)},
                   desc="render samples: low is quick and grainy, high takes longest"),
+            Param("camera", type="enum", default="PERSP", choices=("PERSP", "ORTHO"), advanced=True, only_when={"template": ("",)},
+                  desc="perspective or flat (orthographic) view"),
+            Param("loop", type="bool", default=False, advanced=True, only_when={"mode": ("multi",)},
+                  desc="the last word gives way to the first again, so the clip can run in a loop"),
+            Param("camera_distance", default="0", min=0, max=100, step=1, advanced=True,
+                  desc="how far the camera stands back; 0 = fitted to the text"),
             Param("emission", default="0", min=0, max=10, step=0.5, advanced=True, only_when={"template": ("",)},
                   desc="how strongly the cubes glow by themselves (0 = lit by the lamps only)"),
             Param("gap", default="0", min=0, max=1, step=0.05, advanced=True, only_when={"template": ("",)},
                   desc="space between the cubes; 1 = one full cube apart"),
-            Param("camera", type="enum", default="PERSP", choices=("PERSP", "ORTHO"), advanced=True, only_when={"template": ("",)},
-                  desc="perspective or flat (orthographic) view"),
-            Param("camera_distance", default="0", min=0, step=1, advanced=True,
-                  desc="how far the camera stands back; 0 = fitted to the text"),
             Param("spread", default="1", min=0.5, max=5, step=0.5, advanced=True,
                   desc="how far the cubes fly apart in a shuffle (1 = as built)"),
             Param("motion_blur", type="bool", default=False, advanced=True, desc="blur moving cubes as a camera would"),
-            Param("motion_blur_shutter", default="0.5", min=0.1, max=2, step=0.1, advanced=True,
-                  only_when={"motion_blur": ("true",)}, desc="how long the shutter stays open: more = longer streaks"),
-            Param("loop", type="bool", default=False, advanced=True, only_when={"mode": ("multi",)},
-                  desc="the last word gives way to the first again, so the clip can run in a loop"),
             # Motion while a word stands: without one of these a single word renders as a
             # motionless clip. multi mode animates via word transitions regardless.
             Param("effect_pulse", type="bool", default=False,
                   desc="pulse the cube size while a word stands - adds motion", advanced=True),
+            Param("effect_float", type="bool", default=False,
+                  desc="bob/float the cubes while a word stands - adds motion", advanced=True),
+            Param("motion_blur_shutter", default="0.5", min=0.1, max=2, step=0.1, advanced=True,
+                  only_when={"motion_blur": ("true",)}, desc="how long the shutter stays open: more = longer streaks"),
             Param("pulse_min", default="0.7", min=0.3, max=1, step=0.05, advanced=True, only_when={"effect_pulse": ("true",)},
                   desc="smallest cube size of a pulse (1 = full size)"),
             Param("pulse_max", default="1.3", min=1, max=2, step=0.05, advanced=True, only_when={"effect_pulse": ("true",)},
                   desc="largest cube size of a pulse (1 = full size)"),
-            Param("effect_float", type="bool", default=False,
-                  desc="bob/float the cubes while a word stands - adds motion", advanced=True),
             Param("float_amplitude", default="0.3", min=0.1, max=1, step=0.05, advanced=True, only_when={"effect_float": ("true",)},
                   desc="how far the cubes bob"),
             Param("effect_shuffle", type="bool", default=False, only_when={"mode": ("single",)},

@@ -573,24 +573,24 @@ Renders your word(s) as chunky 3D pixel-cube typography, as a short animated vid
 | `hold_time` | string | no | `2` | how long each word stays, in seconds |
 | `transition_time` | string | no | `1` | how long the change from word to word takes, in seconds |
 | `duration` | int | no | `5` | length of the clip in seconds (single mode) |
-| `cube_color` | string | no | `#FFFFFF` | pixel cube color (hex) |
-| `bg_color` | string | no | `#000000` | background color (hex) |
+| `cube_color` | color | no | `#FFFFFF` | pixel cube color (hex) |
+| `bg_color` | color | no | `#000000` | background color (hex) |
 | `size` | string | no | `1080x1080` | the picture, WIDTHxHEIGHT in px (320-3840 wide, 240-2160 high) |
 | `fps` | enum | no | `30` | frames per second (one of: 24, 30, 60) |
 | `render_format` | enum | no | `MP4` | animated MP4 or single-frame PNG (one of: MP4, PNG) |
 | `quality` | enum | no | `mid` | render samples: low is quick and grainy, high takes longest (one of: low, mid, high) |
+| `camera` | enum | no | `PERSP` | perspective or flat (orthographic) view (one of: PERSP, ORTHO) |
+| `loop` | bool | no | `False` | the last word gives way to the first again, so the clip can run in a loop |
+| `camera_distance` | string | no | `0` | how far the camera stands back; 0 = fitted to the text |
 | `emission` | string | no | `0` | how strongly the cubes glow by themselves (0 = lit by the lamps only) |
 | `gap` | string | no | `0` | space between the cubes; 1 = one full cube apart |
-| `camera` | enum | no | `PERSP` | perspective or flat (orthographic) view (one of: PERSP, ORTHO) |
-| `camera_distance` | string | no | `0` | how far the camera stands back; 0 = fitted to the text |
 | `spread` | string | no | `1` | how far the cubes fly apart in a shuffle (1 = as built) |
 | `motion_blur` | bool | no | `False` | blur moving cubes as a camera would |
-| `motion_blur_shutter` | string | no | `0.5` | how long the shutter stays open: more = longer streaks |
-| `loop` | bool | no | `False` | the last word gives way to the first again, so the clip can run in a loop |
 | `effect_pulse` | bool | no | `False` | pulse the cube size while a word stands - adds motion |
+| `effect_float` | bool | no | `False` | bob/float the cubes while a word stands - adds motion |
+| `motion_blur_shutter` | string | no | `0.5` | how long the shutter stays open: more = longer streaks |
 | `pulse_min` | string | no | `0.7` | smallest cube size of a pulse (1 = full size) |
 | `pulse_max` | string | no | `1.3` | largest cube size of a pulse (1 = full size) |
-| `effect_float` | bool | no | `False` | bob/float the cubes while a word stands - adds motion |
 | `float_amplitude` | string | no | `0.3` | how far the cubes bob |
 | `effect_shuffle` | bool | no | `False` | single mode: random blink in/out loop — adds motion |
 
