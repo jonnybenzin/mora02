@@ -337,13 +337,23 @@ async def _step_llm_complete(inputs: List[str], params: dict) -> dict:
 
 
 async def _step_llm_summarize(inputs: List[str], params: dict) -> dict:
-    """llm.summarize — condense the stdin text. Param: max_tokens (length budget)."""
+    """llm.summarize — condense the stdin text. Params: length + unit (how short, in
+    words or characters), max_tokens (hard ceiling of the answer)."""
     text_in = "\n".join(inputs).strip()
     if not text_in:
         raise ValueError("llm.summarize needs text on stdin")
     max_tokens = int(params["max_tokens"]) if params.get("max_tokens") else None
     system = ("Summarize the user's text concisely and faithfully. "
               "Output only the summary — no preamble, no commentary.")
+    if params.get("length"):
+        length = int(params["length"])
+        if length < 1:
+            raise ValueError("llm.summarize: length must be 1 or more")
+        unit = params.get("unit") or "words"
+        if unit not in ("words", "characters"):
+            raise ValueError(f"llm.summarize: unit must be words or characters, not {unit!r}")
+        # a model counts roughly, characters worse than words: the limit is said as a limit
+        system += f" The summary must not be longer than {length} {unit}."
     text, usage = await complete_qwen_usage(
         [{"role": "user", "content": text_in}], system, max_tokens=max_tokens,
     )
@@ -453,16 +463,15 @@ async def _step_llm_extract(inputs: List[str], params: dict) -> dict:
 
 
 async def _step_llm_translate(inputs: List[str], params: dict) -> dict:
-    """llm.translate — translate the stdin text. Params: to (required), from."""
+    """llm.translate — translate the stdin text. Param: to (required). The source language
+    is the model's to find out (a `from` parameter went 2026-12-12: nobody set it)."""
     text_in = "\n".join(inputs).strip()
     if not text_in:
         raise ValueError("llm.translate needs text on stdin")
     to = params.get("to")
     if not to:
         raise ValueError("llm.translate needs ?to= (target language)")
-    src = params.get("from")
-    frm = f" from {src}" if src else ""
-    system = (f"Translate the user's text{frm} into {to}. "
+    system = (f"Translate the user's text into {to}. "
               "Output only the translation — no preamble, no quotes, no commentary.")
     text, usage = await complete_qwen_usage(
         [{"role": "user", "content": text_in}], system,

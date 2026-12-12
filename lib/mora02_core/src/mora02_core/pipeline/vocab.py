@@ -525,8 +525,8 @@ _OPS: tuple[Op, ...] = (
             Param("prompt", takes="text", desc="optional guidance prompt"),
             Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)", min=0.05, max=0.5, step=0.05),
             Param("seed", type="int"),
-            Param("steps", type="int", advanced=True, min=8, max=40, step=1, desc="sampler steps; empty = the flow's own"),
-            Param("cfg", advanced=True, min=1, max=12, step=0.5, desc="how strictly the tiles follow the prompt; empty = the flow's own"),
+            Param("steps", type="int", min=8, max=40, step=1, desc="sampler steps; empty = the flow's own"),
+            Param("cfg", min=1, max=12, step=0.5, desc="how strictly the tiles follow the prompt; empty = the flow's own"),
         ),
         consumes="one",
         input_type="image",
@@ -553,7 +553,7 @@ _OPS: tuple[Op, ...] = (
             Param("target_size", type="int", default="1920", desc="target long edge in px", min=1, step=1, unit="px"),
             Param("feathering", type="int", desc="edge blend amount in px", min=0, step=1, unit="px"),
             Param("seed", type="int"),
-            Param("steps", type="int", advanced=True, desc="sampler steps; empty = the flow's own"),
+            Param("steps", type="int", desc="sampler steps; empty = the flow's own"),
         ),
         consumes="one",
         input_type="image",
@@ -786,12 +786,12 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("prompt", takes="text", desc="the instruction; with input from a prior step both go to the model, instruction first"),
             Param("system", desc="system prompt", long=True),
-            Param("temperature", desc="how freely the model words its answer (default 0.7)", advanced=True, min=0, max=2, step=0.1),
+            Param("temperature", desc="how freely the model words its answer (default 0.7)", min=0, max=2, step=0.1),
             # Not "advanced": this is the length dial. Hidden behind a sub-collapse
             # it looks like the model gave up, when the output was simply cut.
             Param("max_tokens", type="int",
                   desc="optional ceiling; empty = the model stops when the answer ends"),
-            Param("think", type="bool", advanced=True, desc="let the model reason before it answers: slower, better on hard questions"),
+            Param("think", type="bool", desc="let the model reason before it answers: slower, better on hard questions"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -810,7 +810,13 @@ _OPS: tuple[Op, ...] = (
         requires=(
             'llama-server running — llm.switch names the active profile',
         ),
-        params=(Param("max_tokens", type="int", desc="summary length budget"),),
+        params=(
+            # how short: said in words or characters, the way a person asks for a summary
+            # (user 2026-12-12). max_tokens stays as the hard ceiling of the answer.
+            Param("length", type="int", min=1, desc="how long the summary may be at most, counted in `unit`; empty = as short as the text allows"),
+            Param("unit", type="enum", default="words", choices=("words", "characters"), desc="what `length` counts"),
+            Param("max_tokens", type="int", min=1, advanced=True, desc="hard ceiling of the answer in tokens; the summary is cut off there"),
+        ),
         consumes="one",
         input_type="text",
         output_type="text",
@@ -875,8 +881,6 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("to", type="enum", required=True, choices=_TRANSLATE_LANGUAGES,
                   desc="target language", more="more available"),
-            Param("from", type="enum", default="", choices=("", *_TRANSLATE_LANGUAGES),
-                  desc="source language; empty = the model finds out", more="more available"),
         ),
         consumes="one",
         input_type="text",
@@ -1478,9 +1482,8 @@ _OPS: tuple[Op, ...] = (
             Param("model", type="enum", default="nanban", was=("flow",),
                   choices=("nanban", "nanban-pro"), desc="editing model (external API)"),
             Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
-                  desc="the proportions of the result; empty = keep the source's", advanced=True),
-            Param("temperature", desc="how freely the model reinterprets, 0.0-2.0",
-                  advanced=True, min=0, max=2, step=0.1),
+                  desc="the proportions of the result; empty = keep the source's"),
+            Param("temperature", desc="how freely the model reinterprets, 0.0-2.0", min=0, max=2, step=0.1),
         ),
         consumes="one",
         input_type="image",
@@ -1529,10 +1532,9 @@ _OPS: tuple[Op, ...] = (
             Param("grow", type="int", default="90",
                   desc="how many pixels the hole is widened. Not cosmetic: at a small "
                        "value the subject's silhouette stays readable, and a fill model "
-                       "reads a subject-shaped hole as an invitation to paint one",
-                  advanced=True),
-            Param("seed", type="int", desc="fix the noise to repeat the same fill", advanced=True),
-            Param("steps", type="int", desc="sampling steps; more is slower and slightly cleaner", advanced=True),
+                       "reads a subject-shaped hole as an invitation to paint one"),
+            Param("seed", type="int", desc="fix the noise to repeat the same fill"),
+            Param("steps", type="int", desc="sampling steps; more is slower and slightly cleaner"),
         ),
         consumes="one",
         input_type="image",
@@ -1556,10 +1558,10 @@ _OPS: tuple[Op, ...] = (
         status="wired",
         params=(
             Param("prompt", takes="text", desc="what the refined face should look like; omit for a plain detail pass"),
-            Param("denoise", default="0.4", desc="how far the face may change, 0.1-0.6; past roughly 0.6 it stops being the same person", advanced=True,
+            Param("denoise", default="0.4", desc="how far the face may change, 0.1-0.6; past roughly 0.6 it stops being the same person",
                   min=0.1, max=0.6, step=0.05),
-            Param("seed", type="int", desc="fix the noise to repeat the same pass", advanced=True),
-            Param("steps", type="int", desc="sampling steps for the face crop", advanced=True),
+            Param("seed", type="int", desc="fix the noise to repeat the same pass"),
+            Param("steps", type="int", desc="sampling steps for the face crop"),
         ),
         consumes="one",
         input_type="image",

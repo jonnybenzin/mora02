@@ -689,7 +689,9 @@ Shortens a long text down to its key points.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `max_tokens` | int | no |  | summary length budget |
+| `length` | int | no |  | how long the summary may be at most, counted in `unit`; empty = as short as the text allows |
+| `unit` | enum | no | `words` | what `length` counts (one of: words, characters) |
+| `max_tokens` | int | no |  | hard ceiling of the answer in tokens; the summary is cut off there |
 
 #### `llm.translate` 🟢
 
@@ -710,7 +712,6 @@ Translates text into another language.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `to` | enum | yes |  | target language (one of: German, English, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Turkish, Russian, Ukrainian, Chinese, Japanese, Korean, Arabic) |
-| `from` | enum | no | `` | source language; empty = the model finds out (one of: , German, English, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Turkish, Russian, Ukrainian, Chinese, Japanese, Korean, Arabic) |
 
 #### `image.edit` 🟢
 
