@@ -201,6 +201,59 @@ def set_width(o: dict, w: float) -> None:
     pts[1]["~:x"] = pts[2]["~:x"] = r["~:x1"] + w
 
 
+def fit(objs: dict, o: dict, w: float) -> None:
+    """Give a part another width and set what it holds again, the way its flex layout
+    does: what fills shares the difference, what does not keeps its width and moves with
+    the edge or the middle it is justified to. A row cloned from the pattern has the
+    width the pattern happens to be drawn at; the column it goes into has its own."""
+    by = w - rect_of(o)["~:width"]
+    if abs(by) < 0.01:
+        return
+    set_width(o, w)
+    if o.get("~:shape-ref"):
+        o["~:touched"] = touched_with(o, "~:geometry-group")
+    if str(o.get("~:layout", "")) != "~:flex":
+        return
+    items = []
+    for q in (objs[c] for c in o.get("~:shapes", [])):
+        if q.get("~:layout-item-absolute"):   # outside the flow: it hangs on the edge its constraint names
+            move(objs, q["~:id"], {"right": by, "center": by / 2}.get(str(q.get("~:constraints-h", "")).split(":")[-1], 0), 0)
+        elif not q.get("~:hidden"):
+            items.append(q)
+
+    def fills(q):
+        return str(q.get("~:layout-item-h-sizing", "")).endswith("fill")
+
+    way = str(o.get("~:layout-flex-dir", "~:row")).split(":")[-1]
+    if way.startswith("column"):
+        for q in items:
+            if fills(q):
+                fit(objs, q, rect_of(q)["~:width"] + by)
+            else:   # the part's own word (align-self) goes before the frame's
+                side = str(q.get("~:layout-item-align-self") or o.get("~:layout-align-items", "")).split(":")[-1]
+                move(objs, q["~:id"], {"center": by / 2, "end": by}.get(side, 0), 0)
+        return
+    justify = str(o.get("~:layout-justify-content", "")).split(":")[-1]
+    if way.endswith("reverse"):
+        justify = {"start": "end", "end": "start"}.get(justify, justify)
+    lines = {}
+    for q in items:   # a frame that wraps holds several lines; each is set on its own
+        lines.setdefault(round(rect_of(q)["~:y1"] + rect_of(q)["~:height"] / 2), []).append(q)
+    for line in lines.values():
+        line.sort(key=lambda q: rect_of(q)["~:x1"])
+        filling = [q for q in line if fills(q)]
+        n, moved = len(line), 0
+        for i, q in enumerate(line):
+            if filling:
+                move(objs, q["~:id"], moved, 0)
+                if fills(q):
+                    fit(objs, q, rect_of(q)["~:width"] + by / len(filling))
+                    moved += by / len(filling)
+            else:
+                move(objs, q["~:id"], {"end": by, "center": by / 2, "space-between": by * i / (n - 1) if n > 1 else 0,
+                                       "space-around": by * (i + 0.5) / n, "space-evenly": by * (i + 1) / (n + 1)}.get(justify, 0), 0)
+
+
 # --- measuring a text ----------------------------------------------------------
 # Penpot keeps the measured box of every line of a text (position-data) and draws the
 # line stretched to exactly that width. A text this script rewrites needs the width of
@@ -663,7 +716,10 @@ def main() -> None:
     def collect(sid):
         for c in objs[sid].get("~:shapes", []):
             if is_row(objs[c]):
-                if not (frozen and objs[c]["~:name"] in frozen):
+                # a row that stands on its own (component-root) beats one of the same name
+                # inside the expander's copy: that one is a layer of the expander's main
+                known = pattern_rows.get(objs[c]["~:name"])
+                if not (frozen and objs[c]["~:name"] in frozen) and not (known and known.get("~:component-root") and not objs[c].get("~:component-root")):
                     pattern_rows[objs[c]["~:name"]] = objs[c]
             else:
                 collect(c)
@@ -848,6 +904,37 @@ def main() -> None:
     everything = all_objects(api, fid)   # the mains of the primitives live on another page
     calibrate(o for sid, o in everything.items() if sid not in objs)   # the page of the forms is where scripts write
 
+    LINKS = ("~:main-instance", "~:component-root", "~:component-id", "~:component-file", "~:shape-ref", "~:touched")
+
+    def detach(o):
+        """Loose a copy from its main the way Penpot's own detach does: its plain layers
+        lose every link; a copy placed inside (the chevron) becomes a copy of its own and
+        points one main further, at the component it is a copy of."""
+        for k in LINKS:
+            o.pop(k, None)
+        for c in o.get("~:shapes", []):
+            child = new[c]
+            if child.get("~:component-id"):
+                child["~:component-root"] = True
+                todo = [child]
+                while todo:
+                    q = todo.pop()
+                    further = everything.get(q.get("~:shape-ref"), {}).get("~:shape-ref")
+                    if further:
+                        q["~:shape-ref"] = further
+                    todo.extend(new[x] for x in q.get("~:shapes", []))
+            else:
+                detach(child)
+
+    if adv and advanced.get("~:hidden"):
+        advanced.pop("~:hidden")   # the frame may be drawn with the part switched off; a form with advanced parameters shows it
+    if not is_pattern:
+        # The expander of a form holds this vocabulary's rows, not the sample rows of its
+        # main: as a copy it was put back to the main's rows when the main changed, and the
+        # form's rows were gone (2026-12-12, four forms). So it stands on its own here, as
+        # the form's other frames do.
+        detach(expander)
+
     def swap(option, sample):
         """Put a copy of the component `sample` is a copy of in the place of `option`, both
         nested copies in a row that is being built. The new copy is made from the main, as
@@ -903,12 +990,14 @@ def main() -> None:
         head = rs[0]
         head["~:component-root"] = True
         side = 0 if in_expander else 20
+        for o in rs:
+            new[o["~:id"]] = o
+        # the pattern may be drawn at any width; the row gets the width of its place
+        fit(new, head, rect_of(into)["~:width"] - 2 * side)
         head["~:layout-item-margin"] = {**(head.get("~:layout-item-margin") or {}), "~:m2": side, "~:m4": side}
         token = "space.000" if in_expander else "space.020"
         head["~:applied-tokens"] = {**(head.get("~:applied-tokens") or {}), "~:m2": token, "~:m4": token}
         head["~:touched"] = touched_with(head, "~:name-group", *(["~:layout-item-margin"] if in_expander else []))
-        for o in rs:
-            new[o["~:id"]] = o
         shapes.extend(rs)
         row_ids.add(head["~:id"])
         return head
