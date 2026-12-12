@@ -582,6 +582,31 @@ def stack(objs: dict, sid: str, stacks: set, rows: set, beside=frozenset()) -> N
         set_height(o, y + pad.get("~:p3", 0) - r["~:y1"])
 
 
+LINKS = ("~:main-instance", "~:component-root", "~:component-id", "~:component-file", "~:shape-ref", "~:touched")
+
+
+def detach(new: dict, everything: dict, o: dict) -> None:
+    """Loose a copy from its main the way Penpot's own detach does: its plain layers
+    lose every link; a copy placed inside (the chevron, a row) becomes a copy of its own
+    and points one main further, at the component it is a copy of. `new` holds the
+    shapes being built, `everything` every shape of the file (the mains)."""
+    for k in LINKS:
+        o.pop(k, None)
+    for c in o.get("~:shapes", []):
+        child = new[c]
+        if child.get("~:component-id"):
+            child["~:component-root"] = True
+            todo = [child]
+            while todo:
+                q = todo.pop()
+                further = everything.get(q.get("~:shape-ref"), {}).get("~:shape-ref")
+                if further:
+                    q["~:shape-ref"] = further
+                todo.extend(new[x] for x in q.get("~:shapes", []))
+        else:
+            detach(new, everything, child)
+
+
 # --- cloning -----------------------------------------------------------------
 
 def clone(objs: dict, root: str, parent: str, frame: str, leave_out=lambda o: False) -> tuple[list, dict]:
@@ -904,28 +929,6 @@ def main() -> None:
     everything = all_objects(api, fid)   # the mains of the primitives live on another page
     calibrate(o for sid, o in everything.items() if sid not in objs)   # the page of the forms is where scripts write
 
-    LINKS = ("~:main-instance", "~:component-root", "~:component-id", "~:component-file", "~:shape-ref", "~:touched")
-
-    def detach(o):
-        """Loose a copy from its main the way Penpot's own detach does: its plain layers
-        lose every link; a copy placed inside (the chevron) becomes a copy of its own and
-        points one main further, at the component it is a copy of."""
-        for k in LINKS:
-            o.pop(k, None)
-        for c in o.get("~:shapes", []):
-            child = new[c]
-            if child.get("~:component-id"):
-                child["~:component-root"] = True
-                todo = [child]
-                while todo:
-                    q = todo.pop()
-                    further = everything.get(q.get("~:shape-ref"), {}).get("~:shape-ref")
-                    if further:
-                        q["~:shape-ref"] = further
-                    todo.extend(new[x] for x in q.get("~:shapes", []))
-            else:
-                detach(child)
-
     if adv and advanced.get("~:hidden"):
         advanced.pop("~:hidden")   # the frame may be drawn with the part switched off; a form with advanced parameters shows it
     if not is_pattern:
@@ -933,7 +936,7 @@ def main() -> None:
         # main: as a copy it was put back to the main's rows when the main changed, and the
         # form's rows were gone (2026-12-12, four forms). So it stands on its own here, as
         # the form's other frames do.
-        detach(expander)
+        detach(new, everything, expander)
 
     def swap(option, sample):
         """Put a copy of the component `sample` is a copy of in the place of `option`, both
