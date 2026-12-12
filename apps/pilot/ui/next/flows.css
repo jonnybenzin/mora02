@@ -447,17 +447,26 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner {
   display: flex;
-  flex-direction: column;
-  row-gap: var(--space-012);
+  row-gap: var(--space-000);
+  column-gap: var(--space-012);
   align-items: flex-start;
+  flex-wrap: wrap;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .row-text-half {
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .col {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  min-width: 320px;
+  flex: 1 1 0;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-text-half {
   align-self: stretch;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .row-text-third {
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-text-third {
   align-self: stretch;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .row-text-fourth {
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-text-fourth {
   align-self: stretch;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .static-port-out {

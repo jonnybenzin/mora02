@@ -100,7 +100,9 @@ def drop_stale_spacing_tokens(file: dict, lookup: dict) -> list[str]:
             f"keeps its main's token in Penpot); the value is compiled - pages: {', '.join(sorted(boards))}"] if count else []
 
 
-EXPANDER_ROW = re.compile(r"^(.* > \.view-expander > \.content > \.content-inner) > \.row-[\w-]+$")   # a row in an expander's content
+# a row in an expander's content, directly or in one of its columns
+EXPANDER_ROW = re.compile(r"^(.* > \.view-expander > \.content > \.content-inner(?: > \.col(?::nth-child\(\d+\))?)?) > \.row-[\w-]+$")
+EXPANDER_ANY = re.compile(r" > \.content-inner(?: > \.col(?::nth-child\(\d+\))?)? > \*$")
 PATTERN = "pattern"   # the tag of the pattern form: `vocab.default.large (pattern)`
 
 
@@ -3388,12 +3390,22 @@ def name_expander_kinds(file: dict) -> None:
     def part(objs, o, name):
         return next((objs[k] for k in o.get("shapes", []) if k in objs and objs[k].get("name") == name), None)
 
+    def content_of(objs, o):
+        """What the expander folds: the part named content, or - an expander whose content is
+        laid out in columns (form-expander: header and cols) - the part named cols. That one
+        IS the content then: it is read under that name, its columns are what it holds."""
+        content = part(objs, o, "content")
+        if content is None and (cols := part(objs, o, "cols")) is not None:
+            cols["name"] = "content"
+            content = cols
+        return content
+
     opens = {}   # (kind, state) -> (objects of its page, the content of the open main)
     for pg in pages:
         for o in pg["objects"].values():
             seg = kind_of(o)
             if seg and seg[2] == "open" and o.get("mainInstance"):
-                content = part(pg["objects"], o, "content")
+                content = content_of(pg["objects"], o)
                 if content is not None:
                     opens[(seg[0], seg[1])] = (pg["objects"], content)
 
@@ -3409,7 +3421,7 @@ def name_expander_kinds(file: dict) -> None:
             seg = kind_of(o)
             if not seg:
                 continue
-            content = part(objs, o, "content")
+            content = content_of(objs, o)
             if part(objs, o, "header") is None or content is None:
                 continue   # named like an expander, built like something else: its own findings follow
             source = opens.get((seg[0], seg[1])) or opens.get((seg[0], "default"))
@@ -4636,7 +4648,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                         rest = s_[len(at):] if s_.startswith(at) else ""
                         if " > .row-error" in rest:
                             rules.append((anywhere + rest, d))
-                        elif rest.endswith(" > .content-inner > *"):
+                        elif EXPANDER_ANY.search(rest):
                             rules.append((anywhere + rest[:-1] + ".row-error", d))
                 rules = [block(s_, d) for s_, d in rules if d]
                 if rules:
