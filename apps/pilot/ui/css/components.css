@@ -1917,9 +1917,9 @@
   width: 460px;
   height: 164px;
 }
-.row-mixer-many > .cell-field > .input-slider-labeled {
+.row-mixer-many > .cell-field > .input-mixer-labeled {
   min-width: 0;
-  width: var(--row-md);
+  flex: 0 0 auto;
 }
 
 /* row-text-half */
