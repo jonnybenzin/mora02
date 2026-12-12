@@ -2980,11 +2980,37 @@ def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             b["gap"] = "0"
         return b
 
+    def size_tone(variant):
+        """(size variant, tone) of a variant: `compact.gray` is the compact switch in gray. The
+        tone is a class of its own (`select-switch--compact tone-gray`), as on the keys: a
+        dot inside a class name is no class."""
+        if variant and variant.rsplit(".", 1)[-1] in hue_names:
+            size, _, tone = variant.rpartition(".")
+            return size, tone
+        return variant, ""
+
+    def selector(variant):
+        size, tone = size_tone(variant)
+        return root + (f"--{size}" if size else "") + (f".tone-{tone}" if tone else "")
+
     base = rail(states[""]["default"])
     css.append(block(root, {"display": "inline-flex", "align-items": "center", "box-sizing": "border-box", **base}))
-    for variant, st in states.items():
-        if variant:
-            css.append(block(f"{root}--{variant}", diff(rail(st["default"]), base)))
+    # A size (`compact`) and its tones (`compact.gray`): the size's rule is the plain variant's,
+    # or - where the size is drawn in tones only - the first tone's, so a switch placed
+    # without a tone (`select-switch.default.compact` in a component) keeps the size's
+    # look; a tone then says only what it has of its own.
+    rails = {variant: rail(st["default"]) for variant, st in states.items() if variant}
+    sizes = {}
+    for variant, r in rails.items():
+        size, tone = size_tone(variant)
+        if size and (not tone or size not in rails):
+            sizes.setdefault(size, r)
+    for size, r in sizes.items():
+        css.append(block(f"{root}--{size}", diff(r, base)))
+    for variant, r in rails.items():
+        size, tone = size_tone(variant)
+        if tone:
+            css.append(block(selector(variant), diff(r, sizes.get(size, base))))
 
     def keys_of(frame, r=None):
         """[(label, lit, tone)] from the option copies inside a switch frame, in visual order.
@@ -3032,8 +3058,9 @@ def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
                 f" data-value=\"{val}\"{' disabled' if disabled else ''}><span class=\"label\">{html.escape(label)}</span></button>")
 
     def switch(keys, variant="", disabled=False):
-        cls = ptype + (f" {ptype}--{variant}" if variant else "")
-        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, tone, variant, disabled) for label, lit, tone, *_ in keys) + "</div>")
+        size, tone = size_tone(variant)
+        cls = ptype + (f" {ptype}--{size}" if size else "") + (f" tone-{tone}" if tone else "")
+        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, tone, size, disabled) for label, lit, tone, *_ in keys) + "</div>")
 
     for variant, st in states.items():
         keys = keys_of(st["default"])
@@ -4268,10 +4295,11 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
                 # row: Penpot names a row's copy `row-text-fourth.default`, the designer
                 # adds the bracket and leaves the state where it is (is_row)
                 placed = re.sub(r"^(<[\w-]+)", lambda m: f'{m.group(1)} data-param="{html.escape(param)}"', placed, count=1)
-            if hid and rows_off:
-                # the eye switched off on a row of the expander this form does not use: this
-                # copy's own choice, like on any other part. A rule cannot say it, the rows
-                # of one kind share their selector
+            if hid:
+                # the eye switched off on a copy inside a copy - a row of the expander this
+                # form does not use, a slider or a key more than this row needs: this copy's
+                # own choice, like on any other part. A rule cannot say it, the copies of one
+                # kind share their selector
                 placed, n = re.subn(r'^(<[\w-]+[^>]*?\bclass=")', lambda m: m.group(1) + "is-hidden ", placed, count=1)
                 if not n:
                     placed = re.sub(r"^(<[\w-]+)", r'\1 class="is-hidden"', placed, count=1)
@@ -5033,6 +5061,44 @@ def emit_select_option(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
     return "\n".join([css, *chosen, block(f".{ptype}", {"cursor": "pointer"})]), [("", live)]
 
 
+def emit_select_color(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/select, select-color: a colour that is picked, not typed. The frame is the
+    swatch, the text `value` the colour's hex. Its parts are plain, so the look is read
+    like a component. What is drawn is the sample: on the page the swatch shows the colour
+    that is chosen (base.js sets it on the element, with a text colour that can be read on
+    it) and a click opens the browser's own colour picker - the <input type=color> lies
+    over the whole swatch, unseen."""
+    css, stills = emit_component(ptype, variants, rd, lookup, siblings, tag="label")
+    default = next((sts["default"] for sts in variants.values() if "default" in sts), None)
+    if not (default and rd.find(default, lambda c: c["type"] == "text" and c.get("name") == "value")):
+        rd.findings.append(f"{ptype}: needs a text named value (the hex of the colour); the picker is left out")
+        return css, stills
+
+    def working(inner: str) -> str:
+        def field(m):
+            digits = re.sub(r"[^0-9a-fA-F]", "", html.unescape(m.group(2)))
+            colour = "#" + (digits[:6].lower() if len(digits) >= 6 else "000000")
+            return f'<input type="color" class="{ptype}-input" value="{colour}" aria-label="colour">' + m.group(0)
+        return VALUE_TEXT.sub(field, inner, count=1)
+    stills = [(title, working(cell)) for title, cell in stills]
+    # a component gets its size from where it is placed; a field brings its own: the swatch
+    # is as large as it is drawn
+    size = {}
+    for axis in ("width", "height"):
+        tok = (default.get("appliedTokens") or {}).get(axis)
+        size[axis] = var(tok) if tok else f"{round(default[axis])}px"
+    own = [block(f".{ptype}", {**size, "position": "relative", "cursor": "pointer"}),
+           block(f".{ptype}-input", {"position": "absolute", "inset": "0", "width": "100%", "height": "100%", "padding": "0",
+                                     "margin": "0", "border": "0", "opacity": "0", "cursor": "pointer"})]
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        """A colour placed in a component: the working field with the copy's own hex."""
+        inner = render_tree(rd_, shape, state == "disabled", copy=True) if shape and rd_ else ""
+        return f'<label class="{instance_classes(shape) if shape else ptype}">{working(inner)}</label>'
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join([css] + own), stills
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -5052,6 +5118,7 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
             "select-switch": emit_select_switch, "select-switch-option": emit_select_switch_option,
+            "select-color": emit_select_color,
             "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "nav-text": emit_nav,
             "view-tooltip": emit_view_tooltip}
 

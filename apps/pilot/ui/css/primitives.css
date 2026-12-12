@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-color, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.input, .input-drop, .input-final-expand, .input-final-reduce, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-color, .select-pulldown, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -834,6 +834,53 @@
   gap: var(--space-008);
 }
 
+/* select-color */
+/* from select-color.default */
+.select-color {
+  background: var(--color-gray-00);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.select-color > .value {
+  color: var(--ink-secondary);
+  min-width: min(45px, 100%);
+  flex: 0 0 auto;
+  min-height: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.select-color {
+  width: var(--row-md);
+  height: var(--row-md);
+  position: relative;
+  cursor: pointer;
+}
+.select-color-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 /* select-chip-row */
 .select-chip-row {
   display: flex;
@@ -890,21 +937,35 @@
   color: var(--color-blue-90);
   transition: background-color var(--motion-select-switch-lamp), color var(--motion-select-switch-lamp), box-shadow var(--motion-select-switch-lamp);
 }
-.select-switch-option--compact {
+.select-switch-option--compact,
+.select-switch-option--compact.tone-blue[aria-checked=true],
+.select-switch-option--compact.tone-blue.is-selected {
   padding: var(--space-002) var(--space-008);
+  min-height: auto;
+}
+.select-switch-option--compact.tone-gray[aria-checked=true],
+.select-switch-option--compact.tone-gray.is-selected {
+  background: var(--ink-muted);
+  padding: var(--space-002) var(--space-008);
+  box-shadow: none;
+  color: var(--ink-primary);
   min-height: auto;
 }
 .select-switch-option--compact.tone-green[aria-checked=true],
 .select-switch-option--compact.tone-green.is-selected {
   background: var(--color-green-40);
+  padding: var(--space-002) var(--space-008);
   box-shadow: var(--glow-green);
   color: var(--color-green-90);
+  min-height: auto;
 }
 .select-switch-option--compact.tone-pink[aria-checked=true],
 .select-switch-option--compact.tone-pink.is-selected {
   background: var(--color-pink-40);
+  padding: var(--space-002) var(--space-008);
   box-shadow: var(--glow-pink);
   color: var(--color-pink-90);
+  min-height: auto;
 }
 .select-switch-option.tone-green[aria-checked=true],
 .select-switch-option.tone-green.is-selected {
