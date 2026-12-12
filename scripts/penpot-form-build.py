@@ -32,15 +32,23 @@ top padding, a child's margins, the row gap) and every clone is moved as a whole
 paths and text positions included.
 
   texts      the title is the vocabulary's label, a row's label the parameter's, and the
-             options of a radio row read the parameter's choices (more drawn options than
-             choices: the rest is hidden; choices asked at run time: left as drawn). The
+             options of a radio row or a switch read the parameter's choices (more drawn
+             options than choices: the rest is hidden; choices asked at run time: left as
+             drawn). The option of the parameter's start is the chosen one: it is swapped
+             for a copy of the chosen kind, as "swap component" does. The
              vocabulary fills all of these at run time anyway - they are written so the
              form can be read on the board. A changed text loses its position data, the
              editor measures it again; its width here is an estimate from the old text.
 
-Not done here, on purpose: a start in a bracket (`(steps=25)`), which option of a radio
-row is the chosen one (the first, as drawn), the type of the two ports (they stay the
-skeleton's).
+  shared     the designer's call, said on the command line: two numbers in one row
+             (--double A,B), three toggles (--triple A,B,C), dials as sliders one below the
+             other (--many [TITLE:]A,B,...; `A=Label` gives a label of its own), a choice as the keys of a switch instead of
+             radios (--switch A,B), a preview with its trigger on top of the second column
+             (--preview). Each needs a copy of its row in the pattern form; a row drawn
+             with more sliders or keys than needed has the rest hidden, never added.
+
+Not done here, on purpose: a start in a bracket (`(steps=25)`), the type of the two ports
+(they stay the skeleton's).
 """
 import argparse
 import base64
@@ -62,8 +70,17 @@ PATTERN = "vocab.default.large (pattern)"
 GAP_TO_NEIGHBOUR = 100
 
 
-# the row two numbers share (--double); its copy in the pattern has no bracket
-DOUBLE_ROW = "row-value-double.default"
+# rows that several parameters share; their copies in the pattern carry no bracket
+DOUBLE_ROW = "row-value-double.default"    # --double: two numbers, a cell each
+COLOR_ROW = "row-color-double.default"     # --double: two colours, a cell each
+TRIPLE_ROW = "row-toggle-tripple.default"  # --triple: three toggles, a cell each
+MANY_ROW = "row-slider-many.default"       # --many: sliders one below the other, each with its own label
+CELLS = {2: ("cell-left", "cell-right"), 3: ("cell-left", "cell-middle", "cell-right")}
+# --switch: the options of a choice as the keys of a switch instead of radios
+SWITCH_ROW = "row-select-switch-fourth.default"
+# --preview: a picture of what the step makes and the trigger that asks for it, on top of the second column
+PREVIEW_ROWS = ("row-preview-full.default", "row-trigger-full.default")
+PREVIEW_TRIGGER = "Render Preview"
 
 # drawn by hand, never replaced by --replace
 HAND_DRAWN = ("clip.generate", "image.generate", "music.generate", "image.render")
@@ -75,6 +92,16 @@ def row_of_kind() -> dict:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.ROW_OF_KIND
+
+
+def all_objects(api: Penpot, fid: str) -> dict:
+    """{id: shape} of every page, read in transit: where a main component lives is not the
+    page a form is built on."""
+    index = transit_body(transit_body(api.file_transit(fid))["~:data"]["~:pages-index"])
+    out = {}
+    for page in index.values():
+        out.update({k: transit_body(v) for k, v in transit_body(page)["~:objects"].items()})
+    return out
 
 
 def page_objects(api: Penpot, fid: str) -> tuple[str, dict]:
@@ -234,26 +261,61 @@ def flow_row(objs: dict, frame: dict) -> float:
     return extra
 
 
-def label_row(objs: dict, head: dict, p) -> None:
-    """The texts of a row: its label, and for a radio row its options."""
+def hide(o: dict) -> None:
+    o["~:hidden"] = True
+    o["~:touched"] = touched_with(o, "~:visibility-group")
+
+
+def is_chosen(option: dict) -> bool:
+    """An option drawn as the chosen one: the lit key of a switch, the radio that is on."""
+    name = str(option.get("~:name", "")).split(" (")[0]
+    return ".selected" in name or name.endswith(".on")
+
+
+def label_row(objs: dict, head: dict, p, swap=None) -> None:
+    """The texts of a row: its label, and for a row of options (radios, or the keys of a
+    switch) its options and which of them is chosen. `swap(option, sample)` puts a copy of
+    the sample's component in the option's place and returns it."""
     for cell in kids(objs, head, "cell-label"):
         for label in kids(objs, cell, "label", "text"):
             grow_hug(objs, cell, set_text(label, vocab.param_label(p)))
     if vocab.param_kind(p) != "few" or not p.choices:
         return
     for cell in kids(objs, head, "cell-field"):
-        options = kids(objs, cell, "select-radio-option")
+        rail = (kids(objs, cell, "select-switch") or [None])[0]   # the keys of a switch stand in its rail
+        holder = rail or cell
+        options = kids(objs, holder, "select-switch-option" if rail else "select-radio-option")
+        if rail and len(options) < len(p.choices):
+            sys.exit(f"{head.get('~:name')}: the switch is drawn with {len(options)} keys, {p.name} has {len(p.choices)} "
+                     f"choices; draw more keys in the main (the rest is hidden per form)")
+        # Which option is the chosen one is the parameter's start. A row is drawn with one
+        # chosen option (`...selected...`, `....on`) and plain ones, in an order a copy cannot
+        # change, so the option at the start's place is swapped for a copy of the chosen kind
+        # and the drawn chosen one, where it stands elsewhere, for a plain one - what "swap
+        # component" does in the editor (swap, see main). Without a start nothing is chosen.
+        samples = {}
+        for option in options:
+            samples.setdefault(is_chosen(option), option)
         for i, option in enumerate(options):
             if i >= len(p.choices):
-                option["~:hidden"] = True
-                option["~:touched"] = touched_with(option, "~:visibility-group")
+                hide(option)
                 continue
+            want = p.default not in (None, "") and str(p.choices[i]) == str(p.default)
+            if is_chosen(option) != want and swap and want in samples:
+                option = options[i] = swap(option, samples[want])
             if option.get("~:hidden"):
                 option["~:hidden"] = False
                 option["~:touched"] = touched_with(option, "~:visibility-group")
             for label in kids(objs, option, "label", "text"):
                 grow_hug(objs, option, set_text(label, str(p.choices[i])))
-        extra = flow_row(objs, cell) if options else 0
+        extra = flow_row(objs, holder) if options else 0
+        if rail and options:
+            # the rail hugs its keys: as wide as the ones that show, then placed again in its cell
+            shown = [o for o in options if not o.get("~:hidden")]
+            pad = rail.get("~:layout-padding") or {}
+            set_width(rail, max(rect_of(o)["~:x2"] for o in shown) - rect_of(rail)["~:x1"] + pad.get("~:p2", 0))
+            rail["~:touched"] = touched_with(rail, "~:geometry-group")
+            extra = flow_row(objs, cell)
         if extra:   # a second line of options: the row is that much higher
             set_height(head, rect_of(head)["~:height"] + extra)
 
@@ -343,9 +405,21 @@ def main() -> None:
     ap.add_argument("--like", default="image.render", help="the detached form whose skeleton is cloned")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--replace", action="store_true", help="delete the form this script built before, then build it anew")
+    ap.add_argument("--wide", action="store_true",
+                    help="the two columns side by side instead of one below the other: the form is twice a column "
+                         "wide plus the gap between them. For a form that is too tall as one stack (pixeltext.render)")
     ap.add_argument("--double", action="append", default=[], metavar="A,B",
                     help="two number parameters that stand next to each other in the vocabulary share one row "
                          "(row-value-double: `cell-left (A)`, `cell-right (B)`); may be given several times")
+    ap.add_argument("--triple", action="append", default=[], metavar="A,B,C",
+                    help="three on/off parameters next to each other share one row (row-toggle-tripple)")
+    ap.add_argument("--many", action="append", default=[], metavar="[TITLE:]A,B,...",
+                    help="dials next to each other in the vocabulary share one row, one slider below the other "
+                         "(row-slider-many: `input-slider-labeled (A)`); without a title the row's label is hidden")
+    ap.add_argument("--switch", action="append", default=[], metavar="A[,B...]",
+                    help="choices that get the keys of a switch (row-select-switch-fourth) instead of radios")
+    ap.add_argument("--preview", action="store_true",
+                    help="a preview and its trigger on top of the second column (needs advanced parameters)")
     args = ap.parse_args()
 
     op = next((o for o in vocab.all_ops() if o.name == args.vocab), None)
@@ -398,26 +472,62 @@ def main() -> None:
     for p in op.params:
         kind = vocab.param_kind(p)
         src = f"{kinds[kind]}.default ({kind})"
+        if src not in pattern_rows and kind == "color":
+            src = f"{kinds['text']}.default (text)"   # no row for one colour yet: typed as text
         if src not in pattern_rows:
             sys.exit(f"the pattern has no row {src!r} for {p.name} ({kind})")
         plan.append((p, kind, src))
-    # Two parameters in one row (--double length,fps). Which ones is the designer's call,
-    # not the vocabulary's, so it is said on the command line. The row is cloned from the
-    # copy of row-value-double in the pattern, which carries no bracket of its own: the
-    # brackets go on its two cells.
-    second_of = {}
-    for pair in args.double:
-        a, b = (x.strip() for x in pair.split(","))
-        names = [q.name for q in op.params]
-        if a not in names or b not in names or names.index(b) != names.index(a) + 1:
-            sys.exit(f"--double {pair}: both must be parameters of {op.name}, {b} right behind {a}")
-        pa, pb = op.params[names.index(a)], op.params[names.index(b)]
-        if any(vocab.param_kind(q) != "number" for q in (pa, pb)) or (pa in adv) != (pb in adv):
-            sys.exit(f"--double {pair}: two numbers of the same part of the form (column or expander) are needed")
-        if DOUBLE_ROW not in pattern_rows:
-            sys.exit(f"the pattern has no row {DOUBLE_ROW!r}; place a copy of it there")
-        second_of[a] = pb
-    seconds = {q.name for q in second_of.values()}
+    # Parameters that share a row (--double length,fps; --triple; --many). Which ones is the
+    # designer's call, not the vocabulary's, so it is said on the command line. The row is
+    # cloned from its copy in the pattern, which carries no bracket of its own: the brackets
+    # go on its cells (or, in a row of sliders, on each slider).
+    names = [q.name for q in op.params]
+    shared = {}   # first parameter of a shared row -> (row, its parameters, title)
+    labels = {}   # parameter -> the label it gets in this form instead of the vocabulary's
+
+    def share(option, raw, row, kind, sizes):
+        # `Title:a,b` names the row (--many); `a=Label` gives a parameter a label of its own in
+        # this form, where the vocabulary's is too long for its cell (`motion_blur=Blur`)
+        title, _, listed = raw.rpartition(":")
+        want = []
+        for item in listed.split(","):
+            name_, _, own = item.strip().partition("=")
+            want.append(name_.strip())
+            if own:
+                labels[name_.strip()] = own.strip()
+        if any(n not in names for n in want) or [names.index(n) for n in want] != list(range(names.index(want[0]), names.index(want[0]) + len(want))):
+            sys.exit(f"{option} {raw}: all must be parameters of {op.name}, one right behind the other")
+        ps = [op.params[names.index(n)] for n in want]
+        if len(ps) not in sizes:
+            sys.exit(f"{option} {raw}: {len(ps)} parameters do not fit {row}")
+        if any(vocab.param_kind(q) != kind for q in ps) or len({q in adv for q in ps}) != 1:
+            sys.exit(f"{option} {raw}: parameters of the kind {kind!r} in the same part of the form (column or expander) are needed; "
+                     f"these are {[vocab.param_kind(q) for q in ps]}")
+        if row not in pattern_rows:
+            sys.exit(f"the pattern has no row {row!r}; place a copy of it there")
+        shared[want[0]] = (row, ps, title)
+
+    for raw in args.double:   # two numbers or two colours: the kind of the first says which row
+        first = raw.rpartition(":")[2].split(",")[0].partition("=")[0].strip()
+        colours = first in names and vocab.param_kind(op.params[names.index(first)]) == "color"
+        share("--double", raw, COLOR_ROW if colours else DOUBLE_ROW, "color" if colours else "number", (2,))
+    for raw in args.triple:
+        share("--triple", raw, TRIPLE_ROW, "bool", (3,))
+    for raw in args.many:
+        share("--many", raw, MANY_ROW, "dial", range(2, 99))
+    followers = {q.name for _, ps, _ in shared.values() for q in ps[1:]}
+    switched = {n.strip() for raw in args.switch for n in raw.split(",")}
+    for n in switched:
+        if n not in names or vocab.param_kind(op.params[names.index(n)]) != "few":
+            sys.exit(f"--switch {n}: a parameter of {op.name} with a few fixed choices is needed")
+        if SWITCH_ROW not in pattern_rows:
+            sys.exit(f"the pattern has no row {SWITCH_ROW!r}; place a copy of it there")
+    if args.preview:
+        if not adv:
+            sys.exit("--preview stands on top of the second column; this vocabulary has none (no advanced parameters)")
+        for row in PREVIEW_ROWS:
+            if row not in pattern_rows:
+                sys.exit(f"the pattern has no row {row!r}; place a copy of it there")
 
     # the skeleton: the form without its rows, with one divider per column
     parent, board = like["~:parent-id"], like["~:frame-id"]
@@ -464,43 +574,144 @@ def main() -> None:
         new = {o["~:id"]: o for o in shapes}
 
     row_ids = set()
+    head_of = {}   # parameter -> the row it stands in
+    everything = all_objects(api, fid)   # the mains of the primitives live on another page
+
+    def swap(option, sample):
+        """Put a copy of the component `sample` is a copy of in the place of `option`, both
+        nested copies in a row that is being built. The new copy is made from the main, as
+        the editor's "swap component" makes it: every layer points at its twin in the main
+        (shape-ref), the head names the component and carries the swap slot - the layer of
+        the row's main whose place it takes - so Penpot knows the copy was swapped and
+        "reset overrides" brings the drawn option back. Nothing that exists is changed:
+        the row is not written yet."""
+        main_ = next((o for o in everything.values() if o.get("~:main-instance")
+                      and o.get("~:component-id") == sample.get("~:component-id")), None)
+        if main_ is None:
+            return option
+        parent = new[option["~:parent-id"]]
+        fresh, twins = clone(everything, main_["~:id"], parent["~:id"], parent["~:id"])
+        twin_of = {v: k for k, v in twins.items()}
+        for o in fresh:
+            o["~:shape-ref"] = twin_of[o["~:id"]]
+            for k in ("~:main-instance", "~:component-root", "~:touched"):
+                o.pop(k, None)
+        head_ = fresh[0]
+        was = transit_body(option["~:touched"]) if isinstance(option.get("~:touched"), tuple) else []
+        slot = next((t for t in was if str(t).startswith("~:swap-slot")), None) or f"~:swap-slot-{str(option['~:shape-ref'])[2:]}"
+        head_["~:touched"] = ("TAG", "set", [slot])
+        # the place among its neighbours is the old one's; what a main carries for its own place on its board is not
+        for k in [k for k in head_ if k.startswith("~:layout-item-")]:
+            head_.pop(k)
+        for k in [k for k in option if k.startswith("~:layout-item-")]:
+            head_[k] = option[k]
+        for o in fresh:
+            new[o["~:id"]] = o
+        was_at, now_at = rect_of(option), rect_of(head_)
+        move(new, head_["~:id"], was_at["~:x1"] - now_at["~:x1"], was_at["~:y1"] - now_at["~:y1"])
+        gone = set()
+
+        def fell_(sid):
+            gone.add(sid)
+            for c in new[sid].get("~:shapes", []):
+                fell_(c)
+
+        fell_(option["~:id"])
+        for sid in gone:
+            new.pop(sid)
+        shapes[:] = [o for o in shapes if o["~:id"] not in gone] + fresh
+        parent["~:shapes"] = [head_["~:id"] if c == option["~:id"] else c for c in parent["~:shapes"]]
+        swapped.append(str(head_.get("~:name")))
+        return head_
+
+    swapped = []
+
+    def place(source, into, in_expander):
+        """A clone of a pattern row under `into`, with the side margin of its place."""
+        rs, _ = clone(objs, pattern_rows[source]["~:id"], into["~:id"], into["~:id"])
+        head = rs[0]
+        head["~:component-root"] = True
+        side = 0 if in_expander else 20
+        head["~:layout-item-margin"] = {**(head.get("~:layout-item-margin") or {}), "~:m2": side, "~:m4": side}
+        token = "space.000" if in_expander else "space.020"
+        head["~:applied-tokens"] = {**(head.get("~:applied-tokens") or {}), "~:m2": token, "~:m4": token}
+        head["~:touched"] = touched_with(head, "~:name-group", *(["~:layout-item-margin"] if in_expander else []))
+        for o in rs:
+            new[o["~:id"]] = o
+        shapes.extend(rs)
+        row_ids.add(head["~:id"])
+        return head
 
     def add_rows(params, into, in_expander):
         heads = []
         for p, kind, src in [t for p_ in params for t in plan if t[0] is p_]:
-            if p.name in seconds:
-                continue   # stands in the row of the parameter before it
-            both = (p, second_of[p.name]) if p.name in second_of else None
-            rs, rids = clone(objs, pattern_rows[DOUBLE_ROW if both else src]["~:id"], into["~:id"], into["~:id"])
-            head = rs[0]
-            head["~:name"] = DOUBLE_ROW if both else f"{kinds[kind]}.default ({p.name})"
-            head["~:component-root"] = True
-            side = 0 if in_expander else 20
-            head["~:layout-item-margin"] = {**(head.get("~:layout-item-margin") or {}), "~:m2": side, "~:m4": side}
-            token = "space.000" if in_expander else "space.020"
-            head["~:applied-tokens"] = {**(head.get("~:applied-tokens") or {}), "~:m2": token, "~:m4": token}
-            head["~:touched"] = touched_with(head, "~:name-group", *(["~:layout-item-margin"] if in_expander else []))
-            for o in rs:
-                new[o["~:id"]] = o
-            if both:
-                for side, q in zip(("cell-left", "cell-right"), both):
+            if p.name in followers:
+                continue   # stands in the row of a parameter before it
+            row, ps, title = shared.get(p.name, (None, [p], ""))
+            source = row or (SWITCH_ROW if p.name in switched else src)
+            head = place(source, into, in_expander)
+            head["~:name"] = row or f"{source.split('.')[0]}.default ({p.name})"
+            for q in ps:
+                head_of[q.name] = head["~:id"]
+            if row == MANY_ROW:
+                field = kids(new, head, "cell-field")[0]
+                sliders = kids(new, field, "input-slider")
+                if len(sliders) < len(ps):
+                    sys.exit(f"{MANY_ROW} is drawn with {len(sliders)} sliders, {len(ps)} are asked for; "
+                             f"draw more in the main (the rest is hidden per form)")
+                for i, slider in enumerate(sliders):
+                    if i >= len(ps):
+                        hide(slider)
+                        continue
+                    # without the state: the compiler reads `type (parameter)` on a copy as the field of
+                    # that parameter, and `type.default (word)` as a content sample
+                    slider["~:name"] = f"{str(slider['~:name']).split(' (')[0].split('.')[0]} ({ps[i].name})"
+                    slider["~:touched"] = touched_with(slider, "~:name-group")
+                    for part in kids(new, slider, "head"):
+                        for label in kids(new, part, "label", "text"):
+                            set_text(label, labels.get(ps[i].name) or vocab.param_label(ps[i]))
+                for cell in kids(new, head, "cell-label"):
+                    if title:
+                        for label in kids(new, cell, "label", "text"):
+                            grow_hug(new, cell, set_text(label, title))
+                    else:
+                        hide(cell)
+                # the row is a stack itself: fewer sliders or no label make it lower
+                stack(new, head["~:id"], {head["~:id"], field["~:id"]}, set())
+            elif row:
+                for side, q in zip(CELLS[len(ps)], ps):
                     cell = kids(new, head, side)[0]
                     cell["~:name"] = f"{side} ({q.name})"
                     cell["~:touched"] = touched_with(cell, "~:name-group")
                     for held in kids(new, cell, "cell-label"):
                         for label in kids(new, held, "label", "text"):
-                            grow_hug(new, held, set_text(label, vocab.param_label(q)))
+                            grow_hug(new, held, set_text(label, labels.get(q.name) or vocab.param_label(q)))
             else:
-                label_row(new, head, p)
-            shapes.extend(rs)
+                label_row(new, head, p, swap)
             heads.append(head["~:id"])
-            row_ids.add(head["~:id"])
         # a frame lists its children bottom-up: what is there (the divider) stays on top
         into["~:shapes"] = list(reversed(heads)) + into["~:shapes"]
 
     add_rows(plain, col_a, False)
     if adv:
         add_rows(adv, content, True)
+    if args.preview:
+        # below the divider that opens the second column, above the expander: the picture,
+        # then the trigger that asks for it. Neither stands for a parameter. The trigger row
+        # is drawn with two triggers and a label: one trigger with its words is enough here.
+        picture = place(PREVIEW_ROWS[0], col_b, False)
+        ask = place(PREVIEW_ROWS[1], col_b, False)
+        for cell in kids(new, ask, "cell-label"):
+            hide(cell)
+        field = kids(new, ask, "cell-field")[0]
+        triggers = kids(new, field, "trigger")
+        for extra in triggers[:-1]:
+            hide(extra)
+        for words in kids(new, triggers[-1], "", "text"):
+            grow_hug(new, triggers[-1], set_text(words, PREVIEW_TRIGGER))
+        flow_row(new, field)
+        stack(new, ask["~:id"], {ask["~:id"]}, set())
+        col_b["~:shapes"] = col_b["~:shapes"][:-1] + [ask["~:id"], picture["~:id"]] + col_b["~:shapes"][-1:]
 
     # place: in the column of the vocabulary's own list (`playground list (<op>)`, written by
     # penpot-vocab-list.py at the place where the form gets built), on the height the forms
@@ -510,7 +721,7 @@ def main() -> None:
     host = objs[parent]
     lr = rect_of(like)
     own_list = [objs[c] for c in host["~:shapes"] if objs[c].get("~:name") == f"playground list ({op.name})"]
-    if own_list:
+    if own_list and not (args.wide and adv):
         left = rect_of(own_list[0])["~:x1"]
     else:
         left = max(rect_of(objs[c])["~:x2"] for c in host["~:shapes"]) + GAP_TO_NEIGHBOUR
@@ -518,22 +729,49 @@ def main() -> None:
     stacks = {o["~:id"] for o in (form, panel, cols, col_a) + ((col_b, advanced, expander, content) if adv else ())}
     stack(new, form["~:id"], stacks, row_ids)
 
+    if args.wide and adv:
+        # Side by side. `cols` is a row that wraps, each column fills and is at least 320
+        # wide: at the width of one column they stand one below the other (as stacked
+        # above), at twice a column plus the gap they stand side by side - what Penpot
+        # does by itself once the frame is that wide. Worked out here, as everything else:
+        # the second column goes up beside the first, the frames around grow wider and
+        # lose the height of the shorter column, and what hangs on the middle or the right
+        # edge (the ports, the dot in the header) moves along. A wide form does not fit the
+        # column of its list (the lists stand 612 apart), so it stands right of everything.
+        ra, rb, rc = rect_of(col_a), rect_of(col_b), rect_of(cols)
+        gap_x = (cols.get("~:layout-gap") or {}).get("~:column-gap", 0)
+        grow = ra["~:width"] + gap_x
+        move(new, col_b["~:id"], grow, ra["~:y1"] - rb["~:y1"])
+        lost = rc["~:height"] - max(ra["~:height"], rb["~:height"])
+        header = child_named(new, panel, "header")
+        for o in (form, panel, cols, header):
+            set_width(o, rect_of(o)["~:width"] + grow)
+        for o in (form, panel, cols):
+            set_height(o, rect_of(o)["~:height"] - lost)
+        for c in list(reversed(header.get("~:shapes", [])))[1:]:   # all but the title: they sit at the right edge
+            move(new, c, grow, 0)
+        for c in form.get("~:shapes", []):
+            if str(new[c].get("~:name", "")).startswith("static-port-"):
+                below = rect_of(new[c])["~:y1"] > rect_of(panel)["~:y1"]
+                move(new, c, grow / 2, -lost if below else 0)
+
     fr = rect_of(form)
     print(f"{name}  ({op.label})")
     print(f"  skeleton of {args.like}: {len(shapes) - sum(1 for o in shapes if o['~:id'] in row_ids)} layers besides the row heads")
     for title, params in (("column", plain), ("expander", adv)):
         print(f"  {title}:")
         for p, kind, src in [t for p_ in params for t in plan if t[0] is p_]:
-            if p.name in seconds:
+            if p.name in followers:
                 continue
-            if p.name in second_of:
-                cell = [o for o in new.values() if o.get("~:name") == f"cell-left ({p.name})"][0]
-                o, kind = new[cell["~:parent-id"]], "number"
-                shown = f"{o['~:name']}: ({p.name}) | ({second_of[p.name].name})"
-            else:
-                o = new[[i for i in row_ids if new[i]["~:name"].endswith(f"({p.name})")][0]]
-                shown = o["~:name"]
+            o = new[head_of[p.name]]
+            shown = o["~:name"]
+            if p.name in shared:
+                shown += ": " + " | ".join(f"({q.name})" for q in shared[p.name][1])
             print(f"    {shown:<46} {kind:<7} y {rect_of(o)['~:y1']:.0f}  h {rect_of(o)['~:height']:.0f}")
+    if args.preview:
+        print("  on top of the second column: " + ", ".join(PREVIEW_ROWS))
+    if swapped:
+        print(f"  {len(swapped)} options swapped so the start is the chosen one: " + ", ".join(sorted(set(swapped))))
     print(f"  {len(shapes)} layers, at x {fr['~:x1']:.0f} y {fr['~:y1']:.0f}, {fr['~:width']:.0f} x {fr['~:height']:.0f}")
     if old_form:
         print(f"  replaces the form that is there: {len(old_form)} layers go")
