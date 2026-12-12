@@ -51,5 +51,33 @@
     "durations=row-list-full,soundtrack=row-source-half",
     "--start",
     "animation=none"
+  ],
+  "image.upscale": [
+    "--triple",
+    "seed,steps,cfg"
+  ],
+  "image.erase": [
+    "--triple",
+    "grow,seed,steps"
+  ],
+  "image.expand": [
+    "--double",
+    "seed,steps"
+  ],
+  "image.facefix": [
+    "--double",
+    "seed,steps"
+  ],
+  "notify": [
+    "--row",
+    "target=row-text-third,title=row-text-third,link=row-text-third"
+  ],
+  "gif.create": [
+    "--row",
+    "durations=row-list-full"
+  ],
+  "llm.switch": [
+    "--switch",
+    "profile"
   ]
 }

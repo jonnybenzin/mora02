@@ -200,6 +200,129 @@ def set_width(o: dict, w: float) -> None:
     pts[1]["~:x"] = pts[2]["~:x"] = r["~:x1"] + w
 
 
+# --- measuring a text ----------------------------------------------------------
+# Penpot keeps the measured box of every line of a text (position-data) and draws the
+# line stretched to exactly that width. A text this script rewrites needs the width of
+# its new words, or it stands squeezed (or, without a box, in a stand-in face) until the
+# layer is entered in the editor (user 2026-12-12). The widths are read from the font
+# files the system is built with (assets/fonts): the advance of every glyph, added up.
+# Penpot's own boxes come out about 3 % narrower than that sum (the editor's browser
+# measures the face it loaded, with kerning), so the sum is scaled by what the file
+# itself says: the boxes of the texts no script wrote, face by face (calibrate).
+
+FONTS = os.path.join(HERE, "..", "assets", "fonts")
+WEIGHT_NAMES = {100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold",
+                700: "Bold", 800: "ExtraBold", 900: "Black"}
+_ADVANCES = {}   # font file -> (units per em, {code point: advance}) or None
+_SCALE = {}      # (family, weight) -> Penpot's width / the sum of the advances; "" -> over all faces
+
+
+def calibrate(shapes) -> None:
+    """Learn from texts the editor measured (one box each) how its widths relate to the sum
+    of the advances, per face. `shapes`: text shapes no script wrote."""
+    found = {}
+    for o in shapes:
+        boxes = o.get("~:position-data") or []
+        if o.get("~:type") != "~:text" or len(boxes) != 1:
+            continue
+        box = transit_body(boxes[0])
+        words = str(box.get("~:text", ""))
+        if len(words.strip()) < 4 or str(box.get("~:text-transform", "none")) != "none" or str(box.get("~:letter-spacing", "normal")) not in ("normal", "0", "0px"):
+            continue
+        try:
+            raw = text_width(words, str(box.get("~:font-family", "")), box.get("~:font-weight"), float(str(box["~:font-size"]).replace("px", "")),
+                             italic=str(box.get("~:font-style")) == "italic", scaled=False)
+        except (KeyError, ValueError):
+            raw = None
+        if raw:
+            found.setdefault((str(box.get("~:font-family")), str(box.get("~:font-weight"))), []).append(box["~:width"] / raw)
+    for face, ratios in found.items():
+        ratios = sorted(r for r in ratios if 0.9 < r < 1.1)   # a box that is far off is no measurement of this face
+        if len(ratios) >= 3:
+            _SCALE[face] = ratios[len(ratios) // 2]
+    if _SCALE:
+        every = sorted(_SCALE.values())
+        _SCALE[""] = every[len(every) // 2]
+
+
+def font_file(family: str, weight, italic: bool = False) -> str | None:
+    """The TTF of a face: assets/fonts/<family-in-kebab>/<Family>-<Weight>.ttf."""
+    try:
+        name = WEIGHT_NAMES[int(float(weight))]
+    except (KeyError, TypeError, ValueError):
+        return None
+    if italic:
+        name = "Italic" if name == "Regular" else name + "Italic"
+    path = os.path.join(FONTS, family.lower().replace(" ", "-"), f"{family.replace(' ', '')}-{name}.ttf")
+    return path if os.path.exists(path) else None
+
+
+def advances(path: str):
+    """(units per em, {code point: advance width}) of a TrueType file: head, hhea, hmtx and
+    the Unicode cmap (format 4 or 12), read by hand - no font library on this machine."""
+    if path in _ADVANCES:
+        return _ADVANCES[path]
+    data = open(path, "rb").read()
+    tables = {}
+    for i in range(struct.unpack_from(">H", data, 4)[0]):
+        tag, _, at, length = struct.unpack_from(">4sLLL", data, 12 + 16 * i)
+        tables[tag.decode("latin-1")] = (at, length)
+    try:
+        em = struct.unpack_from(">H", data, tables["head"][0] + 18)[0]
+        long_metrics = struct.unpack_from(">H", data, tables["hhea"][0] + 34)[0]
+        hmtx = tables["hmtx"][0]
+        widths = [struct.unpack_from(">H", data, hmtx + 4 * g)[0] for g in range(long_metrics)]
+        cmap = tables["cmap"][0]
+        subs = [struct.unpack_from(">HHL", data, cmap + 4 + 8 * i) for i in range(struct.unpack_from(">H", data, cmap + 2)[0])]
+        glyph_of = {}
+        for platform, encoding, off in sorted(subs, key=lambda t: (t[0] == 3 and t[1] == 10, t[0] == 0)):
+            at = cmap + off
+            fmt = struct.unpack_from(">H", data, at)[0]
+            if fmt == 4 and (platform, encoding) in ((3, 1), (0, 3), (0, 4)):
+                n = struct.unpack_from(">H", data, at + 6)[0] // 2
+                ends = struct.unpack_from(f">{n}H", data, at + 14)
+                starts = struct.unpack_from(f">{n}H", data, at + 16 + 2 * n)
+                deltas = struct.unpack_from(f">{n}h", data, at + 16 + 4 * n)
+                ranges_at = at + 16 + 6 * n
+                offsets = struct.unpack_from(f">{n}H", data, ranges_at)
+                for k in range(n):
+                    for code in range(starts[k], min(ends[k], 0xFFFE) + 1):
+                        if offsets[k]:
+                            g = struct.unpack_from(">H", data, ranges_at + 2 * k + offsets[k] + 2 * (code - starts[k]))[0]
+                            g = (g + deltas[k]) & 0xFFFF if g else 0
+                        else:
+                            g = (code + deltas[k]) & 0xFFFF
+                        glyph_of[code] = g
+            elif fmt == 12:
+                for k in range(struct.unpack_from(">L", data, at + 12)[0]):
+                    first, last, g0 = struct.unpack_from(">LLL", data, at + 16 + 12 * k)
+                    for code in range(first, min(last, first + 70000) + 1):
+                        glyph_of[code] = g0 + code - first
+        out = (em, {code: widths[min(g, long_metrics - 1)] for code, g in glyph_of.items()})
+    except (KeyError, struct.error, IndexError):
+        out = None
+    _ADVANCES[path] = out
+    return out
+
+
+def text_width(words: str, family: str, weight, size: float, spacing: float = 0, italic: bool = False, scaled: bool = True) -> float | None:
+    """How wide a line of text is in a face, in px, as Penpot would measure it - None when
+    the face cannot be measured (no file for it, a character the font does not hold, or
+    nothing to calibrate against)."""
+    path = font_file(family, weight, italic)
+    table = advances(path) if path else None
+    if not table:
+        return None
+    em, width_of = table
+    if any(ord(ch) not in width_of for ch in words):
+        return None
+    raw = sum(width_of[ord(ch)] for ch in words) * size / em
+    if not scaled:
+        return raw
+    scale = _SCALE.get((family, str(weight)), _SCALE.get(""))
+    return raw * scale + spacing * len(words) if scale else None
+
+
 def text_of(o: dict) -> str:
     return "".join(str(leaf.get("~:text", "")) for ps in o["~:content"].get("~:children", [])
                    for para in ps.get("~:children", []) for leaf in para.get("~:children", []))
@@ -215,28 +338,39 @@ def set_text(o: dict, words: str) -> float:
     para["~:children"] = [{**para["~:children"][0], "~:text": words}]
     o["~:content"]["~:children"][0]["~:children"] = [para]
     o["~:content"]["~:children"] = o["~:content"]["~:children"][:1]
-    # Penpot draws a text from its measured glyph boxes (position-data): stale ones show the
-    # old words, and without any the text stands in a stand-in face until the layer is
-    # entered (user 2026-12-12: labels looked condensed on the board). A one-line text
-    # keeps its box with the new words and a width estimated from the old ones - the
-    # right face from the start; the editor measures exactly at the first touch. Anything
-    # else (several lines or runs) is dropped as before.
-    boxes = o.get("~:position-data") or []
-    if len(boxes) == 1 and was:
-        box = transit_body(boxes[0])
-        scale = len(words) / len(was)
-        box["~:text"] = words
-        box["~:width"] = box["~:width"] * scale
-        box["~:x2"] = box["~:x1"] + box["~:width"]
-    else:
-        o.pop("~:position-data", None)
+    leaf = para["~:children"][0]
+    try:
+        spacing = float(str(leaf.get("~:letter-spacing", 0) or 0).replace("px", ""))
+        measured = text_width(words, str(leaf.get("~:font-family", "")), leaf.get("~:font-weight", 400),
+                              float(str(leaf.get("~:font-size", 0)).replace("px", "")), spacing,
+                              str(leaf.get("~:font-style", "")) == "italic")
+    except ValueError:
+        measured = None
+    if str(leaf.get("~:text-transform", "none")) not in ("none", ""):
+        measured = None   # upper-cased on the page: other glyphs than the words written here
     groups, grew = ["~:content-group", "~:text-content-text"], 0
-    if str(o.get("~:grow-type", "")).endswith("auto-width") and was:
-        old = rect_of(o)["~:width"]
-        new = max(1, round(old / len(was) * len(words)))
+    hugs = str(o.get("~:grow-type", "")).endswith("auto-width")
+    old = rect_of(o)["~:width"]
+    if hugs and (measured is not None or was):
+        new = max(1, -(-measured // 1)) if measured is not None else max(1, round(old / len(was) * len(words)))
         grew = new - old
         set_width(o, new)
         groups.append("~:geometry-group")
+    # the one measured box of a one-line text, with the new words at their own width; a text
+    # that cannot be measured (or has several lines) loses its boxes and is measured by
+    # the editor when the layer is entered
+    boxes = o.get("~:position-data") or []
+    align = str(para.get("~:text-align", "left"))
+    if len(boxes) == 1 and measured is not None:
+        box = transit_body(boxes[0])
+        r = rect_of(o)
+        room = r["~:width"] - measured
+        box["~:text"] = words
+        box["~:width"] = measured
+        box["~:x"] = r["~:x1"] + (room if align == "right" else room / 2 if align == "center" else 0)
+        box["~:x2"] = box["~:x1"] + measured
+    else:
+        o.pop("~:position-data", None)
     o["~:touched"] = touched_with(o, *groups)
     return grew
 
@@ -699,6 +833,7 @@ def main() -> None:
     row_ids = set()
     head_of = {}   # parameter -> the row it stands in
     everything = all_objects(api, fid)   # the mains of the primitives live on another page
+    calibrate(o for sid, o in everything.items() if sid not in objs)   # the page of the forms is where scripts write
 
     def swap(option, sample):
         """Put a copy of the component `sample` is a copy of in the place of `option`, both
