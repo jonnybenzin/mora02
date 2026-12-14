@@ -405,8 +405,8 @@
 }
 .select-pulldown > .field > .chevron {
   flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: 16px;
+  height: 16px;
   transition: transform var(--motion-select-pulldown-chevron);
 }
 .select-pulldown.is-open > .field > .chevron,
@@ -521,8 +521,8 @@
 }
 .select-pulldown--compact > .field > .chevron {
   flex: none;
-  width: var(--icon-esm);
-  height: var(--icon-esm);
+  width: 10px;
+  height: 10px;
   order: -1;
   transition: transform var(--motion-select-pulldown-chevron);
 }
@@ -615,8 +615,8 @@
   fill: currentColor;
   display: block;
   flex: none;
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  width: 24px;
+  height: 24px;
   opacity: 0;
   transition: opacity var(--motion-select-check-mark), max-width var(--motion-select-check-mark), margin-left var(--motion-select-check-mark), transform var(--motion-select-check-mark), color var(--motion-select-check-color);
 }
@@ -695,8 +695,8 @@
   fill: currentColor;
   display: block;
   flex: none;
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  width: 24px;
+  height: 24px;
   opacity: 0;
   transition: opacity var(--motion-select-radio-mark), max-width var(--motion-select-radio-mark), margin-left var(--motion-select-radio-mark), transform var(--motion-select-radio-mark), color var(--motion-select-radio-color);
 }
@@ -762,8 +762,8 @@
   fill: currentColor;
   flex: none;
   overflow: hidden;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: 16px;
+  height: 16px;
   max-width: 0;
   margin-left: 0;
   opacity: 0;
@@ -786,7 +786,7 @@
 }
 .select-chip[aria-pressed=true] > .mark,
 .select-chip.is-on > .mark {
-  max-width: var(--icon-sm);
+  max-width: 16px;
   margin-left: var(--space-004);
   color: var(--ink-primary);
   opacity: 1;
@@ -812,8 +812,8 @@
 .select-chip--removeable > .remove {
   fill: currentColor;
   flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: 16px;
+  height: 16px;
   color: var(--ink-primary);
   margin-left: var(--space-004);
 }
@@ -864,7 +864,7 @@
   -webkit-line-clamp: none;
 }
 .select-color {
-  width: var(--row-md);
+  width: 50px;
   height: var(--row-md);
   position: relative;
   cursor: pointer;
@@ -2003,7 +2003,7 @@
   box-sizing: border-box;
   vertical-align: top;
   width: 100%;
-  min-width: 43px;
+  min-width: 44px;
   min-height: 36px;
   border-radius: 0;
   box-shadow: none;
@@ -2234,7 +2234,7 @@
   float: right;
   max-width: 100%;
   overflow: hidden;
-  margin: -1px 0 var(--space-008) var(--space-008);
+  margin: -1px -1px var(--space-008) var(--space-008);
 }
 .input-source.is-open > .body > .select-chip-step {
   visibility: hidden;
@@ -2296,7 +2296,7 @@
   display: flow-root;
 }
 .input-source.is-media > .body > .select-chip-step {
-  margin: calc(15px - 10px + var(--space-012) / 2) 0 0 var(--space-012);
+  margin: calc(15px - 10px + var(--space-012) / 2) -1px 0 var(--space-012);
 }
 .input-source > .body > .thumbs {
   display: none;

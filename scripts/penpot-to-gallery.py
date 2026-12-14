@@ -104,6 +104,14 @@ def drop_stale_spacing_tokens(file: dict, lookup: dict) -> list[str]:
 EXPANDER_ROW = re.compile(r"^(.* > \.view-expander > \.content > \.content-inner(?: > \.col(?::nth-child\(\d+\))?)?) > \.row-[\w-]+$")
 EXPANDER_ANY = re.compile(r" > \.content-inner(?: > \.col(?::nth-child\(\d+\))?)? > \*$")
 PATTERN = "pattern"   # the tag of the pattern form: `vocab.default.large (pattern)`
+# A vocabulary called by hand - a slash command in the chat - is a run with faces, each
+# drawn as a frame `command.<face>.large (<vocabulary>)` (scripts/penpot-command-build.py).
+# There is no type `command`: a face is the vocabulary's step with its triggers on, so it
+# compiles as a form of COMMAND_OF, told against the state the face shows. Its address is
+# its own (`.vocab--command[data-command][data-face]`), not data-form: the rules of the
+# vocabulary's form must not reach it, nor its rules that form.
+COMMAND, COMMAND_OF = "command", "vocab"
+COMMAND_FACES = {"default": "default", "edit": "default", "busy": "busy", "done": "done"}   # face -> the state it is told against
 
 
 def is_form(tag: str) -> bool:
@@ -897,6 +905,7 @@ class Reader:
     def __init__(self, objs: dict, kids: dict, findings: list):
         self.objs, self.kids, self.findings = objs, kids, findings
         self.samples = {}     # (type, variant, state) -> [(tag, frame)]: content samples of a state
+        self.commands = {}    # (type, variant, state) -> [(vocabulary, face, frame)]: the faces of commands (COMMAND)
         self.all = objs       # every object of the file, for shape-ref lookups across pages (set by main)
         self.stages = []      # frames of another family on this board (`list.default` on comp/setting-row)
         self.staged = set()   # types whose frames sit inside another frame: the container shows them
@@ -3015,7 +3024,9 @@ def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             css.append(block(selector(variant), diff(r, sizes.get(size, base))))
 
     def keys_of(frame, r=None):
-        """[(label, lit, tone)] from the option copies inside a switch frame, in visual order.
+        """[(label, lit, tone, off)] from the option copies inside a switch frame, in visual order.
+        `off`: the key is placed as a disabled one (`select-switch-option.disabled...`) - it
+        leads nowhere yet, like the result of a command that has not run.
         `r` is the reader of the page the frame is on (a copy in a component lives on
         another page than the board); the board's own reader is the default.
         The tone is read from the lit key's fill token (color.<hue>.*): the colour the designer
@@ -3034,7 +3045,7 @@ def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
             if named and drawn and named != drawn:
                 r.findings.append(f"{frame['name']}/{ch['name']}: named {named} but filled {drawn}; the fill wins - rename the copy")
             tone = drawn or named
-            out.append((instance_text(r, ch) or "Key", seg[1] == "selected", "" if tone == base_hue else tone))
+            out.append((instance_text(r, ch) or "Key", seg[1] == "selected", "" if tone == base_hue else tone, seg[1] == "disabled"))
         return out
 
     opt_styles = siblings.get("select-switch-option", {})
@@ -3062,7 +3073,7 @@ def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
     def switch(keys, variant="", disabled=False):
         size, tone = size_tone(variant)
         cls = ptype + (f" {ptype}--{size}" if size else "") + (f" tone-{tone}" if tone else "")
-        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, tone, size, disabled) for label, lit, tone, *_ in keys) + "</div>")
+        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, tone, size, disabled or bool(off and off[0])) for label, lit, tone, *off in keys) + "</div>")
 
     for variant, st in states.items():
         keys = keys_of(st["default"])
@@ -4458,8 +4469,19 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     # variant switches by diff (2026-11-13)
     forms = {variant: [(t, f) for t, f in rd.samples.get((ptype, variant, "default"), []) if is_form(t)]
              for variant, states in variants.items() if "default" in states}
+    # the faces of commands, by the frame each is told against; one without that frame is said and left out
+    commands = {}
+    for (ctype, variant, state), found in rd.commands.items():
+        if ctype != ptype:
+            continue
+        if state in variants.get(variant, {}):
+            commands[(variant, state)] = found
+        else:
+            rd.findings.append(f"{ptype}: {', '.join(repr(f['name']) for _, _, f in found)} not compiled: "
+                               f"no `{ptype}.{state}{'.' + variant if variant else ''}` to tell it against")
     hugs = {id(f): f.get("layoutItemHSizing") == "auto" for f in
-            [f for sts in variants.values() for f in sts.values()] + [f for fs in forms.values() for _, f in fs]} if tag != "span" else {}
+            [f for sts in variants.values() for f in sts.values()] + [f for fs in forms.values() for _, f in fs]
+            + [f for fs in commands.values() for _, _, f in fs]} if tag != "span" else {}
 
     def read_frame(frame):
         """(root rule, parts by path) of one drawn frame: a state, or a form."""
@@ -4655,6 +4677,31 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     out.extend([from_board(frame)] + rules)
         return out
 
+    def command_at(variant, state, op, face):
+        return sel(variant, state)[1] + f'{root}--{COMMAND}[data-command="{op}"][data-face="{face}"]'
+
+    def command_rules():
+        """The faces of a command, `command.<face>.<variant> (<vocabulary>)`: told against
+        the state each face shows, part by part, as a form is told against the default.
+        The address names the vocabulary and the face and weighs more than a state's rule,
+        so where the rules stand in the file decides nothing."""
+        out = []
+        for against, found in commands.items():
+            for op, face, frame in found:
+                r, tree = read_frame(frame)
+                at = command_at(*against, op, face)
+                rules = [(at, diff(r, roots[against]))]
+                base_frame = variants[against[0]][against[1]]
+                if frame.get("layoutItemHSizing", "fix") == "fix" and round(frame["width"]) != round(base_frame["width"]):
+                    rules.append((root + at, {"width": f"{round(frame['width'])}px"}))
+                for path, part in tree.items():
+                    base_part = parts[against].get(path)
+                    rules.append((at + path_sel(path), clean(part["css"]) if base_part is None else part_diff(part, base_part)))
+                rules = [block(s_, d) for s_, d in rules if d]
+                if rules:
+                    out.extend([from_board(frame)] + rules)
+        return out
+
     base_root = roots[base_key]
     pulsed = set()   # types that already got their keyframes (pulse_of)
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale", "width"])
@@ -4683,6 +4730,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         css.append(block(root + path_sel(path), said(decl, changing, root + path_sel(path), part["kind"]) if lean else decl))
     css.extend(prose_rules(ptype, rd, variants, base_key, parts[base_key], lookup, path_sel))
     css.extend(form_rules())
+    css.extend(command_rules())
     for key in sorted(parts, key=lambda k: (k[0] != "", k)):
         if key == base_key:
             continue
@@ -4777,14 +4825,16 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     # is a container, not a thing to reach by Tab: its controls inside are
     has_states = any(st != "default" for sts in variants.values() for st in sts)
 
-    def markup(frame, variant, state, forced=False, form=None):
+    def markup(frame, variant, state, forced=False, form=None, command=None):
         base_variant, *tones = variant.split(".") if variant else [""]
         cls = ptype + (f" {ptype}--{base_variant}" if base_variant else "") + "".join(f" tone-{t}" for t in tones)
+        cls += f" {ptype}--{COMMAND}" if command else ""
         cls += f" is-{state}" if (forced or not interactive) and state != "default" else ""
         attrs = "" if forced or not interactive else {"selected": ' aria-selected="true"', "disabled": ' aria-disabled="true"', "busy": ' aria-busy="true"'}.get(state, "")
         attrs += ' tabindex="0"' if interactive and has_states else ""
 
         attrs += f' data-form="{html.escape(form)}"' if form else ""
+        attrs += f' data-command="{html.escape(command[0])}" data-face="{html.escape(command[1])}"' if command else ""
         attrs += slot_attrs(rd, frame)
         return f'<{tag} class="{cls}"{attrs}>{render_tree(rd, frame, state == "disabled", filled=state == "filled")}</{tag}>'
 
@@ -4837,6 +4887,13 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                         + markup(f, variant, "default", form=form_tag) + "</div>")
                 stills.append((f"{ptype}--{variant}" if variant else ptype,
                                f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(f"({form_tag})")}: the form of this vocabulary</span></div>'))
+            # the faces of the commands: each a row of its own, as a form has one
+            for (cvariant, cstate), found in commands.items():
+                for op, face, f in found if cvariant == variant else []:
+                    grid = (f'<div class="comp-grid" style="grid-template-columns:min(100%,{round(f["width"])}px)">'
+                            + markup(f, variant, cstate, forced=cstate != "default", command=(op, face)) + "</div>")
+                    stills.append((f"{ptype}--{variant}" if variant else ptype,
+                                   f'<div class="cell" style="flex:1 1 100%">{grid}<span class="cap typo-meta">{html.escape(f"({op}) {face}")}: a face of this vocabulary called as a command</span></div>'))
         else:   # small inline things: one row per variant, states side by side
             row = f'<span style="display:inline-flex;gap:{space_var(lookup, 16)};align-items:center">{"".join(cards)}</span>'
             stills.append(("", f'<div class="cell">{row}<span class="cap typo-meta">{html.escape(variant or ptype)}: {html.escape(" · ".join(caps))}</span></div>'))
@@ -5646,6 +5703,11 @@ def parse_states(board: dict, rd: Reader) -> dict:
             name, sample = typename(m.group(1)), m.group(2)
         parts = name.split(".")
         ptype = parts[0]
+        if ptype == COMMAND and sample and is_form(sample) and len(parts) >= 2 and parts[1] in COMMAND_FACES:
+            # a face of a command: a form of the vocabulary's step (see COMMAND)
+            if not nested:
+                rd.commands.setdefault((COMMAND_OF, ".".join(parts[2:]), COMMAND_FACES[parts[1]]), []).append((sample, parts[1], o))
+            return
         if sample and is_form(sample) and not ptype.startswith(family) and len(parts) >= 2 and parts[1] in STATES:
             # the forms of the vocabularies may fill a board of their own, whatever it is
             # called: a form names its type and its vocabulary, that is address enough
