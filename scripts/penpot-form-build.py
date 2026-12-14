@@ -393,20 +393,24 @@ def set_text(o: dict, words: str) -> float:
     o["~:content"]["~:children"][0]["~:children"] = [para]
     o["~:content"]["~:children"] = o["~:content"]["~:children"][:1]
     leaf = para["~:children"][0]
+    # the glyphs the page shows: a text set in capitals is measured in capitals
+    transform = str(leaf.get("~:text-transform", "none") or "none")
+    shown = {"none": words, "uppercase": words.upper(), "lowercase": words.lower()}.get(transform)
+    spacing = 0
     try:
         spacing = float(str(leaf.get("~:letter-spacing", 0) or 0).replace("px", ""))
-        measured = text_width(words, str(leaf.get("~:font-family", "")), leaf.get("~:font-weight", 400),
+        measured = text_width(shown, str(leaf.get("~:font-family", "")), leaf.get("~:font-weight", 400),
                               float(str(leaf.get("~:font-size", 0)).replace("px", "")), spacing,
-                              str(leaf.get("~:font-style", "")) == "italic")
+                              str(leaf.get("~:font-style", "")) == "italic") if shown is not None else None
     except ValueError:
         measured = None
-    if str(leaf.get("~:text-transform", "none")) not in ("none", ""):
-        measured = None   # upper-cased on the page: other glyphs than the words written here
     groups, grew = ["~:content-group", "~:text-content-text"], 0
     hugs = str(o.get("~:grow-type", "")).endswith("auto-width")
     old = rect_of(o)["~:width"]
     if hugs and (measured is not None or was):
-        new = max(1, -(-measured // 1)) if measured is not None else max(1, round(old / len(was) * len(words)))
+        # the editor's box of a spaced text is its glyphs and one spacing more, rounded up
+        # (read off 27 labels of the file: box = ceil(glyphs + letter-spacing))
+        new = max(1, -(-(measured + spacing) // 1)) if measured is not None else max(1, round(old / len(was) * len(words)))
         grew = new - old
         set_width(o, new)
         groups.append("~:geometry-group")
@@ -422,7 +426,9 @@ def set_text(o: dict, words: str) -> float:
         box["~:text"] = words
         box["~:width"] = measured
         box["~:x"] = r["~:x1"] + (room if align == "right" else room / 2 if align == "center" else 0)
-        box["~:x2"] = box["~:x1"] + measured
+        if "~:x1" in box:   # not every box carries its edges beside x and width
+            box["~:x1"] = box["~:x"]
+            box["~:x2"] = box["~:x"] + measured
     else:
         o.pop("~:position-data", None)
     o["~:touched"] = touched_with(o, *groups)
@@ -465,13 +471,18 @@ def flow_row(objs: dict, frame: dict) -> float:
     line_h = max(rect_of(o)["~:height"] for o in items)
     top = min(rect_of(o)["~:y1"] for o in items)
     justify = str(frame.get("~:layout-justify-content", "")).split(":")[-1]
+    align = str(frame.get("~:layout-align-items", "")).split(":")[-1]
     for n, line in enumerate(lines):
         total = sum(rect_of(o)["~:width"] for o in line) + gap * (len(line) - 1)
         x = {"end": right - total, "center": (left + right - total) / 2}.get(justify, left)
+        # space-between: the room that is left goes between the items, a single one stands left
+        between = gap + (right - left - total) / (len(line) - 1) if justify == "space-between" and len(line) > 1 else gap
         for o in line:
             orr = rect_of(o)
-            move(objs, o["~:id"], x - orr["~:x1"], top + n * (line_h + row_gap) - orr["~:y1"])
-            x += orr["~:width"] + gap
+            # an item lower than its line stands where the frame aligns it
+            down = {"center": (line_h - orr["~:height"]) / 2, "end": line_h - orr["~:height"]}.get(align, 0)
+            move(objs, o["~:id"], x - orr["~:x1"], top + n * (line_h + row_gap) + down - orr["~:y1"])
+            x += orr["~:width"] + between
     extra = (len(lines) - 1) * (line_h + row_gap)
     if extra:
         set_height(frame, r["~:height"] + extra)
