@@ -35,6 +35,98 @@ IMAGE_SHAPES = {"portrait": "2 / 3", "landscape": "3 / 2", "square": "1 / 1"}
 # the pixels a named ratio makes, for the size fields of a form (a copy of
 # comfyui.builders.FORMATS, held against it by tests/test_vocab_defaults.py)
 IMAGE_SIZES = {"square": "1024x1024", "portrait": "768x1152", "landscape": "1152x768"}
+IMAGE_SIZE_LIMITS = (256, 2048)   # each side of a size typed by hand (comfyui.builders.parse_format)
+
+
+# ---- the image models, read off the registry of the ComfyUI flows --------------------
+# Which models image.generate offers, which one it starts on and which of its settings
+# count for which model is not written down here a second time: it is read off
+# comfyui/workflows/_registry.json, the file the generator itself works from. A flow
+# says there which vocabulary offers it (`vocab`), and its node_map says which settings
+# its workflow has. A new model is an entry there and its workflow file; the form follows
+# (user 2026-12-14: one vocabulary for all models, each showing only its own settings).
+# Only the JSON is read: this module stays free of the comfyui package and its HTTP client.
+
+def _flow_registry() -> dict[str, Any]:
+    packaged = Path(__file__).parent.parent / "comfyui" / "workflows"
+    named = os.environ.get("COMFYUI_WORKFLOWS_DIR")   # the same switch comfyui._config reads
+    for folder in ([Path(named)] if named else []) + [packaged]:
+        file = folder / "_registry.json"
+        if file.exists():
+            return json.loads(file.read_text())
+    raise RuntimeError(f"the registry of the ComfyUI flows is missing ({packaged / '_registry.json'})")
+
+
+def flow_settings(flow: dict[str, Any]) -> frozenset[str]:
+    """The parameters of image.generate that count for one flow of the registry."""
+    nodes, api = flow.get("node_map") or {}, flow.get("type") == "api"
+    pixels = "width" in nodes and "height" in nodes
+    has = {"prompt", "model", "ratio"}
+    has |= {"size"} if pixels else set()
+    has |= {"size_preset"} if len(flow.get("sizes") or ()) > 1 else set()
+    has |= {name for name in ("seed", "steps", "cfg", "negative") if name in nodes}
+    has |= {"batch_size"} if "batch" in nodes and flow.get("max_batch", 1) > 1 else set()
+    has |= {"testrun"} if (pixels and not api) or "image_size" in nodes else set()   # smaller pixels, or the 1K tier
+    has |= {"style", "style_weight", "style_type"} if flow.get("ipadapter_compatible") else set()
+    has |= {name for name in ("upscale", "facedetail") if flow.get(name)}
+    return frozenset(has)
+
+
+def _image_models(op: str) -> dict[str, dict[str, Any]]:
+    """The flows a vocabulary offers as its models: the local ones first, then the paid
+    ones, each group in the registry's order."""
+    mine = [(name, flow) for name, flow in _flow_registry().get("flows", {}).items() if flow.get("vocab") == op]
+    return dict(sorted(mine, key=lambda item: item[1].get("type") == "api"))
+
+
+_IMAGE_MODELS = _image_models("image.generate")
+_IMAGE_DEFAULT = _flow_registry().get("default_flow", "")
+_IMAGE_DEFAULT = _IMAGE_DEFAULT if _IMAGE_DEFAULT in _IMAGE_MODELS else next(iter(_IMAGE_MODELS), "")
+
+
+def image_model(name: str | None) -> tuple[str, dict[str, Any]]:
+    """(name, registry entry) of a model of image.generate; the default one where none is named."""
+    name = name or _IMAGE_DEFAULT
+    if name not in _IMAGE_MODELS:
+        raise ValueError(f"image.generate: no model {name!r} (the models: {', '.join(_IMAGE_MODELS)})")
+    return name, _IMAGE_MODELS[name]
+
+
+def _for_models(setting: str) -> dict[str, tuple[str, ...]] | None:
+    """only_when for a setting of image.generate: the models it counts for; None = all of them."""
+    models = tuple(name for name, flow in _IMAGE_MODELS.items() if setting in flow_settings(flow))
+    return None if len(models) == len(_IMAGE_MODELS) else {"model": models}
+
+
+IMAGE_PRESETS = tuple(dict.fromkeys(tier for flow in _IMAGE_MODELS.values() for tier in flow.get("sizes") or ()))
+
+
+def image_format(params: dict[str, Any]) -> tuple[str, str | None, str | None]:
+    """(model, format, size tier) of an image.generate step, checked against the model.
+
+    `format` is what the generator sizes by: the pixels where a size is given, else the
+    ratio, else nothing. A size or a size preset the model cannot make is an error and
+    not a silent fallback: 4000x4000 used to come back as 1024x1024, and a size typed
+    for a paid model as a square, without a word (user 2026-12-14)."""
+    model, flow = image_model(params.get("model"))
+    has = flow_settings(flow)
+    size, preset = params.get("size") or None, params.get("size_preset") or None
+    if size:
+        if "size" not in has:
+            raise ValueError(f"image.generate: {model} takes no size in pixels, only a ratio (size={size!r})")
+        low, high = IMAGE_SIZE_LIMITS
+        sides = str(size).lower().replace("\u00d7", "x").split("x")
+        if len(sides) != 2 or not all(side.strip().isdigit() for side in sides):
+            raise ValueError(f"image.generate: size={size!r} is not WIDTHxHEIGHT, e.g. 1024x768")
+        if not all(low <= int(side) <= high for side in sides):
+            raise ValueError(f"image.generate: size={size!r} is outside {low}-{high} px a side")
+        size = "x".join(side.strip() for side in sides)
+    if preset:
+        offers = tuple(flow.get("sizes") or ())
+        if preset not in offers:
+            raise ValueError(f"image.generate: {model} makes no {preset!r}"
+                             + (f" (it makes: {', '.join(offers)})" if offers else " (it makes one size only)"))
+    return model, size or params.get("ratio") or None, preset
 CLIP_SHAPES = {"landscape": "16 / 9", "square": "1 / 1", "portrait": "9 / 16"}
 # A clip's size preset names its SHORT side; the ratio says which way the long one
 # goes (user 2026-12-09: ratio is ratio, 1080p/720p/4k are sizes).
@@ -163,6 +255,11 @@ class Param:
     # shows its row disabled otherwise (user 2026-12-11). For forms and authoring: the
     # handler stays the one that refuses a combination.
     only_when: dict[str, tuple[str, ...]] | None = None
+    # Which of the choices there are while another parameter holds a value
+    # ({"model": {"nanban": ("1k", "2k")}}): a size tier only shows for the model that
+    # makes it (user 2026-12-14). A value of the other parameter that is not named offers
+    # none - together with only_when the row is not there then.
+    choices_when: dict[str, dict[str, tuple[str, ...]]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,11 +421,6 @@ def param_kind(p: Param) -> str:
 # (music.generate) are intentionally omitted from v1.
 # ============================================================================
 
-_IMAGE_FLOWS = (
-    "sd15", "photo", "concept", "epic", "flux",       # local diffusion
-    "nanban", "nanban-pro", "flux-ultra",  # external API
-)
-
 # Valid llama.cpp switch targets for llm.switch. Kept STATIC here on purpose: this
 # vocabulary is the lightweight contract read by the front-ends, the compiler and
 # scripts/vocab.py — it must not pull the llm package (which eagerly imports the
@@ -467,40 +559,49 @@ _OPS: tuple[Op, ...] = (
         ),
         params=(
             Param("prompt", takes="text", desc="prompt text; falls back to the stdin value if omitted"),
-            # "model", not "flow": a flow is what the builder makes (user 2026-12-09)
-            Param("model", type="enum", default="photo", choices=_IMAGE_FLOWS, was=("flow",),
-                  runs_on={"nanban": "cloud", "nanban-pro": "cloud", "flux-ultra": "cloud"},
+            # "model", not "flow": a flow is what the builder makes (user 2026-12-09).
+            # The models, the one a step starts on and where each runs are the registry's.
+            Param("model", type="enum", default=_IMAGE_DEFAULT, choices=tuple(_IMAGE_MODELS), was=("flow",),
+                  runs_on={name: "cloud" for name, flow in _IMAGE_MODELS.items() if flow.get("type") == "api"},
                   desc="which model makes the picture (local diffusion or external API)"),
-            # `format` held either a name or the pixels; two questions, two fields (user 2026-12-09)
+            # Every setting below counts for the models whose workflow has it (_for_models): a
+            # form shows a model's own settings and no others.
+            # Ratio, size preset, size: in this order wherever a vocabulary has them (user
+            # 2026-12-14). `format` held either a name or the pixels; two questions, two
+            # fields (user 2026-12-09)
             Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
-                  desc="the proportions of the picture; empty = the model's own"),
-            Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, advanced=True, follows=("ratio",), sizes=IMAGE_SIZES,
-                  desc="exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio"),
-            Param("batch_size", type="int", desc="number of images to generate", advanced=True, min=1, step=1),
-            Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True),
+                  desc="the proportions of the picture; empty = square"),
+            Param("size_preset", type="enum", choices=IMAGE_PRESETS, only_when=_for_models("size_preset"),
+                  choices_when={"model": {name: tuple(flow["sizes"]) for name, flow in _IMAGE_MODELS.items() if len(flow.get("sizes") or ()) > 1}},
+                  desc="how large, for the models that make more than one size: 1k, 2k, 4k (the price rises with it); "
+                       "empty = the model's largest"),
+            Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, follows=("ratio",), sizes=IMAGE_SIZES, only_when=_for_models("size"),
+                  desc=f"exact pixels, WIDTHxHEIGHT ({IMAGE_SIZE_LIMITS[0]}-{IMAGE_SIZE_LIMITS[1]} each), e.g. 1024x768; overrides the ratio"),
+            Param("batch_size", type="int", desc="number of images to generate", advanced=True, min=1, step=1, only_when=_for_models("batch_size")),
+            Param("testrun", type="bool", desc="set '1' for a fast low-quality test run", advanced=True, only_when=_for_models("testrun")),
             # The generator always took these three; the Pilot image page sends them
             # with the same limits. No start: each flow has its own tuned steps and
             # cfg in its workflow, and an empty seed means a random one. In the paid
-            # API flows seed and steps do nothing; cfg is their temperature there,
-            # capped by the flow (cfg_max in the registry).
-            Param("seed", type="int", advanced=True,
+            # API flows cfg is their temperature, capped by the flow (cfg_max in the registry).
+            Param("seed", type="int", advanced=True, only_when=_for_models("seed"),
                   desc="same seed + same settings = the same picture again; empty = random"),
-            Param("steps", type="int", advanced=True, min=10, max=50, step=1,
-                  desc="sampler steps; empty = the flow's own (local flows only)"),
-            Param("cfg", advanced=True, min=1, max=15, step=0.5,
-                  desc="how strictly the picture follows the prompt; empty = the flow's own (local flows only)"),
-            Param("negative", advanced=True, long=True,
-                  desc="what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic)"),
-            Param("style", choices_from="styles", desc="a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic)"),
-            Param("style_weight", default="0.7", advanced=True, min=0, max=1, step=0.05,
+            Param("steps", type="int", advanced=True, min=10, max=50, step=1, only_when=_for_models("steps"),
+                  desc="sampler steps; empty = the flow's own"),
+            Param("cfg", advanced=True, min=1, max=15, step=0.5, only_when=_for_models("cfg"),
+                  desc="how strictly the picture follows the prompt; empty = the flow's own"),
+            Param("negative", advanced=True, long=True, only_when=_for_models("negative"),
+                  desc="what must NOT be in the picture; added behind the flow's own negative text"),
+            Param("style", choices_from="styles", only_when=_for_models("style"),
+                  desc="a style pack name (volumes/styles/<name>): up to four reference images set the look"),
+            Param("style_weight", default="0.7", advanced=True, min=0, max=1, step=0.05, only_when=_for_models("style_weight"),
                   desc="how strongly the reference images pull, 0-1"),
-            Param("style_type", type="enum", default="style transfer", advanced=True,
+            Param("style_type", type="enum", default="style transfer", advanced=True, only_when=_for_models("style_type"),
                   choices=("style transfer", "strong style transfer", "style and composition", "composition"),
                   desc="what the reference images hand over: the look only, or the look and the layout"),
-            Param("upscale", type="bool", advanced=True,
-                  desc="enlarge the finished picture in the same run (photo, concept, epic)"),
-            Param("facedetail", type="bool", advanced=True,
-                  desc="rework the faces in the same run (photo, concept, epic)"),
+            Param("upscale", type="bool", advanced=True, only_when=_for_models("upscale"),
+                  desc="enlarge the finished picture by half in the same run"),
+            Param("facedetail", type="bool", advanced=True, only_when=_for_models("facedetail"),
+                  desc="rework the faces in the same run"),
         ),
         consumes="one",
         consumes_optional=True,
@@ -592,11 +693,11 @@ _OPS: tuple[Op, ...] = (
             # the size the flow is built for, as before.
             Param("ratio", type="enum", choices=tuple(VIDEO_SIZES), shapes=CLIP_SHAPES,
                   desc="the proportions of the video; empty = the flow's own (square, start+end: landscape)"),
+            Param("size_preset", type="enum", default="480p", choices=VIDEO_PRESETS, sets={"ratio": "landscape"},
+                  desc="how large: the short side in pixels. 720p takes several times as long as 480p"),
             Param("size", pair="x", was=("format",), shapes=SIZE_ONLY, follows=("ratio", "size_preset"), sizes=VIDEO_SIZES,
                   desc="exact pixels, WIDTHxHEIGHT, e.g. 832x480; overrides ratio and size preset. "
                        "1280x720 runs and takes long, 1080x1080 was too much for this machine"),
-            Param("size_preset", type="enum", default="480p", choices=VIDEO_PRESETS, sets={"ratio": "landscape"},
-                  desc="how large: the short side in pixels. 720p takes several times as long as 480p"),
             # not advanced: how long and how smooth is what a video is asked for first (user 2026-12-11)
             Param("length", type="int", min=17, max=201, step=4, unit="frames",
                   desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
@@ -1631,7 +1732,7 @@ _OPS: tuple[Op, ...] = (
             Param("style", choices_from="styles", desc="a style pack name (volumes/styles/<name>): up to four reference images feed the IPAdapter", advanced=True),
             Param("style_weight", default="0.7", desc="how strongly the reference images pull, 0-1", advanced=True, min=0, max=1, step=0.05),
             Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
-                  desc="the proportions of the canvas; empty = the sketch's own", advanced=True),
+                  desc="the proportions of the canvas; empty = the sketch's own"),   # with the other ratios, not under advanced (user 2026-12-14)
             Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
             Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
             Param("cfg", advanced=True, min=1, max=15, step=0.5, desc="how strictly the picture follows the prompt; empty = the flow's own"),

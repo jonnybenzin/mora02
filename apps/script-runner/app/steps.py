@@ -595,8 +595,8 @@ async def _style_pack(op: str, style: str | None) -> list[str] | None:
 async def _step_image_generate(inputs: List[str], params: dict) -> dict:
     """image.generate — prompt TEXT -> a generated image ref (ComfyUI).
 
-    Prompt from stdin (an llm step's value) or `?prompt=`. Params: flow
-    (default "photo"), format, batch_size, testrun=1, seed, steps, cfg,
+    Prompt from stdin (an llm step's value) or `?prompt=`. Params: model (the
+    registry's default where empty), ratio, size_preset, size, batch_size, testrun=1, seed, steps, cfg,
     negative, style (+ style_weight, style_type), upscale, facedetail.
     """
     prompt = params.get("prompt") or "\n".join(inputs).strip()
@@ -618,10 +618,13 @@ async def _step_image_generate(inputs: List[str], params: dict) -> dict:
         return value
 
     style_weight = _num("style_weight", float, 0, 1)
+    # the model, what it sizes by and its size tier - refused here where the model cannot make it
+    model, fmt, tier = pipeline_vocab.image_format(params)
     result = await generate_images(
         prompt,
-        flow=params.get("model", "photo"),
-        format=params.get("size") or params.get("ratio"),
+        flow=model,
+        format=fmt,
+        image_size=tier,
         batch_size=int(params["batch_size"]) if params.get("batch_size") else None,
         testrun=params.get("testrun") == "1",
         seed=_num("seed", int),

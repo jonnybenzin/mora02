@@ -12,6 +12,7 @@
       ],
       "prompt_suffix": "",
       "negative": "ugly, blurry, low quality, deformed, disfigured",
+      "vocab": "image.generate",
       "node_map": {
         "prompt": {
           "node": "2",
@@ -61,6 +62,9 @@
       ],
       "prompt_suffix": "",
       "negative": "ugly, deformed, bad hands, blurry, low quality, watermark, text, cartoon, anime, illustration",
+      "vocab": "image.generate",
+      "upscale": true,
+      "facedetail": true,
       "node_map": {
         "prompt": {
           "node": "301",
@@ -110,6 +114,9 @@
       ],
       "prompt_suffix": ", digital art, concept art, detailed illustration, dramatic lighting",
       "negative": "photo, realistic, ugly, deformed, blurry, low quality, watermark, text",
+      "vocab": "image.generate",
+      "upscale": true,
+      "facedetail": true,
       "node_map": {
         "prompt": {
           "node": "301",
@@ -158,6 +165,9 @@
       ],
       "prompt_suffix": "",
       "negative": "ugly, deformed, bad hands, blurry, low quality, watermark, text, cartoon, anime",
+      "vocab": "image.generate",
+      "upscale": true,
+      "facedetail": true,
       "node_map": {
         "prompt": {
           "node": "301",
@@ -218,6 +228,11 @@
         "portrait": "2:3",
         "768x1152": "2:3"
       },
+      "vocab": "image.generate",
+      "sizes": [
+        "1k",
+        "2k"
+      ],
       "node_map": {
         "prompt": {
           "node": "1",
@@ -269,6 +284,7 @@
         "wide": "16:9",
         "ultrawide": "21:9"
       },
+      "vocab": "image.generate",
       "node_map": {
         "prompt": {
           "node": "1",
@@ -312,6 +328,12 @@
         "wide": "16:9",
         "ultrawide": "21:9"
       },
+      "vocab": "image.generate",
+      "sizes": [
+        "1k",
+        "2k",
+        "4k"
+      ],
       "node_map": {
         "prompt": {
           "node": "1",
@@ -346,6 +368,7 @@
       ],
       "prompt_suffix": "",
       "negative": "",
+      "vocab": "image.generate",
       "node_map": {
         "prompt": {
           "node": "3",

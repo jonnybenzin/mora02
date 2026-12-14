@@ -91,7 +91,10 @@ def build_workflow(
     style_weight: float = 0.7,
     style_type: str = "style transfer",
     negative: Optional[str] = None,
+    image_size: Optional[str] = None,
 ) -> dict:
+    """`image_size`: the size tier of an API flow that makes several ("1k", "2k", "4k");
+    empty = the flow's largest, or 1K on a test run."""
     flow = resolve_flow(flow)
     registry = load_registry()
     flow_config = registry["flows"][flow]
@@ -144,7 +147,7 @@ def build_workflow(
             full_size = flow_config.get("image_size_full", "2K")
             siz = node_map["image_size"]
             if siz["node"] in wf:
-                wf[siz["node"]]["inputs"][siz["field"]] = "1K" if testrun else full_size
+                wf[siz["node"]]["inputs"][siz["field"]] = image_size.upper() if image_size else ("1K" if testrun else full_size)
     else:
         # Format → Width/Height (for local SD/XL flows)
         fmt_key = (format or "square").lower().strip()
