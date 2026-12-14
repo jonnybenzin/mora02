@@ -122,12 +122,120 @@
     refreshCost();
   }
 
+  /* ── commands: a run with faces ──────────────────────────────────────────
+   * A slash command that has its faces drawn (Penpot: `command.<face>.large (<vocabulary>)`,
+   * compiled into the gallery as `.vocab--command[data-command][data-face]`) opens in the
+   * thread as a run - at once when a prompt came with it, else as its form: `default`
+   * (not run yet, the result key of its switch is disabled),
+   * `busy` (running, the stand-in where the result will show), `done` (the result) and
+   * `edit` (its settings again, the trigger runs it anew). The switch in the row `faces`
+   * goes between settings and result.
+   * TEST SLICE (2026-12-14): nothing is generated - a run takes RUN_MS and ends on the
+   * picture the designer drew into the done face. The rows are the drawn samples, not yet
+   * filled from the vocabulary (as vocab-lab.js does); Download and Bucket do nothing. */
+  var COMMANDS = { '/img': 'image.generate' };   // prefix -> vocabulary, as scripts/penpot-command-build.py names them
+  var SETTINGS = { default: true, edit: true }, RUN_MS = 2500;
+  var faces = {}, runs = new WeakMap();           // vocabulary -> {face: element}; face element -> its run
+  var facesLoaded = fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
+    var doc = new DOMParser().parseFromString(text, 'text/html');
+    doc.querySelectorAll('.vocab--command[data-command][data-face]').forEach(function (el) {
+      (faces[el.dataset.command] = faces[el.dataset.command] || {})[el.dataset.face] = el;
+      // a face takes its width from what holds it; the gallery holds it at the width it is drawn in
+      var drawn = /(\d+)px/.exec((el.parentNode && el.parentNode.getAttribute('style')) || '');
+      if (drawn) el.dataset.drawnWidth = drawn[1];
+    });
+  }).catch(function (err) { console.warn('command faces not loaded', err); });
+  function hasFaces(op) { var f = faces[op]; return !!(f && f.default && f.edit && f.busy && f.done); }
+  /* what was set in the form stays the same nodes, whichever settings face shows them */
+  function keepRows(run) {
+    if (!run.el || !SETTINGS[run.el.dataset.face]) return;
+    run.rows = ['cols', 'advanced'].map(function (name) { return q(':scope > .panel > .' + name, run.el); });
+  }
+  function show(run, face) {
+    keepRows(run);
+    var el = faces[run.op][face].cloneNode(true);
+    if (SETTINGS[face] && run.rows) {
+      ['cols', 'advanced'].forEach(function (name, i) {
+        var mine = q(':scope > .panel > .' + name, el);
+        if (mine && run.rows[i]) mine.replaceWith(run.rows[i]);
+      });
+    }
+    runs.set(el, run);
+    if (!run.holder) {
+      // Where a run stands in the thread is not drawn yet (no command sample in chat-thread):
+      // until it is, a plain box holds it at the left, as wide as the face is drawn.
+      run.holder = document.createElement('div');
+      run.holder.style.cssText = 'align-self:flex-start;width:min(100%,' + (el.dataset.drawnWidth || 500) + 'px)';
+      thread.appendChild(run.holder);
+    }
+    delete el.dataset.drawnWidth;
+    run.holder.replaceChildren(el);
+    run.el = el;
+    return el;
+  }
+  function openCommand(op, text) {
+    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, timer: null };
+    var el = show(run, 'default');
+    var prompt = q('[data-param="prompt"] textarea', el);
+    if (prompt) { prompt.value = text || ''; prompt.dispatchEvent(new Event('input', { bubbles: true })); }
+    // "/img a red fox" + Enter is the whole order: it runs at once, on the vocabulary's
+    // defaults, and its settings are a click on the switch away (user 2026-12-14). Without
+    // a prompt there is nothing to run yet: the form opens and waits for one.
+    if (text) start(run); else if (prompt) prompt.focus();
+    scrollDown(true);
+    return run;
+  }
+  function start(run) {
+    clearTimeout(run.timer);
+    run.state = 'busy';
+    show(run, 'busy'); scrollDown();
+    run.timer = setTimeout(function () {
+      run.state = 'done'; run.ran = true;
+      if (run.el.dataset.face === 'busy') { show(run, 'done'); scrollDown(); }   // on its settings meanwhile: the result key leads to it
+    }, RUN_MS);
+  }
+  function cancel(run) {
+    clearTimeout(run.timer);
+    run.state = run.ran ? 'done' : 'new';
+    show(run, run.ran ? 'edit' : 'default');
+  }
+  function runOf(node) { var el = node.closest('.vocab--command'); return el ? runs.get(el) : null; }
+  /* the switch: base.js lights the key and says which; a disabled key says nothing */
+  thread.addEventListener('switch-change', function (e) {
+    var run = runOf(e.target); if (!run || !e.target.closest('.faces')) return;
+    var to = String((e.detail && e.detail.value) || '').trim().toLowerCase();
+    if (to === 'result') show(run, run.state === 'busy' ? 'busy' : 'done');
+    else if (to === 'settings') show(run, 'edit');
+  });
+  /* the triggers, by the words the designer wrote on them */
+  thread.addEventListener('click', function (e) {
+    var t = e.target.closest('.vocab--command .trigger'); if (!t || t.disabled) return;
+    var run = runOf(t); if (!run) return;
+    var word = t.textContent.trim().toLowerCase();
+    if (word === 'generate' || word === 'regenerate') start(run);
+    else if (word === 'cancel') cancel(run);
+    else if (word === 'create new') openCommand(run.op, '');
+  });
+
   /* the composer: base.js fires composer-submit; the page sends and clears the field */
   composer.addEventListener('composer-submit', function (e) {
     var text = (e.detail && e.detail.text) || '', cmd = e.detail && e.detail.command;
+    var clear = function () { var ta = q('.field textarea', composer); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } };
+    var op = cmd && COMMANDS[cmd.trim()];
+    if (op) {   // a command with drawn faces opens as a run, with or without text
+      facesLoaded.then(function () {
+        if (hasFaces(op)) {
+          clear();
+          var armed = q(':scope > .field > .select-chip', composer); if (armed) armed.click();   // base.js disarms on a click on the chip
+          openCommand(op, text.trim());
+        }
+        else if (text.trim()) { clear(); send(cmd + ' ' + text); }
+      });
+      return;
+    }
     if (cmd) text = cmd + ' ' + text;
     if (!text.trim()) return;
-    var ta = q('.field textarea', composer); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    clear();
     send(text);
   });
 
