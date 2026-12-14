@@ -163,9 +163,10 @@
     runs.set(el, run);
     if (!run.holder) {
       // Where a run stands in the thread is not drawn yet (no command sample in chat-thread):
-      // until it is, a plain box holds it at the left, as wide as the face is drawn.
+      // until it is, a plain box holds it in the middle, over the composer (user 2026-12-14),
+      // as wide as the face is drawn.
       run.holder = document.createElement('div');
-      run.holder.style.cssText = 'align-self:flex-start;width:min(100%,' + (el.dataset.drawnWidth || 500) + 'px)';
+      run.holder.style.cssText = 'align-self:center;width:min(100%,' + (el.dataset.drawnWidth || 500) + 'px)';
       thread.appendChild(run.holder);
     }
     delete el.dataset.drawnWidth;
