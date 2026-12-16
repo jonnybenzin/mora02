@@ -374,9 +374,14 @@
   function isCell(part) { return /(^|\s)cell-/.test(part.className); }
   function reach(part, on) {
     part.inert = !on;
-    if (!isCell(part)) part.classList.toggle('is-hidden', !on);   // a cell's way of going is its row's business (tidy)
+    // the page's own mark: `inert` alone will not do, a closed expander makes its content inert as well
+    if (on) delete part.dataset.out; else part.dataset.out = '';
+    // a cell's way of going is its row's business (tidy); one that counts again shows at once
+    if (!isCell(part)) part.classList.toggle('is-hidden', !on);
+    else if (on) part.classList.remove('is-hidden', 'is-away');
   }
-  function gone(part) { return part.inert || part.classList.contains('is-hidden'); }
+  function out(part) { return part.dataset.out != null; }
+  function gone(part) { return out(part) || part.classList.contains('is-hidden'); }
   function tidy(el) {
     // innermost first: a shared row, then the column it stands in, then the advanced part
     qa('[class*="row-"], .col, .advanced', el).reverse().forEach(function (holder) {
@@ -399,15 +404,15 @@
          (user 2026-12-16): the others are taken out, it grows to the row's width and
          its label stands where every row's label stands. */
       var kids = qa(':scope > *', holder), cells = kids.filter(function (k) { return k.hasAttribute('data-param') && isCell(k); });
-      var alone = cells.filter(function (c) { return !c.inert; }).length === 1;
+      var alone = cells.filter(function (c) { return !out(c); }).length === 1;
       cells.forEach(function (c) {
-        c.classList.toggle('is-hidden', c.inert && alone);
-        c.classList.toggle('is-away', c.inert && !alone);
+        c.classList.toggle('is-hidden', out(c) && alone);
+        c.classList.toggle('is-away', out(c) && !alone);
       });
       // the lines between the cells: one shows only between two cells that show
       kids.forEach(function (kid, i) {
         if (!kid.classList.contains('static-divider')) return;
-        var before = kids[i - 1], after = kids[i + 1], off = !!((before && before.inert) || (after && after.inert));
+        var before = kids[i - 1], after = kids[i + 1], off = !!((before && out(before)) || (after && out(after)));
         kid.classList.toggle('is-hidden', off && alone);
         kid.classList.toggle('is-away', off && !alone);
       });
