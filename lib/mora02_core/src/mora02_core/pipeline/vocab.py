@@ -699,9 +699,12 @@ _OPS: tuple[Op, ...] = (
                   desc="exact pixels, WIDTHxHEIGHT, e.g. 832x480; overrides ratio and size preset. "
                        "1280x720 runs and takes long, 1080x1080 was too much for this machine"),
             # not advanced: how long and how smooth is what a video is asked for first (user 2026-12-11)
-            Param("length", type="int", min=17, max=201, step=4, unit="frames",
+            # The label says what the number counts; the field holds the number alone. A unit
+            # in the field repeated the label ("FPS ... 30 fps") or stood in for it
+            # ("Length ... 101 frames"), user 2026-12-16. The name stays `length` for the flows.
+            Param("length", type="int", min=17, max=201, step=4, label="Frames",
                   desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
-            Param("fps", type="int", desc="frames per second 8–60", min=8, max=60, step=1, unit="fps"),
+            Param("fps", type="int", desc="frames per second 8–60", min=8, max=60, step=1),
             Param("seed", type="int", advanced=True),
             Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
             Param("negative", advanced=True, long=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
