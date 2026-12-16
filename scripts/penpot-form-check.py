@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
 from penpot_api import Penpot, pages  # noqa: E402
 from mora02_core.pipeline import vocab  # noqa: E402
 
+PORT_INPUT = "input"   # the row of what a step takes through its port (penpot-command-build.py)
 PATTERN = "pattern"   # `vocab.default.large (pattern)`: one row per KIND of parameter, no vocabulary's form
 FORM = re.compile(r"^vocab\.[\w-]+(?:\.[\w-]+)*\s*\(([\w.-]+)\)\s*$")          # vocab.default.large (music.generate)
 PARAM = re.compile(r"^(.*?)\s*\(([\w.-]+)(?:\s*=\s*([^()]*?))?\s*\)\s*$")     # as the compiler reads a part's name
@@ -78,6 +79,10 @@ class _Kinds:
 def check(objs: dict, form: dict, op) -> tuple[list[str], list[str]]:
     """(what to rename, what is still to do) for one form."""
     known = {p.name: p for p in op.params}
+    # What a step is handed through its port has no parameter; a form may still give it
+    # a row, named `(input)` - the row a command is dropped its files in.
+    if getattr(op, "consumes", None) in ("one", "many") and PORT_INPUT not in known:
+        known[PORT_INPUT] = vocab.Param(PORT_INPUT, takes=op.input_type)
     faults, seen, todo = [], {}, [form]
     while todo:
         for cid in todo.pop().get("shapes") or []:
@@ -120,7 +125,7 @@ def check(objs: dict, form: dict, op) -> tuple[list[str], list[str]]:
                 faults.append(f"`{name}`: the start `{start}` {problem}")
     faults += [f"`{param}` is named {len(names)} times: {', '.join('`' + n + '`' for n in names)} - one part per parameter"
                for param, names in seen.items() if len(names) > 1]
-    return faults, [p for p in known if p not in seen]
+    return faults, [p for p in known if p not in seen and p != PORT_INPUT]   # the port needs no row
 
 
 def main() -> int:

@@ -331,7 +331,11 @@ def put(new: dict, shapes: list, sources: dict, key: str, into: dict, at: int, l
     fb.fit(new, head, fb.rect_of(like)["~:width"])
     was, now = fb.rect_of(like), fb.rect_of(head)
     fb.move(new, head["~:id"], was["~:x1"] - now["~:x1"], was["~:y1"] - now["~:y1"])
-    head["~:touched"] = fb.touched_with(head, "~:name-group", *(["~:layout-item-margin"] if in_expander or margin_differs else []))
+    # What the copy does not have from its main is marked as its own, or the editor takes
+    # it back with the next change to the main: a drop row that filled its column stood
+    # fixed again after its main was redrawn (2026-12-16).
+    own = ["~:layout-item-h-sizing"] if "~:layout-item-h-sizing" in like else []
+    head["~:touched"] = fb.touched_with(head, "~:name-group", *own, *(["~:layout-item-margin"] if in_expander or margin_differs else []))
     into["~:shapes"].insert(at, head["~:id"])
     shapes.extend(rs)
     return head
@@ -512,6 +516,9 @@ def main() -> None:
 
         # What a step before would hand over is typed or dropped by hand here.
         params = {p.name: p for p in ops[v].params}
+        op = ops[v]
+        port_row = fb.vocab.Param(PORT_INPUT, takes=op.input_type) if op.consumes in ("one", "many") else None
+        port_drawn = any(str(new[rid].get("~:name", "")).endswith(f"({PORT_INPUT})") for rid in row_ids)
         ecol_ids = set(ecols["~:shapes"])
         typed = []
         for rid in sorted(row_ids):
@@ -519,6 +526,8 @@ def main() -> None:
             row_name = str(row.get("~:name", ""))
             bracket = row_name.partition(" (")[2].rstrip(")")
             p = params.get(bracket.partition("=")[0])
+            if bracket == PORT_INPUT and p is None and port_row is not None:
+                p = port_row   # the form gives the port a row of its own: it stays where the designer put it
             if not row_name.startswith("row-source-") or p is None:
                 continue
             # a source row may stand for a parameter that takes nothing (the designer's
@@ -534,10 +543,10 @@ def main() -> None:
 
         # What a step must be handed through its port (the files of a clip, the image to
         # upscale) has no parameter and so no row; a command has no port either. It is
-        # dropped by hand in a row of its own, on top of the first column. A port that may
-        # stay empty feeds a parameter that has its row already (the prompt).
-        op = ops[v]
-        if op.consumes in ("one", "many") and not op.consumes_optional:
+        # dropped by hand in a row of its own: where the form has one (`(input)`), else on
+        # top of the first column. A port that may stay empty feeds a parameter that has
+        # its row already (the prompt).
+        if port_row is not None and not op.consumes_optional and not port_drawn:
             first = min((new[c] for c in cols["~:shapes"] if str(new[c].get("~:name")) == "col" and not new[c].get("~:hidden")),
                         key=lambda o: (fb.rect_of(o)["~:y1"], fb.rect_of(o)["~:x1"]))
             rows_there = [new[c] for c in reversed(first["~:shapes"]) if c in row_ids and not new[c].get("~:hidden")]
