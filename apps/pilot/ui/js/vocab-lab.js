@@ -357,19 +357,90 @@
     return typeof at === 'string' ? at : null;
   }
   /* A parameter can count only while another one holds certain values (vocabulary:
-     only_when - a start image says nothing to text-to-video). Its row is out of reach
-     meanwhile: `inert` takes it from pointer and keyboard, and base.css dims an inert row
-     as a whole with the token alpha.disabled (user 2026-12-11: disabled is an alpha on
-     the whole thing, no component of its own). The fields inside are left as they are:
-     switched to their own disabled state they would be dimmed twice. */
-  function counts(el, param) {
-    var when = param.only_when, values = valuesOf(el);
+     only_when - a start image says nothing to text-to-video). Its row is not there
+     meanwhile (user 2026-12-14: what does not count is taken away, not dimmed - for every
+     vocabulary). A row is hidden; a cell of a row that others share keeps its place and
+     is only not shown (`is-away`, base.css), with the line that parts it from its
+     neighbour - the cells that stay must not jump. What holds nothing but hidden rows
+     goes with them: the shared row, a column, the advanced part and the line above it. */
+  function counts(el, param, values) {
+    var when = param.only_when;
+    values = values || valuesOf(el);
     return !when || Object.keys(when).every(function (name) {
       var other = paramOf(el, name) || {}, now = values[name] != null ? values[name] : other.default;
       return when[name].indexOf(String(now)) >= 0;
     });
   }
-  function reach(part, on) { part.inert = !on; }
+  function isCell(part) { return /(^|\s)cell-/.test(part.className); }
+  function reach(part, on) {
+    part.inert = !on;
+    if (!isCell(part)) part.classList.toggle('is-hidden', !on);   // a cell's way of going is its row's business (tidy)
+  }
+  function gone(part) { return part.inert || part.classList.contains('is-hidden'); }
+  function tidy(el) {
+    // innermost first: a shared row, then the column it stands in, then the advanced part
+    qa('[class*="row-"], .col, .advanced', el).reverse().forEach(function (holder) {
+      if (holder.hasAttribute('data-param')) return;
+      var parts = qa('[data-param]', holder);
+      if (!parts.length) return;
+      var empty = parts.every(function (part) {
+        for (var at = part; at && at !== holder; at = at.parentNode) if (gone(at)) return true;
+        return false;
+      });
+      holder.classList.toggle('is-hidden', empty);
+      if (holder.classList.contains('advanced')) {
+        var line = holder.previousElementSibling;
+        if (line && line.classList.contains('static-divider')) line.classList.toggle('is-hidden', empty);
+      }
+      if (holder.classList.contains('col')) { lines(holder); return; }
+      if (!/(^|\s)row-/.test(holder.className)) return;
+      /* The cells of a shared row. Two or more that count: the others keep their place
+         unseen, so the ones that stay do not jump. One alone has the row to itself
+         (user 2026-12-16): the others are taken out, it grows to the row's width and
+         its label stands where every row's label stands. */
+      var kids = qa(':scope > *', holder), cells = kids.filter(function (k) { return k.hasAttribute('data-param') && isCell(k); });
+      var alone = cells.filter(function (c) { return !c.inert; }).length === 1;
+      cells.forEach(function (c) {
+        c.classList.toggle('is-hidden', c.inert && alone);
+        c.classList.toggle('is-away', c.inert && !alone);
+      });
+      // the lines between the cells: one shows only between two cells that show
+      kids.forEach(function (kid, i) {
+        if (!kid.classList.contains('static-divider')) return;
+        var before = kids[i - 1], after = kids[i + 1], off = !!((before && before.inert) || (after && after.inert));
+        kid.classList.toggle('is-hidden', off && alone);
+        kid.classList.toggle('is-away', off && !alone);
+      });
+    });
+  }
+  /* A line drawn between the rows of a column parts what stands above it from what
+     stands below. With nothing showing on one of its sides it parts nothing and goes. */
+  function lines(col) {
+    var kids = qa(':scope > *', col), isLine = function (k) { return k.classList.contains('static-divider'); };
+    var shows = function (k) { return !isLine(k) && !k.classList.contains('is-hidden'); };
+    kids.forEach(function (kid, i) {
+      if (!isLine(kid)) return;
+      var above = false, below = false, j;
+      for (j = i - 1; j >= 0 && !isLine(kids[j]); j--) above = above || shows(kids[j]);
+      for (j = i + 1; j < kids.length && !isLine(kids[j]); j++) below = below || shows(kids[j]);
+      // nothing above up to the line before: that line (or the column's top) already stands there
+      kid.classList.toggle('is-hidden', !(above && below));
+    });
+  }
+  /* The choices a parameter offers can hang on another one (vocabulary: choices_when - a
+     size tier only shows for the model that makes it). A value of the other parameter
+     that is not named offers none. */
+  function offered(el, param, choices, values) {
+    var when = param.choices_when;
+    if (!when) return choices;
+    values = values || valuesOf(el);
+    Object.keys(when).forEach(function (name) {
+      var other = paramOf(el, name) || {}, now = values[name] != null ? values[name] : other.default;
+      var only = when[name][String(now)] || [];
+      choices = choices.filter(function (choice) { return only.indexOf(choice) >= 0; });
+    });
+    return choices;
+  }
   function listOf(value) { return value == null ? [] : String(value).split(',').map(function (v) { return v.trim(); }).filter(Boolean); }
   function sliderOf(part) {
     // a slider that stands for a parameter itself (one of several in a row-slider-many)
@@ -466,6 +537,7 @@
       var choices = param.choices && param.choices.length ? param.choices : Object.keys(param.shapes || {});
       var asked = param.choices_from ? dynamicChoices(el, param) : undefined;
       if (param.choices_from) choices = asked || [];
+      choices = offered(el, param, choices, values);
       var options = qa('.select-radio-option, .select-check-option', part), sample = options[0];
       var pulldown = q('.select-pulldown', part), toggle = q('.toggle > input', part), number = q('.input-value', part), text = textOf(part);
       var slider = sliderOf(part);
@@ -591,6 +663,7 @@
         text.value = now != null ? now : '';
       }
     });
+    tidy(el);
     return el;
   }
   // what is set in a form is the step's own (data-values); an emptied text falls back to the vocabulary's default
@@ -611,6 +684,12 @@
     });
     // a row that counts only for some values of this parameter (only_when) is looked at again
     if (all.some(function (p) { return p.only_when && p.only_when[param.name]; })) linked = true;
+    // a choice that this parameter narrows (choices_when): a value it no longer offers is no value
+    all.forEach(function (p) {
+      if (!p.choices_when || !p.choices_when[param.name]) return;
+      linked = true;
+      if (values[p.name] != null && offered(el, p, p.choices || [], values).indexOf(String(values[p.name])) < 0) delete values[p.name];
+    });
     if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
     shapeForm(el);
     if (param.runs_on) restDot(el, OPS[el.dataset.op]);
