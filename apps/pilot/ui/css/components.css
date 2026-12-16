@@ -2645,27 +2645,7 @@
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-error,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-filter-full,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-pulldown-half,
-.vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-pulldown-third {
-  min-width: 0;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: auto;
-  margin-right: var(--space-020);
-  margin-left: var(--space-020);
-}
-
-/* from vocab.default.large (pattern) */
-.vocab--large[data-form="pattern"] > .panel {
-  width: 500px;
-  align-self: auto;
-}
-.vocab--large[data-form="pattern"] > .panel > .header > .static-dot {
-  width: auto;
-}
-.vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-list-full {
-  margin-right: 20px;
-  margin-left: 20px;
-}
+.vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-pulldown-third,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-select-switch-fourth,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-text-half,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-slider-third,
@@ -2679,6 +2659,11 @@
   width: auto;
   margin-right: var(--space-020);
   margin-left: var(--space-020);
+}
+
+/* from vocab.default.large (pattern) */
+.vocab--large[data-form="pattern"] > .panel > .header > .static-dot {
+  width: auto;
 }
 .vocab--large[data-form="pattern"] > .panel > .advanced {
   display: flex;
@@ -4071,8 +4056,6 @@
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-  align-self: center;
-  height: auto;
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -4120,14 +4103,19 @@
 .vocab--medium.tone-green.is-done {
   align-items: center;
 }
-.vocab--medium.is-matching > .static-port-in > .ico,
-.vocab--medium.is-matching > .body > .name,
-.vocab--medium.is-matching > .static-port-out > .ico {
+.vocab--medium.is-matching > .static-port-in > .ico {
   color: var(--ink-primary);
 }
 .vocab--medium.is-matching > .body,
 .vocab--medium.is-target > .body {
   outline: var(--stroke-large) solid var(--ink-primary);
+}
+.vocab--medium.is-matching > .body > .name {
+  color: var(--ink-primary);
+  align-self: center;
+}
+.vocab--medium.is-matching > .static-port-out > .ico {
+  color: var(--ink-primary);
 }
 
 /* from vocab.target.medium */
