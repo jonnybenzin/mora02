@@ -25,6 +25,8 @@ What differs from the step's form:
   - the ports go: a command is not wired to other steps
   - a row that picks a text from a step before becomes a text area (TEXT_ROW), one that
     picks an image, a sound or a video becomes a drop zone (DROP_ROW)
+  - what a step must be handed through its port has no row in the form; the command
+    gets one on top of its first column, a drop zone named `input` (PORT_INPUT)
   - the footer is shown and holds the triggers of the state (TRIGGERS) in a copy of
     TRIGGER_ROW with the label switched off: the state's main trigger is the lit one,
     the others are the compact ones; what the row is drawn with beyond that is hidden
@@ -71,6 +73,11 @@ STATES = ("default", "edit", "busy", "done")
 # (apps/pilot/ui/pages/*.html, js/*.js): (the main trigger or None, the others in order).
 TRIGGERS = {
     "image.generate": {"default": ("Generate", []), "edit": ("Regenerate", []), "done": ("Download", ["Bucket", "Create New"])},
+    "video.generate": {"default": ("Generate", []), "edit": ("Regenerate", []), "done": ("Download", ["Bucket", "Create New"])},
+    "clip.generate": {"default": ("Assemble", []), "edit": ("Reassemble", []), "done": ("Download", ["Bucket", "Create New"])},
+    "gif.create": {"default": ("Create", []), "edit": ("Recreate", []), "done": ("Download", ["Bucket", "Create New"])},
+    "image.expand": {"default": ("Expand", []), "edit": ("Expand again", []), "done": ("Download", ["Bucket", "Create New"])},
+    "image.upscale": {"default": ("Upscale", []), "edit": ("Upscale again", []), "done": ("Download", ["Bucket", "Create New"])},
 }
 # The faces that show a result are the frames of a step that runs / is done: header, settings, output.
 RESULT_MAINS = {"busy": "vocab.busy.large", "done": "vocab.done.large"}
@@ -84,6 +91,7 @@ DISABLED_KEY = "select-switch-option.disabled.compact"   # a key that leads nowh
 SWITCH_FACE = {"default": (0, (1,)), "edit": (0, ()), "busy": (1, ()), "done": (1, ())}
 TEXT_ROW = "row-textarea-fourth"   # a text typed by hand, whatever its length
 DROP_ROW = "row-drop-fourth"       # an image, a sound or a video dropped by hand
+PORT_INPUT = "input"               # the row for what a step takes through its port and a command has no port for
 TRIGGER_ROW = "row-trigger-full"   # drawn with a label, compact triggers and a lit one (`trigger.*.blue`), the last
 
 
@@ -523,6 +531,30 @@ def main() -> None:
             row_ids.discard(rid)
             row_ids.add(head["~:id"])
             typed.append(f"{bracket}: {key}")
+
+        # What a step must be handed through its port (the files of a clip, the image to
+        # upscale) has no parameter and so no row; a command has no port either. It is
+        # dropped by hand in a row of its own, on top of the first column. A port that may
+        # stay empty feeds a parameter that has its row already (the prompt).
+        op = ops[v]
+        if op.consumes in ("one", "many") and not op.consumes_optional:
+            first = min((new[c] for c in cols["~:shapes"] if str(new[c].get("~:name")) == "col" and not new[c].get("~:hidden")),
+                        key=lambda o: (fb.rect_of(o)["~:y1"], fb.rect_of(o)["~:x1"]))
+            rows_there = [new[c] for c in reversed(first["~:shapes"]) if c in row_ids and not new[c].get("~:hidden")]
+            if not rows_there:
+                print(f"{v:<18} {state:<8} NOT BUILT: its first column holds no row to set the input row over")
+                continue
+            # It is set in as the rows of a form are. The row it goes over may be one that
+            # runs from edge to edge (a list): its margins are not this row's.
+            def set_in(o):
+                return (o.get("~:layout-item-margin") or {}).get("~:m4", 0) > 0
+            like = next((o for o in rows_there if set_in(o)), None) or next(
+                (new[c] for c in sorted(row_ids) if set_in(new[c]) and not new[c].get("~:hidden")), rows_there[0])
+            head = put(new, shapes, sources, DROP_ROW, first, first["~:shapes"].index(rows_there[0]["~:id"]) + 1, like, False)
+            head["~:name"] = f"{DROP_ROW}.default ({PORT_INPUT})"
+            fb.label_row(new, head, fb.vocab.Param(PORT_INPUT, takes=op.input_type))
+            row_ids.add(head["~:id"])
+            typed.insert(0, f"{PORT_INPUT} (the port): {DROP_ROW}")
 
         # the switch: on the settings; the result is disabled until the command has run
         notes = add_switch(new, shapes, everything, panel, state, (new, first_line(new, panel), panel), False)
