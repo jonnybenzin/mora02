@@ -1856,9 +1856,8 @@
 .row-slider-many > .cell-label {
   display: flex;
   align-items: center;
-  width: 148px;
+  align-self: stretch;
   height: 50px;
-  align-self: flex-start;
 }
 .row-slider-many > .cell-label > .label {
   color: var(--ink-secondary);
@@ -1897,9 +1896,8 @@
 .row-mixer-many > .cell-label {
   display: flex;
   align-items: center;
-  width: 148px;
+  align-self: stretch;
   height: 50px;
-  align-self: flex-start;
 }
 .row-mixer-many > .cell-label > .label {
   color: var(--ink-secondary);
@@ -1914,7 +1912,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  width: 460px;
+  align-self: stretch;
   height: 164px;
 }
 
@@ -2224,7 +2222,7 @@
   display: flex;
   row-gap: var(--space-008);
   column-gap: var(--space-016);
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
   align-self: start;
 }
@@ -2232,7 +2230,7 @@
   padding-top: var(--space-016);
   display: flex;
   align-items: center;
-  width: 111px;
+  width: 148px;
   align-self: flex-start;
 }
 .row-drop-fourth > .cell-label > .label {
@@ -4776,7 +4774,7 @@
   flex: 0 0 auto;
   min-height: auto;
   width: var(--icon-xxxl);
-  height: 200px;
+  height: var(--icon-xxxl);
   align-self: auto;
 }
 .vocab--large[aria-busy=true] > .panel > .output > .body > .actions,
@@ -5189,19 +5187,14 @@
 .vocab--medium.tone-green.is-done {
   align-items: center;
 }
-.vocab--medium.is-matching > .static-port-in > .ico {
+.vocab--medium.is-matching > .static-port-in > .ico,
+.vocab--medium.is-matching > .body > .name,
+.vocab--medium.is-matching > .static-port-out > .ico {
   color: var(--ink-primary);
 }
 .vocab--medium.is-matching > .body,
 .vocab--medium.is-target > .body {
   outline: var(--stroke-large) solid var(--ink-primary);
-}
-.vocab--medium.is-matching > .body > .name {
-  color: var(--ink-primary);
-  align-self: center;
-}
-.vocab--medium.is-matching > .static-port-out > .ico {
-  color: var(--ink-primary);
 }
 
 /* from vocab.target.medium */
