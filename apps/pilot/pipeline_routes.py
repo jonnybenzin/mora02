@@ -26,7 +26,11 @@ router = APIRouter()
 async def _script_runner_pipeline(path: str, payload: dict) -> dict:
     """POST to script-runner's /pipeline/* and return the parsed JSON result."""
     import httpx
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    # A run is answered when it has ended or paused, and a media step takes
+    # minutes: at 120 s a video came back as a 502 while it was still being
+    # made. Same waiting as the /sr proxy - only the connect fails fast.
+    timeout = httpx.Timeout(connect=5.0, read=900.0, write=120.0, pool=5.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
         resp = await client.post(f"{settings.script_runner_url}{path}", json=payload)
         if resp.status_code >= 400:
             # raise_for_status() dropped the body, which is where script-runner
