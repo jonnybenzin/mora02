@@ -1064,6 +1064,9 @@ class Reader:
 
 # --- emitters: one per primitive type ---------------------------------------
 
+TONED = {"trigger", "select-switch", "select-switch-option"}   # the types whose emitters read a variant's last hue as a tone
+
+
 def hues(lookup: dict) -> set[str]:
     """The palette's hue names (color.<hue>.<step>): a variant's last segment that is a
     hue is a tone, not an anatomy."""
@@ -4566,6 +4569,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
     def clean(d):
         return {k: v for k, v in d.items() if not k.startswith("@")}
 
+    path_hues = hues(lookup)
+
     def path_sel(path):
         """`input.textarea` is the instance's type AND variant class, `.input.input--textarea`:
         both classes, so the variant's placement rule outranks the type's (`> .trigger`),
@@ -4574,6 +4579,12 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             r, _, nth = r.partition("@")   # `static-divider@5`: the fifth child, one of several of its role
             t, _, v = r.partition(".")
             variant, *tones = v.split(".") if v else [""]   # `trigger.iconbox.green`: variant class + tone class
+            # `trigger.blue`: no anatomy, only a tone. The types that read a hue as a tone
+            # (TONED) write `trigger tone-blue` into the markup; the selector must say the
+            # same, or the rule finds no element (the lit trigger of a footer stood at the
+            # compact one's 30 px instead of its own 40, 2026-12-16).
+            if variant in path_hues and css_class(t) in TONED:
+                variant, tones = "", [variant] + tones
             out = f".{css_class(t)}" + (f".{css_class(t)}--{css_class(variant)}" if variant else "")
             out += "".join(f".tone-{css_class(x)}" for x in tones)
             return out + (f":nth-child({nth})" if nth else "")
