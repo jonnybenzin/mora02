@@ -2898,8 +2898,7 @@
 }
 
 /* from vocab.default.large (clip.generate) */
-.vocab--large[data-form="clip.generate"] > .panel > .cols > .col > .row-source-half,
-.vocab--large[data-form="clip.generate"] > .panel > .cols > .col > .row-text-half {
+.vocab--large[data-form="clip.generate"] > .panel > .cols > .col > .row-text-third {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -3989,7 +3988,7 @@
   margin-left: var(--space-020);
   --mark-size: var(--icon-md);
 }
-.vocab--large.vocab--command[data-command="clip.generate"][data-face="default"] > .panel > .cols > .col > .row-text-half {
+.vocab--large.vocab--command[data-command="clip.generate"][data-face="default"] > .panel > .cols > .col > .row-text-third {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
@@ -4055,7 +4054,7 @@
   margin-left: var(--space-020);
   --mark-size: var(--icon-md);
 }
-.vocab--large.vocab--command[data-command="clip.generate"][data-face="edit"] > .panel > .cols > .col > .row-text-half {
+.vocab--large.vocab--command[data-command="clip.generate"][data-face="edit"] > .panel > .cols > .col > .row-text-third {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;
