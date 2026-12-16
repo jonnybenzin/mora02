@@ -1157,13 +1157,15 @@ def main() -> None:
                 o["~:touched"] = touched_with(o, "~:visibility-group")
         advanced = expander = ecols = ecol_a = ecol_b = None
 
-    # Place: in the column of the vocabulary's own list (`playground list (<op>)`, written by
+    # Place: where the form it replaces stands; else in the column of the vocabulary's own list (`playground list (<op>)`, written by
     # penpot-vocab-list.py at the place where the form gets built), on the height the forms
     # stand on; without a list, or wide (the lists stand 612 apart), right of everything on
     # the board's content frame.
     host = objs[parent]
     lr = rect_of(like)
-    if lists and not wide:
+    if drawn:   # built again: it takes the place of the form it replaces, wherever that was moved to
+        left = rect_of(drawn[0])["~:x1"]
+    elif lists and not wide:
         left = rect_of(lists[0])["~:x1"]
     else:
         left = max(rect_of(objs[c])["~:x2"] for c in host["~:shapes"]) + GAP_TO_NEIGHBOUR

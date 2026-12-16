@@ -17,7 +17,8 @@ goes from the settings to the result and back; before the first run its result k
 disabled (SWITCH_FACE). The two forms are taken from the vocabulary's form as it stands
 now, hand-arranged or built, and stand on their own: no link to the frame's main, the
 expander loosed as well; the rows stay copies of their components. A result is the
-frame of a step that runs or is done (RESULT_MAINS) without its settings expander - the
+frame of a step that runs or is done (RESULT_MAINS, the done one with its lamp lit) without
+its settings expander and framed as the form is - the
 switch takes its place; the one that is done carries the footer of the forms.
 What differs from the step's form:
 
@@ -73,6 +74,8 @@ TRIGGERS = {
 }
 # The faces that show a result are the frames of a step that runs / is done: header, settings, output.
 RESULT_MAINS = {"busy": "vocab.busy.large", "done": "vocab.done.large"}
+DOT = "static / static-dot."                   # the lamp in the header: static-dot.<state>.<tone>
+FRAME_KEYS = ("~:strokes",)                    # what frames a panel; with the tokens named ~:stroke-*
 FACES = "faces"                                # the row under the header that holds the switch
 SWITCH = "select-switch.default.compact.blue"  # between the settings and the result of a command
 SWITCH_WORDS = ("Settings", "Result")          # its keys
@@ -146,6 +149,31 @@ def main_named(everything: dict, name: str) -> dict:
     if len(hits) != 1:
         sys.exit(f"main {name!r}: {len(hits)} found, one is expected")
     return hits[0]
+
+
+def result_main(everything: dict, state: str) -> dict:
+    """The frame a result face is made from. A step that is done is drawn once plain
+    (the lamp off) and once per tone with the lamp lit (`<main>.<tone>`); a command that
+    has run keeps its lamp on, in the tone the running one pulses in."""
+    if state != "done":
+        return main_named(everything, RESULT_MAINS[state])
+    busy = main_named(everything, RESULT_MAINS["busy"])
+    header = fb.child_named(everything, fb.child_named(everything, busy, "panel"), "header")
+    dots = fb.kids(everything, header, DOT)
+    if len(dots) != 1:
+        sys.exit(f"{RESULT_MAINS['busy']}: {len(dots)} lamps ({DOT}*) in its header, one is expected")
+    tone = str(dots[0]["~:name"]).rsplit(".", 1)[-1]
+    return main_named(everything, f"{RESULT_MAINS[state]}.{tone}")
+
+
+def frame_like(panel: dict, like: dict) -> None:
+    """A command is not a step of a flow: whatever face it shows, its panel is framed as
+    its form is - not as a step that runs or is done."""
+    for k in FRAME_KEYS:
+        panel[k] = copy.deepcopy(like.get(k, []))
+    tokens = {k: v for k, v in (panel.get("~:applied-tokens") or {}).items() if not k.startswith("~:stroke-")}
+    tokens.update({k: v for k, v in (like.get("~:applied-tokens") or {}).items() if k.startswith("~:stroke-")})
+    panel["~:applied-tokens"] = tokens
 
 
 def write_label(new: dict, holder: dict, label: dict, word: str) -> None:
@@ -385,7 +413,8 @@ def main() -> None:
             if v not in footers:
                 print(f"{v:<18} {state:<8} NOT BUILT: it takes its footer from a form built in the same run")
                 continue
-            shapes, _ = fb.clone(everything, main_named(everything, RESULT_MAINS[state])["~:id"], src["~:parent-id"], src["~:frame-id"])
+            made_from = result_main(everything, state)
+            shapes, _ = fb.clone(everything, made_from["~:id"], src["~:parent-id"], src["~:frame-id"])
             new = {o["~:id"]: o for o in shapes}
             form = shapes[0]
             form["~:name"] = name
@@ -397,7 +426,7 @@ def main() -> None:
             was, now = rects(new, list(new)), rects(trial, list(new))
             off = [new[x].get("~:name") for x in new if any(abs(a - b) > 0.5 for a, b in zip(was[x], now[x]))]
             if off:
-                print(f"{v:<18} {state:<8} NOT BUILT: stacking {RESULT_MAINS[state]} as it stands moves {len(off)} layers, e.g. {off[:4]}")
+                print(f"{v:<18} {state:<8} NOT BUILT: stacking {made_from['~:name']} as it stands moves {len(off)} layers, e.g. {off[:4]}")
                 continue
             for port in [new[c] for c in form["~:shapes"] if str(new[c].get("~:name", "")).startswith("static-port-")]:
                 take_out(new, shapes, port)
@@ -407,6 +436,7 @@ def main() -> None:
                 for text in fb.kids(new, title, "", "text"):
                     fb.grow_hug(new, title, fb.set_text(text, ops[v].label or v))
             from_new, from_panel, from_footer, from_line = footers[v]
+            frame_like(panel, from_panel)
             notes = add_switch(new, shapes, everything, panel, state, (from_new, first_line(from_new, from_panel), from_panel), True)
             footer = None
             if state == "busy":   # it runs: what it offers meanwhile stands in its output, as drawn
