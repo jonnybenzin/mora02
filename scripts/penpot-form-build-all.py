@@ -4,13 +4,13 @@
     penpot-form-build-all.py FILE                  show what would be built
     penpot-form-build-all.py FILE --write          build them (the file's tab must be closed)
     penpot-form-build-all.py FILE --only a.b,c.d   these vocabularies only
-    penpot-form-build-all.py FILE --hand-drawn-too also the forms that were drawn by hand
+    penpot-form-build-all.py FILE --hand-drawn-too also the forms that were arranged by hand
 
 For the day the frame of a step changes (`vocab.default.large`): every form is a frame of
 its own taken from that main, so each has to be built again. One call of
 penpot-form-build.py per vocabulary, with --replace and the options written down in
 penpot-form-options.json - the designer's calls the vocabulary does not make. A vocabulary
-without parameters has no form and is skipped; a form drawn by hand is left alone unless
+without parameters has no form and is skipped; a form arranged by hand is left alone unless
 asked for. Stops at the first form that does not come out as planned.
 """
 import argparse
@@ -46,14 +46,14 @@ def main() -> None:
         out = subprocess.run(cmd, capture_output=True, text=True)
         text = (out.stdout + out.stderr).strip()
         last = [line for line in text.splitlines() if "layers, at x" in line or "written, revision" in line]
-        if out.returncode and "drawn by hand" in text:
+        if out.returncode and "arranged by hand" in text:
             left_alone.append(op.name)
             continue
         if out.returncode or "NOT AS EXPECTED" in text:
             sys.exit(f"{op.name}: stopped\n{text[-1500:]}")
         done += 1
         print(f"{op.name:<24} {' | '.join(line.strip() for line in last)}")
-    print(f"\n{done} form(s) {'built' if args.write else 'planned'}" + (f"; drawn by hand, left alone: {', '.join(left_alone)}" if left_alone else ""))
+    print(f"\n{done} form(s) {'built' if args.write else 'planned'}" + (f"; arranged by hand, left alone: {', '.join(left_alone)}" if left_alone else ""))
 
 
 if __name__ == "__main__":

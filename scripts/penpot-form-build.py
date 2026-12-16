@@ -9,9 +9,11 @@
     penpot-form-build.py FILE VOCAB --replace --write
                                                build it again after the vocabulary changed:
                                                the form this script built goes, the new one
-                                               comes, in one write. Never for a form drawn
-                                               by hand (HAND_DRAWN) - whatever was moved or
-                                               swapped in the old form is gone with it.
+                                               comes, in one write. Never for a form that
+                                               was arranged by hand: one that differs from
+                                               what would be built now (a row moved, a line
+                                               added, a part hidden) is the designer's and
+                                               stays - the script says where it differs.
 
 What a designer does by hand for every new form - copy a form, delete rows, copy the
 right ones in, rename, sort - done from the vocabulary:
@@ -93,14 +95,6 @@ PREVIEW_TRIGGER = "Render Preview"
 # what the old pattern form is called once the new one stands: `playground` frames are
 # skipped by the compiler and the watchers, and nothing is deleted without being asked
 OLD_PATTERN = "playground pattern (old)"
-
-# drawn by hand, never replaced by --replace
-# (the four first forms were drawn by hand once and are built from penpot-form-options.json
-# since the frame of a step changed, 2026-12-12; pixeltext.render was built by the script
-# and then rearranged by hand: its advanced rows stand in the second column, the expander
-# is switched off)
-HAND_DRAWN = ("pixeltext.render",)
-
 
 def row_of_kind() -> dict:
     """ROW_OF_KIND of penpot-vocab-list.py (its name has hyphens, so no plain import)."""
@@ -672,6 +666,77 @@ def child_named(objs: dict, parent: dict, name: str, nth: int = 0) -> dict:
     return hits[nth]
 
 
+# --- a form that was arranged by hand ------------------------------------------
+
+def arrangement(objs: dict, form: dict) -> dict:
+    """How a form is arranged, down to its rows and their cells: {path: (hidden, place
+    among its siblings, x, width)}, x measured from the form's left edge. A path names
+    the frames from the form to the part (`panel / cols / col#2 / row-… (ratio)`). What
+    a row holds inside is its component's business, but for the cells that stand for a
+    parameter; another copy of a component (the title, a port) is a part with a place -
+    its size follows its words. What is hidden is switched off: nothing in it is looked
+    at. Heights and the places down the form are left out on purpose: they follow the
+    words in the rows, which the editor measures and this script only estimates."""
+    base, out = rect_of(form), {}
+
+    def walk(o, path, in_row):
+        seen, at = {}, 0
+        for c in reversed(o.get("~:shapes", [])):
+            q = objs.get(c)
+            if q is None:
+                continue
+            n = str(q.get("~:name", ""))
+            seen[n] = seen.get(n, 0) + 1
+            if in_row and "(" not in n:
+                continue
+            here = path + (n if seen[n] == 1 else f"{n}#{seen[n]}",)
+            r, copy_ = rect_of(q), bool(q.get("~:component-id")) and not is_row(q)
+            out[" / ".join(here)] = (bool(q.get("~:hidden")), at, None if copy_ else r["~:x1"] - base["~:x1"], None if copy_ else r["~:width"])
+            at += 1
+            if q.get("~:hidden") or in_row or copy_:
+                continue
+            walk(q, here, is_row(q))
+
+    walk(form, (), False)
+    return out
+
+
+def marks_of_hand(stands: dict, built: dict) -> list[str]:
+    """What tells a form that stands apart from the one this script would build now -
+    the marks of a hand: a part moved to another place in the order or into another
+    column, set in or out, hidden or shown, added or taken out. Where the vocabulary has
+    moved on since the form was built (a parameter more or less), a row that only one
+    of the two holds is the vocabulary's doing and no mark - unless the other holds it
+    too, somewhere else."""
+    said = []
+    home = lambda path: path.rsplit(" / ", 1)[0] if " / " in path else ""   # noqa: E731
+    last = lambda path: path.rsplit(" / ", 1)[-1].split("#")[0]            # noqa: E731
+    both = [path for path in stands if path in built]
+    for path in both:
+        a, b = stands[path], built[path]
+        if a[0] != b[0]:
+            said.append(f"{'hidden' if a[0] else 'shown'}: {path}")
+        elif not a[0] and a[2] is not None and b[2] is not None and (abs(a[2] - b[2]) > 1.5 or abs(a[3] - b[3]) > 1.5):
+            said.append(f"set in or out: {path} (x {a[2]:.0f}, {a[3]:.0f} wide; built x {b[2]:.0f}, {b[3]:.0f} wide)")
+    for parent in sorted({home(path) for path in both}):
+        kids = [path for path in both if home(path) == parent]
+        if sorted(kids, key=lambda k: stands[k][1]) != sorted(kids, key=lambda k: built[k][1]):
+            said.append(f"another order in: {parent or 'the form'}")
+    names = lambda held: {last(path) for path in held if "(" in last(path)}   # noqa: E731
+    same_parameters = names(stands) == names(built)
+    for path in sorted(set(stands) - set(built)):
+        elsewhere = "(" in last(path) and any(last(other) == last(path) for other in set(built) - set(stands))
+        if elsewhere:
+            said.append(f"in another column or part: {last(path)} (stands in {home(path)})")
+        elif same_parameters or "(" not in last(path):
+            said.append(f"added: {path}")
+    for path in sorted(set(built) - set(stands)):
+        elsewhere = "(" in last(path) and any(last(other) == last(path) for other in set(stands) - set(built))
+        if not elsewhere and (same_parameters or "(" not in last(path)):
+            said.append(f"not there: {path}")
+    return said
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file")
@@ -684,7 +749,7 @@ def main() -> None:
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--replace", action="store_true", help="delete the form this script built before, then build it anew")
     ap.add_argument("--hand-drawn-too", action="store_true",
-                    help="with --replace: also a form that was drawn by hand (HAND_DRAWN) - what the hand did to it is gone")
+                    help="with --replace: also a form that was arranged by hand - what the hand did to it is gone")
     ap.add_argument("--wide", action="store_true",
                     help="the two columns side by side instead of one below the other: the form is twice a column "
                          "wide plus the gap between them. For a form that is too tall as one stack (pixeltext.render)")
@@ -727,10 +792,8 @@ def main() -> None:
     drawn = [o for o in objs.values() if o.get("~:name") == name and o.get("~:type") == "~:frame"]
     if drawn and not args.replace:
         sys.exit(f"{name!r} is drawn already; this script builds new forms only")
-    by_hand = op.name in HAND_DRAWN and not args.hand_drawn_too
-    if drawn and (by_hand or len(drawn) > 1):
-        sys.exit(f"{name!r} is not replaced: " + ("drawn by hand (--hand-drawn-too replaces it all the same)" if by_hand
-                                                   else f"{len(drawn)} frames carry the name"))
+    if len(drawn) > 1:
+        sys.exit(f"{name!r} is not replaced: {len(drawn)} frames carry the name")
     old_form = []   # the old form, children before their parents
 
     def fell(sid):
@@ -1228,6 +1291,22 @@ def main() -> None:
     used_stray = [k for k in stray if any(str(new[i].get("~:name", "")).split(" (")[0] == k.split(" (")[0] for i in row_ids)]
     if used_stray:
         print(f"  taken from {OLD_PATTERN!r}, move a copy into the pattern: {', '.join(used_stray)}")
+    # A form that stands and is not the one this script would build has been arranged by
+    # hand - moved rows, a line more, a row hidden. It is the designer's and is not
+    # replaced (user 2026-12-16: what is rearranged in Penpot holds, a rebuild months
+    # later must not bring an older state back). No list to keep: the form itself says so.
+    marks = []
+    if drawn and not is_pattern:
+        marks = marks_of_hand(arrangement(objs, drawn[0]), arrangement(new, form))
+    if marks:
+        print(f"  ARRANGED BY HAND - it differs from what would be built in {len(marks)} place(s):")
+        for m in marks[:12]:
+            print(f"    {m}")
+        if len(marks) > 12:
+            print(f"    ... and {len(marks) - 12} more")
+        if not args.hand_drawn_too:
+            sys.exit(f"\n{name!r} is not replaced: arranged by hand (--hand-drawn-too replaces it all the same - "
+                     "what the hand did to it is gone then)")
     if not args.write:
         print("\n[shown only] --write builds it")
         return
