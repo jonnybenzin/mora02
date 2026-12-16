@@ -5295,6 +5295,16 @@ def screen_css(rd: Reader, shell: dict, name: str, state: str, main, lookup: dic
     return "\n".join(c for c in out if c) + "\n"
 
 
+
+def uses_vocab_form(name):
+    """Whether the screen's own script (js/screen-<name>.js) works with window.vocabForm."""
+    path = os.path.join(UI, "js", f"screen-{name}.js")
+    if not os.path.exists(path):
+        return False
+    with open(path, encoding="utf-8") as f:
+        return "window.vocabForm" in f.read()
+
+
 def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, own_css: str = "", view: str = "") -> str:
     """One compiled screen: the shell copy as the whole page. The stylesheets are the
     gallery's; screen.css holds what Penpot cannot draw (the viewport, the scrolling
@@ -5314,6 +5324,10 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         "<script src=\"js/auth.js\" defer></script>",   # API_BASE and the token wrapper, before any script that calls the API
         "<script src=\"js/vendor/highlight.min.js\" defer></script>", "<script src=\"js/marked.min.js\" defer></script>",
         "<script src=\"js/base.js\" defer></script>",
+        # A screen whose script fills forms from the vocabulary needs the shared form logic
+        # before it. The page is written anew on every run, so a tag put in by hand is gone
+        # with the next one (2026-12-16: the chat's command forms were the bare drawing).
+        *(["<script src=\"js/vocab-form.js\" defer></script>"] if uses_vocab_form(name) else []),
         # the screen's own behaviour, when the code has one (js/screen-<name>.js: data in and out of the markup)
         *([f"<script src=\"js/screen-{name}.js\" defer></script>"] if os.path.exists(os.path.join(UI, "js", f"screen-{name}.js")) else []),
         "</head>", f"<body class=\"screen typo-body\" data-screen=\"{html.escape(name)}\" data-state=\"{html.escape(state)}\""
