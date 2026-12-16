@@ -133,14 +133,16 @@
    * What a settings face holds is the vocabulary's (GET /sr/pipeline/ops), put into the
    * drawn rows by vocab-form.js as in the lab: choices, starts, ranges, and a row that does
    * not count for what is chosen is not there. What is set is the run's (data-values).
-   * TEST SLICE (2026-12-14): nothing is generated - a run takes RUN_MS and ends on the
-   * picture the designer drew into the done face; Download and Bucket do nothing. A text
-   * typed or a file dropped into a row made for the hand (textarea, drop zone) stays in
-   * the row; it is not a value of the run yet. */
+   * A run is a flow of one step (POST /pipeline/run at the pilot, the spec inline): it is
+   * logged and stands in RUNS like any other. The pilot answers when the run has ended;
+   * what it made is read from the run's log (GET /sr/pipeline/run/<id>) and shown in the
+   * done face, Download saves it. Cancel takes the face back to its settings - the step
+   * itself runs on, there is no way to stop one yet. A file dropped into a drop zone is
+   * not a value of the run yet, and Bucket does nothing. */
   // prefix -> vocabulary, as scripts/penpot-command-build.py names them; one with its four faces drawn opens as a run
   var COMMANDS = { '/img': 'image.generate', '/vid': 'video.generate', '/clip': 'clip.generate', '/gif': 'gif.create',
                    '/expand': 'image.expand', '/upscale': 'image.upscale' };
-  var SETTINGS = { default: true, edit: true }, RUN_MS = 2500;
+  var SETTINGS = { default: true, edit: true };
   var faces = {}, runs = new WeakMap();           // vocabulary -> {face: element}; face element -> its run
   var facesLoaded = fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
     var doc = new DOMParser().parseFromString(text, 'text/html');
@@ -210,10 +212,11 @@
     run.holder.replaceChildren(el);
     run.el = el;
     if (form && SETTINGS[face]) form.fill(el);
+    if (face === 'done' && run.result) putResult(el, run.result);
     return el;
   }
   function openCommand(op, text) {
-    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, values: '', timer: null };
+    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, values: '', turn: 0, result: null };
     var el = show(run, 'default');
     var prompt = q('[data-param="prompt"] textarea', el);
     if (prompt) { prompt.value = text || ''; prompt.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -227,19 +230,89 @@
     scrollDown(true);
     return run;
   }
+  /* What a run is asked to do: the vocabulary's step with what was set in the form. A value
+   * of a row that does not count for what is chosen is not sent, and what nobody set is
+   * not in there - the script-runner fills it from the vocabulary's defaults. */
+  function specOf(run) {
+    var v = OPS[run.op] || {}, el = run.el, values = {}, step = {}, params = { id: v.default_id || run.op.split('.')[0] };
+    try { values = JSON.parse((el && el.dataset.values) || run.values || '{}'); } catch (e) { values = {}; }
+    (v.params || []).forEach(function (p) {
+      var value = values[p.name];
+      if (value == null || value === '' || !form || !form.counts(el, p, values)) return;
+      params[p.name] = value;
+    });
+    step[run.op] = params;
+    var cmd = Object.keys(COMMANDS).filter(function (c) { return COMMANDS[c] === run.op; })[0] || '';
+    return { name: 'chat-' + (cmd.replace(/[^a-z0-9]/g, '') || 'run'), steps: [step] };
+  }
+  /* nginx names what it serves by the machine's name; a page that came from the same server
+   * under another name (localhost, the VPN address) asks under its own, so that the file
+   * is of its origin and Download saves it instead of opening it */
+  function sameOrigin(url) {
+    try { var u = new URL(url); return u.port === location.port && location.port ? location.origin + u.pathname + u.search : url; }
+    catch (e) { return url; }
+  }
+  async function runFlow(spec) {
+    var r = await fetch(API_BASE + '/pipeline/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                                     body: JSON.stringify({ spec: spec, title: spec.name }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(d.error || d.detail || ('HTTP ' + r.status));
+    var res = d.result || {};
+    if (res.ok === false || res.status === 'error') throw new Error((res.error && (res.error.message || JSON.stringify(res.error))) || res.status || 'the run failed');
+    if (!res.run_id) throw new Error('the run has no id, its result cannot be read');
+    var log = await fetch(API_BASE + '/sr/pipeline/run/' + encodeURIComponent(res.run_id));
+    if (!log.ok) throw new Error('run log: HTTP ' + log.status);
+    var steps = (await log.json()).steps || [], failed = steps.filter(function (s) { return s.status === 'failed'; })[0];
+    if (failed) throw new Error(failed.error || 'the step failed');
+    var made = steps.filter(function (s) { return s.status === 'ok' && s.url; }).pop();
+    if (!made) throw new Error('the run ended without a file');
+    return { url: sameOrigin(made.url), type: made.out_type || '', run_id: res.run_id };
+  }
+  /* the done face shows what the run made, in the place of the drawn sample */
+  function putResult(el, result) {
+    var media = q('.stage .media', el); if (!media) return;
+    if (result.type === 'video') {
+      media.style.backgroundImage = 'none';
+      var video = document.createElement('video');
+      video.src = result.url; video.controls = true; video.loop = true; video.playsInline = true;
+      video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+      video.addEventListener('loadedmetadata', function () {
+        if (video.videoWidth) media.style.setProperty('--media-ratio', video.videoWidth + ' / ' + video.videoHeight);
+      });
+      media.replaceChildren(video);
+    } else {
+      media.style.backgroundImage = 'url("' + result.url.replace(/"/g, '%22') + '")';
+      var probe = new Image();
+      probe.onload = function () { if (probe.naturalWidth) media.style.setProperty('--media-ratio', probe.naturalWidth + ' / ' + probe.naturalHeight); };
+      probe.src = result.url;
+    }
+  }
   function start(run) {
-    clearTimeout(run.timer);
+    var spec = specOf(run), turn = ++run.turn;
     run.state = 'busy';
     show(run, 'busy'); scrollDown();
-    run.timer = setTimeout(function () {
-      run.state = 'done'; run.ran = true;
+    runFlow(spec).then(function (result) {
+      if (turn !== run.turn) return;   // cancelled or started anew meanwhile
+      run.result = result; run.state = 'done'; run.ran = true;
       if (run.el.dataset.face === 'busy') { show(run, 'done'); scrollDown(); }   // on its settings meanwhile: the result key leads to it
-    }, RUN_MS);
+    }, function (err) {
+      if (turn !== run.turn) return;
+      run.state = run.ran ? 'done' : 'new';
+      if (run.el.dataset.face === 'busy') show(run, run.ran ? 'edit' : 'default');
+      setAnswer(addAnswer('Pilot'), '**The run failed.** ' + (err.message || String(err)), true);
+      scrollDown();
+    });
   }
   function cancel(run) {
-    clearTimeout(run.timer);
+    run.turn++;   // the answer of the run that is out is not waited for any more
     run.state = run.ran ? 'done' : 'new';
     show(run, run.ran ? 'edit' : 'default');
+  }
+  function download(run) {
+    if (!run.result) return;
+    var a = document.createElement('a');
+    a.href = run.result.url; a.download = run.result.url.split('/').pop().split('?')[0];
+    document.body.appendChild(a); a.click(); a.remove();
   }
   function runOf(node) { var el = node.closest('.vocab--command'); return el ? runs.get(el) : null; }
   /* the switch: base.js lights the key and says which; a disabled key says nothing */
@@ -259,6 +332,7 @@
     if (SETTINGS[run.el.dataset.face] && t.closest('.panel > .footer')) start(run);
     else if (word === 'cancel') cancel(run);
     else if (word === 'create new') openCommand(run.op, '');
+    else if (word === 'download') download(run);
   });
 
   /* the composer: base.js fires composer-submit; the page sends and clears the field */
