@@ -130,10 +130,16 @@
    * `busy` (running, the stand-in where the result will show), `done` (the result) and
    * `edit` (its settings again, the trigger runs it anew). The switch in the row `faces`
    * goes between settings and result.
+   * What a settings face holds is the vocabulary's (GET /sr/pipeline/ops), put into the
+   * drawn rows by vocab-form.js as in the lab: choices, starts, ranges, and a row that does
+   * not count for what is chosen is not there. What is set is the run's (data-values).
    * TEST SLICE (2026-12-14): nothing is generated - a run takes RUN_MS and ends on the
-   * picture the designer drew into the done face. The rows are the drawn samples, not yet
-   * filled from the vocabulary (as vocab-lab.js does); Download and Bucket do nothing. */
-  var COMMANDS = { '/img': 'image.generate' };   // prefix -> vocabulary, as scripts/penpot-command-build.py names them
+   * picture the designer drew into the done face; Download and Bucket do nothing. A text
+   * typed or a file dropped into a row made for the hand (textarea, drop zone) stays in
+   * the row; it is not a value of the run yet. */
+  // prefix -> vocabulary, as scripts/penpot-command-build.py names them; one with its four faces drawn opens as a run
+  var COMMANDS = { '/img': 'image.generate', '/vid': 'video.generate', '/clip': 'clip.generate', '/gif': 'gif.create',
+                   '/expand': 'image.expand', '/upscale': 'image.upscale' };
   var SETTINGS = { default: true, edit: true }, RUN_MS = 2500;
   var faces = {}, runs = new WeakMap();           // vocabulary -> {face: element}; face element -> its run
   var facesLoaded = fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
@@ -145,6 +151,34 @@
       if (drawn) el.dataset.drawnWidth = drawn[1];
     });
   }).catch(function (err) { console.warn('command faces not loaded', err); });
+  var opsError = '';   // why the vocabulary did not come, said in the thread when a command opens without it
+  var OPS = {};   // vocabulary name -> the vocabulary; empty when the pilot does not answer: the rows stay as drawn
+  var opsLoaded = fetch(API_BASE + '/sr/pipeline/ops').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) { (d.ops || []).forEach(function (op) { OPS[op.name] = op; }); })
+    .catch(function (err) { opsError = err.message || String(err); console.warn('vocabulary not loaded, command forms stay as drawn', err); });
+  var form = window.vocabForm && window.vocabForm.setup({
+    step: '.chat-thread .vocab--command',
+    opOf: function (el) { return OPS[el.dataset.command]; },
+    isForm: function (el) { return !!SETTINGS[el.dataset.face] && !!OPS[el.dataset.command]; },
+    forms: function () { return Array.prototype.slice.call(thread.querySelectorAll('.vocab--command')); }
+  });
+  /* The suggestions of the composer are the commands this page opens: the drawn chips are
+   * samples (the first one is the pattern), one chip per command stands in their place, and
+   * the line under them says what the vocabulary says about itself. */
+  function fillSuggestions() {
+    var box = q(':scope > .suggestions', composer), sample = box && q('.select-chip', box);
+    if (!sample) return;
+    Array.prototype.slice.call(box.querySelectorAll('.select-chip')).forEach(function (chip) { if (chip !== sample) chip.remove(); });
+    Object.keys(COMMANDS).forEach(function (cmd, i) {
+      var chip = i ? sample.cloneNode(true) : sample, op = OPS[COMMANDS[cmd]] || {};
+      var words = [].filter.call(chip.childNodes, function (n) { return n.nodeType === 3; })[0];
+      if (words) words.nodeValue = cmd; else chip.insertBefore(document.createTextNode(cmd), chip.firstChild);
+      chip.setAttribute('aria-pressed', 'false');
+      if (op.plain || op.label) chip.dataset.hint = op.plain || op.label; else delete chip.dataset.hint;
+      if (i) box.appendChild(chip);
+    });
+  }
+  opsLoaded.then(fillSuggestions);
   function hasFaces(op) { var f = faces[op]; return !!(f && f.default && f.edit && f.busy && f.done); }
   /* what was set in the form stays the same nodes, whichever settings face shows them */
   function keepRows(run) {
@@ -160,6 +194,9 @@
         if (mine && run.rows[i]) mine.replaceWith(run.rows[i]);
       });
     }
+    // what was set goes along to the face that shows now (the rows are the same nodes, the values are the face's)
+    if (run.el && run.el.dataset.values) run.values = run.el.dataset.values;
+    if (run.values) el.dataset.values = run.values;
     runs.set(el, run);
     if (!run.holder) {
       // Where a run stands in the thread is not drawn yet (no command sample in chat-thread):
@@ -172,17 +209,21 @@
     delete el.dataset.drawnWidth;
     run.holder.replaceChildren(el);
     run.el = el;
+    if (form && SETTINGS[face]) form.fill(el);
     return el;
   }
   function openCommand(op, text) {
-    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, timer: null };
+    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, values: '', timer: null };
     var el = show(run, 'default');
     var prompt = q('[data-param="prompt"] textarea', el);
     if (prompt) { prompt.value = text || ''; prompt.dispatchEvent(new Event('input', { bubbles: true })); }
     // "/img a red fox" + Enter is the whole order: it runs at once, on the vocabulary's
     // defaults, and its settings are a click on the switch away (user 2026-12-14). Without
     // a prompt there is nothing to run yet: the form opens and waits for one.
-    if (text) start(run); else if (prompt) prompt.focus();
+    // A vocabulary that must be handed something (the files of a clip, the image to upscale)
+    // cannot run on words alone: its form opens and waits for them.
+    var v = OPS[op], needs = v && (v.consumes === 'one' || v.consumes === 'many') && !v.consumes_optional;
+    if (text && prompt && !needs) start(run); else if (prompt) prompt.focus();
     scrollDown(true);
     return run;
   }
@@ -213,7 +254,9 @@
     var t = e.target.closest('.vocab--command .trigger'); if (!t || t.disabled) return;
     var run = runOf(t); if (!run) return;
     var word = t.textContent.trim().toLowerCase();
-    if (word === 'generate' || word === 'regenerate') start(run);
+    // the trigger in the footer of the settings starts the run, whatever word the command has for it
+    // (Generate, Assemble, Upscale again); a trigger inside a row is the row's own
+    if (SETTINGS[run.el.dataset.face] && t.closest('.panel > .footer')) start(run);
     else if (word === 'cancel') cancel(run);
     else if (word === 'create new') openCommand(run.op, '');
   });
@@ -224,10 +267,16 @@
     var clear = function () { var ta = q('.field textarea', composer); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } };
     var op = cmd && COMMANDS[cmd.trim()];
     if (op) {   // a command with drawn faces opens as a run, with or without text
-      facesLoaded.then(function () {
+      Promise.all([facesLoaded, opsLoaded]).then(function () {
         if (hasFaces(op)) {
           clear();
           var armed = q(':scope > .field > .select-chip', composer); if (armed) armed.click();   // base.js disarms on a click on the chip
+          // Without the vocabulary a form is only the drawing - every row, the sample's
+          // values - and looks like a form that works. The thread says so, once per command.
+          if (!OPS[op]) {
+            setAnswer(addAnswer('Pilot'), '**The vocabulary could not be loaded** (' + (opsError || 'no answer') + '). The form below is the drawn sample: '
+              + 'its rows and choices are not the command\'s.' + (/401/.test(opsError) ? ' The pilot did not take the token - reload the page and enter it when asked.' : ''), true);
+          }
           openCommand(op, text.trim());
         }
         else if (text.trim()) { clear(); send(cmd + ' ' + text); }

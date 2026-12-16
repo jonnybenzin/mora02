@@ -772,7 +772,18 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
   function marked(c) { return visible(c).filter(function (ch) { return ch.getAttribute('aria-pressed') === 'true'; })[0] || null; }
   function label(ch) { return (ch.textContent || '').trim(); }
   function armed(c) { return c.classList.contains('chat-composer--command'); }
-  function setOpen(c, open) { c.classList.toggle('is-open', open); c.setAttribute('aria-expanded', String(open)); }
+  /* On a screen the designer may have switched the suggestions and their hint off (the
+   * composer at rest); the compiled markup says so with is-hidden, which nothing
+   * overrules. Open is the state that shows them: the mark goes for as long as it is
+   * open and comes back with the rest. */
+  function setOpen(c, open) {
+    c.classList.toggle('is-open', open); c.setAttribute('aria-expanded', String(open));
+    [c.querySelector(':scope > .suggestions'), hint(c)].forEach(function (part) {
+      if (!part) return;
+      if (part.dataset.rest == null) part.dataset.rest = part.classList.contains('is-hidden') ? 'hidden' : 'shown';
+      part.classList.toggle('is-hidden', !open && part.dataset.rest === 'hidden');
+    });
+  }
   function describe(c, chip) {
     var h = hint(c); if (!h) return;
     if (chip && chip.dataset.hint) h.textContent = chip.dataset.hint;
