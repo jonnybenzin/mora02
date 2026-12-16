@@ -2068,3 +2068,44 @@ def validate_op(
                 f"op {name!r}: param {p.name!r}={params[p.name]!r} not in "
                 f"{list(p.choices)}"
             )
+    # What hangs on another parameter (only_when, choices_when). The other one's value
+    # is the literal that is set, else its default; where it comes from a step before
+    # (ref_params) nothing is known yet and the handler stays the one that refuses.
+    for p in op.params:
+        if p.name not in params or _blank(params[p.name]):
+            continue
+        for other, counts_for in (p.only_when or {}).items():
+            if other in ref_params:
+                continue
+            now = _held(op, other, params)
+            if now not in counts_for:
+                raise PipelineError(
+                    f"op {name!r}: param {p.name!r} does not count while {other}={now!r}; "
+                    f"it counts for {other} in {list(counts_for)}"
+                )
+        for other, offers in (p.choices_when or {}).items():
+            if other in ref_params:
+                continue
+            now = _held(op, other, params)
+            if str(params[p.name]) not in offers.get(now, ()):
+                raise PipelineError(
+                    f"op {name!r}: param {p.name!r}={params[p.name]!r} is not offered while "
+                    f"{other}={now!r}; offered: {list(offers.get(now, ()))}"
+                )
+
+
+def _blank(value: Any) -> bool:
+    """Said, but nothing said: an emptied field, or a switch left off."""
+    return value is None or value is False or str(value).strip().lower() in ("", "false", "0")
+
+
+def _held(op: "Op", name: str, params: dict[str, Any]) -> str:
+    """The value a parameter holds in an invocation, as the vocabulary writes values:
+    what is set, else its default; a switch reads "true"/"false", nothing reads ""."""
+    other = next((q for q in op.params if q.name == name), None)
+    value = params.get(name)
+    if value is None and other is not None:
+        value = other.default
+    if isinstance(value, bool) or (other is not None and other.type == "bool"):
+        return "false" if _blank(value) else "true"
+    return "" if value is None else str(value)

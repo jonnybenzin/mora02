@@ -105,3 +105,27 @@ def test_the_size_tier_reaches_the_workflow():
     assert tier(testrun=True) == "1K"
     assert tier(image_size="2k") == "2K"
     assert tier(image_size="2k", testrun=True) == "2K"   # what is asked for by name wins over the test run
+
+
+def test_a_flow_is_told_what_does_not_count_before_it_runs():
+    """validate_op reads only_when and choices_when: a setting that says nothing to the
+    chosen model, or a tier it does not make, is refused when the flow is checked - not
+    ignored (or refused) when it runs."""
+    ok = vocab.validate_op
+    ok("image.generate", {"prompt": "a", "model": "photo", "style": "noir"})
+    ok("image.generate", {"prompt": "a", "model": "nanban-pro", "size_preset": "4k"})
+    ok("image.generate", {"prompt": "a", "model": "flux", "upscale": False, "negative": ""})   # said, but nothing said
+    # the model comes from a step before: nothing is known yet, the handler decides at run time
+    ok("image.generate", {"prompt": "a", "style": "noir", "size_preset": "4k"}, ref_params={"model"})
+    for params, word in (
+        ({"prompt": "a", "model": "flux", "style": "noir"}, "does not count while model='flux'"),
+        ({"prompt": "a", "model": "nanban", "size": "1024x768"}, "does not count while model='nanban'"),
+        ({"prompt": "a", "size_preset": "1k"}, f"does not count while model='{REGISTRY['default_flow']}'"),   # the default model
+        ({"prompt": "a", "model": "nanban", "size_preset": "4k"}, "is not offered while model='nanban'"),
+    ):
+        with pytest.raises(vocab.PipelineError, match=word):
+            ok("image.generate", params)
+    # a switch reads true/false however it was written
+    ok("pixeltext.render", {"text": "a", "motion_blur": "1", "motion_blur_shutter": "0.8"})
+    with pytest.raises(vocab.PipelineError, match="does not count while motion_blur='false'"):
+        ok("pixeltext.render", {"text": "a", "motion_blur_shutter": "0.8"})
