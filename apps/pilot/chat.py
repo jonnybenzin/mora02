@@ -20,8 +20,8 @@ from config import MODELS
 from costs import persist_cost_to_baserow, persist_image_cost_to_baserow
 from mora02_core.db import api as db_api
 from mora02_core.db import (
-    format_known_issues, format_sessions_context,
-    read_all_sessions, read_context, read_known_issues, read_last_sessions,
+    format_known_issues,
+    read_all_sessions, read_context, read_known_issues,
 )
 from mora02_core.llm import stream_llm
 from classifier import classify_input
@@ -100,9 +100,8 @@ async def handle_ctx(session, subcommand: str) -> str:
         return """Available context commands:
 - `/ctx system` — Full system status (GPU, VRAM, ports, containers, backup, LLM)
 - `/ctx issues` — Known issues & solutions from Baserow
-- `/ctx sessions` — Last 3 session summaries
 - `/ctx costs` — API costs this week/month
-- `/ctx all` — Load everything (except costs)
+- `/ctx all` — System and issues together
 
 Run `pilot-sync.sh` on host to refresh system data."""
 
@@ -118,10 +117,6 @@ Run `pilot-sync.sh` on host to refresh system data."""
     if sub in ("issues", "all"):
         issues = await read_known_issues()
         parts.append(format_known_issues(issues))
-
-    if sub in ("sessions", "all"):
-        sessions = await read_last_sessions(3)
-        parts.append(format_sessions_context(sessions))
 
     if sub in ("costs", ):
         costs = await get_cost_summary()
