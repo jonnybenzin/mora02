@@ -817,7 +817,7 @@
   width: 16px;
   height: 16px;
   color: var(--ink-primary);
-  margin-left: var(--space-004);
+  margin-left: 4px;
 }
 
 /* select-switch */
