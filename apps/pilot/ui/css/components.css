@@ -2649,7 +2649,8 @@
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-value-half,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-selectchip-fourth,
 .vocab--large[data-form="pattern"] > .panel > .cols > .col > .row-trigger-full,
-.vocab--large[data-form] > .panel > .cols > .col > .row-error {
+.vocab--large[data-form] > .panel > .cols > .col > .row-error,
+.vocab--large[data-command] > .panel > .cols > .col > .row-error {
   min-width: 0;
   flex: 0 0 auto;
   align-self: stretch;

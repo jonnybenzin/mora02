@@ -4686,13 +4686,16 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                     # in an expander is drawn once, here in the pattern: those rules are
                     # written again for every form, or the row lies at the left edge of a
                     # form drawn for a vocabulary, without the margins of a row.
-                    anywhere = sel(variant, "default")[1] + "[data-form]"
-                    for s_, d in list(rules):
-                        rest = s_[len(at):] if s_.startswith(at) else ""
-                        if " > .row-error" in rest:
-                            rules.append((anywhere + rest, d))
-                        elif EXPANDER_ANY.search(rest):
-                            rules.append((anywhere + rest[:-1] + ".row-error", d))
+                    # A command's faces (data-command) are forms as well: the chat puts the
+                    # row behind the field a dropped file was refused by (user 2026-12-19).
+                    for mark in ("[data-form]", "[data-command]"):
+                        anywhere = sel(variant, "default")[1] + mark
+                        for s_, d in list(rules):
+                            rest = s_[len(at):] if s_.startswith(at) else ""
+                            if " > .row-error" in rest:
+                                rules.append((anywhere + rest, d))
+                            elif EXPANDER_ANY.search(rest):
+                                rules.append((anywhere + rest[:-1] + ".row-error", d))
                 rules = [block(s_, d) for s_, d in rules if d]
                 if rules:
                     out.extend([from_board(frame)] + rules)
