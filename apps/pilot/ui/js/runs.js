@@ -71,7 +71,8 @@ async function _runsShow(runId, isPoll){
   // The pipeline name repeats across runs — only the id says WHICH run this is.
   h += '<div class="run-card-meta" style="margin:-8px 0 14px;opacity:.7">Run id ' + _runEsc(runId) + '</div>';
   steps.forEach(function(s, i){
-    var icon = s.status === 'ok' ? '✅' : (s.status === 'failed' ? '❌' : '<span class="run-spin">⏳</span>');
+    // a step of a run someone stopped is over: no spinner that waits for it
+    var icon = s.status === 'ok' ? '✅' : (s.status === 'failed' ? '❌' : (s.status === 'cancelled' ? '⏹' : '<span class="run-spin">⏳</span>'));
     if (i > 0) h += '<div class="run-conn"></div>';
     h += '<div class="run-block' + (s.status === 'failed' ? ' fail' : '') + '">';
     h += '<div class="run-block-h">' + icon + ' <span class="run-op">' + _runEsc(s.op) + '</span>' +
