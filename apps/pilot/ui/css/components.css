@@ -2587,7 +2587,6 @@
   column-gap: var(--space-008);
   align-items: center;
   justify-content: flex-end;
-  min-width: 240px;
   align-self: stretch;
   height: 50px;
 }
