@@ -142,6 +142,12 @@
   // prefix -> vocabulary, as scripts/penpot-command-build.py names them; one with its four faces drawn opens as a run
   var COMMANDS = { '/img': 'image.generate', '/vid': 'video.generate', '/clip': 'clip.generate', '/gif': 'gif.create',
                    '/expand': 'image.expand', '/upscale': 'image.upscale' };
+  // Commands the pilot answers itself: no faces, the command goes out as a message, as typed.
+  // They stand among the suggestions so nobody has to know them by heart (user 2026-12-16);
+  // what the line under the chips says is written here, there is no vocabulary to ask.
+  var PLAIN = { '/post': 'Draft a social media post from your text.',
+                '/search': 'Search the web with the local search engine.',
+                '/stock': 'Search stock photos.' };
   var SETTINGS = { default: true, edit: true };
   var faces = {}, runs = new WeakMap();           // vocabulary -> {face: element}; face element -> its run
   var facesLoaded = fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
@@ -171,8 +177,8 @@
     var box = q(':scope > .suggestions', composer), sample = box && q('.select-chip', box);
     if (!sample) return;
     Array.prototype.slice.call(box.querySelectorAll('.select-chip')).forEach(function (chip) { if (chip !== sample) chip.remove(); });
-    Object.keys(COMMANDS).forEach(function (cmd, i) {
-      var chip = i ? sample.cloneNode(true) : sample, op = OPS[COMMANDS[cmd]] || {};
+    Object.keys(COMMANDS).concat(Object.keys(PLAIN)).forEach(function (cmd, i) {
+      var chip = i ? sample.cloneNode(true) : sample, op = OPS[COMMANDS[cmd]] || { plain: PLAIN[cmd] };
       var words = [].filter.call(chip.childNodes, function (n) { return n.nodeType === 3; })[0];
       if (words) words.nodeValue = cmd; else chip.insertBefore(document.createTextNode(cmd), chip.firstChild);
       chip.setAttribute('aria-pressed', 'false');
