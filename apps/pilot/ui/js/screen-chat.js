@@ -223,7 +223,7 @@
     run.holder.replaceChildren(el);
     run.el = el;
     if (form && SETTINGS[face]) form.fill(el);
-    if (face === 'done' && run.result) putResult(el, run.result);
+    if (face === 'done' && run.result) { putResult(el, run.result); markBucket(run); }
     return el;
   }
   function openCommand(op, text) {
@@ -263,7 +263,12 @@
     return p && p.takes === 'image' ? { name: name, single: true, accept: IMAGES, takes: 'images' }
          : p && p.takes === 'audio' ? { name: name, single: true, accept: SOUNDS, takes: 'sound files' } : null;
   }
-  function isVideo(entry) { return /^video\//.test(entry.file.type) || /\.(mp4|mov|webm)$/i.test(entry.file.name); }
+  /* What a zone holds is a file from the user's machine ({file}) or an entry carried out
+   * of the bucket ({item}: a reference to a file the server has already). Both have a
+   * name to show (label) and go into the flow as a source.file step. */
+  function fromFile(file) { return { file: file, label: file.name, name: '' }; }
+  function fromItem(item) { return { item: item, label: item.label || String(item.url || '').split('/').pop(), thumb: item.thumb || (item.type !== 'video' ? item.url : '') }; }
+  function isVideo(entry) { return entry.item ? entry.item.type === 'video' : (/^video\//.test(entry.file.type) || /\.(mp4|mov|webm)$/i.test(entry.file.name)); }
   // a still of a video for its row: the first frame, drawn once
   function frameOf(file) {
     return new Promise(function (done) {
@@ -327,18 +332,32 @@
   thread.addEventListener('drop-files', function (e) {
     var run = runOf(e.target), part = e.target.closest('[data-param]'); if (!run || !part) return;
     var zone = zoneOf(run, part); if (!zone) return;
-    var came = ((e.detail && e.detail.files) || []).map(function (file) { return { file: file, name: '' }; });
+    took(run, zone, e.target, ((e.detail && e.detail.files) || []).map(fromFile));
+  });
+  // an entry of the bucket carried onto a zone (base.js: drop-item)
+  thread.addEventListener('drop-item', function (e) {
+    var run = runOf(e.target), part = e.target.closest('[data-param]'); if (!run || !part || !e.detail || !e.detail.item) return;
+    var zone = zoneOf(run, part); if (!zone) return;
+    if (!/^asset:\/\/[^/]+\/.+/.test(e.detail.item.ref || '')) {
+      // an entry from before the bucket kept references: only its address is known, not the file
+      window.inputDropClear(e.target.closest('.input-drop'));
+      sayAt(run, zone.name, fromItem(e.detail.item).label + ' cannot be used here: this bucket entry has no file reference.');
+      return;
+    }
+    took(run, zone, e.target, [fromItem(e.detail.item)]);
+  });
+  function took(run, zone, target, came) {
     run.files[zone.name] = zone.single ? came.slice(0, 1) : (run.files[zone.name] || []).concat(came);
     // the field has what it takes: a reason said before this drop is settled (one said
     // with it - a file of the same drop that was refused - stays)
     unsay(run, zone.name, Date.now() - 50);
     if (zone.name === 'input' && fileList(run.el)) {
       // the list below shows them, in their order: the zone stays the place to drop more
-      window.inputDropClear(e.target.closest('.input-drop'));
+      window.inputDropClear(target.closest('.input-drop'));
       showFiles(run);
       if (form) form.tidy(run.el);
     }
-  });
+  }
   /* The files a command works on, one row each (the list drawn in the row of `durations`:
    * grip, thumb, name, seconds, copy, close). Where a vocabulary is handed several files
    * and counts seconds per file, that list IS the run's files: their order is the order
@@ -378,9 +397,9 @@
             Array.prototype.forEach.call(list.children, function (k) { var t = k._entry === entry && q('.static-thumb', k); if (t && still) t.style.backgroundImage = 'url(' + still + ')'; });
           });
         }
-      } else if (!entry.thumb) entry.thumb = URL.createObjectURL(entry.file);
+      } else if (!entry.thumb && entry.file) entry.thumb = URL.createObjectURL(entry.file);
       if (thumb) thumb.style.backgroundImage = entry.thumb ? 'url(' + entry.thumb + ')' : 'none';
-      if (title) { title.textContent = entry.file.name; title.title = entry.file.name; }
+      if (title) { title.textContent = entry.label; title.title = entry.label; }
       list.appendChild(row);
       if (number) window.inputValueSet(number, entry.seconds);
     });
@@ -401,11 +420,21 @@
     var t = e.target.closest && e.target.closest('.list .trigger'), row = t && entryOf(t), run = row && runOf(row); if (!run) return;
     var what = t.getAttribute('aria-label'), at = run.files.input.indexOf(row._entry); if (at < 0) return;
     if (what === 'close') run.files.input.splice(at, 1);
-    else if (what === 'copy') run.files.input.splice(at + 1, 0, { file: row._entry.file, name: row._entry.name, thumb: row._entry.thumb, seconds: row._entry.seconds });
+    else if (what === 'copy') run.files.input.splice(at + 1, 0, Object.assign({}, row._entry));
     else return;
     showFiles(run);
     if (form) form.tidy(run.el);
   });
+  /* where the file of an entry stands, as source.file names it: {store, name}. A file of
+   * the user's goes up to the uploads store first; an entry of the bucket is there already
+   * (asset://<store>/<name>, the name with its folders). */
+  async function sourceOf(entry) {
+    if (entry.item) {
+      var at = /^asset:\/\/([^/]+)\/(.+)$/.exec(entry.item.ref);
+      return { store: at[1], name: at[2] };
+    }
+    return { store: 'uploads', name: await upload(entry) };
+  }
   async function upload(entry) {
     if (entry.name) return entry.name;   // went up with an earlier start of this run
     var body = new FormData();
@@ -438,7 +467,8 @@
       for (var j = 0; j < files[names[i]].length; j++) {
         var id = 'file' + (++n), source = {};
         // in: none - a file is fetched, not handed on from the file before it
-        source['source.file'] = { id: id, in: 'none', store: 'uploads', name: await upload(files[names[i]][j]) };
+        var from = await sourceOf(files[names[i]][j]);
+        source['source.file'] = { id: id, in: 'none', store: from.store, name: from.name };
         before.push(source); ids.push(id);
       }
       if (names[i] === 'input') step.in = ids.length === 1 ? ids[0] : ids;
@@ -508,7 +538,7 @@
     if (failed) throw new Error(failed.error || 'the step failed');
     var made = steps.filter(function (s) { return s.status === 'ok' && s.url; }).pop();
     if (!made) throw new Error('the run ended without a file');
-    return { url: sameOrigin(made.url), type: made.out_type || '', run_id: res.run_id };
+    return { url: sameOrigin(made.url), type: made.out_type || '', run_id: res.run_id, ref: made.out || '' };
   }
   /* the done face shows what the run made, in the place of the drawn sample */
   function putResult(el, result) {
@@ -605,6 +635,35 @@
     else if (word === 'cancel') cancel(run);
     else if (word === 'create new') openCommand(run.op, '');
     else if (word === 'download') download(run);
+    else if (word === 'bucket') toBucket(run);
+  });
+  /* Bucket puts the result aside (base.js: window.bucket), as a reference to the file with
+   * a small picture of it; the trigger is off while this result is in there, and on again
+   * when it was taken out. */
+  function bucketTrigger(run) {
+    return Array.prototype.filter.call(run.el ? run.el.querySelectorAll('.panel > .footer .trigger') : [], function (t) { return t.textContent.trim().toLowerCase() === 'bucket'; })[0];
+  }
+  function markBucket(run) {
+    var t = run.el && run.el.dataset.face === 'done' ? bucketTrigger(run) : null;
+    if (t) t.disabled = !run.result || !window.bucket || window.bucket.has(run.result.url);
+  }
+  function toBucket(run) {
+    if (!run.result || !window.bucket || window.bucket.has(run.result.url)) return;
+    var video = q('.stage .media video', run.el), thumb = '', moving = !!video;
+    if (video && video.videoWidth) {
+      // a still of the video for its row; a file of another origin cannot be read off a canvas, then there is none
+      try {
+        var c = document.createElement('canvas'), k = 120 / video.videoWidth;
+        c.width = 120; c.height = Math.round(video.videoHeight * k);
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        thumb = c.toDataURL('image/jpeg', 0.7);
+      } catch (e) { thumb = ''; }
+    }
+    window.bucket.add({ type: moving ? 'video' : 'image', url: run.result.url, thumb: thumb, source: run.op, ref: run.result.ref,
+                        label: run.result.url.split('/').pop().split('?')[0] });
+  }
+  document.addEventListener('bucket-change', function () {
+    Array.prototype.forEach.call(thread.querySelectorAll('.vocab--command'), function (el) { var run = runs.get(el); if (run) markBucket(run); });
   });
 
   /* the composer: base.js fires composer-submit; the page sends and clears the field */

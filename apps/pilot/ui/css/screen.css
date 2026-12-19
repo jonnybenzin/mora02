@@ -52,3 +52,7 @@ body.screen .page > .main > .row > .body > [class*="gradient"] { pointer-events:
 body.screen .page > .main > .row { position: relative; }
 body.screen .page > .main > .row > .body { flex: 1 1 auto; width: 100%; min-width: 0; }
 body.screen .page > .main > .row > .iconsright { position: absolute; top: 0; right: var(--scrollbar-w, 12px); z-index: 4; }
+/* the open bucket (base.js: has-bucket-open) is wider than the icon column it opens in: the
+   column gives way and keeps its icons at the right edge, below the bucket. Mechanics until
+   a screen is drawn with the bucket open; the column's own 40 px and clipping are Penpot's. */
+body.screen .page > .main > .row > .iconsright.has-bucket-open { width: auto; overflow: visible; align-items: flex-end; }

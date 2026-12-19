@@ -97,7 +97,11 @@
  * (the compiled CSS then hides the label). A file that is no picture gets the thumb of its
  * kind, static-thumb--icon with the kind's icon (KINDS below: one line per kind that has
  * an icon in the sprite); a kind without one gets an empty thumb. inputDropClear(root)
- * empties it again. */
+ * empties it again.
+ * An entry carried out of the bucket (sidebar-bucket below; it travels as
+ * "application/x-bucket-item") is taken like a file: held to data-accept by its name, shown
+ * as a thumb, and said with "drop-item" ({item}) instead of "drop-files" - it is a
+ * reference to a file the server has, there is nothing to upload. */
 (function () {
   var picker = null, target = null;
   var KINDS = [[/^audio\//, 'aud']];   // MIME type -> icon of static-thumb.default.icon
@@ -161,7 +165,23 @@
     picker.click();
   }
   function zone(e) { return e.target.closest ? e.target.closest('.input-drop') : null; }
-  function carriesFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+  var ITEM = 'application/x-bucket-item';
+  function carries(e, kind) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], kind) >= 0; }
+  function carriesFiles(e) { return carries(e, 'Files') || carries(e, ITEM); }
+  function takeItem(root, item) {
+    var name = item.label || String(item.url || '').split('/').pop();
+    if (!accepts(root, { name: name, type: '' })) {
+      root.dispatchEvent(new CustomEvent('drop-refused', { bubbles: true, detail: { files: [{ name: name }] } }));
+      return;
+    }
+    if (root.hasAttribute('data-single')) clear(root);
+    var t = document.createElement('span'), picture = item.thumb || (item.type !== 'video' ? item.url : '');
+    t.className = 'static-thumb'; t.dataset.slot = 'image'; t.dataset.fit = 'contain'; t.title = name;
+    if (picture) t.style.cssText = 'background-image:url("' + String(picture).replace(/"/g, '%22') + '");background-size:contain;background-repeat:no-repeat;background-position:center';
+    root.insertBefore(t, root.querySelector(':scope > .main'));
+    root.classList.add('is-filled');
+    root.dispatchEvent(new CustomEvent('drop-item', { bubbles: true, detail: { item: item } }));
+  }
   document.addEventListener('click', function (e) { var root = zone(e); if (root) open(root); });
   document.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('input-drop')) { e.preventDefault(); open(e.target); }
@@ -181,6 +201,10 @@
     var root = zone(e); if (!root || !carriesFiles(e)) return;
     e.preventDefault();
     root.classList.remove('is-active');
+    if (carries(e, ITEM)) {
+      try { takeItem(root, JSON.parse(e.dataTransfer.getData(ITEM))); } catch (err) { /* not an entry after all */ }
+      return;
+    }
     take(root, e.dataTransfer.files);
   });
   window.inputDropClear = clear;
@@ -1034,4 +1058,206 @@ document.addEventListener('click', function (e) {
     else return;
     put(root, n); e.preventDefault();
   });
+})();
+
+/* sidebar-bucket: what a session keeps to hand - results put aside with a click, to be
+ * looked at, saved under a name and brought back. It lives where the page draws the
+ * bucket icon (.iconsright), in four forms:
+ *
+ *   closed, empty    the drawn icon trigger
+ *   closed, filled   notify (the icon with the pulsing dot) - "something is in here"
+ *   open             sidebar-bucket: one row per entry (thumb, name, cross), as high as
+ *                    its entries; Save / Load / Clear on top; the header closes it
+ *   save, load       sidebar-bucket--save (a name and Save) and sidebar-bucket--load (the
+ *                    saved buckets: a click on one brings it back, its cross deletes it)
+ *
+ * The forms are the drawn ones, taken from the gallery when first needed; the drawn rows
+ * are samples (the first is the pattern). An entry is a reference, not a copy:
+ * {type, url, thumb, label, ref, source, added_at} - the format the pilot stores
+ * (/bucket/save), with `ref`: the asset reference of the file (asset://store/name), which is
+ * what a command needs to work on it. A row can be carried onto a drop zone (input-drop).
+ * The entries stay with the tab (sessionStorage), so a reload keeps them.
+ * window.bucket = { items(), add(item), has(url), remove(index), clear() }; "bucket-change"
+ * on document says that the entries changed. */
+(function () {
+  var KEY = 'pilot_bucket', view = 'closed', shown = null, plain = null, forms = null, loading = null;
+  function host() { return document.querySelector('.page > .main > .row > .iconsright'); }
+  function items() { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+  function keep(list) {
+    try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* storage full or off: the bucket is the page's for now */ }
+    render();
+    document.dispatchEvent(new CustomEvent('bucket-change', { detail: { items: list } }));
+  }
+  function api(path, init) {
+    if (typeof API_BASE === 'undefined') return Promise.reject(new Error('no pilot'));
+    return fetch(API_BASE + path, init).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status)); return d; }); });
+  }
+  // the drawn forms, once: the gallery holds every component as it is compiled
+  function drawn() {
+    if (forms) return Promise.resolve(forms);
+    loading = loading || fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
+      var doc = new DOMParser().parseFromString(text, 'text/html'), one = function (s) { return doc.querySelector(s); };
+      forms = { open: one('.sidebar-bucket:not(.sidebar-bucket--save):not(.sidebar-bucket--load)'), save: one('.sidebar-bucket--save'),
+                load: one('.sidebar-bucket--load'), notify: one('.notify'), error: one('.row-error') };
+      // a sidebar takes its width from what holds it; the gallery holds it at the width it is drawn in
+      ['open', 'save', 'load'].forEach(function (k) {
+        var wide = forms[k] && /(\d+)px/.exec((forms[k].parentNode && forms[k].parentNode.getAttribute('style')) || '');
+        if (wide) forms[k].style.width = wide[1] + 'px';
+      });
+      return forms;
+    });
+    return loading;
+  }
+  function put(el) {
+    var at = host(); if (!at || !el) return;
+    if (!plain) plain = at.querySelector(':scope > .trigger[aria-label="bucket"]');
+    var now = shown || plain; if (!now || !now.parentNode) return;
+    if (now !== el) now.replaceWith(el);
+    shown = el;
+    at.classList.toggle('has-bucket-open', el.classList.contains('sidebar-bucket'));
+  }
+  // one row per entry in a drawn list: the first row is the pattern, the lines keep their rhythm
+  function rows(list, entries, fill) {
+    if (!list._pattern) {
+      var kids = Array.prototype.slice.call(list.children), isLine = function (k) { return k.classList.contains('static-divider'); };
+      list._pattern = { row: kids.filter(function (k) { return !isLine(k); })[0], line: kids.filter(isLine)[0],
+                        first: !!kids.length && isLine(kids[0]), last: kids.length > 1 && isLine(kids[kids.length - 1]) };
+    }
+    var p = list._pattern;
+    list.textContent = '';
+    if (!p.row) return;
+    entries.forEach(function (entry, i) {
+      if (p.line && (i || p.first)) list.appendChild(p.line.cloneNode(true));
+      var row = p.row.cloneNode(true);
+      fill(row, entry, i);
+      list.appendChild(row);
+    });
+    if (p.line && p.last && entries.length) list.appendChild(p.line.cloneNode(true));
+    list.classList.toggle('is-hidden', !entries.length);   // nothing in it: no lines of an empty list
+  }
+  function say(el, text) {   // what went wrong, as the drawn error row above the buttons
+    var sections = el.querySelector(':scope > .sections'); if (!sections) return;
+    Array.prototype.slice.call(sections.querySelectorAll('.row-error')).forEach(function (r) { r.remove(); });
+    if (!text || !forms.error) return;
+    var row = forms.error.cloneNode(true), label = row.querySelector('.label');
+    if (label) label.textContent = text;
+    sections.insertBefore(row, sections.querySelector(':scope > [class*="row-trigger"]'));
+  }
+  function render() {
+    var at = host(); if (!at) return;
+    var list = items();
+    if (view === 'closed' && !list.length) { if (shown && plain && shown !== plain) { shown.replaceWith(plain); shown = plain; at.classList.remove('has-bucket-open'); } return; }
+    drawn().then(function (f) {
+      if (view === 'closed') {
+        if (!f.notify) return;
+        var dot = f.notify.cloneNode(true), trigger = dot.querySelector('.trigger'), use = dot.querySelector('use');
+        if (trigger) trigger.setAttribute('aria-label', 'bucket');
+        if (use) use.setAttribute('href', 'icons/icons.svg#bucket');
+        dot.dataset.bucket = 'closed';
+        put(dot);
+        return;
+      }
+      var form = f[view] || f.open; if (!form) return;
+      var el = form.cloneNode(true);
+      el.dataset.bucket = view;
+      if (view === 'open') {
+        var entries = el.querySelector('.list');
+        if (entries) rows(entries, list, function (row, entry, i) {
+          var thumb = row.querySelector('.static-thumb'), title = row.querySelector('.title');
+          row.dataset.index = i;
+          row.draggable = true;   // carried onto a drop zone of a command (input-drop takes it)
+          if (thumb) thumb.style.backgroundImage = entry.thumb || (entry.type !== 'video' && entry.url) ? 'url("' + String(entry.thumb || entry.url).replace(/"/g, '%22') + '")' : 'none';
+          if (title) { title.textContent = entry.label || entry.url.split('/').pop(); title.title = entry.url; }
+        });
+        // nothing to save or to clear in an empty bucket
+        Array.prototype.forEach.call(el.querySelectorAll(':scope > .actions > .trigger'), function (t) {
+          if (/^(save|clear)$/i.test(t.textContent.trim())) t.disabled = !list.length;
+        });
+      } else if (view === 'save') {
+        var name = el.querySelector('.input-field'), hint = el.querySelector('.input > .label');
+        if (hint) hint.textContent = 'Name...';
+        put(el);
+        if (name) name.focus();
+        return;
+      } else if (view === 'load') {
+        var saved = el.querySelector('.list');
+        if (saved) rows(saved, [], function () {});
+        put(el);
+        api('/bucket/list').then(function (d) {
+          if (shown !== el || !saved) return;
+          rows(saved, d.buckets || [], function (row, b) {
+            var title = row.querySelector('.title'), meta = row.querySelector('.meta');
+            row.dataset.saved = b.id;
+            if (title) title.textContent = b.name || 'Untitled';
+            if (meta) meta.textContent = (b.item_count || 0) + ' items \u00b7 ' + String(b.created_at || '').slice(0, 16).replace('T', ' ');
+          });
+          if (!(d.buckets || []).length) say(el, 'No saved buckets yet.');
+        }, function (err) { if (shown === el) say(el, 'The saved buckets could not be read (' + err.message + ').'); });
+        return;
+      }
+      put(el);
+    });
+  }
+  function go(to) { view = to; render(); }
+  window.bucket = {
+    items: items,
+    has: function (url) { return items().some(function (it) { return it.url === url; }); },
+    add: function (item) {
+      var list = items();
+      list.push({ type: item.type || 'image', url: item.url || '', thumb: item.thumb || '', label: item.label || '',
+                  ref: item.ref || '', source: item.source || 'unknown', added_at: new Date().toISOString() });
+      keep(list);
+    },
+    remove: function (index) { var list = items(); list.splice(index, 1); keep(list); },
+    clear: function () { keep([]); }
+  };
+  document.addEventListener('click', function (e) {
+    var at = host(); if (!at || !e.target.closest || !at.contains(e.target)) return;
+    // closed: the icon (plain or with its dot) opens
+    if (e.target.closest('.iconsright > .trigger[aria-label="bucket"], .iconsright > .notify')) { go('open'); return; }
+    var el = e.target.closest('.sidebar-bucket'); if (!el) return;
+    if (e.target.closest('.sidebar-bucket > .header')) { go('closed'); return; }
+    var t = e.target.closest('.trigger'), word = t ? t.textContent.trim().toLowerCase() : '';
+    if (t && t.closest('.sidebar-bucket > .actions')) {
+      if (word === 'clear') { window.bucket.clear(); go('open'); }
+      else if (word === 'save') go(el.dataset.bucket === 'save' ? 'open' : 'save');
+      else if (word === 'load') go(el.dataset.bucket === 'load' ? 'open' : 'load');
+      return;
+    }
+    var row = e.target.closest('.list > .list-row');
+    if (el.dataset.bucket === 'open' && row && t) { window.bucket.remove(+row.dataset.index); return; }   // the cross of an entry
+    if (el.dataset.bucket === 'load' && row) {
+      var id = row.dataset.saved;
+      if (t) {   // the cross of a saved bucket: it is deleted where it is stored
+        api('/bucket/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () { if (shown === el) go('load'); },
+          function (err) { say(el, 'Not deleted (' + err.message + ').'); });
+      } else {   // the saved bucket takes the place of what is in the bucket now
+        api('/bucket/' + encodeURIComponent(id)).then(function (d) {
+          keep((d.items || []).map(function (it) { return { type: it.type || 'image', url: it.url || '', thumb: it.thumb || '', label: it.label || '', ref: it.ref || '', source: it.source || 'unknown', added_at: it.added_at || new Date().toISOString() }; }));
+          go('open');
+        }, function (err) { say(el, 'Not loaded (' + err.message + ').'); });
+      }
+      return;
+    }
+    if (t && word === 'cancel') { go('open'); return; }
+    if (t && word === 'save' && el.dataset.bucket === 'save') saveAs(el);
+  });
+  function saveAs(el) {
+    var field = el.querySelector('.input-field'), name = field ? field.value.trim() : '';
+    if (!name) { say(el, 'Give the bucket a name.'); if (field) field.focus(); return; }
+    api('/bucket/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, items: items() }) })
+      .then(function () { go('open'); }, function (err) { say(el, 'Not saved (' + err.message + ').'); });
+  }
+  document.addEventListener('dragstart', function (e) {
+    var row = e.target.closest ? e.target.closest('.sidebar-bucket[data-bucket="open"] .list > .list-row') : null; if (!row) return;
+    var entry = items()[+row.dataset.index]; if (!entry) return;
+    e.dataTransfer.setData('application/x-bucket-item', JSON.stringify(entry));
+    e.dataTransfer.effectAllowed = 'copy';
+  });
+  // Return in the name field saves, as its trigger does
+  document.addEventListener('keydown', function (e) {
+    var el = e.key === 'Enter' && e.target.closest ? e.target.closest('.sidebar-bucket[data-bucket="save"]') : null;
+    if (el && e.target.classList.contains('input-field')) { e.preventDefault(); saveAs(el); }
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 })();
