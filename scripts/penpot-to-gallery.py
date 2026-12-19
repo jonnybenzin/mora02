@@ -4235,7 +4235,17 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
         if same_role is not None and p in out and {k: v for k, v in same_role["css"].items() if not k.startswith("@")} != {k: v for k, v in out[p]["css"].items() if not k.startswith("@")}:
             rd.findings.append(f"{plabel}: two parts share this role and differ; the second one overrides the first - name them apart")
         if ch.get("hidden") and p in out:   # the eye is off: the part keeps its rules but takes no room
-            out[p]["css"]["display"] = "none"
+            alike = [c for c in siblings if (instance_of(c) or (None,))[0] == role] if inst else []
+            if len(alike) > 1 and not all(c.get("hidden") for c in alike):
+                # One of several placed copies of a type is off (the line above a hidden
+                # Advanced part, among the four lines of a command's panel): they share one
+                # rule, and `display: none` on it took all of them away - the lines around
+                # the switch of /upscale, /expand, /gif and /clip were gone (2026-12-19). The
+                # hidden one is addressed by its place, as a copy's own hidden parts are:
+                # the markup renders the children in this order, hidden ones included
+                out[path + (f"{role}@{position}",)] = {"kind": "hidden", "css": {"display": "none"}, "shape": ch}
+            else:
+                out[p]["css"]["display"] = "none"
     told_apart(out, path, twins)
     return out
 
