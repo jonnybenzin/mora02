@@ -25,7 +25,7 @@
   while (thread.firstChild) thread.removeChild(thread.firstChild);
 
   var sid = null, streaming = false;
-  function now() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function now(ts) { var d = ts ? new Date(ts * 1000) : new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function modelLabel() { var lit = sw && sw.querySelector('.select-switch-option[aria-checked=true] .label'); return lit ? lit.textContent.trim() : 'Model'; }
   function modelKey(value) { return String(value || '').trim().toLowerCase().split(/\s+/)[0]; }
   function nearBottom() { return content.scrollHeight - content.scrollTop - content.clientHeight < 120; }
@@ -45,16 +45,16 @@
     el.querySelectorAll('pre code').forEach(function (c) { if (!c.dataset.highlighted) { try { hljs.highlightElement(c); } catch (e) {} } });
   }
 
-  function addUser(text) {
+  function addUser(text, ts) {
     var el = tplUser.cloneNode(true);
-    q('.author', el).textContent = 'User'; q('.time', el).textContent = now();
+    q('.author', el).textContent = 'User'; q('.time', el).textContent = now(ts);
     q('.content > .text', el).textContent = text; el.dataset.raw = text;
     thread.appendChild(el); scrollDown(true); return el;
   }
-  function addAnswer(label) {
+  function addAnswer(label, ts) {
     var el = tplAnswer.cloneNode(true);
     el.setAttribute('aria-busy', 'true');
-    q('.author', el).textContent = label || modelLabel(); q('.time', el).textContent = now();
+    q('.author', el).textContent = label || modelLabel(); q('.time', el).textContent = now(ts);
     thread.appendChild(el); scrollDown(true); return el;
   }
   function setAnswer(el, text, done) {
@@ -77,6 +77,41 @@
     }
     return sid;
   }
+  /* A session that was held before is shown again: the page was left for another one and
+   * come back to, or reloaded, or the session was picked from the list. The thread is what
+   * the pilot kept (GET /session/{sid}/messages), message for message as it was said. */
+  function keyOf(model) {   // the key of the switch that stands for a model, if it has one
+    return sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) { return modelKey(k.dataset.value) === model; });
+  }
+  function labelOf(model) {   // who answered: the model as the switch names it; what a command answered is the pilot's
+    var key = keyOf(model), label = key && key.querySelector('.label');
+    return label ? label.textContent.trim() : 'Pilot';
+  }
+  function showThread(d) {
+    while (thread.firstChild) thread.removeChild(thread.firstChild);
+    (d.messages || []).forEach(function (m) {
+      if ((m.kind || 'text') !== 'text') return;   // a run of a command is drawn by its own slice
+      if (m.role === 'user') addUser(m.content, m.timestamp);
+      else setAnswer(addAnswer(labelOf(m.model), m.timestamp), m.content || '', true);
+    });
+    var key = keyOf(d.model);
+    if (key && key.getAttribute('aria-checked') !== 'true' && window.selectSwitchChoose) window.selectSwitchChoose(key);
+    if (costEl) costEl.textContent = (Number(d.cost_usd) || 0).toFixed(2) + '$';
+    scrollDown(true);
+  }
+  async function openSession(id) {   // true when the session is there and now shown
+    if (streaming || !id) return false;
+    try {
+      var r = await fetch(API_BASE + '/session/' + encodeURIComponent(id) + '/messages');
+      if (!r.ok) return false;
+      var d = await r.json();
+      sid = id; try { sessionStorage.setItem('pilot_next_sid', sid); } catch (e) {}
+      showThread(d);
+      return true;
+    } catch (e) { return false; }
+  }
+  window.chatOpenSession = openSession;
+
   async function refreshCost() {
     if (!sid || !costEl) return;
     try {
@@ -735,5 +770,12 @@
   });
 
   if (typeof marked !== 'undefined' && marked.setOptions) marked.setOptions({ breaks: true, gfm: true });
-  ensureSession().then(refreshCost);
+  /* at start: the chat this tab was in comes back; one the pilot no longer knows (nothing
+   * was ever said in it and the pilot was restarted) gives way to a new one */
+  (async function () {
+    var held = null; try { held = sessionStorage.getItem('pilot_next_sid') || null; } catch (e) {}
+    if (held && await openSession(held)) return;
+    if (held) { try { sessionStorage.removeItem('pilot_next_sid'); } catch (e) {} }
+    ensureSession().then(refreshCost);
+  })();
 })();
