@@ -150,8 +150,10 @@
                 '/stock': 'Search stock photos.' };
   var SETTINGS = { default: true, edit: true };
   var faces = {}, runs = new WeakMap();           // vocabulary -> {face: element}; face element -> its run
+  var errorSample = null;                         // the drawn error row (row-error), taken from the gallery
   var facesLoaded = fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
     var doc = new DOMParser().parseFromString(text, 'text/html');
+    errorSample = doc.querySelector('.row-error');
     doc.querySelectorAll('.vocab--command[data-command][data-face]').forEach(function (el) {
       (faces[el.dataset.command] = faces[el.dataset.command] || {})[el.dataset.face] = el;
       // a face takes its width from what holds it; the gallery holds it at the width it is drawn in
@@ -247,18 +249,19 @@
    * before the command's own. What a zone takes is what the vocabulary is typed for:
    * images, and where it reads anything (a clip) videos too; a parameter that takes
    * sound (a clip's soundtrack) takes a sound file. */
-  var IMAGES = 'image/png,image/jpeg,image/webp', VIDEOS = 'video/mp4,video/quicktime,video/webm',
+  var IMAGES = 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp', VIDEOS = 'video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm',
       SOUNDS = 'audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/flac,audio/ogg,.mp3,.wav,.m4a,.flac,.ogg';
   function zoneOf(run, part) {
     var v = OPS[run.op]; if (!v) return null;
     var name = part.dataset.param;
     if (name === 'input') {
       return v.consumes === 'one' || v.consumes === 'many'
-        ? { name: name, single: v.consumes === 'one', accept: v.input_type === 'any' ? IMAGES + ',' + VIDEOS : IMAGES } : null;
+        ? { name: name, single: v.consumes === 'one', accept: v.input_type === 'any' ? IMAGES + ',' + VIDEOS : IMAGES,
+            takes: v.input_type === 'any' ? 'images and videos' : 'images' } : null;
     }
     var p = (v.params || []).filter(function (x) { return x.name === name; })[0];
-    return p && p.takes === 'image' ? { name: name, single: true, accept: IMAGES }
-         : p && p.takes === 'audio' ? { name: name, single: true, accept: SOUNDS } : null;
+    return p && p.takes === 'image' ? { name: name, single: true, accept: IMAGES, takes: 'images' }
+         : p && p.takes === 'audio' ? { name: name, single: true, accept: SOUNDS, takes: 'sound files' } : null;
   }
   function isVideo(entry) { return /^video\//.test(entry.file.type) || /\.(mp4|mov|webm)$/i.test(entry.file.name); }
   // a still of a video for its row: the first frame, drawn once
@@ -286,11 +289,49 @@
       if (zone.single) drop.setAttribute('data-single', ''); else drop.removeAttribute('data-single');
     });
   }
+  /* What is wrong with a field of a form stands in the form, as the drawn error row
+   * (row-error) right behind the row it is about (user 2026-12-19), as in the lab - not
+   * as a message below the command. One row per field: a new reason takes the place of
+   * the one before, the cross puts it away, and it goes when the field is given what it
+   * takes. Without the drawn row (the gallery did not load) the thread says it. */
+  function sayAt(run, param, text) {
+    var part = run.el && q('[data-param="' + param + '"]', run.el), at = part;
+    // a parameter that shares a row (a cell): the reason goes behind the whole row
+    while (at && !/(^|\s)row-/.test(at.className) && at.parentNode && at.parentNode !== run.el) at = at.parentNode;
+    if (!errorSample || !at || !/(^|\s)row-/.test(at.className)) { setAnswer(addAnswer('Pilot'), text, true); scrollDown(); return; }
+    unsay(run, param);
+    var row = errorSample.cloneNode(true), label = q('.label', row);
+    row.dataset.about = param; row._at = Date.now();
+    if (label) label.textContent = text;
+    at.parentNode.insertBefore(row, at.nextSibling);
+  }
+  function unsay(run, param, before) {
+    if (!run.el) return;
+    Array.prototype.slice.call(run.el.querySelectorAll('.row-error')).forEach(function (row) {
+      if (row.dataset.about === param && (before == null || row._at < before)) row.remove();
+    });
+  }
+  thread.addEventListener('click', function (e) {
+    var cross = e.target.closest && e.target.closest('.vocab--command .row-error .trigger');
+    if (cross) cross.closest('.row-error').remove();
+  });
+  // a file of a kind the zone does not take (base.js holds a drop to data-accept): said at
+  // once, not by the step that chokes on it a minute later
+  thread.addEventListener('drop-refused', function (e) {
+    var run = runOf(e.target), part = e.target.closest('[data-param]'); if (!run || !part) return;
+    var zone = zoneOf(run, part), names = ((e.detail && e.detail.files) || []).map(function (f) { return f.name; });
+    if (!zone || !names.length) return;
+    var label = q('.cell-label .label', part);
+    sayAt(run, zone.name, names.join(', ') + ' not taken: ' + ((label && label.textContent.trim()) || 'this field') + ' takes ' + zone.takes + ' only.');
+  });
   thread.addEventListener('drop-files', function (e) {
     var run = runOf(e.target), part = e.target.closest('[data-param]'); if (!run || !part) return;
     var zone = zoneOf(run, part); if (!zone) return;
     var came = ((e.detail && e.detail.files) || []).map(function (file) { return { file: file, name: '' }; });
     run.files[zone.name] = zone.single ? came.slice(0, 1) : (run.files[zone.name] || []).concat(came);
+    // the field has what it takes: a reason said before this drop is settled (one said
+    // with it - a file of the same drop that was refused - stays)
+    unsay(run, zone.name, Date.now() - 50);
     if (zone.name === 'input' && fileList(run.el)) {
       // the list below shows them, in their order: the zone stays the place to drop more
       window.inputDropClear(e.target.closest('.input-drop'));
@@ -439,7 +480,18 @@
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || d.detail || ('HTTP ' + r.status));
     var res = d.result || {};
-    if (res.ok === false || res.status === 'error') throw new Error((res.error && (res.error.message || JSON.stringify(res.error))) || res.status || 'the run failed');
+    if (res.ok === false || res.status === 'error') {
+      // what the step itself said stands in the run's log; the runner only knows that a call failed
+      var said = '';
+      if (res.run_id) {
+        try {
+          var failedLog = await fetch(API_BASE + '/sr/pipeline/run/' + encodeURIComponent(res.run_id));
+          var bad = failedLog.ok ? ((await failedLog.json()).steps || []).filter(function (s) { return s.status === 'failed'; })[0] : null;
+          if (bad && bad.error) said = (bad.step_id || bad.op || 'step') + ': ' + String(bad.error).split('\n')[0];
+        } catch (e) { said = ''; }
+      }
+      throw new Error(said || (res.error && (res.error.message || JSON.stringify(res.error))) || res.status || 'the run failed');
+    }
     if (!res.run_id) throw new Error('the run has no id, its result cannot be read');
     var log = await fetch(API_BASE + '/sr/pipeline/run/' + encodeURIComponent(res.run_id));
     if (!log.ok) throw new Error('run log: HTTP ' + log.status);
@@ -475,8 +527,7 @@
     // the thread, and not by the step after a minute in the queue
     var v = OPS[run.op], needs = v && (v.consumes === 'one' || v.consumes === 'many') && !v.consumes_optional;
     if (needs && !(filesOf(run).input || []).length) {
-      setAnswer(addAnswer('Pilot'), '**Nothing to work on yet.** Drop ' + (v.consumes === 'many' ? 'one or more files' : 'an image') + ' into the form first.', true);
-      scrollDown();
+      sayAt(run, 'input', 'Nothing to work on yet: drop ' + (v.consumes === 'many' ? 'one or more files' : 'an image') + ' here first.');
       return;
     }
     // read off the settings face, before the busy one takes its place

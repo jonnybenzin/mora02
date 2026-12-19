@@ -88,7 +88,9 @@
 /* input-drop: the field that takes files. A click, Enter or Space opens the file dialog;
  * a file dragged over it shows .is-active; a drop or a choice dispatches "drop-files"
  * ({files}: the ones that came with this drop) on the root. data-accept on the root narrows
- * the dialog (as <input accept>). It takes as many files as it is given, and what comes
+ * the dialog (as <input accept>: MIME types, `image/*`, `.ext`) and is held to on a drop
+ * as well - a dragged file goes past the dialog; what it does not name is not taken, and
+ * "drop-refused" ({files}) says which. It takes as many files as it is given, and what comes
  * later joins what is there; with data-single on the root it holds one file, and the next
  * one takes its place. What was taken shows as .static-thumb elements in the order they
  * came, before .main - the plus stays behind the last one - and the root gets .is-filled
@@ -110,8 +112,21 @@
     });
     root.classList.remove('is-filled');
   }
+  function accepts(root, f) {
+    var named = (root.dataset.accept || '').split(',').map(function (a) { return a.trim().toLowerCase(); }).filter(Boolean);
+    var type = (f.type || '').toLowerCase(), name = (f.name || '').toLowerCase();
+    return !named.length || named.some(function (a) {
+      if (a.charAt(0) === '.') return name.slice(-a.length) === a;
+      return /\/\*$/.test(a) ? type.indexOf(a.slice(0, -1)) === 0 : type === a;
+    });
+  }
   function take(root, list) {
     var files = Array.prototype.slice.call(list || []);
+    var refused = files.filter(function (f) { return !accepts(root, f); });
+    if (refused.length) {
+      files = files.filter(function (f) { return accepts(root, f); });
+      root.dispatchEvent(new CustomEvent('drop-refused', { bubbles: true, detail: { files: refused } }));
+    }
     var single = root.hasAttribute('data-single');
     if (single) files = files.slice(0, 1);
     if (!files.length) return;
