@@ -90,11 +90,14 @@ def create_gif(
     size: Optional[str] = None,
     *,
     user_id: str = "default",
+    in_order: bool = False,
 ) -> Asset:
     """Create an animated GIF from a list of image files.
 
     Args:
-        input_files: paths to source images (sorted alphabetically before encoding).
+        input_files: paths to source images, sorted alphabetically before encoding
+            (the files of a folder); with ``in_order`` they stay in the order given
+            (the refs a pipeline step is handed - their order is the author's).
         output_path: where to save the GIF.
         durations: comma-separated seconds per frame, e.g. "1,2,2,4".
         quality: one of "low" / "medium" / "high" / "ultra".
@@ -108,7 +111,9 @@ def create_gif(
     Raises:
         MediaError: when no valid image files exist or saving fails.
     """
-    images = sorted(f for f in input_files if f.suffix.lower() in _IMAGE_EXTENSIONS)
+    images = [f for f in input_files if f.suffix.lower() in _IMAGE_EXTENSIONS]
+    if not in_order:
+        images = sorted(images)
     if not images:
         raise MediaError("No valid image files found")
 

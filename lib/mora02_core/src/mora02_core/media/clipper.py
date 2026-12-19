@@ -163,6 +163,7 @@ def create_clip(
     transition: str = "1",
     *,
     user_id: str = "default",
+    in_order: bool = False,
 ) -> Asset:
     """Assemble an MP4 from images (Ken-Burns) and video snippets.
 
@@ -188,7 +189,9 @@ def create_clip(
     fps = _DEFAULT_FPS
 
     media = []
-    for f in sorted(input_files, key=lambda x: x.name):
+    # the files of a folder go by name; the refs of a pipeline step (in_order) keep the
+    # order they are handed in - a list put in order by hand came out alphabetical
+    for f in (input_files if in_order else sorted(input_files, key=lambda x: x.name)):
         ext = f.suffix.lower()
         if ext in _IMAGE_EXTENSIONS:
             media.append({"path": f, "type": "image"})

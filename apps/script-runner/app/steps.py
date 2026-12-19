@@ -97,6 +97,8 @@ router = APIRouter()
 # clipper is pushed to a thread inside its handler so it can't stall the loop.
 
 _STEP_IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+_STEP_VIDEO_EXTS = (".mp4", ".mov", ".webm")
+_STEP_AUDIO_EXTS = (".mp3", ".wav", ".m4a", ".flac", ".ogg")
 
 # llm.image_prompt — turns a short subject into one rich text-to-image prompt.
 # Plain local qwen completion (NOT the openclaw llm-task plugin, which breaks on
@@ -149,7 +151,10 @@ async def _step_source_file(inputs: List[str], params: dict) -> dict:
             raise ValueError(f"no image files in store {store!r} ({root})")
         target = candidates[-1] if params.get("pick", "latest") != "oldest" else candidates[0]
     ref = asset_refs.ref_for_path(target, store)
-    return {"ok": True, "op": "source.file", "out": ref, "type": "image"}
+    # a file named outright can be a video or a sound (the uploads store takes both);
+    # the newest one picked is always an image
+    kind = "video" if target.suffix.lower() in _STEP_VIDEO_EXTS else "audio" if target.suffix.lower() in _STEP_AUDIO_EXTS else "image"
+    return {"ok": True, "op": "source.file", "out": ref, "type": kind}
 
 
 async def _step_source_find(inputs: List[str], params: dict) -> dict:
@@ -1156,6 +1161,7 @@ async def _step_clip_generate(inputs: List[str], params: dict) -> dict:
         resolution=resolution,
         durations=params.get("durations", "4"),
         animation=params.get("animation", "pan"),
+        in_order=True,   # the refs come in the order the flow wires them
     )
     # Optional soundtrack: lay a resolved audio ref (e.g. a music.generate output)
     # over the assembled clip as its music track, cut to the clip length.
@@ -1215,6 +1221,7 @@ async def _step_gif_create(inputs: List[str], params: dict) -> dict:
         params.get("durations", "1"),
         quality=params.get("quality", "medium"),
         size=params.get("size"),
+        in_order=True,   # the refs come in the order the flow wires them
     )
     out_ref = asset_refs.ref_for_path(asset.path, out_store)
     return {"ok": True, "op": "gif.create",
