@@ -1434,6 +1434,13 @@ def _pulldown_rules(ptype: str, variant: str, states: dict, opt_states: dict, rd
             ch["height"] = var(t["height"]) if t.get("height") else ch["width"]   # square; the lock keeps it so
             ch["@icon"] = chevron["name"][4:]
             ch["@rotation"] = float(chevron.get("rotation") or 0)  # Penpot and CSS both turn clockwise
+            # The arrow's colour is the fill token of its drawn shape, as an expander's is.
+            # Left out, the arrow took the text colour of whatever holds the pulldown - and
+            # stood black on black in the feedback form, where nothing above sets one
+            # (2026-12-19).
+            shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool") and color_of(c.get("fills") or []))
+            if ((shape or {}).get("appliedTokens") or {}).get("fill"):
+                ch["color"] = var(shape["appliedTokens"]["fill"])
             if value and chevron["x"] < value["x"]:
                 ch["order"] = "-1"   # drawn before the value (the compact pulldown: the arrow does not jump with the word)
             if not t.get("width") or not (t.get("height") or chevron.get("proportionLock")):
@@ -3477,7 +3484,12 @@ ALIGN = {"start": "flex-start", "end": "flex-end", "center": "center", "stretch"
 
 
 def css_class(role: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", role.lower()).strip("-") or "part"
+    # An underscore stays: it is a letter of a class name, and a component's own rules and
+    # its markup write the type as it is named (`.row-trigger-full_compact`). Turned into a
+    # hyphen here, the rule that PLACES such a component in another one named a class no
+    # element has (`... > .row-trigger-full-compact`), and the row kept the width it has
+    # on its own: Send was cut off in the feedback form (2026-12-19).
+    return re.sub(r"[^a-z0-9_]+", "-", role.lower()).strip("-") or "part"
 
 
 def line_px(typo: str | None, lookup: dict) -> float | None:
