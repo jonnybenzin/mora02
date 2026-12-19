@@ -54,12 +54,23 @@ body.screen .page > .main > .row > .body > [class*="gradient"] { pointer-events:
 body.screen .page > .main > .row { position: relative; }
 body.screen .page > .main > .row > .body { flex: 1 1 auto; width: 100%; min-width: 0; }
 body.screen .page > .main > .row > .iconsright { position: absolute; top: 0; right: var(--scrollbar-w, 12px); z-index: 4; }
-/* the open bucket (base.js: has-bucket-open) is wider than the icon column it opens in: the
-   column gives way and keeps its icons at the right edge, below the bucket. Mechanics until
-   a screen is drawn with the bucket open; the column's own 40 px and clipping are Penpot's. */
-body.screen .page > .main > .row > .iconsright.has-bucket-open { width: auto; overflow: visible; align-items: flex-end; }
-/* the holder of the open bucket (base.js): it has the bucket's size and reaches it in motion,
-   as the builder's sidebar does; the bucket inside keeps its size and is clipped meanwhile */
-body.screen .page > .main > .row > .iconsright > .bucket-holder { position: relative; flex: none; overflow: hidden;
+/* an open panel of the icon column (the bucket, the feedback form; base.js: iconPanel) is
+   wider than the column it opens in: the column gives way and keeps its icons at the right
+   edge. Mechanics until a screen is drawn with a panel open; the column's own 40 px and
+   clipping are Penpot's. */
+body.screen .page > .main > .row > .iconsright.has-panel-open { width: auto; overflow: visible; align-items: flex-end; }
+/* notify stretches across its column as drawn; beside an open panel that column is wide,
+   and the icon with its dot would stand at the left end of it */
+body.screen .page > .main > .row > .iconsright.has-panel-open > .notify { align-self: flex-end; }
+/* the holder of an open panel: it has the panel's size and reaches it in motion, as the
+   builder's sidebar does; the panel inside keeps its size and is clipped meanwhile */
+body.screen .page > .main > .row > .iconsright > .panel-holder { position: relative; flex: none; overflow: hidden;
   transition: width var(--motion-base), height var(--motion-base); }
-body.screen .page > .main > .row > .iconsright > .bucket-holder > .sidebar-bucket { position: absolute; top: 0; right: 0; }
+body.screen .page > .main > .row > .iconsright > .panel-holder > * { position: absolute; top: 0; right: 0; }
+/* The error row in a panel: drawn, its text stands on one line and is shortened with an
+   ellipsis in a pill of fixed height (static-error), which fits a form 600 px wide and not a panel of 250 - a reason
+   that cannot be read is none. Here it takes the panel's width and its text wraps. A
+   stopgap: once the text of static-error is drawn to wrap, this goes. */
+body.screen .page > .main > .row > .iconsright > .panel-holder .row-error { align-self: stretch; }
+body.screen .page > .main > .row > .iconsright > .panel-holder .row-error > .static-error { max-width: 100%; height: auto; }
+body.screen .page > .main > .row > .iconsright > .panel-holder .row-error > .static-error > .label { flex: 1 1 auto; white-space: normal; overflow: visible; }

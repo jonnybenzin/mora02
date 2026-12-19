@@ -386,9 +386,9 @@
       document.body.style.setProperty('--shell-icons-w', wide);
       // The header is a line of its own above the column's icons (they start below it): it
       // keeps the width it has beside the bare icons and does not give way when the bucket
-      // opens under it - the model switch stays where it stands (user 2026-12-19). The
+      // or the feedback form opens under it - the model switch stays where it stands (user 2026-12-19). The
       // content and the footer do make room, as the builder's canvas does for its sidebar.
-      if (!icons.classList.contains('has-bucket-open')) document.body.style.setProperty('--shell-icons-rest-w', wide);
+      if (!icons.classList.contains('has-panel-open')) document.body.style.setProperty('--shell-icons-rest-w', wide);
     };
     new ResizeObserver(measure).observe(icons); new ResizeObserver(measure).observe(row); measure();
   }
@@ -1068,6 +1068,105 @@ document.addEventListener('click', function (e) {
   });
 })();
 
+/* The icon column of a page (.iconsright) holds icons that open into a panel: the bucket,
+ * the feedback form. What they share stands here.
+ *
+ * window.iconPanel(label, {close}) is the place of one such icon (the trigger with that
+ * aria-label). One panel is open at a time: a panel that opens asks the others to close
+ * (`close` is how a panel puts its closed form back - the bucket's icon may carry its dot).
+ * A page that gets a third panel in this column registers it the same way.
+ *   put(el)   shows el there. An icon (the drawn trigger, or notify) stands in the column
+ *             itself. A panel (a sidebar-...) stands in a holder that is as large as the
+ *             panel and gets there in motion (--motion-base, as the builder's sidebar
+ *             does): it grows out of the icon's 40 px when the panel opens, follows when
+ *             its content changes, and shrinks back before the icon returns. The panel
+ *             inside keeps its own size all the while (the holder clips it), so nothing
+ *             in it reflows, and what stands below in the column moves along.
+ *   fit()     the open panel changed where it stands: the holder follows. A panel that
+ *             changes its own size (a text field that grows while one types) is seen
+ *             without being told
+ *   icon()    the drawn icon trigger; shown() what was put last; host() the column
+ * css/screen.css holds the holder's mechanics (has-panel-open, .panel-holder).
+ *
+ * window.drawnDoc() is the gallery as a document, fetched once: it holds every component
+ * as it is compiled, and a page takes from it what it shows only on demand.
+ * window.drawnWidth(el) gives such a component the width it is drawn in (the gallery holds
+ * it at that width; a sidebar takes its width from what holds it). */
+(function () {
+  var doc = null;
+  window.drawnDoc = function () {
+    doc = doc || fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); })
+      .then(function (text) { return new DOMParser().parseFromString(text, 'text/html'); });
+    return doc;
+  };
+  window.drawnWidth = function (el) {
+    var wide = el && /(\d+)px/.exec((el.parentNode && el.parentNode.getAttribute('style')) || '');
+    if (wide) el.style.width = wide[1] + 'px';
+    return el;
+  };
+  var ICON = 40, panels = [];
+  window.iconPanel = function (label, how) {
+    var shown = null, plain = null, holder = null, closing = null, me = null;
+    var grows = 'ResizeObserver' in window ? new ResizeObserver(function () { fit(); }) : null;
+    function host() { return document.querySelector('.page > .main > .row > .iconsright'); }
+    function icon() { var at = host(); if (!plain && at) plain = at.querySelector(':scope > .trigger[aria-label="' + label + '"]'); return plain; }
+    function mark() { var at = host(); if (at) at.classList.toggle('has-panel-open', !!at.querySelector(':scope > .panel-holder')); }
+    function fit() {
+      var el = holder && holder.parentNode && holder.firstElementChild;
+      if (!el || closing) return;
+      holder.style.width = el.offsetWidth + 'px';
+      holder.style.height = el.offsetHeight + 'px';
+    }
+    function put(el) {
+      var at = host(); if (!at || !el) return;
+      var now = shown || icon(); if (!now) return;
+      var opens = /(^|\s)sidebar-/.test(el.className), there = holder && holder.parentNode ? holder : null;
+      if (closing) { clearTimeout(closing.timer); closing = null; }
+      if (opens) {
+        if (!there) {
+          if (!now.parentNode) return;
+          holder = document.createElement('div');
+          holder.className = 'panel-holder';
+          holder.style.width = holder.style.height = ICON + 'px';
+          now.replaceWith(holder);
+        }
+        // one panel at a time: the others go back to their icon
+        panels.forEach(function (other) { if (other !== me && other.isOpen()) other.close(); });
+        if (holder.firstElementChild !== el) {
+          holder.replaceChildren(el);
+          if (grows) { grows.disconnect(); grows.observe(el); }
+        }
+        shown = el;
+        mark();
+        void holder.offsetWidth;   // the size it has now is where the motion starts
+        fit();
+        return;
+      }
+      shown = el;
+      if (!there) { if (now !== el && now.parentNode) now.replaceWith(el); mark(); return; }
+      // closing: the holder shrinks to the icon's size, then the icon takes its place
+      var box = holder, done = function () {
+        if (!closing || closing.el !== el) return;
+        closing = null;
+        if (box.parentNode) box.replaceWith(el);
+        mark();
+      };
+      closing = { el: el, timer: setTimeout(done, 700) };   // the net under a transition that never ends (a hidden tab)
+      box.addEventListener('transitionend', function ended(e) {
+        if (e.target !== box || e.propertyName !== 'height') return;
+        box.removeEventListener('transitionend', ended);
+        done();
+      });
+      box.style.width = box.style.height = ICON + 'px';
+    }
+    me = { host: host, icon: icon, put: put, fit: fit, shown: function () { return shown; },
+           isOpen: function () { return !!(holder && holder.parentNode) && !closing; },
+           close: function () { if (how && how.close) how.close(); else if (icon()) put(icon()); } };
+    panels.push(me);
+    return me;
+  };
+})();
+
 /* sidebar-bucket: what a session keeps to hand - results put aside with a click, to be
  * looked at, saved under a name and brought back. It lives where the page draws the
  * bucket icon (.iconsright), in four forms:
@@ -1088,8 +1187,7 @@ document.addEventListener('click', function (e) {
  * window.bucket = { items(), add(item), has(url), remove(index), clear() }; "bucket-change"
  * on document says that the entries changed. */
 (function () {
-  var KEY = 'pilot_bucket', view = 'closed', shown = null, plain = null, forms = null, loading = null;
-  function host() { return document.querySelector('.page > .main > .row > .iconsright'); }
+  var KEY = 'pilot_bucket', view = 'closed', forms = null, loading = null, panel = window.iconPanel('bucket', { close: function () { go('closed'); } }), host = panel.host;
   function items() { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
   function keep(list) {
     try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* storage full or off: the bucket is the page's for now */ }
@@ -1103,74 +1201,16 @@ document.addEventListener('click', function (e) {
   // the drawn forms, once: the gallery holds every component as it is compiled
   function drawn() {
     if (forms) return Promise.resolve(forms);
-    loading = loading || fetch('gallery.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
-      var doc = new DOMParser().parseFromString(text, 'text/html'), one = function (s) { return doc.querySelector(s); };
+    loading = loading || window.drawnDoc().then(function (doc) {
+      var one = function (s) { return doc.querySelector(s); };
       forms = { open: one('.sidebar-bucket:not(.sidebar-bucket--save):not(.sidebar-bucket--load)'), save: one('.sidebar-bucket--save'),
                 load: one('.sidebar-bucket--load'), notify: one('.notify'), error: one('.row-error') };
-      // a sidebar takes its width from what holds it; the gallery holds it at the width it is drawn in
-      ['open', 'save', 'load'].forEach(function (k) {
-        var wide = forms[k] && /(\d+)px/.exec((forms[k].parentNode && forms[k].parentNode.getAttribute('style')) || '');
-        if (wide) forms[k].style.width = wide[1] + 'px';
-      });
+      ['open', 'save', 'load'].forEach(function (k) { window.drawnWidth(forms[k]); });
       return forms;
     });
     return loading;
   }
-  /* What shows in the bucket's place. The icon (plain or with its dot) stands in the icon
-   * column itself. The open bucket stands in a holder that is as large as the bucket and
-   * gets there in motion (--motion-base, as the builder's sidebar does): it grows out of
-   * the icon's 40 px when the bucket opens, follows when entries come and go or Save and
-   * Load take the place of the list, and shrinks back before the icon returns. The
-   * bucket inside keeps its own size all the while (the holder clips it), so nothing in
-   * it reflows, and what stands below in the column moves along. screen.css holds the
-   * holder's mechanics. */
-  var ICON = 40, closing = null;
-  // the open bucket changed its content where it stands (the saved buckets arrived, a reason was said): the holder follows
-  function fit() {
-    var at = host(), holder = at && at.querySelector(':scope > .bucket-holder'), el = holder && holder.firstElementChild;
-    if (!el || closing) return;
-    holder.style.width = el.offsetWidth + 'px';
-    holder.style.height = el.offsetHeight + 'px';
-  }
-  function put(el) {
-    var at = host(); if (!at || !el) return;
-    if (!plain) plain = at.querySelector(':scope > .trigger[aria-label="bucket"]');
-    var now = shown || plain; if (!now) return;
-    var holder = at.querySelector(':scope > .bucket-holder'), opens = el.classList.contains('sidebar-bucket');
-    if (closing) { clearTimeout(closing.timer); closing = null; }
-    if (opens) {
-      if (!holder) {
-        holder = document.createElement('div');
-        holder.className = 'bucket-holder';
-        holder.style.width = holder.style.height = ICON + 'px';
-        if (!now.parentNode) return;
-        now.replaceWith(holder);
-      }
-      holder.replaceChildren(el);
-      shown = el;
-      at.classList.add('has-bucket-open');
-      void holder.offsetWidth;   // the size it has now is where the motion starts
-      holder.style.width = el.offsetWidth + 'px';
-      holder.style.height = el.offsetHeight + 'px';
-      return;
-    }
-    shown = el;
-    if (!holder) { if (now !== el && now.parentNode) now.replaceWith(el); at.classList.remove('has-bucket-open'); return; }
-    // closing: the holder shrinks to the icon's size, then the icon takes its place
-    var done = function () {
-      if (!closing || closing.el !== el) return;
-      closing = null;
-      if (holder.parentNode) holder.replaceWith(el);
-      at.classList.remove('has-bucket-open');
-    };
-    closing = { el: el, timer: setTimeout(done, 700) };   // the net under a transition that never ends (a hidden tab)
-    holder.addEventListener('transitionend', function ended(e) {
-      if (e.target !== holder || e.propertyName !== 'height') return;
-      holder.removeEventListener('transitionend', ended);
-      done();
-    });
-    holder.style.width = holder.style.height = ICON + 'px';
-  }
+  var put = panel.put, fit = panel.fit;
   // one row per entry in a drawn list: the first row is the pattern, the lines keep their rhythm
   function rows(list, entries, fill) {
     if (!list._pattern) {
@@ -1202,7 +1242,7 @@ document.addEventListener('click', function (e) {
   function render() {
     var at = host(); if (!at) return;
     var list = items();
-    if (view === 'closed' && !list.length) { if (plain && shown && shown !== plain) put(plain); return; }
+    if (view === 'closed' && !list.length) { put(panel.icon()); return; }
     drawn().then(function (f) {
       if (view === 'closed') {
         if (!f.notify) return;
@@ -1240,7 +1280,7 @@ document.addEventListener('click', function (e) {
         if (saved) rows(saved, [], function () {});
         put(el);
         api('/bucket/list').then(function (d) {
-          if (shown !== el || !saved) return;
+          if (panel.shown() !== el || !saved) return;
           rows(saved, d.buckets || [], function (row, b) {
             var title = row.querySelector('.title'), meta = row.querySelector('.meta');
             row.dataset.saved = b.id;
@@ -1249,7 +1289,7 @@ document.addEventListener('click', function (e) {
           });
           if (!(d.buckets || []).length) say(el, 'No saved buckets yet.');
           fit();
-        }, function (err) { if (shown === el) say(el, 'The saved buckets could not be read (' + err.message + ').'); });
+        }, function (err) { if (panel.shown() === el) say(el, 'The saved buckets could not be read (' + err.message + ').'); });
         return;
       }
       put(el);
@@ -1286,7 +1326,7 @@ document.addEventListener('click', function (e) {
     if (el.dataset.bucket === 'load' && row) {
       var id = row.dataset.saved;
       if (t) {   // the cross of a saved bucket: it is deleted where it is stored
-        api('/bucket/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () { if (shown === el) go('load'); },
+        api('/bucket/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () { if (panel.shown() === el) go('load'); },
           function (err) { say(el, 'Not deleted (' + err.message + ').'); });
       } else {   // the saved bucket takes the place of what is in the bucket now
         api('/bucket/' + encodeURIComponent(id)).then(function (d) {
@@ -1317,4 +1357,135 @@ document.addEventListener('click', function (e) {
     if (el && e.target.classList.contains('input-field')) { e.preventDefault(); saveAs(el); }
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+})();
+
+/* sidebar-feedback: a word to the builders, from wherever one stands - something got in
+ * the way, a bug, an idea. The feedback icon of the icon column opens the drawn form in
+ * its place (iconPanel above): what kind and how bad (two pulldowns that carry their title
+ * in the field: "Type: Bug"), what happened (the text), a picture of the page as it is
+ * (Screenshot; it shows below the triggers once taken), Cancel and Send. The header closes
+ * the form and keeps what was written; Cancel throws it away. Send writes a row where the
+ * pilot keeps feedback (POST /feedback), with the page, the session and the model it
+ * came from. What goes wrong is said in the form, as the drawn error row.
+ * A pulldown starts on a value and shows it - what is sent is what stands there. */
+(function () {
+  var TYPES = [['stolperstein', 'Stumbling block'], ['bug', 'Bug'], ['ui-ux', 'UI / UX'], ['feature', 'Feature idea']];
+  var LEVELS = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
+  var panel = window.iconPanel('feedback', { close: function () { close(); } }), form = null, error = null, shot = '';
+  function pulldowns() { return form ? Array.prototype.slice.call(form.querySelectorAll('.select-pulldown')) : []; }
+  // a pulldown with its title in the field: the choices, and "<title>: <choice>" shown
+  function dress(root, title, choices, start) {
+    var menu = root.querySelector('.menu'), first = menu && menu.querySelector('.option'); if (!first) return;
+    Array.prototype.slice.call(menu.querySelectorAll('.option')).slice(1).forEach(function (o) { o.remove(); });
+    root.dataset.title = title;
+    choices.forEach(function (c, i) {
+      var option = i ? first.cloneNode(true) : first;
+      if (i) menu.appendChild(option);
+      option.dataset.value = c[0]; option.textContent = c[1];
+    });
+    choose(root, start);
+  }
+  function choose(root, value) {
+    var option = Array.prototype.filter.call(root.querySelectorAll('.option'), function (o) { return o.dataset.value === value; })[0];
+    if (!option) return;
+    window.selectPulldownSet(root, option);
+    root.dataset.value = value;
+    root.querySelector('.value').textContent = root.dataset.title + ': ' + option.textContent;
+  }
+  function say(text) {
+    var sections = form && form.querySelector(':scope > .sections'); if (!sections) return;
+    Array.prototype.slice.call(sections.querySelectorAll('.row-error')).forEach(function (r) { r.remove(); });
+    if (text && error) {
+      var row = error.cloneNode(true), label = row.querySelector('.label');
+      if (label) label.textContent = text;
+      sections.insertBefore(row, sections.querySelector(':scope > [class*="row-trigger"]'));
+    }
+    panel.fit();
+  }
+  function preview() {   // the picture taken, below the triggers; no picture, no row
+    var row = form && form.querySelector('.row-preview-full'), media = row && row.querySelector('.media'); if (!row) return;
+    row.classList.toggle('is-hidden', !shot);
+    if (media) media.style.cssText = shot ? 'background-image:url(' + shot + ');background-size:contain;background-repeat:no-repeat;background-position:center top' : '';
+    panel.fit();
+  }
+  function reset() {
+    if (!form) return;
+    var field = form.querySelector('.input-field'), downs = pulldowns();
+    if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (downs[0]) choose(downs[0], TYPES[0][0]);
+    if (downs[1]) choose(downs[1], LEVELS[1][0]);
+    shot = '';
+    say(''); preview();
+  }
+  function open() {
+    if (form) { panel.put(form); return; }
+    window.drawnDoc().then(function (doc) {
+      var drawn = doc.querySelector('.sidebar-feedback'); if (!drawn) return;
+      error = doc.querySelector('.row-error');
+      form = window.drawnWidth(drawn).cloneNode(true);
+      var downs = pulldowns();
+      if (downs[0]) dress(downs[0], 'Type', TYPES, TYPES[0][0]);
+      if (downs[1]) dress(downs[1], 'Severity', LEVELS, LEVELS[1][0]);
+      preview();
+      panel.put(form);
+    });
+  }
+  function close() { var icon = panel.icon(); if (icon) panel.put(icon); }
+  var canvasLib = null;
+  function html2canvasLib() {   // loaded when first asked for: no page needs it otherwise
+    canvasLib = canvasLib || new Promise(function (done, fail) {
+      if (typeof window.html2canvas === 'function') { done(window.html2canvas); return; }
+      var tag = document.createElement('script');
+      tag.src = 'js/vendor/html2canvas.min.js';
+      tag.onload = function () { done(window.html2canvas); };
+      tag.onerror = function () { canvasLib = null; fail(new Error('the screenshot tool did not load')); };
+      document.head.appendChild(tag);
+    });
+    return canvasLib;
+  }
+  function capture() {
+    var at = panel.host(); if (!at) return;
+    say('');
+    html2canvasLib().then(function (html2canvas) {
+      at.style.visibility = 'hidden';   // the page as it is without the form and the icons over it
+      return html2canvas(document.body, { scale: 1, useCORS: true, logging: false, backgroundColor: '#000' });
+    }).then(function (canvas) {
+      at.style.visibility = '';
+      shot = canvas.toDataURL('image/jpeg', 0.85);
+      preview();
+    }, function (err) {
+      at.style.visibility = '';
+      say('The screenshot could not be taken (' + (err && err.message ? err.message : err) + ').');
+    });
+  }
+  function send(trigger) {
+    var field = form.querySelector('.input-field'), text = field ? field.value.trim() : '', downs = pulldowns();
+    if (!text) { say('Describe what happened.'); if (field) field.focus(); return; }
+    if (typeof API_BASE === 'undefined') { say('No pilot to send it to.'); return; }
+    var sid = ''; try { sid = sessionStorage.getItem('pilot_next_sid') || ''; } catch (e) { sid = ''; }
+    if (sid === 'undefined' || sid === 'null') sid = '';   // a session that never came about
+    var model = document.querySelector('.llm-switcher .select-switch-option[aria-checked="true"]');
+    var page = [document.body.dataset.screen, document.body.dataset.view].filter(Boolean).join(' / ');
+    trigger.disabled = true;
+    fetch(API_BASE + '/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: (downs[0] && downs[0].dataset.value) || TYPES[0][0], severity: (downs[1] && downs[1].dataset.value) || LEVELS[1][0],
+                             description: text, page: page, session_id: sid, model: model ? model.textContent.trim() : '', screenshot: shot || undefined }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.success === false) throw new Error(d.error || ('HTTP ' + r.status)); }); })
+      .then(function () { trigger.disabled = false; reset(); close(); },
+            function (err) { trigger.disabled = false; say('Not sent (' + err.message + ').'); });
+  }
+  document.addEventListener('pulldown-change', function (e) {
+    var root = form && e.target.closest ? e.target.closest('.sidebar-feedback .select-pulldown') : null;
+    if (root && form.contains(root)) choose(root, e.detail.value);
+  });
+  document.addEventListener('click', function (e) {
+    var at = panel.host(); if (!at || !e.target.closest || !at.contains(e.target)) return;
+    if (e.target.closest('.iconsright > .trigger[aria-label="feedback"]')) { open(); return; }
+    var el = e.target.closest('.sidebar-feedback'); if (!el) return;
+    if (e.target.closest('.sidebar-feedback > .header')) { close(); return; }
+    var t = e.target.closest('.trigger'), word = t ? t.textContent.trim().toLowerCase() : '';
+    if (word === 'screenshot') capture();
+    else if (word === 'cancel') { reset(); close(); }
+    else if (word === 'send') send(t);
+  });
 })();
