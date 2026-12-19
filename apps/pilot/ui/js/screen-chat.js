@@ -218,11 +218,12 @@
     run.holder.replaceChildren(el);
     run.el = el;
     if (form && SETTINGS[face]) form.fill(el);
+    if (SETTINGS[face]) dressZones(run);
     if (face === 'done' && run.result) putResult(el, run.result);
     return el;
   }
   function openCommand(op, text) {
-    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, values: '', turn: 0, result: null };
+    var run = { op: op, state: 'new', ran: false, el: null, holder: null, rows: null, values: '', turn: 0, result: null, files: {} };
     var el = show(run, 'default');
     var prompt = q('[data-param="prompt"] textarea', el);
     if (prompt) { prompt.value = text || ''; prompt.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -235,6 +236,77 @@
     if (text && prompt && !needs) start(run); else if (prompt) prompt.focus();
     scrollDown(true);
     return run;
+  }
+  /* The drop zones of a command take the files a run works on. A zone stands for a
+   * parameter that takes an image (start_image) or for what the step is handed (`input`,
+   * the vocabulary's stdin: one file, or as many as come where it consumes "many"). The
+   * files stay the run's (run.files, {zone: [{file, name}]}); they go up to the pilot's
+   * uploads store when the run starts, once each, and enter the flow as source.file steps
+   * before the command's own. Images only, as the upload door takes them: a zone for
+   * sound (a clip's soundtrack) is not wired yet and stays as drawn. */
+  var IMAGES = 'image/png,image/jpeg,image/webp';
+  function zoneOf(run, part) {
+    var v = OPS[run.op]; if (!v) return null;
+    var name = part.dataset.param;
+    if (name === 'input') return v.consumes === 'one' || v.consumes === 'many' ? { name: name, single: v.consumes === 'one' } : null;
+    var p = (v.params || []).filter(function (x) { return x.name === name; })[0];
+    return p && p.takes === 'image' ? { name: name, single: true } : null;
+  }
+  function dressZones(run) {
+    Array.prototype.slice.call(run.el.querySelectorAll('[data-param] .input-drop')).forEach(function (drop) {
+      var zone = zoneOf(run, drop.closest('[data-param]')); if (!zone) return;
+      drop.dataset.accept = IMAGES;
+      if (zone.single) drop.setAttribute('data-single', ''); else drop.removeAttribute('data-single');
+    });
+  }
+  thread.addEventListener('drop-files', function (e) {
+    var run = runOf(e.target), part = e.target.closest('[data-param]'); if (!run || !part) return;
+    var zone = zoneOf(run, part); if (!zone) return;
+    var came = ((e.detail && e.detail.files) || []).map(function (file) { return { file: file, name: '' }; });
+    run.files[zone.name] = zone.single ? came.slice(0, 1) : (run.files[zone.name] || []).concat(came);
+  });
+  async function upload(entry) {
+    if (entry.name) return entry.name;   // went up with an earlier start of this run
+    var body = new FormData();
+    body.append('file', entry.file, entry.file.name);
+    var r = await fetch(API_BASE + '/upload/source', { method: 'POST', body: body });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok || !d.success || !d.filename) throw new Error(entry.file.name + ': ' + (d.error || d.detail || ('upload failed, HTTP ' + r.status)));
+    return (entry.name = d.filename);
+  }
+  /* The zones that count now, with their files: a zone of a row that is not there for
+   * what is chosen (a start image while the mode is text-to-video) says nothing. */
+  function filesOf(run) {
+    var v = OPS[run.op] || {}, values = {}, out = {};
+    try { values = JSON.parse((run.el && run.el.dataset.values) || run.values || '{}'); } catch (e) { values = {}; }
+    Object.keys(run.files).forEach(function (name) {
+      var p = (v.params || []).filter(function (x) { return x.name === name; })[0];
+      if (!run.files[name].length || (p && form && !form.counts(run.el, p, values))) return;
+      out[name] = run.files[name];
+    });
+    return out;
+  }
+  /* The flow of a run: one source.file step per file, then the command's step, which
+   * reads the files of its input zone (`in`) and takes the others where their parameter
+   * stands ({"from": id}). */
+  async function flowOf(run, spec, files) {
+    var step = spec.steps[0][run.op], before = [], n = 0;
+    var names = Object.keys(files);
+    for (var i = 0; i < names.length; i++) {
+      var ids = [];
+      for (var j = 0; j < files[names[i]].length; j++) {
+        var id = 'file' + (++n), source = {};
+        // in: none - a file is fetched, not handed on from the file before it
+        source['source.file'] = { id: id, in: 'none', store: 'uploads', name: await upload(files[names[i]][j]) };
+        before.push(source); ids.push(id);
+      }
+      if (names[i] === 'input') step.in = ids.length === 1 ? ids[0] : ids;
+      else step[names[i]] = { from: ids[0] };
+    }
+    // files that stand for parameters only: the step is handed nothing (it would read the last file otherwise)
+    if (before.length && step.in == null) step.in = 'none';
+    spec.steps = before.concat(spec.steps);
+    return spec;
   }
   /* What a run is asked to do: the vocabulary's step with what was set in the form. A value
    * of a row that does not count for what is chosen is not sent, and what nobody set is
@@ -277,7 +349,9 @@
   /* the done face shows what the run made, in the place of the drawn sample */
   function putResult(el, result) {
     var media = q('.stage .media', el); if (!media) return;
-    if (result.type === 'video') {
+    // a GIF is a picture that moves: the vocabulary types it as video (the closest wire
+    // type), a <video> shows nothing of it
+    if (result.type === 'video' && !/\.gif(\?|$)/i.test(result.url)) {
       media.style.backgroundImage = 'none';
       var video = document.createElement('video');
       video.src = result.url; video.controls = true; video.loop = true; video.playsInline = true;
@@ -294,10 +368,19 @@
     }
   }
   function start(run) {
-    var spec = specOf(run), turn = ++run.turn;
+    // a vocabulary that must be handed something cannot start without it: said here, in
+    // the thread, and not by the step after a minute in the queue
+    var v = OPS[run.op], needs = v && (v.consumes === 'one' || v.consumes === 'many') && !v.consumes_optional;
+    if (needs && !(filesOf(run).input || []).length) {
+      setAnswer(addAnswer('Pilot'), '**Nothing to work on yet.** Drop ' + (v.consumes === 'many' ? 'one or more images' : 'an image') + ' into the form first.', true);
+      scrollDown();
+      return;
+    }
+    // read off the settings face, before the busy one takes its place
+    var spec = specOf(run), files = filesOf(run), turn = ++run.turn;
     run.state = 'busy';
     show(run, 'busy'); scrollDown();
-    runFlow(spec).then(function (result) {
+    flowOf(run, spec, files).then(runFlow).then(function (result) {
       if (turn !== run.turn) return;   // cancelled or started anew meanwhile
       run.result = result; run.state = 'done'; run.ran = true;
       if (run.el.dataset.face === 'busy') { show(run, 'done'); scrollDown(); }   // on its settings meanwhile: the result key leads to it
