@@ -315,11 +315,11 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   min-height: auto;
   align-self: center;
   height: auto;
-  display: -webkit-box;
+  display: block;
   overflow: hidden;
-  white-space: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel > .row > .col-3 {
   display: flex;
