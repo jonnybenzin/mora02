@@ -16,6 +16,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from config import DEFAULT_SYSTEM_PROMPT, MODELS, get_local_profile_label
+import chat_archive
+from mora02_core.db import api as db_api
 from mora02_core.db import write_session
 from mora02_core.llm import stream_llm
 from runtime import log
@@ -73,15 +75,37 @@ async def switch_model(sid: str, request: Request):
     model_key = body.get("model", "qwen")
     if model_key not in MODELS:
         return JSONResponse(status_code=400, content={"error": f"Unknown model: {model_key}"})
-    session = store.get_or_create(sid)
+    session = chat_archive.open_session(sid)
     session.current_model = model_key
     return {"session_id": sid, "model": model_key,
             "model_name": MODELS[model_key]["name"], "icon": MODELS[model_key]["icon"]}
 
 
+@router.get("/sessions")
+async def list_sessions(q: str = "", limit: int = 50):
+    """The saved sessions, the one last written to first; `q` searches them."""
+    try:
+        return {"sessions": await chat_archive.listing(q, limit)}
+    except Exception as e:
+        log.warning(f"[pilot] sessions not listed: {e}")
+        return JSONResponse(status_code=502, content={"error": f"The sessions could not be read ({e})."})
+
+
+@router.get("/session/{sid}/messages")
+async def session_messages(sid: str):
+    """The thread of a session, from memory or from its file, to show it again."""
+    session = chat_archive.find(sid)
+    if not session:
+        return JSONResponse(status_code=404, content={"error": "Session not found"})
+    return {"session_id": sid, "title": chat_archive.title_of(session), "model": session.current_model,
+            "started_at": session.started_at, "updated_at": session.updated_at,
+            "cost_usd": session.get_total_cost(),
+            "messages": chat_archive.as_dict(session)["messages"]}
+
+
 @router.get("/session/{sid}/status")
 async def session_status(sid: str):
-    session = store.get(sid)
+    session = chat_archive.find(sid)
     if not session:
         return JSONResponse(status_code=404, content={"error": "Session not found"})
     return {"session_id": sid, "model": session.current_model,
@@ -145,7 +169,7 @@ async def end_session(sid: str, request: Request):
     except Exception:
         pass
 
-    session = store.get(sid)
+    session = chat_archive.find(sid)
     if not session:
         return JSONResponse(status_code=404, content={"error": "Session not found"})
 
@@ -208,7 +232,15 @@ async def end_session(sid: str, request: Request):
     if bucket_items:
         row_data["bucket"] = json.dumps(bucket_items, ensure_ascii=False)
 
-    baserow_result = await write_session(row_data)
+    # a chat saved as it goes has its row already: the summary joins it there
+    baserow_result = None
+    if session.row_id:
+        try:
+            baserow_result = await db_api.update("bot_sessions", session.row_id, row_data)
+        except Exception as e:
+            log.warning(f"[pilot] summary not written to row {session.row_id}: {e}")
+    if baserow_result is None:
+        baserow_result = await write_session(row_data)
 
     # Save full chat history as JSON before deleting session
     try:

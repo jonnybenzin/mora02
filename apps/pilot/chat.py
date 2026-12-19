@@ -25,7 +25,7 @@ from mora02_core.db import (
 )
 from mora02_core.llm import stream_llm
 from classifier import classify_input
-from session_manager import store
+import chat_archive
 from sessions import get_session_settings, get_system_prompt
 
 router = APIRouter()
@@ -140,6 +140,15 @@ Run `pilot-sync.sh` on host to refresh system data."""
 
 @router.post("/chat/{sid}")
 async def chat(sid: str, request: Request):
+    """One turn. Whatever it was, the session is saved once it is answered: an
+    answer that is streamed saves itself when the stream ends, every other one here."""
+    response = await answer(sid, request)
+    if not isinstance(response, EventSourceResponse):
+        chat_archive.save_soon(sid)
+    return response
+
+
+async def answer(sid: str, request: Request):
     body = await request.json()
     user_message = body.get("message", "").strip()
     image_data = body.get("image", None)
@@ -149,7 +158,8 @@ async def chat(sid: str, request: Request):
         # an empty text block is rejected by the Messages API (review 5, B4)
         user_message = "Describe this image."
 
-    session = store.get_or_create(sid)
+    # a session this process no longer holds is read back from its file
+    session = chat_archive.open_session(sid)
     classification = classify_input(user_message)
 
     if classification["type"] == "script":
@@ -289,5 +299,7 @@ async def chat(sid: str, request: Request):
                                                tokens_in=usage.get("input_tokens", 0),
                                                tokens_out=usage.get("output_tokens", 0))
                 await persist_cost_to_baserow(model_key, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+            # also when nothing came back: what the user wrote belongs to the chat
+            chat_archive.save_soon(sid)
 
     return EventSourceResponse(event_generator())

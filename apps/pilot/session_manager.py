@@ -12,6 +12,11 @@ class Message:
     timestamp: float = field(default_factory=time.time)
     tokens_in: int = 0
     tokens_out: int = 0
+    # "text" is a turn of the conversation. Any other kind (a command's run,
+    # for one) belongs to the thread the user sees and is kept with it, but
+    # is no turn a model is handed; what it carries stands in `data`.
+    kind: str = "text"
+    data: Optional[dict] = None
 
 
 @dataclass
@@ -22,6 +27,10 @@ class Session:
     current_model: str = "qwen"
     total_tokens_in: int = 0
     total_tokens_out: int = 0
+    # when the last message came: what the list of sessions is ordered by
+    updated_at: float = field(default_factory=time.time)
+    # the row of this session in bot_sessions, once it has one (chat_archive.py)
+    row_id: Optional[int] = None
 
     def add_user_message(self, content: str):
         self.messages.append(Message(role="user", content=content))
@@ -35,7 +44,7 @@ class Session:
         self.total_tokens_out += tokens_out
 
     def get_history_for_llm(self, max_messages: int = 50) -> list[dict]:
-        recent = self.messages[-max_messages:]
+        recent = [m for m in self.messages if m.kind == "text"][-max_messages:]
         # The Messages API requires the first turn to be the user's. With an
         # odd total the slice starts on an assistant turn, and because the
         # parity never changes, every later call of the session failed -

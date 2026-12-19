@@ -1,0 +1,244 @@
+"""A chat is kept as it goes: one file per session, one row in bot_sessions.
+
+Why: a session lived in this process only. What was said was written down when
+somebody pressed END SESSION, which nobody did, and a rebuilt container took
+every open chat with it. Now each answer is followed by a save, a session that
+is no longer in memory is read back when it is written to again, and the list
+of sessions is something to look through and pick from.
+
+Two places, each for what it is good at:
+
+  the file   /chathistory/sessions/<sid>.json holds the thread, every message
+             with what it carries. It is the truth of a session.
+  the row    bot_sessions holds what a list shows and what the weekly costs are
+             summed from: title, times, model, tokens, cost, how many messages,
+             and `session_id`, which leads back to the file.
+
+The file is written first and does not wait for Baserow: a chat is not lost
+because the table was away, its row follows with the next save.
+
+The state in memory stays where it was (session_manager.store, ADR-031); this
+module only carries it to disk and back.
+"""
+
+import asyncio
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from config import MODELS
+from mora02_core.db import api as db_api
+from runtime import log
+from session_manager import Message, Session, store
+
+TABLE = "bot_sessions"
+# an id names a file: nothing in it may leave the folder
+SID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+TITLE_LENGTH = 60
+# models that answer a command and are no model a chat was held with
+NOT_A_MODEL = ("runner", "script-runner", "searxng", "system", "context", "comfyui", "blender-worker")
+
+_locks: dict[str, asyncio.Lock] = {}
+_pending: set[asyncio.Task] = set()
+
+
+def folder() -> Path:
+    return Path(os.environ.get("PILOT_CHAT_DIR", "/chathistory")) / "sessions"
+
+
+def path_of(sid: str) -> Path | None:
+    return folder() / f"{sid}.json" if SID.match(sid or "") else None
+
+
+def title_of(session: Session) -> str:
+    """What a session is called in a list: how its first message begins."""
+    for m in session.messages:
+        if m.role == "user" and m.kind == "text" and m.content.strip():
+            text = " ".join(m.content.split())
+            if len(text) <= TITLE_LENGTH:
+                return text
+            cut = text[:TITLE_LENGTH + 1]
+            # at a word's end, unless that leaves next to nothing (one long word, a URL)
+            head = cut[:cut.rfind(" ")] if cut.rfind(" ") > TITLE_LENGTH // 2 else text[:TITLE_LENGTH]
+            return head.rstrip(" ,.;:-") + " …"
+    return "New chat"
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+
+
+def models_of(session: Session) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for m in session.messages:
+        if m.model and m.model not in NOT_A_MODEL:
+            counts[m.model] = counts.get(m.model, 0) + 1
+    return counts
+
+
+def as_dict(session: Session) -> dict:
+    return {
+        "session_id": session.id,
+        "title": title_of(session),
+        "started_at": session.started_at,
+        "updated_at": session.updated_at,
+        "current_model": session.current_model,
+        "row_id": session.row_id,
+        "tokens": {"in": session.total_tokens_in, "out": session.total_tokens_out},
+        "cost_usd": session.get_total_cost(),
+        "messages": [
+            {"role": m.role, "content": m.content, "model": m.model, "timestamp": m.timestamp,
+             "tokens_in": m.tokens_in, "tokens_out": m.tokens_out, "kind": m.kind, "data": m.data}
+            for m in session.messages
+        ],
+    }
+
+
+def from_dict(d: dict) -> Session:
+    session = Session(id=d["session_id"])
+    session.started_at = float(d.get("started_at") or time.time())
+    session.updated_at = float(d.get("updated_at") or session.started_at)
+    model = d.get("current_model")
+    session.current_model = model if model in MODELS else session.current_model
+    session.row_id = d.get("row_id")
+    for m in d.get("messages") or []:
+        session.messages.append(Message(
+            role=m.get("role", "user"), content=m.get("content") or "", model=m.get("model"),
+            timestamp=float(m.get("timestamp") or session.started_at),
+            tokens_in=int(m.get("tokens_in") or 0), tokens_out=int(m.get("tokens_out") or 0),
+            kind=m.get("kind") or "text", data=m.get("data")))
+    tokens = d.get("tokens") or {}
+    session.total_tokens_in = int(tokens.get("in") or 0)
+    session.total_tokens_out = int(tokens.get("out") or 0)
+    return session
+
+
+def write(session: Session) -> bool:
+    """The session's file, whole or not at all (written aside, then moved into place)."""
+    path = path_of(session.id)
+    if path is None:
+        return False
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        aside = path.with_suffix(".json.part")
+        aside.write_text(json.dumps(as_dict(session), ensure_ascii=False, indent=1))
+        os.replace(aside, path)
+        return True
+    except OSError as e:
+        log.warning(f"[pilot] chat not written to {path}: {e}")
+        return False
+
+
+def read(sid: str) -> Session | None:
+    path = path_of(sid)
+    if path is None or not path.is_file():
+        return None
+    try:
+        return from_dict(json.loads(path.read_text()))
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        log.warning(f"[pilot] chat file {path} not read: {e}")
+        return None
+
+
+def find(sid: str) -> Session | None:
+    """The session, from memory or from its file; None when there is no such session."""
+    session = store.get(sid)
+    if session is None:
+        session = read(sid)
+        if session is not None:
+            store.sessions[sid] = session
+    return session
+
+
+def open_session(sid: str) -> Session:
+    """The session to write to: the one in memory, the one on disk, or a new one."""
+    return find(sid) or store.create(sid)
+
+
+def row_of(session: Session) -> dict:
+    counts = models_of(session)
+    last = _iso(session.updated_at)
+    return {
+        "Name": title_of(session)[:255],
+        "session_id": session.id,
+        "started_at": _iso(session.started_at),
+        # the weekly sum counts a session by `ended_at`: a chat that is saved as
+        # it goes has ended, for the books, with its last message
+        "ended_at": last,
+        "updated_at": last,
+        "messages": len(session.messages),
+        "model_used": max(counts, key=counts.get) if counts else session.current_model,
+        "models_used": ", ".join(sorted(counts)) or session.current_model,
+        "tokens_in": session.total_tokens_in,
+        "tokens_out": session.total_tokens_out,
+        "cost_usd": str(session.get_total_cost()),
+    }
+
+
+async def save(session: Session) -> None:
+    """File first, then the row. A session nothing was said in is not kept."""
+    if not session.messages:
+        return
+    lock = _locks.setdefault(session.id, asyncio.Lock())
+    async with lock:   # two saves of one session would each make a row
+        write(session)
+        try:
+            if session.row_id:
+                if await db_api.update(TABLE, session.row_id, row_of(session)) is None:
+                    session.row_id = None   # the row was removed by hand: the next save makes a new one
+            if not session.row_id:
+                row = await db_api.insert(TABLE, row_of(session))
+                session.row_id = (row or {}).get("id")
+                write(session)   # the file knows its row, for the process that reads it back
+        except Exception as e:   # Baserow away or a column missing: the file is written, the row follows
+            log.warning(f"[pilot] session {session.id} not indexed in {TABLE}: {e}")
+
+
+def touch(session: Session) -> None:
+    session.updated_at = time.time()
+
+
+def save_soon(sid: str) -> None:
+    """Save after the answer has gone out: the reply does not wait for the disk or for Baserow."""
+    session = store.get(sid)
+    if session is None or not session.messages:
+        return
+    touch(session)
+    task = asyncio.create_task(save(session))
+    _pending.add(task)   # a task nobody holds may be collected before it ran
+    task.add_done_callback(_pending.discard)
+
+
+def entry(row: dict) -> dict:
+    """A row of bot_sessions as the list of sessions shows it."""
+    def number(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    return {
+        "session_id": row.get("session_id") or "",
+        "title": row.get("Name") or "New chat",
+        "started_at": row.get("started_at"),
+        "updated_at": row.get("updated_at") or row.get("ended_at"),
+        "model": row.get("model_used") or "",
+        "models": row.get("models_used") or "",
+        "messages": int(number(row.get("messages"))),
+        "cost_usd": round(number(row.get("cost_usd")), 4),
+        "summary": row.get("summary") or "",
+    }
+
+
+async def listing(search: str = "", limit: int = 50) -> list[dict]:
+    """The sessions that can be opened again, the one last written to first.
+
+    Only rows that name their session: the rows from before chats were saved as
+    they go carry a summary and nothing to reopen. Raises db_api.DbError when
+    Baserow refuses (a table without `session_id` and `updated_at` does).
+    """
+    rows = await db_api.query(TABLE, filter={"session_id__not_empty": "1"}, order_by="-updated_at",
+                              size=max(1, min(int(limit), 200)), search=search)
+    return [entry(r) for r in rows]
