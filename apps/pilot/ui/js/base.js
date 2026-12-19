@@ -381,7 +381,15 @@
   // the floating icon column: how far from the row's right edge the content must stop
   var row = document.querySelector('.page > .main > .row'), icons = row && row.querySelector(':scope > .iconsright');
   if (icons) {
-    var measure = function () { document.body.style.setProperty('--shell-icons-w', Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left)) + 'px'); };
+    var measure = function () {
+      var wide = Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left)) + 'px';
+      document.body.style.setProperty('--shell-icons-w', wide);
+      // The header is a line of its own above the column's icons (they start below it): it
+      // keeps the width it has beside the bare icons and does not give way when the bucket
+      // opens under it - the model switch stays where it stands (user 2026-12-19). The
+      // content and the footer do make room, as the builder's canvas does for its sidebar.
+      if (!icons.classList.contains('has-bucket-open')) document.body.style.setProperty('--shell-icons-rest-w', wide);
+    };
     new ResizeObserver(measure).observe(icons); new ResizeObserver(measure).observe(row); measure();
   }
 })();

@@ -38,9 +38,11 @@ body.screen .page > .main > .row > .body > .content > * { flex: 0 0 auto !import
 /* the zones float: the header pinned to the top, the footer to the bottom, both above
    the fades (z 1) and the content (z 0). In the drawing the body ends where the icon column
    begins; here the body spans the row (scrollbar rule below), so the zones stop short of the
-   column by its measured width (--shell-icons-w, base.js) and the content pads by it: what is
+   column by its measured width (--shell-icons-w, base.js) and the content pads by it (the
+   header by the column's width with the bucket closed, --shell-icons-rest-w: it is a line
+   above the icons and stays put when the bucket opens below it): what is
    read never lies under the icons, the scrollbar still sits at the page's edge */
-body.screen .page > .main > .row > .body > .header { position: absolute; top: 0; left: 0; right: var(--shell-icons-w, 0px); z-index: 3; height: var(--shell-header-h, 80px); }
+body.screen .page > .main > .row > .body > .header { position: absolute; top: 0; left: 0; right: var(--shell-icons-rest-w, var(--shell-icons-w, 0px)); z-index: 3; height: var(--shell-header-h, 80px); }
 body.screen .page > .main > .row > .body > .footer { position: absolute; bottom: 0; left: 0; right: var(--shell-icons-w, 0px); z-index: 3; height: auto; }
 body.screen .page > .main > .row > .body > .content { padding-right: var(--shell-icons-w, 0px); }
 /* the footer hugs what it holds (a composer that grows while typing); base.js feeds the
