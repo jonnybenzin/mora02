@@ -1108,13 +1108,60 @@ document.addEventListener('click', function (e) {
     });
     return loading;
   }
+  /* What shows in the bucket's place. The icon (plain or with its dot) stands in the icon
+   * column itself. The open bucket stands in a holder that is as large as the bucket and
+   * gets there in motion (--motion-base, as the builder's sidebar does): it grows out of
+   * the icon's 40 px when the bucket opens, follows when entries come and go or Save and
+   * Load take the place of the list, and shrinks back before the icon returns. The
+   * bucket inside keeps its own size all the while (the holder clips it), so nothing in
+   * it reflows, and what stands below in the column moves along. screen.css holds the
+   * holder's mechanics. */
+  var ICON = 40, closing = null;
+  // the open bucket changed its content where it stands (the saved buckets arrived, a reason was said): the holder follows
+  function fit() {
+    var at = host(), holder = at && at.querySelector(':scope > .bucket-holder'), el = holder && holder.firstElementChild;
+    if (!el || closing) return;
+    holder.style.width = el.offsetWidth + 'px';
+    holder.style.height = el.offsetHeight + 'px';
+  }
   function put(el) {
     var at = host(); if (!at || !el) return;
     if (!plain) plain = at.querySelector(':scope > .trigger[aria-label="bucket"]');
-    var now = shown || plain; if (!now || !now.parentNode) return;
-    if (now !== el) now.replaceWith(el);
+    var now = shown || plain; if (!now) return;
+    var holder = at.querySelector(':scope > .bucket-holder'), opens = el.classList.contains('sidebar-bucket');
+    if (closing) { clearTimeout(closing.timer); closing = null; }
+    if (opens) {
+      if (!holder) {
+        holder = document.createElement('div');
+        holder.className = 'bucket-holder';
+        holder.style.width = holder.style.height = ICON + 'px';
+        if (!now.parentNode) return;
+        now.replaceWith(holder);
+      }
+      holder.replaceChildren(el);
+      shown = el;
+      at.classList.add('has-bucket-open');
+      void holder.offsetWidth;   // the size it has now is where the motion starts
+      holder.style.width = el.offsetWidth + 'px';
+      holder.style.height = el.offsetHeight + 'px';
+      return;
+    }
     shown = el;
-    at.classList.toggle('has-bucket-open', el.classList.contains('sidebar-bucket'));
+    if (!holder) { if (now !== el && now.parentNode) now.replaceWith(el); at.classList.remove('has-bucket-open'); return; }
+    // closing: the holder shrinks to the icon's size, then the icon takes its place
+    var done = function () {
+      if (!closing || closing.el !== el) return;
+      closing = null;
+      if (holder.parentNode) holder.replaceWith(el);
+      at.classList.remove('has-bucket-open');
+    };
+    closing = { el: el, timer: setTimeout(done, 700) };   // the net under a transition that never ends (a hidden tab)
+    holder.addEventListener('transitionend', function ended(e) {
+      if (e.target !== holder || e.propertyName !== 'height') return;
+      holder.removeEventListener('transitionend', ended);
+      done();
+    });
+    holder.style.width = holder.style.height = ICON + 'px';
   }
   // one row per entry in a drawn list: the first row is the pattern, the lines keep their rhythm
   function rows(list, entries, fill) {
@@ -1142,11 +1189,12 @@ document.addEventListener('click', function (e) {
     var row = forms.error.cloneNode(true), label = row.querySelector('.label');
     if (label) label.textContent = text;
     sections.insertBefore(row, sections.querySelector(':scope > [class*="row-trigger"]'));
+    fit();
   }
   function render() {
     var at = host(); if (!at) return;
     var list = items();
-    if (view === 'closed' && !list.length) { if (shown && plain && shown !== plain) { shown.replaceWith(plain); shown = plain; at.classList.remove('has-bucket-open'); } return; }
+    if (view === 'closed' && !list.length) { if (plain && shown && shown !== plain) put(plain); return; }
     drawn().then(function (f) {
       if (view === 'closed') {
         if (!f.notify) return;
@@ -1192,6 +1240,7 @@ document.addEventListener('click', function (e) {
             if (meta) meta.textContent = (b.item_count || 0) + ' items \u00b7 ' + String(b.created_at || '').slice(0, 16).replace('T', ' ');
           });
           if (!(d.buckets || []).length) say(el, 'No saved buckets yet.');
+          fit();
         }, function (err) { if (shown === el) say(el, 'The saved buckets could not be read (' + err.message + ').'); });
         return;
       }

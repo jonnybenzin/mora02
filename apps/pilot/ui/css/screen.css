@@ -56,3 +56,8 @@ body.screen .page > .main > .row > .iconsright { position: absolute; top: 0; rig
    column gives way and keeps its icons at the right edge, below the bucket. Mechanics until
    a screen is drawn with the bucket open; the column's own 40 px and clipping are Penpot's. */
 body.screen .page > .main > .row > .iconsright.has-bucket-open { width: auto; overflow: visible; align-items: flex-end; }
+/* the holder of the open bucket (base.js): it has the bucket's size and reaches it in motion,
+   as the builder's sidebar does; the bucket inside keeps its size and is clipped meanwhile */
+body.screen .page > .main > .row > .iconsright > .bucket-holder { position: relative; flex: none; overflow: hidden;
+  transition: width var(--motion-base), height var(--motion-base); }
+body.screen .page > .main > .row > .iconsright > .bucket-holder > .sidebar-bucket { position: absolute; top: 0; right: 0; }
