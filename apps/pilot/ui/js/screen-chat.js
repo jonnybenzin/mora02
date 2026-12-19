@@ -244,20 +244,45 @@
    * the vocabulary's stdin: one file, or as many as come where it consumes "many"). The
    * files stay the run's (run.files, {zone: [{file, name}]}); they go up to the pilot's
    * uploads store when the run starts, once each, and enter the flow as source.file steps
-   * before the command's own. Images only, as the upload door takes them: a zone for
-   * sound (a clip's soundtrack) is not wired yet and stays as drawn. */
-  var IMAGES = 'image/png,image/jpeg,image/webp';
+   * before the command's own. What a zone takes is what the vocabulary is typed for:
+   * images, and where it reads anything (a clip) videos too; a parameter that takes
+   * sound (a clip's soundtrack) takes a sound file. */
+  var IMAGES = 'image/png,image/jpeg,image/webp', VIDEOS = 'video/mp4,video/quicktime,video/webm',
+      SOUNDS = 'audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/flac,audio/ogg,.mp3,.wav,.m4a,.flac,.ogg';
   function zoneOf(run, part) {
     var v = OPS[run.op]; if (!v) return null;
     var name = part.dataset.param;
-    if (name === 'input') return v.consumes === 'one' || v.consumes === 'many' ? { name: name, single: v.consumes === 'one' } : null;
+    if (name === 'input') {
+      return v.consumes === 'one' || v.consumes === 'many'
+        ? { name: name, single: v.consumes === 'one', accept: v.input_type === 'any' ? IMAGES + ',' + VIDEOS : IMAGES } : null;
+    }
     var p = (v.params || []).filter(function (x) { return x.name === name; })[0];
-    return p && p.takes === 'image' ? { name: name, single: true } : null;
+    return p && p.takes === 'image' ? { name: name, single: true, accept: IMAGES }
+         : p && p.takes === 'audio' ? { name: name, single: true, accept: SOUNDS } : null;
+  }
+  function isVideo(entry) { return /^video\//.test(entry.file.type) || /\.(mp4|mov|webm)$/i.test(entry.file.name); }
+  // a still of a video for its row: the first frame, drawn once
+  function frameOf(file) {
+    return new Promise(function (done) {
+      var video = document.createElement('video'), url = URL.createObjectURL(file);
+      var end = function (still) { URL.revokeObjectURL(url); done(still); };
+      video.muted = true; video.preload = 'auto';
+      video.addEventListener('loadeddata', function () {
+        try {
+          var c = document.createElement('canvas');
+          c.width = video.videoWidth; c.height = video.videoHeight;
+          c.getContext('2d').drawImage(video, 0, 0);
+          end(c.toDataURL('image/jpeg', 0.7));
+        } catch (e) { end(''); }
+      });
+      video.addEventListener('error', function () { end(''); });
+      video.src = url;
+    });
   }
   function dressZones(run) {
     Array.prototype.slice.call(run.el.querySelectorAll('[data-param] .input-drop')).forEach(function (drop) {
       var zone = zoneOf(run, drop.closest('[data-param]')); if (!zone) return;
-      drop.dataset.accept = IMAGES;
+      drop.dataset.accept = zone.accept;
       if (zone.single) drop.setAttribute('data-single', ''); else drop.removeAttribute('data-single');
     });
   }
@@ -302,8 +327,18 @@
       row._entry = entry;
       row.classList.remove('is-dragging');
       if (entry.seconds == null) entry.seconds = start;
-      if (!entry.thumb) entry.thumb = URL.createObjectURL(entry.file);
-      if (thumb) thumb.style.backgroundImage = 'url(' + entry.thumb + ')';
+      if (isVideo(entry)) {
+        // a video runs as long as it is: no time to set (the seconds count per image)
+        if (number) number.style.visibility = 'hidden';
+        if (entry.thumb == null) {
+          entry.thumb = '';
+          frameOf(entry.file).then(function (still) {
+            entry.thumb = still;
+            Array.prototype.forEach.call(list.children, function (k) { var t = k._entry === entry && q('.static-thumb', k); if (t && still) t.style.backgroundImage = 'url(' + still + ')'; });
+          });
+        }
+      } else if (!entry.thumb) entry.thumb = URL.createObjectURL(entry.file);
+      if (thumb) thumb.style.backgroundImage = entry.thumb ? 'url(' + entry.thumb + ')' : 'none';
       if (title) { title.textContent = entry.file.name; title.title = entry.file.name; }
       list.appendChild(row);
       if (number) window.inputValueSet(number, entry.seconds);
@@ -368,8 +403,9 @@
       if (names[i] === 'input') step.in = ids.length === 1 ? ids[0] : ids;
       else step[names[i]] = { from: ids[0] };
     }
-    // one time per listed file, in the files' order
-    if (files.input && listed) step[LISTED] = files.input.map(function (entry) { return entry.seconds; }).join(',');
+    // one time per listed image, in the files' order (a video runs as long as it is)
+    var timed = files.input && listed ? files.input.filter(function (entry) { return !isVideo(entry); }) : [];
+    if (timed.length) step[LISTED] = timed.map(function (entry) { return entry.seconds; }).join(',');
     // files that stand for parameters only: the step is handed nothing (it would read the last file otherwise)
     if (before.length && step.in == null) step.in = 'none';
     spec.steps = before.concat(spec.steps);
@@ -439,7 +475,7 @@
     // the thread, and not by the step after a minute in the queue
     var v = OPS[run.op], needs = v && (v.consumes === 'one' || v.consumes === 'many') && !v.consumes_optional;
     if (needs && !(filesOf(run).input || []).length) {
-      setAnswer(addAnswer('Pilot'), '**Nothing to work on yet.** Drop ' + (v.consumes === 'many' ? 'one or more images' : 'an image') + ' into the form first.', true);
+      setAnswer(addAnswer('Pilot'), '**Nothing to work on yet.** Drop ' + (v.consumes === 'many' ? 'one or more files' : 'an image') + ' into the form first.', true);
       scrollDown();
       return;
     }
