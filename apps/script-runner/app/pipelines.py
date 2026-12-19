@@ -37,11 +37,16 @@ from mora02_core.pipeline import (
     resume_pipeline,
     run_pipeline,
     run_pipeline_spec,
+    cancel as pipeline_cancel,
     runbucket as pipeline_runbucket,
     runlog as pipeline_runlog,
     spec as pipeline_spec,
+    vocab as pipeline_vocab,
 )
 from runtime import _checked_run_id, _FLOW_NAME_RE, _log
+
+# where ComfyUI answers from inside the network (the same switch the generator reads)
+_COMFYUI_URL = os.environ.get("COMFYUI_URL", "http://comfyui:8188").rstrip("/")
 
 router = APIRouter()
 
@@ -124,6 +129,9 @@ class PipelineRunSpecRequest(BaseModel):
     args: Optional[dict] = None   # variable inputs for the run
     runner: Optional[str] = None
     trigger: str = "manual"       # recorded in the run log: manual | scheduled | agent
+    # The id the caller gives this run, where it has to reach it while it is under way
+    # (to cancel it): the call only answers when the run is over. Must be new.
+    run_id: Optional[str] = None
 
 
 def _spec_target(req) -> "dict | str":
@@ -294,11 +302,39 @@ async def pipeline_run_spec(req: PipelineRunSpecRequest):
     target = _spec_target(req)
     try:
         res = await run_pipeline_spec(target, args=req.args, runner=req.runner,
-                                      trigger=req.trigger)
+                                      trigger=req.trigger,
+                                      run_id=_checked_run_id(req.run_id) if req.run_id else None)
     except PipelineError as e:
         # Covers compile errors (bad spec / unknown or planned op) and runner transport.
         raise HTTPException(status_code=400, detail=f"pipeline spec error: {e}")
     return _pipeline_result_to_dict(res)
+
+
+@router.post("/pipeline/run/{run_id}/cancel")
+async def pipeline_run_cancel(run_id: str):
+    """Stop a run that is under way (mora02_core.pipeline.cancel).
+
+    The step that runs now is cancelled and no further one is let in; the run's
+    state reads "cancelled" from then on. A step on the GPU has handed its work to
+    ComfyUI, which would compute it to the end: ComfyUI is interrupted as well.
+    That interrupt stops whatever ComfyUI computes at this moment - with two runs
+    on the GPU at once it can hit the other one's job (one GPU, one queue: rare).
+    Work a step gave to a thread (a clip's encode) ends on its own, in seconds."""
+    _checked_run_id(run_id)
+    if not await asyncio.to_thread(pipeline_runlog.has_log, run_id):
+        raise HTTPException(status_code=404, detail=f"run {run_id!r} not found")
+    was = pipeline_cancel.request(run_id)
+    interrupted = None
+    op = pipeline_vocab.get_op(was["op"]) if was.get("op") else None
+    if op is not None and op.runs_on == "local-gpu":
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(f"{_COMFYUI_URL}/interrupt")
+            interrupted = resp.status_code < 400
+        except httpx.HTTPError as e:
+            _log.warning("cancel of run %s: ComfyUI interrupt failed: %r", run_id, e)
+            interrupted = False
+    return {"ok": True, **was, "comfyui_interrupted": interrupted}
 
 
 @router.post("/pipeline/rerun")

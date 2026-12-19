@@ -61,6 +61,7 @@ from mora02_core.media import tts as tts_lib
 from mora02_core.media import MediaError, create_clip, create_gif, create_text_frame, extract_frame, mux_audio
 from mora02_core.notify import notify, NotifyError
 from mora02_core.pipeline import spec as pipeline_spec, vocab as pipeline_vocab, runlog as pipeline_runlog, runbucket as pipeline_runbucket
+from mora02_core.pipeline import cancel as pipeline_cancel
 from mora02_core.publish import post_to_linkedin, LinkedInError
 from mora02_core import web
 
@@ -2142,6 +2143,10 @@ async def pipeline_step(op: str, request: Request):
     # HTTP 500 with no message, instead of a step that says what was wrong.
     if run_id:
         _checked_run_id(run_id)
+        # A run someone stopped gets no further step, should its runner try one: the
+        # call fails, and the runner ends the workflow on it (pipeline.cancel).
+        if pipeline_cancel.is_cancelled(run_id):
+            raise HTTPException(status_code=409, detail=f"step {op}: run {run_id} was cancelled")
     # The customer/project axis. Baked by the compiler like run_id, not a param
     # the op sees: it narrows which library paths this step may touch at all,
     # and it does that below the ops rather than inside each of them (see
@@ -2195,9 +2200,28 @@ async def pipeline_step(op: str, request: Request):
     step_scope = (asset_refs.scope({"library": f"{project}/"})
                   if project else nullcontext())
 
-    try:
+    # The handler runs as a task of its own, named to pipeline.cancel: that is the handle
+    # a cancel of the run takes hold of. The scope is entered inside the task, so it is
+    # the task's context that carries it.
+    async def _work() -> dict:
         with step_scope:
-            result = await handler(inputs, params)
+            return await handler(inputs, params)
+
+    work = asyncio.ensure_future(_work())
+    pipeline_cancel.track(run_id, step_id, op, work)
+    try:
+        result = await work
+    except asyncio.CancelledError:
+        if pipeline_cancel.is_cancelled(run_id):
+            pipeline_runlog.log_event(
+                run_id, "step", step_id=step_id, op=op, params=params,
+                inputs=_log_inputs(inputs), status="cancelled", error="the run was cancelled",
+                duration_ms=round((time.monotonic() - started) * 1000),
+            )
+            # an error for the runner: it ends the workflow here
+            raise HTTPException(status_code=409, detail=f"step {op}: run {run_id} was cancelled")
+        work.cancel()   # the request itself went away (shutdown, a dropped call): the work goes with it, as before
+        raise
     except (asset_refs.AssetRefError, MediaError, ValueError, FileNotFoundError) as e:
         pipeline_runlog.log_event(
             run_id, "step", step_id=step_id, op=op, params=params,
@@ -2219,6 +2243,8 @@ async def pipeline_step(op: str, request: Request):
             duration_ms=round((time.monotonic() - started) * 1000),
         )
         raise HTTPException(status_code=400, detail=f"step {op} failed: {type(e).__name__}: {e}")
+    finally:
+        pipeline_cancel.untrack(run_id, work)
 
     out = result.get("out")
     # Publish this step's output to the run bucket so later steps can pull it into

@@ -31,7 +31,7 @@ from mora02_core.pipeline._errors import PipelineError
 from mora02_core.pipeline.base import PipelineResult, PipelineRunner
 from mora02_core.pipeline.lobster import LobsterRunner
 from mora02_core.pipeline.registry import get_runner, register_runner
-from mora02_core.pipeline import runbucket, runlog, vocab
+from mora02_core.pipeline import cancel, runbucket, runlog, vocab
 from mora02_core._common import get_logger
 from mora02_core.notify import NotifyError, notify
 from mora02_core.pipeline.spec import (
@@ -406,6 +406,7 @@ async def run_pipeline_spec(
     workspace: str | None = None,
     trigger: str = "manual",
     batch: dict[str, Any] | None = None,
+    run_id: str | None = None,
 ) -> PipelineResult:
     """Compile a mora02 pipeline spec to ``.lobster``, write it, and run it.
 
@@ -420,9 +421,21 @@ async def run_pipeline_spec(
     A ``run_id`` is generated and baked into the compiled steps so the step
     endpoint can correlate its per-step log lines; ``run_start`` / ``run_result``
     events are written via :mod:`runlog`. Logging never breaks the run.
+
+    A caller that has to reach the run while it is under way names it itself
+    (``run_id``): the call only returns when the run is over, and whoever wants to
+    cancel it before that needs its id from the start (:mod:`cancel`). The id must
+    be new - a second run under the id of an earlier one would write into its log.
     """
     loaded = load_spec(spec)
-    run_id = runlog.new_run_id()
+    if run_id is not None:
+        try:
+            runlog.check_run_id(run_id)
+        except runlog.BadRunId as e:
+            raise PipelineError(f"run_id: {e}") from e
+        if runlog.has_log(run_id):
+            raise PipelineError(f"run_id {run_id!r} is taken: a run of that id is logged already")
+    run_id = run_id or runlog.new_run_id()
     # Seed the run's variable inputs into the run bucket under "args.<name>" so a
     # {"arg": "<name>"} param resolves the same way a {"from": "<step>"} ref does
     # (see spec._is_arg / runbucket). Done before the first step runs.
@@ -460,12 +473,17 @@ async def run_pipeline_spec(
     )
     res = await run_pipeline(path, args=args, runner=runner)
     res.run_id = run_id  # so a pause can be carried to the inbox and back
+    stopped = cancel.is_cancelled(run_id)
+    if stopped:
+        # the runner reports the step it lost as an error; the run did not fail, it was stopped
+        res.status, res.ok = "cancelled", False
     runlog.log_event(
         run_id, "run_result",
         status=res.status, ok=res.ok, is_paused=res.is_paused,
         resume_token=res.resume_token,
     )
-    await report_run_failure(run_id, res)
+    if not stopped:   # a run someone stopped is no failure to send word of
+        await report_run_failure(run_id, res)
     return res
 
 

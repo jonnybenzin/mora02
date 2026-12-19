@@ -86,6 +86,10 @@ async def pipeline_run(request: Request):
         )
     if body.get("args") is not None:
         payload["args"] = body["args"]
+    # The caller's own id for the run (the chat names its runs to be able to cancel them
+    # while this call is still waiting); only a spec or a named flow starts a new run.
+    if body.get("run_id") and endpoint == "/pipeline/run-spec":
+        payload["run_id"] = body["run_id"]
     try:
         result = await _script_runner_pipeline(endpoint, payload)
     except Exception as e:

@@ -68,8 +68,8 @@ def _ts(event: dict[str, Any] | None) -> datetime | None:
 def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict[str, Any]:
     """The run's state and a per-step status over its plan.
 
-    Returns ``state`` (running | paused | done | failed | stale), ``plan`` with a
-    ``status`` per entry (op: ok | failed | running | pending; gate: answered |
+    Returns ``state`` (running | paused | done | failed | cancelled | stale), ``plan`` with a
+    ``status`` per entry (op: ok | failed | cancelled | running | pending; gate: answered |
     waiting | pending, answered ones carry ``decision``), ``current`` (the entry
     being worked on or waited for, with ``since``), ``waiting_gate``,
     ``is_paused``, ``steps_total``, ``steps_done``, ``last_event_ts``.
@@ -123,6 +123,13 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
         state = "failed"           # a step failed; the runner's result is on its way
     else:
         state = "running"
+
+    # A run someone stopped (cancel.request) is neither failed nor running, whatever the
+    # runner reported for the step it lost and whether its result has arrived yet. Work
+    # logged after the cancel (a re-run under the same id) makes it a run again.
+    cancel_idx = max((i for i, e in enumerate(events) if e.get("kind") == "run_cancel"), default=None)
+    if cancel_idx is not None and not any(e.get("kind") == "step_start" for e in events[cancel_idx + 1:]):
+        state = "cancelled"
 
     last_ts = _ts(events[-1]) if events else None
     if state == "running" and last_ts is not None and (now - last_ts).total_seconds() > STALE_AFTER_S:
