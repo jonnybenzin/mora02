@@ -1436,19 +1436,44 @@ document.addEventListener('click', function (e) {
     canvasLib = canvasLib || new Promise(function (done, fail) {
       if (typeof window.html2canvas === 'function') { done(window.html2canvas); return; }
       var tag = document.createElement('script');
-      tag.src = 'js/vendor/html2canvas.min.js';
+      // the -pro build: the plain one gives up on the colour functions this page is drawn with
+      tag.src = 'js/vendor/html2canvas-pro.min.js';
       tag.onload = function () { done(window.html2canvas); };
       tag.onerror = function () { canvasLib = null; fail(new Error('the screenshot tool did not load')); };
       document.head.appendChild(tag);
     });
     return canvasLib;
   }
+  var sprite = null;
+  function iconSprite() {   // the icon file, read once: the picture cannot follow a <use> into another file
+    sprite = sprite || fetch(new URL('icons/icons.svg', document.baseURI).href)
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (text) { return text ? new DOMParser().parseFromString(text, 'image/svg+xml') : null; })
+      .catch(function () { return null; });
+    return sprite;
+  }
+  function drawIcons(doc, icons) {   // in the copy the picture is taken of, each icon carries its own shapes
+    if (!icons) return;
+    Array.prototype.forEach.call(doc.querySelectorAll('svg > use'), function (use) {
+      var ref = use.getAttribute('href') || use.getAttribute('xlink:href') || '', svg = use.parentNode;
+      var symbol = ref.indexOf('#') < 0 ? null : icons.getElementById(ref.split('#')[1]);
+      if (!symbol) return;
+      var view = doc.defaultView, ink = view ? view.getComputedStyle(svg).color : '';
+      ['viewBox', 'fill', 'stroke'].forEach(function (name) {
+        if (symbol.hasAttribute(name)) svg.setAttribute(name, symbol.getAttribute(name));
+      });
+      if (ink) svg.style.color = ink;   // currentColor has nothing to inherit from once the icon is a picture
+      Array.prototype.forEach.call(symbol.childNodes, function (node) { svg.insertBefore(doc.importNode(node, true), use); });
+      svg.removeChild(use);
+    });
+  }
   function capture() {
     var at = panel.host(); if (!at) return;
     say('');
-    html2canvasLib().then(function (html2canvas) {
+    Promise.all([html2canvasLib(), iconSprite()]).then(function (got) {
       at.style.visibility = 'hidden';   // the page as it is without the form and the icons over it
-      return html2canvas(document.body, { scale: 1, useCORS: true, logging: false, backgroundColor: '#000' });
+      return got[0](document.body, { scale: 1, useCORS: true, logging: false, backgroundColor: '#000',
+        onclone: function (doc) { drawIcons(doc, got[1]); } });
     }).then(function (canvas) {
       at.style.visibility = '';
       shot = canvas.toDataURL('image/jpeg', 0.85);
