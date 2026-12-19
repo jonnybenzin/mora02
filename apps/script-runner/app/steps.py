@@ -882,7 +882,6 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
     end image from ?end_image=. Image refs are uploaded to ComfyUI first.
     """
     mode = params.get("mode", "t2v")
-    flow = "wan-" + mode  # t2v -> wan-t2v, i2v -> wan-i2v, i2i2v -> wan-i2i2v
     # motion=faithful swaps in the graph whose high-noise pass runs without the
     # 4-step distillation at cfg 3.5: that pass decides camera and movement, and
     # at cfg 1 a prompt has no weight there (a portrait always ended up talking).
@@ -890,9 +889,11 @@ async def _step_video_generate(inputs: List[str], params: dict) -> dict:
     if motion == "faithful":
         if mode != "i2v":
             raise ValueError("video.generate motion=faithful exists for mode i2v only")
-        flow = "wan-i2v-motion"
     elif motion != "fast":
         raise ValueError(f"video.generate motion must be fast or faithful, not {motion!r}")
+    # t2v -> wan-t2v, i2v -> wan-i2v (faithful: wan-i2v-motion), i2i2v -> wan-i2i2v; the
+    # vocabulary names the flow, since its form shows what that flow is built with
+    flow = pipeline_vocab.video_flow(mode, motion)
     start_ref = params.get("start_image")
     if mode in ("i2v", "i2i2v") and not start_ref and inputs:
         start_ref = inputs[0]

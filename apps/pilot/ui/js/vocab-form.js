@@ -41,6 +41,27 @@
      parameter nobody touched is not in there and runs on the vocabulary's default. */
   function valuesOf(el) { try { return JSON.parse(el.dataset.values || '{}'); } catch (e) { return {}; } }
   function paramOf(el, name) { return ((opOf(el) || {}).params || []).filter(function (p) { return p.name === name; })[0]; }
+  /* Where a parameter stands while nobody set it: the vocabulary's default, else what the
+     backend starts on (vocabulary: shown - rows of [when, value], the first whose `when`
+     holds; a video flow is built with 101 frames, the start+end one with 81). A shown
+     start is in the field and not in data-values: the step sends nothing and runs on it. */
+  function startOf(el, param, values) {
+    if (!param) return undefined;
+    if (param.default != null) return param.default;
+    var rows = param.shown || [];
+    values = values || valuesOf(el);
+    for (var i = 0; i < rows.length; i++) {
+      var when = rows[i][0] || {};
+      var holds = Object.keys(when).every(function (name) { return name !== param.name && when[name].indexOf(String(held(el, name, values))) >= 0; });
+      if (holds) return rows[i][1];
+    }
+    return undefined;
+  }
+  // what a parameter holds now: what is set, else where it starts
+  function held(el, name, values) {
+    values = values || valuesOf(el);
+    return values[name] != null ? values[name] : startOf(el, paramOf(el, name), values);
+  }
   function isTrue(v) { return v === true || v === 'true' || v === 1 || v === '1'; }
   /* Choices that exist only at run time (param.choices_from in the vocabulary: the tables
      of the database, the style packs on the disk, the fields of the table another
@@ -51,7 +72,7 @@
   var CHOICES = {};   // "source|argument" -> the values, or 'wait' while the question is out
   function choiceKey(el, param) {
     var from = param.choices_from.split(':'), dep = from[1] || '', arg = '';
-    if (dep) { var values = valuesOf(el), other = paramOf(el, dep) || {}; arg = values[dep] != null ? values[dep] : (other.default || ''); }
+    if (dep) { arg = held(el, dep); if (arg == null) arg = ''; }
     return { source: from[0], dep: dep, arg: String(arg), key: from[0] + '|' + arg };
   }
   function dynamicChoices(el, param) {
@@ -106,8 +127,7 @@
     if (!param.follows || !param.follows.length || !param.sizes) return null;
     var values = valuesOf(el), at = param.sizes;
     for (var i = 0; i < param.follows.length && at; i++) {
-      var other = paramOf(el, param.follows[i]) || {};
-      var now = values[other.name] != null ? values[other.name] : other.default;
+      var now = held(el, param.follows[i], values);
       at = now == null ? null : at[now];
     }
     return typeof at === 'string' ? at : null;
@@ -123,8 +143,7 @@
     var when = param.only_when;
     values = values || valuesOf(el);
     return !when || Object.keys(when).every(function (name) {
-      var other = paramOf(el, name) || {}, now = values[name] != null ? values[name] : other.default;
-      return when[name].indexOf(String(now)) >= 0;
+      return when[name].indexOf(String(held(el, name, values))) >= 0;
     });
   }
   function isCell(part) { return /(^|\s)cell-/.test(part.className); }
@@ -196,8 +215,7 @@
     if (!when) return choices;
     values = values || valuesOf(el);
     Object.keys(when).forEach(function (name) {
-      var other = paramOf(el, name) || {}, now = values[name] != null ? values[name] : other.default;
-      var only = when[name][String(now)] || [];
+      var only = when[name][String(held(el, name, values))] || [];
       choices = choices.filter(function (choice) { return only.indexOf(choice) >= 0; });
     });
     return choices;
@@ -236,7 +254,7 @@
     deciding.sort(function (a, b) { return Object.keys(a.shapes).length - Object.keys(b.shapes).length; });
     deciding.forEach(function (param) {
       if (!param.shapes || ratio) return;
-      var now = values[param.name] != null ? values[param.name] : param.default, size;
+      var now = held(el, param.name, values), size;
       if (now == null) return;
       now = String(now).trim().toLowerCase();
       if (param.shapes[now]) ratio = param.shapes[now];
@@ -262,7 +280,7 @@
       // one of a row further in.
       var name = qa('.cell-label .label', part).filter(function (l) { return l.closest('[data-param]') === part; })[0];
       if (name && param.desc) name.dataset.tooltip = param.desc;
-      var now = values[param.name] != null ? values[param.name] : param.default;
+      var now = held(el, param.name, values);
       // what a row of options or a pulldown offers: the choices, or - where the parameter is free
       // text with named formats (portrait, or a size typed out) - those names
       var choices = param.choices && param.choices.length ? param.choices : Object.keys(param.shapes || {});
@@ -415,6 +433,8 @@
     });
     // a row that counts only for some values of this parameter (only_when) is looked at again
     if (all.some(function (p) { return p.only_when && p.only_when[param.name]; })) linked = true;
+    // a start that hangs on this parameter (shown) is looked at again: another mode, another length
+    if (all.some(function (p) { return (p.shown || []).some(function (row) { return row[0] && row[0][param.name]; }); })) linked = true;
     // a choice that this parameter narrows (choices_when): a value it no longer offers is no value
     all.forEach(function (p) {
       if (!p.choices_when || !p.choices_when[param.name]) return;
@@ -475,6 +495,6 @@
       return window.vocabForm;
     },
     fill: fillForm, setValue: setValue, valuesOf: valuesOf, paramOf: paramOf, counts: counts, offered: offered,
-    word: word, tidy: tidy, lines: lines, out: out, gone: gone, shape: shapeForm, madeFrom: madeFrom
+    word: word, tidy: tidy, lines: lines, out: out, gone: gone, shape: shapeForm, madeFrom: madeFrom, startOf: startOf, held: held
   };
 })();

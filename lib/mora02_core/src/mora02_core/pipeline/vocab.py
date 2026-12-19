@@ -47,14 +47,32 @@ IMAGE_SIZE_LIMITS = (256, 2048)   # each side of a size typed by hand (comfyui.b
 # (user 2026-12-14: one vocabulary for all models, each showing only its own settings).
 # Only the JSON is read: this module stays free of the comfyui package and its HTTP client.
 
-def _flow_registry() -> dict[str, Any]:
+def _flows_dir() -> Path:
+    """The folder the registry of the ComfyUI flows and their workflow files stand in."""
     packaged = Path(__file__).parent.parent / "comfyui" / "workflows"
     named = os.environ.get("COMFYUI_WORKFLOWS_DIR")   # the same switch comfyui._config reads
     for folder in ([Path(named)] if named else []) + [packaged]:
-        file = folder / "_registry.json"
-        if file.exists():
-            return json.loads(file.read_text())
+        if (folder / "_registry.json").exists():
+            return folder
     raise RuntimeError(f"the registry of the ComfyUI flows is missing ({packaged / '_registry.json'})")
+
+
+def _flow_registry() -> dict[str, Any]:
+    return json.loads((_flows_dir() / "_registry.json").read_text())
+
+
+def flow_own(name: str) -> dict[str, Any]:
+    """What a flow's workflow file itself holds for each setting of its node_map
+    ({"length": 101, "fps": 30, ...}): the value a run gets where the step names none.
+    Empty where the flow or its file is not there."""
+    flow = _flow_registry().get("flows", {}).get(name) or {}
+    file = _flows_dir() / str(flow.get("file") or f"{name}.json")
+    if not flow or not file.exists():
+        return {}
+    graph = json.loads(file.read_text())
+    return {setting: graph[at["node"]]["inputs"].get(at["field"])
+            for setting, at in (flow.get("node_map") or {}).items()
+            if isinstance(at, dict) and at.get("node") in graph}
 
 
 def flow_settings(flow: dict[str, Any]) -> frozenset[str]:
@@ -162,6 +180,31 @@ def video_size(ratio: str | None, preset: str | None) -> str:
     """The pixels of a video, "WxH", for a ratio and a size preset (landscape, 480p where empty)."""
     return VIDEO_SIZES[ratio or "landscape"][preset or "480p"]
 
+
+def video_flow(mode: str | None, motion: str | None) -> str:
+    """The ComfyUI flow a video.generate step runs on: one per mode, and for i2v a second
+    one whose movement follows the prompt (motion=faithful)."""
+    mode = mode or "t2v"
+    return "wan-i2v-motion" if (mode, motion) == ("i2v", "faithful") else "wan-" + mode
+
+
+def _video_shown(setting: str) -> tuple[tuple[dict[str, tuple[str, ...]], Any], ...]:
+    """Param.shown for a setting of video.generate: what the flow of each mode is built
+    with, read off its workflow file - frames, fps and steps as they stand there, the
+    ratio as the name of the size the flow has. The file is the one place the number
+    is written; a mode whose file does not say is left out."""
+    rows = []
+    for mode, motion in (("i2v", "faithful"), ("t2v", None), ("i2v", None), ("i2i2v", None)):
+        own = flow_own(video_flow(mode, motion))
+        value = own.get(setting)
+        if setting == "ratio":
+            pixels = f"{own.get('width')}x{own.get('height')}"
+            value = next((ratio for ratio, sizes in VIDEO_SIZES.items() if pixels in sizes.values()), None)
+        if value is None:
+            continue
+        rows.append(({"mode": (mode,), **({"motion": (motion,)} if motion else {})}, value))
+    return tuple(rows)
+
 # Cardinality of what a step reads from stdin (the previous step's output ref/value).
 Consumes = str  # "none" | "one" | "many"
 # Asset/value type flowing on a wire.
@@ -260,6 +303,13 @@ class Param:
     # makes it (user 2026-12-14). A value of the other parameter that is not named offers
     # none - together with only_when the row is not there then.
     choices_when: dict[str, dict[str, tuple[str, ...]]] | None = None
+    # What a form SHOWS in the field while nobody set a value, where the backend decides
+    # the start and it may hang on other parameters (a video flow is built with 101
+    # frames, the start+end one with 81): rows of (when, value), `when` written like
+    # only_when; the first row whose `when` holds counts, an empty `when` always holds.
+    # Display only - it is no `default`: the runner does not send it (defaults_for), the
+    # step runs on the backend's own value, which is the one shown. A `default` wins.
+    shown: tuple[tuple[dict[str, tuple[str, ...]], Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -691,7 +741,10 @@ _OPS: tuple[Op, ...] = (
             # for VIDEO sizes (VIDEO_SIZES): portrait/landscape/square as an image has them are
             # 1152x768, three times the pixels the video flows are built for. Nothing chosen =
             # the size the flow is built for, as before.
-            Param("ratio", type="enum", choices=tuple(VIDEO_SIZES), shapes=CLIP_SHAPES,
+            # ratio, frames, fps and steps start where the mode's flow stands (shown): the
+            # form names the number instead of an empty field (user 2026-12-19), and the
+            # step still sends nothing - a flow saved without them runs as it did
+            Param("ratio", type="enum", choices=tuple(VIDEO_SIZES), shapes=CLIP_SHAPES, shown=_video_shown("ratio"),
                   desc="the proportions of the video; empty = the flow's own (square, start+end: landscape)"),
             Param("size_preset", type="enum", default="480p", choices=VIDEO_PRESETS, sets={"ratio": "landscape"},
                   desc="how large: the short side in pixels. 720p takes several times as long as 480p"),
@@ -702,11 +755,12 @@ _OPS: tuple[Op, ...] = (
             # The label says what the number counts; the field holds the number alone. A unit
             # in the field repeated the label ("FPS ... 30 fps") or stood in for it
             # ("Length ... 101 frames"), user 2026-12-16. The name stays `length` for the flows.
-            Param("length", type="int", min=17, max=201, step=4, label="Frames",
+            Param("length", type="int", min=17, max=201, step=4, label="Frames", shown=_video_shown("length"),
                   desc="FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101)"),
-            Param("fps", type="int", desc="frames per second 8–60", min=8, max=60, step=1),
+            Param("fps", type="int", desc="frames per second 8–60", min=8, max=60, step=1, shown=_video_shown("fps")),
             Param("seed", type="int", advanced=True),
-            Param("steps", type="int", advanced=True, desc="sampler steps, split over the two passes; empty = the flow's own"),
+            Param("steps", type="int", advanced=True, shown=_video_shown("steps"),
+                  desc="sampler steps, split over the two passes; empty = the flow's own"),
             Param("negative", advanced=True, long=True, desc="what must NOT be in the video; added behind the flow's own negative text"),
         ),
         consumes="one",

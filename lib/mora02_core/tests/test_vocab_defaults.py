@@ -169,3 +169,38 @@ if __name__ == "__main__":   # the host has no pytest; the container suite runs 
         if name.startswith("test_"):
             fn()
             print("ok  ", name)
+
+
+def test_the_shown_video_starts_are_the_flows_own():
+    # What the form of video.generate shows in an untouched field is what the flow of
+    # the chosen mode is built with - read off its workflow file, and never sent.
+    import json
+    from pathlib import Path
+    import mora02_core.comfyui as comfyui
+    folder = Path(comfyui.__file__).parent / "workflows"
+    flows = json.loads((folder / "_registry.json").read_text())["flows"]
+    op = next(o for o in vocab._DECLARED if o.name == "video.generate")
+
+    def shown(name, **held):
+        held = {"mode": "t2v", "motion": "fast", **held}
+        return next(value for when, value in op.param(name).shown
+                    if all(held[k] in allowed for k, allowed in when.items()))
+
+    for held in ({}, {"mode": "i2v"}, {"mode": "i2v", "motion": "faithful"}, {"mode": "i2i2v"}):
+        flow = flows[vocab.video_flow(held.get("mode"), held.get("motion"))]
+        graph = json.loads((folder / flow["file"]).read_text())
+        own = {k: graph[at["node"]]["inputs"][at["field"]] for k, at in flow["node_map"].items() if at["node"] in graph}
+        for name in ("length", "fps", "steps"):
+            assert shown(name, **held) == own[name], (held, name)
+        # the ratio shown names the size the flow has (no ratio sent = the flow's own size)
+        assert vocab.video_size(shown("ratio", **held), "480p") == f"{own['width']}x{own['height']}", held
+    # shown is no default: the runner sends none of it
+    assert not {"ratio", "length", "fps", "steps"} & set(vocab.defaults_for("video.generate"))
+    # a start shown lies inside the range the parameter declares
+    for o in vocab._DECLARED:
+        for p in o.params:
+            for _, value in p.shown:
+                if p.min is not None or p.max is not None:
+                    assert (p.min is None or float(value) >= p.min) and (p.max is None or float(value) <= p.max), f"{o.name}.{p.name}"
+                if p.choices:
+                    assert str(value) in p.choices, f"{o.name}.{p.name}"
