@@ -12,9 +12,15 @@ compiler, not as wide as the attention of whoever made the change. Two layers:
            and the box of each part, from a headless browser
 
   rules    what must hold whatever was there before: no part sticks out of the
-           part that holds it, no two parts of a row or a column lie over one
-           another, no card measures nothing. Checked on the gallery and on the
-           compiled screens, for every part at every depth
+           part that holds it, none is cut off by it, no two parts of a row or a
+           column lie over one another, no card measures nothing. Checked on the
+           gallery and on the compiled screens, for every part at every depth -
+           and on the pages where real data stands in the drawn forms (LIVE): the
+           builder's sidebar with every vocabulary's label, and the chat with each
+           command's form open. The gallery shows a component with the three short
+           names it was drawn with; "Download Stock Photo" in a part fixed at 166 px
+           was cut off in the builder for eleven days and no report said so
+           (2026-12-19)
 
 css and measure are compared with the snapshot before (a wanted change, a redraw
 in Penpot, simply makes the new snapshot the reference). That comparison cannot
@@ -79,10 +85,15 @@ MEASURE_JS = """
 
 
 # What must hold on a compiled page. A part that is taken out of the flow on purpose (a
-# tooltip, a floating label, a menu), one that is moved or scaled, and whatever a part
-# with `overflow` other than visible holds are left alone: there the drawing says so.
+# tooltip, a floating label, a menu), one that is moved or scaled is left alone: there the
+# drawing says so. A part that clips (`overflow` other than visible) may hold more than
+# it shows - downwards (a list that scrolls, an expander that folds); what it cuts off
+# SIDEWAYS without a way to scroll there is lost to the reader: "is cut off".
+# The argument is the page's name, or {page, root}: the one element to check (the last
+# one the selector finds) on a page that is prepared before the check.
 RULES_JS = r"""
-(page) => {
+(arg) => {
+  const page = typeof arg === 'string' ? arg : arg.page, only = typeof arg === 'string' ? null : arg.root;
   const out = [];
   const name = el => (el.getAttribute('class') || el.tagName.toLowerCase()).split(/\s+/).filter(c => !c.startsWith('typo-') && c !== 'prim-reset')[0] || el.tagName.toLowerCase();
   const where = (el, root) => { const p = []; for (let e = el; e && e !== root.parentElement; e = e.parentElement) p.unshift(name(e)); return p.join(' > '); };
@@ -100,7 +111,12 @@ RULES_JS = r"""
       el = el.nextElementSibling;
     }
   }
-  if (!cards.length) cards.push([page, 0, document.querySelector('body > .page') || document.body]);   // a screen is one card
+  if (only) {
+    const found = document.querySelectorAll(only); cards.length = 0;
+    if (found.length) cards.push([page, 0, found[found.length - 1]]);
+    else out.push({type: page, card: 0, rule: 'was not there to check', at: only, by: 0});   // a stage that did not come up must not pass as "all hold"
+  }
+  else if (!cards.length) cards.push([page, 0, document.querySelector('body > .page') || document.body]);   // a screen is one card
   for (const [type, card, root] of cards) {
     const rb = root.getBoundingClientRect();
     if (getComputedStyle(root).display !== 'none' && (rb.width < 1 || rb.height < 1)) out.push({type, card, rule: 'measures nothing', at: name(root), by: 0});
@@ -114,6 +130,14 @@ RULES_JS = r"""
         const b = boxes[i]; if (b.width < 1 || b.height < 1) return;
         const over = Math.max(pb.left - b.left, b.right - pb.right, pb.top - b.top, b.bottom - pb.bottom);
         if (over > 1.5) out.push({type, card, rule: 'sticks out', at: where(k, root), by: Math.round(over)});
+      });
+      // cut off sideways: the part clips there and offers no scrolling, and a child reaches past its edge
+      if (pcs.overflowX === 'hidden' && pb.width >= 1 && pb.height >= 1) kids.forEach((k, i) => {
+        const b = boxes[i]; if (b.width < 1 || b.height < 1 || b.bottom <= pb.top || b.top >= pb.bottom) return;
+        // a text shortened with an ellipsis is cut on purpose, and says so
+        if (pcs.textOverflow === 'ellipsis' || getComputedStyle(k).textOverflow === 'ellipsis') return;
+        const over = Math.max(pb.left - b.left, b.right - pb.right);
+        if (over > 1.5) out.push({type, card, rule: 'is cut off', at: where(k, root), by: Math.round(over)});
       });
       if (/flex|grid/.test(pcs.display)) for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
         const a = boxes[i], b = boxes[j];
@@ -130,6 +154,59 @@ RULES_JS = r"""
 }
 """
 RULE_PAGES = ["gallery.html", "next/chat.html", "next/flows.html"]   # beside URL: the compiled screens
+# Pages where the vocabulary fills drawn forms. They ask the pilot for it; the check hands
+# them the vocabulary as the code declares it (no pilot, no token needed) and answers every
+# other call with nothing.
+LIVE_LAB = "vocab-lab.html"      # the builder: the sidebar lists every vocabulary by its label
+LIVE_CHAT = "next/chat.html"     # each command of the chat, its form open
+
+
+def vocabulary() -> "str | None":
+    """The vocabulary as GET /pipeline/ops serves it, from the code in this checkout."""
+    sys.path.insert(0, os.path.join(HERE, "..", "lib", "mora02_core", "src"))
+    try:
+        from mora02_core.pipeline import vocab
+        return json.dumps(vocab.to_dict())
+    except Exception as e:   # the check still runs its other layers
+        print(f"  live pages skipped: the vocabulary could not be read ({type(e).__name__}: {e})")
+        return None
+
+
+def chat_commands() -> list:
+    """The commands the chat opens as a form (`var COMMANDS = {...}` in screen-chat.js)."""
+    try:
+        text = open(os.path.join(UI, "js", "screen-chat.js")).read()
+    except OSError:
+        return []
+    m = re.search(r"var COMMANDS = \{(.*?)\};", text, re.S)
+    return re.findall(r"'(/[a-z]+)'\s*:", m.group(1)) if m else []
+
+
+def live_rules(browser, base: str, errors: list) -> list:
+    """The rules on the pages that show real data in the drawn forms."""
+    ops = vocabulary()
+    if ops is None:
+        return []
+    page = browser.new_page(viewport={"width": 1400, "height": 900})
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: d.accept(""))   # the token prompt: nothing here needs one
+
+    def answer(route):
+        url = route.request.url
+        route.fulfill(status=200, content_type="application/json", body=ops if "/pipeline/ops" in url else "{}")
+    page.route(lambda url: ":8098/" in url, answer)
+    out = []
+    page.goto(base + "/" + LIVE_LAB, wait_until="networkidle")
+    page.wait_for_timeout(1500)
+    out += page.evaluate(RULES_JS, {"page": "live: builder sidebar", "root": ".sidebar-vocab:not(.sidebar-vocab--closed)"})
+    page.goto(base + "/" + LIVE_CHAT, wait_until="networkidle")
+    page.wait_for_timeout(1000)
+    for cmd in chat_commands():
+        page.evaluate("cmd => document.querySelector('.chat-composer').dispatchEvent(new CustomEvent('composer-submit', {bubbles: true, detail: {text: '', command: cmd}}))", cmd)
+        page.wait_for_timeout(600)
+        out += page.evaluate(RULES_JS, {"page": f"live: chat {cmd}", "root": ".chat-thread .vocab--command"})
+    page.close()
+    return out
 
 
 def rule_key(r: dict) -> tuple:
@@ -181,6 +258,7 @@ def snapshot() -> str:
             page.goto(URL.rsplit("/", 1)[0] + "/" + name, wait_until="networkidle")
             page.wait_for_timeout(500)
             rules += page.evaluate(RULES_JS, name)
+        rules += live_rules(browser, URL.rsplit("/", 1)[0], errors)
         browser.close()
     css = css_blocks()
     snap = {"stamp": time.strftime("%y%m%d-%H%M%S"), "url": URL, "errors": errors,
