@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-vocab, .vocab),
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-vocab, .vocab) * {
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-vocab, .vocab),
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-vocab, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -403,6 +403,66 @@
 }
 .sidebar-vocab--closed > .sections > .view-expander > .content > .content-inner {
   row-gap: var(--space-012);
+}
+
+/* sidebar-bucket */
+/* from sidebar-bucket.default */
+.sidebar-bucket {
+  background: var(--color-black-60);
+  padding: var(--space-012);
+  border-top-left-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: start;
+}
+.sidebar-bucket > .header {
+  display: flex;
+  align-items: center;
+  width: 166px;
+  height: 24px;
+}
+.sidebar-bucket > .header > .ico-bucket {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: #ffffff;
+}
+.sidebar-bucket > .header > .bucket {
+  color: var(--ink-primary);
+  min-width: min(146px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+.sidebar-bucket > .actions {
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.sidebar-bucket > .actions > .trigger {
+  min-height: auto;
+  height: 30px;
+}
+.sidebar-bucket > .sections {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
+  align-items: flex-start;
+  align-self: stretch;
+  overflow: hidden;
+}
+.sidebar-bucket > .sections > .list {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
 }
 
 /* gate */
@@ -5386,6 +5446,20 @@
   width: auto;
   --mark-size: var(--icon-lg);
 }
+.list.list--bucket {
+  width: 250px;
+}
+
+/* from list.default.bucket */
+.list--bucket {
+  justify-content: space-between;
+}
+.list--bucket > .list-row.list-row--bucket {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+}
 .list.list--expander {
   width: 325px;
 }
@@ -5681,16 +5755,85 @@
   background: var(--color-gray-05);
 }
 }
-.list-row.list-row--source {
-  width: 478px;
+.list-row.list-row--bucket {
+  width: 250px;
 }
 
-/* from list-row.default.source */
+/* from list-row.default.bucket */
+.list-row--bucket,
 .list-row--source {
   padding-right: var(--space-000);
   column-gap: var(--space-012);
   overflow: hidden;
 }
+.list-row--bucket > .ico-drag {
+  display: none;
+  margin-left: var(--space-000);
+}
+.list-row--bucket > .title {
+  flex: 1 1 0;
+  width: auto;
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: none;
+  height: auto;
+}
+.list-row--bucket > .input-value {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  height: 50px;
+  align-self: auto;
+  --mark-size: var(--icon-sm);
+  display: none;
+}
+.list-row--bucket > .board {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  column-gap: var(--space-004);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: center;
+  box-sizing: border-box;
+}
+.list-row--bucket > .board > .trigger,
+.list-row--source > .board > .trigger {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: var(--icon-sm);
+  height: 16px;
+  align-self: auto;
+}
+.list-row--bucket > .board > .trigger:nth-child(1) {
+  display: none;
+}
+.list-row--bucket > .board > .trigger:nth-child(2),
+.list-row--source > .board > .trigger:nth-child(2) {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: var(--icon-sm);
+  height: 16px;
+  align-self: auto;
+  --mark-size: var(--icon-sm);
+}
+.list-row--bucket > .board > .trigger:nth-child(2) > .ico,
+.list-row--source > .board > .trigger:nth-child(2) > .ico {
+  color: var(--ink-secondary);
+}
+.list-row.list-row--source {
+  width: 478px;
+}
+
+/* from list-row.default.source */
 .list-row--source > .ico-drag {
   margin-left: var(--space-000);
 }
@@ -5725,26 +5868,6 @@
   min-height: auto;
   align-self: center;
   box-sizing: border-box;
-}
-.list-row--source > .board > .trigger {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  width: var(--icon-sm);
-  height: 16px;
-  align-self: auto;
-}
-.list-row--source > .board > .trigger:nth-child(2) {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  width: var(--icon-sm);
-  height: 16px;
-  align-self: auto;
-  --mark-size: var(--icon-sm);
-}
-.list-row--source > .board > .trigger:nth-child(2) > .ico {
-  color: var(--ink-secondary);
 }
 
 /* setting-row */
