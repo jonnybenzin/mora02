@@ -33,21 +33,25 @@ POST_MEDIA_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".web
 # packs (/api/styles/upload), which have their own store.
 UPLOADS_DIR = "/uploads"
 SOURCE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}   # what ComfyUI's LoadImage reads
+# What a command of the chat is handed besides images: the videos of a clip and its
+# soundtrack. They go through the same door into the same store; the upload page's
+# tiles and `pick=latest` keep looking at images only.
+SOURCE_MEDIA_EXTENSIONS = {".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a", ".flac", ".ogg"}
 SOURCE_URL_PREFIX = "/tool-assets/uploads"               # nginx-images serves the store here
 
 
 @router.post("/upload/source")
 async def upload_source(file: UploadFile = File(...)):
-    """Drop one image into the uploads store, named by time so the newest is the latest."""
+    """Drop one image, video or sound into the uploads store, named by time so the newest is the latest."""
     too_large = _upload_too_large(file)
     if too_large:
         return too_large
     original = file.filename or ""
     ext = os.path.splitext(original)[1].lower()
-    if ext not in SOURCE_EXTENSIONS:
+    if ext not in SOURCE_EXTENSIONS | SOURCE_MEDIA_EXTENSIONS:
         hint = " - export as PNG or JPEG first" if ext in (".heic", ".heif") else ""
         return JSONResponse(status_code=400, content={"success": False,
-                            "error": f"Unsupported image type '{ext or 'none'}'{hint}"})
+                            "error": f"Unsupported file type '{ext or 'none'}'{hint}"})
     if not os.path.isdir(UPLOADS_DIR):
         return JSONResponse(status_code=503, content={"success": False,
                             "error": "uploads store is not mounted in this container"})
