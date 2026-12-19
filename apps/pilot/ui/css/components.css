@@ -312,9 +312,9 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  width: 166px;
+  align-self: stretch;
+  width: auto;
   height: 24px;
-  align-self: auto;
 }
 .sidebar-vocab > .header > .ico-vocab {
   flex: none;
@@ -335,7 +335,8 @@
 .sidebar-vocab > .input {
   min-width: 0;
   min-height: auto;
-  width: 166px;
+  align-self: stretch;
+  width: auto;
   height: 50px;
 }
 .sidebar-vocab > .sections {
@@ -345,7 +346,8 @@
   align-items: flex-start;
   flex: 1 1 auto;
   min-height: 0;
-  width: 166px;
+  align-self: stretch;
+  width: auto;
   overflow: hidden;
   overflow-y: auto;
 }
@@ -387,6 +389,7 @@
 }
 .sidebar-vocab--closed > .input {
   width: 28px;
+  align-self: auto;
   display: none;
 }
 .sidebar-vocab--closed > .sections {
@@ -395,6 +398,7 @@
   min-height: auto;
   width: 28px;
   height: 160px;
+  align-self: auto;
   overflow: visible;
 }
 .sidebar-vocab--closed > .sections > .view-expander {
