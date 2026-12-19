@@ -474,9 +474,18 @@
     try { var u = new URL(url); return u.port === location.port && location.port ? location.origin + u.pathname + u.search : url; }
     catch (e) { return url; }
   }
-  async function runFlow(spec) {
+  /* A run's id, made here and sent along (YYYYMMDD_HHMMSS_<8 hex>, as the runner makes
+   * them): the call that starts a run only answers when it is over, and Cancel has to
+   * name the run before that. */
+  function newRunId() {
+    var d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; }, hex = '';
+    var bytes = new Uint8Array(4); (window.crypto || window.msCrypto).getRandomValues(bytes);
+    for (var i = 0; i < bytes.length; i++) hex += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+    return '' + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '_' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + '_' + hex;
+  }
+  async function runFlow(spec, runId) {
     var r = await fetch(API_BASE + '/pipeline/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                                     body: JSON.stringify({ spec: spec, title: spec.name }) });
+                                                     body: JSON.stringify({ spec: spec, title: spec.name, run_id: runId }) });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || d.detail || ('HTTP ' + r.status));
     var res = d.result || {};
@@ -534,7 +543,12 @@
     var spec = specOf(run), files = filesOf(run), listed = !!fileList(run.el), turn = ++run.turn;
     run.state = 'busy';
     show(run, 'busy'); scrollDown();
-    flowOf(run, spec, files, listed).then(runFlow).then(function (result) {
+    run.runId = newRunId();
+    var runId = run.runId;
+    flowOf(run, spec, files, listed).then(function (flow) {
+      if (turn !== run.turn) throw new Error('cancelled');   // cancelled while the files went up: nothing is started
+      return runFlow(flow, runId);
+    }).then(function (result) {
       if (turn !== run.turn) return;   // cancelled or started anew meanwhile
       run.result = result; run.state = 'done'; run.ran = true;
       if (run.el.dataset.face === 'busy') { show(run, 'done'); scrollDown(); }   // on its settings meanwhile: the result key leads to it
@@ -546,10 +560,25 @@
       scrollDown();
     });
   }
+  /* Cancel stops the run itself (the script-runner ends the step that runs and lets no
+   * further one in; a job on the GPU is interrupted) and puts the settings back. Where
+   * the run cannot be reached the thread says so: it may still be working. */
   function cancel(run) {
+    var was = run.state === 'busy' ? run.runId : null;
     run.turn++;   // the answer of the run that is out is not waited for any more
     run.state = run.ran ? 'done' : 'new';
     show(run, run.ran ? 'edit' : 'default');
+    if (!was) return;
+    var stop = function () { return fetch(API_BASE + '/sr/pipeline/run/' + encodeURIComponent(was) + '/cancel', { method: 'POST' }); };
+    stop().then(function (r) {
+      // 404: the run is not logged (yet). Either it never starts (its files were still
+      // going up) or its start is a moment away: asked once more, then left.
+      if (r.status === 404) return new Promise(function (go) { setTimeout(go, 1500); }).then(stop).then(function (again) { if (!again.ok && again.status !== 404) throw new Error('HTTP ' + again.status); });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    }).catch(function (err) {
+        setAnswer(addAnswer('Pilot'), '**The run could not be stopped** (' + (err.message || String(err)) + '). It may still be working; RUNS shows it.', true);
+        scrollDown();
+      });
   }
   function download(run) {
     if (!run.result) return;

@@ -31,6 +31,7 @@ async function _runsList(){
     var badge = r.state === 'failed' ? '<span class="run-badge fail">failed</span>'
               : r.state === 'paused' ? '<span class="run-badge wait">waiting' + (r.waiting_gate ? ' · ' + _runEsc(r.waiting_gate.id) : '') + '</span>'
               : r.state === 'stale' ? '<span class="run-badge stale">stale</span>'
+              : r.state === 'cancelled' ? '<span class="run-badge stale">cancelled</span>'   // stopped by hand: the muted look, no colour of its own
               : r.state === 'running' ? '<span class="run-badge live">running' + (r.current ? ' · ' + _runEsc(r.current.id) : '') + '</span>'
               : '<span class="run-badge done">done</span>';
     var count = (r.steps_total ? r.steps_done + '/' + r.steps_total : r.steps_done) + ' steps';
