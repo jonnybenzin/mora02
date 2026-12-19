@@ -75,6 +75,13 @@ def flow_own(name: str) -> dict[str, Any]:
             if isinstance(at, dict) and at.get("node") in graph}
 
 
+def _flow_shown(flow: str, setting: str) -> tuple[tuple[dict[str, tuple[str, ...]], Any], ...]:
+    """Param.shown for a setting an op leaves to its one flow: the value the workflow
+    file is built with, whatever else is chosen. Nothing where the file does not say."""
+    value = flow_own(flow).get(setting)
+    return () if value is None else (({}, value),)
+
+
 def flow_settings(flow: dict[str, Any]) -> frozenset[str]:
     """The parameters of image.generate that count for one flow of the registry."""
     nodes, api = flow.get("node_map") or {}, flow.get("type") == "api"
@@ -674,10 +681,14 @@ _OPS: tuple[Op, ...] = (
             # the range is the clamp in comfyui/transforms.py
             Param("factor", default="2", desc="scale factor 1.5–4.0", min=1.5, max=4, step=0.5),
             Param("prompt", takes="text", desc="optional guidance prompt"),
-            Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)", min=0.05, max=0.5, step=0.05),
+            # denoise, steps and cfg start where the flow stands (shown): named in the form, not sent
+            Param("denoise", desc="refinement denoise 0.05–0.5 (default 0.2)", min=0.05, max=0.5, step=0.05,
+                  shown=_flow_shown("upscale", "denoise")),
             Param("seed", type="int"),
-            Param("steps", type="int", min=8, max=40, step=1, desc="sampler steps; empty = the flow's own"),
-            Param("cfg", min=1, max=12, step=0.5, desc="how strictly the tiles follow the prompt; empty = the flow's own"),
+            Param("steps", type="int", min=8, max=40, step=1, desc="sampler steps; empty = the flow's own",
+                  shown=_flow_shown("upscale", "steps")),
+            Param("cfg", min=1, max=12, step=0.5, desc="how strictly the tiles follow the prompt; empty = the flow's own",
+                  shown=_flow_shown("upscale", "cfg")),
         ),
         consumes="one",
         input_type="image",
@@ -702,9 +713,10 @@ _OPS: tuple[Op, ...] = (
         params=(
             Param("prompt", takes="text", desc="what to paint into the new area"),
             Param("target_size", type="int", default="1920", desc="target long edge in px", min=1, step=1, unit="px"),
-            Param("feathering", type="int", desc="edge blend amount in px", min=0, step=1, unit="px"),
+            Param("feathering", type="int", desc="edge blend amount in px", min=0, step=1, unit="px",
+                  shown=_flow_shown("expand", "feathering")),
             Param("seed", type="int"),
-            Param("steps", type="int", desc="sampler steps; empty = the flow's own"),
+            Param("steps", type="int", desc="sampler steps; empty = the flow's own", shown=_flow_shown("expand", "steps")),
         ),
         consumes="one",
         input_type="image",

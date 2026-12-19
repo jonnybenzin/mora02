@@ -196,6 +196,16 @@ def test_the_shown_video_starts_are_the_flows_own():
         assert vocab.video_size(shown("ratio", **held), "480p") == f"{own['width']}x{own['height']}", held
     # shown is no default: the runner sends none of it
     assert not {"ratio", "length", "fps", "steps"} & set(vocab.defaults_for("video.generate"))
+    # an op with one flow shows that flow's own values, whatever else is chosen
+    for name, flow, settings in (("image.upscale", "upscale", ("denoise", "steps", "cfg")),
+                                 ("image.expand", "expand", ("feathering", "steps"))):
+        entry = flows[flow]
+        graph = json.loads((folder / entry["file"]).read_text())
+        o = next(o for o in vocab._DECLARED if o.name == name)
+        for setting in settings:
+            at = entry["node_map"][setting]
+            assert o.param(setting).shown == (({}, graph[at["node"]]["inputs"][at["field"]]),), (name, setting)
+            assert setting not in vocab.defaults_for(name)
     # a start shown lies inside the range the parameter declares
     for o in vocab._DECLARED:
         for p in o.params:

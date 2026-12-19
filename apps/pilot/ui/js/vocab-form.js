@@ -202,6 +202,8 @@
       if (!isLine(kid)) return;
       var above = false, below = false, j;
       for (j = i - 1; j >= 0 && !isLine(kids[j]); j--) above = above || shows(kids[j]);
+      // the line a column starts with parts it from the column before: it stays while that one shows
+      if (i === 0) for (var c = col.previousElementSibling; c; c = c.previousElementSibling) above = above || (c.classList.contains('col') && !c.classList.contains('is-hidden'));
       for (j = i + 1; j < kids.length && !isLine(kids[j]); j++) below = below || shows(kids[j]);
       // nothing above up to the line before: that line (or the column's top) already stands there
       kid.classList.toggle('is-hidden', !(above && below));
