@@ -168,7 +168,10 @@
     step: '.chat-thread .vocab--command',
     opOf: function (el) { return OPS[el.dataset.command]; },
     isForm: function (el) { return !!SETTINGS[el.dataset.face] && !!OPS[el.dataset.command]; },
-    forms: function () { return Array.prototype.slice.call(thread.querySelectorAll('.vocab--command')); }
+    forms: function () { return Array.prototype.slice.call(thread.querySelectorAll('.vocab--command')); },
+    // the list of a run's files is the page's (fileList below), and so are its drop zones
+    owns: function (el, part) { return !!listOf(el, part); },
+    afterFill: function (el) { var run = runs.get(el); if (run) { dressZones(run); showFiles(run); } }
   });
   /* The suggestions of the composer are the commands this page opens: the drawn chips are
    * samples (the first one is the pattern), one chip per command stands in their place, and
@@ -218,7 +221,6 @@
     run.holder.replaceChildren(el);
     run.el = el;
     if (form && SETTINGS[face]) form.fill(el);
-    if (SETTINGS[face]) dressZones(run);
     if (face === 'done' && run.result) putResult(el, run.result);
     return el;
   }
@@ -264,6 +266,69 @@
     var zone = zoneOf(run, part); if (!zone) return;
     var came = ((e.detail && e.detail.files) || []).map(function (file) { return { file: file, name: '' }; });
     run.files[zone.name] = zone.single ? came.slice(0, 1) : (run.files[zone.name] || []).concat(came);
+    if (zone.name === 'input' && fileList(run.el)) {
+      // the list below shows them, in their order: the zone stays the place to drop more
+      window.inputDropClear(e.target.closest('.input-drop'));
+      showFiles(run);
+      if (form) form.tidy(run.el);
+    }
+  });
+  /* The files a command works on, one row each (the list drawn in the row of `durations`:
+   * grip, thumb, name, seconds, copy, close). Where a vocabulary is handed several files
+   * and counts seconds per file, that list IS the run's files: their order is the order
+   * of the run, a row's number is that file's time, close takes a file out, copy puts it
+   * in a second time. The drawn rows are samples - the first is the pattern. Without a
+   * file there is nothing to list and the row is not there. */
+  var LISTED = 'durations';
+  function listOf(el, part) {
+    var v = OPS[el.dataset.command];
+    return v && v.consumes === 'many' && part.dataset.param === LISTED ? q('.list', part) : null;
+  }
+  function fileList(el) { var part = el && q('[data-param="' + LISTED + '"]', el); return part ? listOf(el, part) : null; }
+  function showFiles(run) {
+    var list = fileList(run.el); if (!list) return;
+    if (!list._pattern) {
+      var kids = Array.prototype.slice.call(list.children), isLine = function (k) { return k.classList.contains('static-divider'); };
+      list._pattern = { row: kids.filter(function (k) { return !isLine(k); })[0], line: kids.filter(isLine)[0],
+                        first: !!kids.length && isLine(kids[0]), last: kids.length > 1 && isLine(kids[kids.length - 1]) };
+    }
+    var p = list._pattern, entries = run.files.input || [], start = '1';
+    if (form) { var d = form.startOf(run.el, form.paramOf(run.el, LISTED)); if (d != null && !isNaN(parseFloat(d))) start = String(parseFloat(d)); }
+    list.textContent = '';
+    if (!p.row) return;
+    entries.forEach(function (entry, i) {
+      if (p.line && (i || p.first)) list.appendChild(p.line.cloneNode(true));
+      var row = p.row.cloneNode(true), thumb = q('.static-thumb', row), title = q('.title', row), number = q('.input-value', row);
+      row._entry = entry;
+      row.classList.remove('is-dragging');
+      if (entry.seconds == null) entry.seconds = start;
+      if (!entry.thumb) entry.thumb = URL.createObjectURL(entry.file);
+      if (thumb) thumb.style.backgroundImage = 'url(' + entry.thumb + ')';
+      if (title) { title.textContent = entry.file.name; title.title = entry.file.name; }
+      list.appendChild(row);
+      if (number) window.inputValueSet(number, entry.seconds);
+    });
+    if (p.line && p.last && entries.length) list.appendChild(p.line.cloneNode(true));
+    list.closest('[data-param]').classList.toggle('is-hidden', !entries.length);
+  }
+  function entryOf(node) { var row = node.closest && node.closest('.list > *'); return row && row._entry ? row : null; }
+  // the number of a row is that file's time
+  thread.addEventListener('value-change', function (e) {
+    var row = entryOf(e.target); if (row && e.detail) row._entry.seconds = String(e.detail.value);
+  });
+  // a row carried to another place (base.js moves it): the order of the rows is the order of the files
+  thread.addEventListener('pointerup', function (e) {
+    var row = entryOf(e.target), run = row && runOf(row); if (!run) return;
+    run.files.input = Array.prototype.filter.call(row.parentNode.children, function (k) { return k._entry; }).map(function (k) { return k._entry; });
+  });
+  thread.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('.list .trigger'), row = t && entryOf(t), run = row && runOf(row); if (!run) return;
+    var what = t.getAttribute('aria-label'), at = run.files.input.indexOf(row._entry); if (at < 0) return;
+    if (what === 'close') run.files.input.splice(at, 1);
+    else if (what === 'copy') run.files.input.splice(at + 1, 0, { file: row._entry.file, name: row._entry.name, thumb: row._entry.thumb, seconds: row._entry.seconds });
+    else return;
+    showFiles(run);
+    if (form) form.tidy(run.el);
   });
   async function upload(entry) {
     if (entry.name) return entry.name;   // went up with an earlier start of this run
@@ -289,7 +354,7 @@
   /* The flow of a run: one source.file step per file, then the command's step, which
    * reads the files of its input zone (`in`) and takes the others where their parameter
    * stands ({"from": id}). */
-  async function flowOf(run, spec, files) {
+  async function flowOf(run, spec, files, listed) {
     var step = spec.steps[0][run.op], before = [], n = 0;
     var names = Object.keys(files);
     for (var i = 0; i < names.length; i++) {
@@ -303,6 +368,8 @@
       if (names[i] === 'input') step.in = ids.length === 1 ? ids[0] : ids;
       else step[names[i]] = { from: ids[0] };
     }
+    // one time per listed file, in the files' order
+    if (files.input && listed) step[LISTED] = files.input.map(function (entry) { return entry.seconds; }).join(',');
     // files that stand for parameters only: the step is handed nothing (it would read the last file otherwise)
     if (before.length && step.in == null) step.in = 'none';
     spec.steps = before.concat(spec.steps);
@@ -377,10 +444,10 @@
       return;
     }
     // read off the settings face, before the busy one takes its place
-    var spec = specOf(run), files = filesOf(run), turn = ++run.turn;
+    var spec = specOf(run), files = filesOf(run), listed = !!fileList(run.el), turn = ++run.turn;
     run.state = 'busy';
     show(run, 'busy'); scrollDown();
-    flowOf(run, spec, files).then(runFlow).then(function (result) {
+    flowOf(run, spec, files, listed).then(runFlow).then(function (result) {
       if (turn !== run.turn) return;   // cancelled or started anew meanwhile
       run.result = result; run.state = 'done'; run.ran = true;
       if (run.el.dataset.face === 'busy') { show(run, 'done'); scrollDown(); }   // on its settings meanwhile: the result key leads to it

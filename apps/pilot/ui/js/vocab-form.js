@@ -15,6 +15,9 @@
  *     forms:  function () { return the forms on the page now (asked again when choices arrive) },
  *     idOf:   function (el) { return a name for el that is its own (radio groups) },
  *     onFill: function (el) {},           // optional: the page's own rows
+ *     owns:   function (el, part) {},     // optional: true = this part's field is the page's own (a list
+ *                                         //   of the run's files); the form shows the row and leaves the rest
+ *     afterFill: function (el) {},        // optional: after the fields are filled, before the rows are tidied
  *     onSet:  function (el, param) {}     // optional: after a value was set
  *   });
  *   form.fill(el)   form.setValue(target, value)   form.valuesOf(el) ...
@@ -282,6 +285,7 @@
       // one of a row further in.
       var name = qa('.cell-label .label', part).filter(function (l) { return l.closest('[data-param]') === part; })[0];
       if (name && param.desc) name.dataset.tooltip = param.desc;
+      if (cfg.owns && cfg.owns(el, part)) return;   // what stands in it is the page's
       var now = held(el, param.name, values);
       // what a row of options or a pulldown offers: the choices, or - where the parameter is free
       // text with named formats (portrait, or a size typed out) - those names
@@ -414,6 +418,7 @@
         text.value = now != null ? now : '';
       }
     });
+    if (cfg.afterFill) cfg.afterFill(el);
     tidy(el);
     return el;
   }
@@ -421,7 +426,7 @@
   function setValue(target, value) {
     var part = target.closest ? target.closest('[data-param]') : null, el = part && part.closest(cfg.step);
     var param = el && paramOf(el, part.dataset.param);
-    if (!param) return;
+    if (!param || (cfg.owns && cfg.owns(el, part))) return;
     var values = valuesOf(el);
     if (value === '' && (!(param.choices || []).length || param.kind === 'multi')) delete values[param.name]; else values[param.name] = value;
     // parameters that hang together (vocabulary: sets, follows): a size preset turns the
