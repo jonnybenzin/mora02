@@ -38,11 +38,21 @@ TABLE = "bot_sessions"
 # an id names a file: nothing in it may leave the folder
 SID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 TITLE_LENGTH = 60
+# A session is named by a model once there is something to name it by: after
+# this many messages (user 2026-12-19). Until then, and when the model is away,
+# it goes by how its first message begins.
+TITLE_AFTER = 10
+# the local model: a title costs nothing and no chat leaves the house for it
+TITLE_MODEL = "qwen"
+TITLE_PROMPT = ("Give this conversation a title: at most six words, in the language the user writes in, "
+                "naming its subject. Answer with the title alone - no quotes, no full stop, nothing else.")
 # models that answer a command and are no model a chat was held with
 NOT_A_MODEL = ("runner", "script-runner", "searxng", "system", "context", "comfyui", "blender-worker")
 
 _locks: dict[str, asyncio.Lock] = {}
 _pending: set[asyncio.Task] = set()
+# sessions a title was asked for at this many messages: asked once per step, not with every save
+_asked: dict[str, int] = {}
 
 
 def folder() -> Path:
@@ -54,7 +64,9 @@ def path_of(sid: str) -> Path | None:
 
 
 def title_of(session: Session) -> str:
-    """What a session is called in a list: how its first message begins."""
+    """What a session is called in a list: the name a model gave it, else how its first message begins."""
+    if session.title:
+        return session.title
     for m in session.messages:
         if m.role == "user" and m.kind == "text" and m.content.strip():
             text = " ".join(m.content.split())
@@ -83,6 +95,7 @@ def as_dict(session: Session) -> dict:
     return {
         "session_id": session.id,
         "title": title_of(session),
+        "named": bool(session.title),
         "started_at": session.started_at,
         "updated_at": session.updated_at,
         "current_model": session.current_model,
@@ -104,6 +117,7 @@ def from_dict(d: dict) -> Session:
     model = d.get("current_model")
     session.current_model = model if model in MODELS else session.current_model
     session.row_id = d.get("row_id")
+    session.title = (d.get("title") or "") if d.get("named") else ""
     for m in d.get("messages") or []:
         session.messages.append(Message(
             role=m.get("role", "user"), content=m.get("content") or "", model=m.get("model"),
@@ -201,15 +215,69 @@ def touch(session: Session) -> None:
     session.updated_at = time.time()
 
 
+def clean_title(text: str) -> str:
+    """One line a list can show, out of what a model answered (which may think aloud first)."""
+    text = re.sub(r"<think>.*?</think>", " ", text or "", flags=re.S)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    title = re.sub(r"^(title|titel)\s*:\s*", "", lines[-1], flags=re.I).strip(" \"'`*#«»„“”.")
+    title = " ".join(title.split())
+    return title if len(title) <= TITLE_LENGTH else title[:TITLE_LENGTH].rstrip() + " …"
+
+
+def wants_title(session: Session) -> bool:
+    """Is it time to have the session named? Once at TITLE_AFTER messages, and again every
+    TITLE_AFTER further ones for as long as no name came of it."""
+    said = sum(1 for m in session.messages if m.kind == "text")
+    step = said // TITLE_AFTER
+    if session.title or step < 1 or _asked.get(session.id) == step:
+        return False
+    _asked[session.id] = step
+    return True
+
+
+async def name(session: Session) -> None:
+    """Have the local model name the session by what was said so far, and keep the name."""
+    from mora02_core.llm import stream_llm   # not needed to save a chat: loaded when a title is
+    turns = [{"role": m.role, "content": m.content[:1500]} for m in session.messages
+             if m.kind == "text" and m.role in ("user", "assistant") and m.content.strip()][:TITLE_AFTER]
+    while turns and turns[0]["role"] != "user":
+        turns = turns[1:]
+    if not turns:
+        return
+    said = "\n\n".join(f"{t['role'].upper()}: {t['content']}" for t in turns)
+    answer = ""
+    try:
+        async for chunk in stream_llm([{"role": "user", "content": f"{said}\n\n---\n{TITLE_PROMPT}"}],
+                                      "You name conversations. You answer with a title and nothing else.",
+                                      TITLE_MODEL, None, 0.2, 1024):
+            if chunk["type"] == "text":
+                answer += chunk["content"]
+    except Exception as e:
+        log.warning(f"[pilot] session {session.id} not named: {e}")
+        return
+    title = clean_title(answer)
+    if title:
+        session.title = title
+        await save(session)
+
+
+def _later(coro) -> None:
+    task = asyncio.create_task(coro)
+    _pending.add(task)   # a task nobody holds may be collected before it ran
+    task.add_done_callback(_pending.discard)
+
+
 def save_soon(sid: str) -> None:
     """Save after the answer has gone out: the reply does not wait for the disk or for Baserow."""
     session = store.get(sid)
     if session is None or not session.messages:
         return
     touch(session)
-    task = asyncio.create_task(save(session))
-    _pending.add(task)   # a task nobody holds may be collected before it ran
-    task.add_done_callback(_pending.discard)
+    _later(save(session))
+    if wants_title(session):
+        _later(name(session))
 
 
 def entry(row: dict) -> dict:

@@ -29,6 +29,9 @@ class Session:
     total_tokens_out: int = 0
     # when the last message came: what the list of sessions is ordered by
     updated_at: float = field(default_factory=time.time)
+    # what the session is called once a model has named it; until then the
+    # list shows how its first message begins (chat_archive.title_of)
+    title: str = ""
     # the row of this session in bot_sessions, once it has one (chat_archive.py)
     row_id: Optional[int] = None
 
