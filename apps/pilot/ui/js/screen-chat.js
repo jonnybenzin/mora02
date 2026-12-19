@@ -173,7 +173,7 @@
     forms: function () { return Array.prototype.slice.call(thread.querySelectorAll('.vocab--command')); },
     // the list of a run's files is the page's (fileList below), and so are its drop zones
     owns: function (el, part) { return !!listOf(el, part); },
-    afterFill: function (el) { var run = runs.get(el); if (run) { dressZones(run); showFiles(run); } }
+    afterFill: function (el) { var run = runs.get(el); if (run) { dressZones(run); showFiles(run); settle(run); } }
   });
   /* The suggestions of the composer are the commands this page opens: the drawn chips are
    * samples (the first one is the pattern), one chip per command stands in their place, and
@@ -309,6 +309,13 @@
     row.dataset.about = param; row._at = Date.now();
     if (label) label.textContent = text;
     at.parentNode.insertBefore(row, at.nextSibling);
+  }
+  // a reason about a field that is not there any more (another mode was chosen) has nothing to say
+  function settle(run) {
+    Array.prototype.slice.call(run.el.querySelectorAll('.row-error')).forEach(function (row) {
+      var part = row.dataset.about && q('[data-param="' + row.dataset.about + '"]', run.el);
+      if (part && (part.classList.contains('is-hidden') || part.dataset.out != null)) row.remove();
+    });
   }
   function unsay(run, param, before) {
     if (!run.el) return;
@@ -562,11 +569,28 @@
     }
   }
   function start(run) {
+    // what was said about the fields is asked anew with this start: what still holds is said again
+    Array.prototype.slice.call(run.el.querySelectorAll('.row-error')).forEach(function (row) { row.remove(); });
     // a vocabulary that must be handed something cannot start without it: said here, in
     // the thread, and not by the step after a minute in the queue
     var v = OPS[run.op], needs = v && (v.consumes === 'one' || v.consumes === 'many') && !v.consumes_optional;
     if (needs && !(filesOf(run).input || []).length) {
       sayAt(run, 'input', 'Nothing to work on yet: drop ' + (v.consumes === 'many' ? 'one or more files' : 'an image') + ' here first.');
+      return;
+    }
+    // a field the chosen settings need (vocabulary: required_when - a start image for
+    // image-to-video) and that holds nothing: said at the field, and nothing is started
+    var held = filesOf(run), missing = (v ? v.params || [] : []).filter(function (p) {
+      var when = p.required_when;
+      return when && form && !(held[p.name] || []).length && Object.keys(when).every(function (name) {
+        return when[name].indexOf(String(form.held(run.el, name))) >= 0;
+      });
+    });
+    if (missing.length) {
+      missing.forEach(function (p) {
+        var why = Object.keys(p.required_when).map(function (name) { return form.word(String(form.held(run.el, name))); }).join(', ');
+        sayAt(run, p.name, (p.label || p.name) + ' is needed for ' + why + ': drop ' + (p.takes === 'audio' ? 'a sound file' : 'an image') + ' here first.');
+      });
       return;
     }
     // read off the settings face, before the busy one takes its place

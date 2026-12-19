@@ -305,6 +305,12 @@ class Param:
     # shows its row disabled otherwise (user 2026-12-11). For forms and authoring: the
     # handler stays the one that refuses a combination.
     only_when: dict[str, tuple[str, ...]] | None = None
+    # This parameter is NEEDED while another one holds one of these values, written like
+    # only_when ({"mode": ("i2v", "i2i2v")}: no start image, no image-to-video). A form
+    # asks for it before it starts a run and says so at the field, instead of the step
+    # failing a minute later (user 2026-12-19). For forms: a flow may hand the value on
+    # stdin instead, and the handler stays the one that refuses.
+    required_when: dict[str, tuple[str, ...]] | None = None
     # Which of the choices there are while another parameter holds a value
     # ({"model": {"nanban": ("1k", "2k")}}): a size tier only shows for the model that
     # makes it (user 2026-12-14). A value of the other parameter that is not named offers
@@ -743,8 +749,9 @@ _OPS: tuple[Op, ...] = (
             Param("mode", type="enum", default="t2v", choices=("t2v", "i2v", "i2i2v"),
                   desc="t2v=text only, i2v=from start image, i2i2v=start+end frames"),
             Param("start_image", takes="image", desc="start frame ref (i2v / i2i2v)",
-                  only_when={"mode": ("i2v", "i2i2v")}),
-            Param("end_image", takes="image", desc="end frame ref (i2i2v)", only_when={"mode": ("i2i2v",)}),
+                  only_when={"mode": ("i2v", "i2i2v")}, required_when={"mode": ("i2v", "i2i2v")}),
+            Param("end_image", takes="image", desc="end frame ref (i2i2v)", only_when={"mode": ("i2i2v",)},
+                  required_when={"mode": ("i2i2v",)}),
             # the row counts for i2v only: the other modes have the fast graph and no other
             Param("motion", type="enum", default="fast", choices=("fast", "faithful"), only_when={"mode": ("i2v",)},
                   desc="fast = 4-step distillation, the prompt barely steers the movement; "

@@ -102,6 +102,21 @@ def test_the_shown_music_starts_are_the_flows_own():
             assert float(p.default) == float(node[p.name]), p.name
 
 
+def test_a_param_is_needed_only_while_it_counts():
+    # required_when names a parameter of the op and values it can hold, and never asks
+    # for a parameter in a state in which its row is not there (only_when)
+    for op in vocab._DECLARED:
+        for p in op.params:
+            for other, values in (p.required_when or {}).items():
+                holder = op.param(other)
+                assert holder is not None, f"{op.name}.{p.name}"
+                assert not holder.choices or set(values) <= set(holder.choices), f"{op.name}.{p.name}"
+                if p.only_when and other in p.only_when:
+                    assert set(values) <= set(p.only_when[other]), f"{op.name}.{p.name}"
+    start = next(o for o in vocab._DECLARED if o.name == "video.generate").param("start_image")
+    assert start.required_when == {"mode": ("i2v", "i2i2v")}
+
+
 def test_at_most_one_param_of_an_op_decides_its_shape():
     for op in vocab._DECLARED:
         # a free size beside it (SIZE_ONLY, no names) is the same question asked in pixels
