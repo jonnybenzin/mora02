@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-vocab, .vocab),
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-vocab, .vocab) * {
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-vocab, .vocab),
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-vocab, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -310,6 +310,7 @@
 }
 .sidebar-vocab > .header {
   display: flex;
+  column-gap: var(--space-008);
   align-items: center;
   justify-content: flex-start;
   align-self: stretch;
@@ -320,8 +321,8 @@
   flex: none;
   fill: currentColor;
   display: block;
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: 20px;
+  height: 20px;
   color: var(--ink-primary);
 }
 .sidebar-vocab > .header > .title {
@@ -359,7 +360,6 @@
 .sidebar-vocab > .sections > .view-expander {
   align-self: stretch;
   width: auto;
-  --mark-size: var(--icon-sm);
 }
 .sidebar-vocab > .sections > .view-expander > .content > .content-inner {
   display: flex;
@@ -383,6 +383,10 @@
   width: 24px;
   align-self: center;
 }
+.sidebar-vocab--closed > .header > .ico-vocab {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
 .sidebar-vocab--closed > .header > .title {
   min-width: min(4px, 100%);
   display: none;
@@ -404,6 +408,7 @@
 .sidebar-vocab--closed > .sections > .view-expander {
   width: 28px;
   align-self: auto;
+  --mark-size: var(--icon-sm);
 }
 .sidebar-vocab--closed > .sections > .view-expander > .content > .content-inner {
   row-gap: var(--space-012);
@@ -424,9 +429,11 @@
 }
 .sidebar-bucket > .header {
   display: flex;
+  column-gap: var(--space-008);
   align-items: center;
   width: 166px;
   height: 24px;
+  align-self: auto;
 }
 .sidebar-bucket > .header > .ico-bucket {
   flex: none;
@@ -470,6 +477,13 @@
   width: auto;
 }
 
+/* from sidebar-bucket.default.load */
+.sidebar-bucket--load > .header,
+.sidebar-bucket--save > .header {
+  align-self: stretch;
+  width: auto;
+}
+
 /* from sidebar-bucket.default.save */
 .sidebar-bucket--save > .sections > .input {
   min-width: 0;
@@ -484,6 +498,84 @@
   flex: 0 0 auto;
   align-self: stretch;
   width: auto;
+}
+
+/* sidebar-feedback */
+/* from sidebar-feedback.default */
+.sidebar-feedback {
+  background: var(--color-black-60);
+  padding: var(--space-012);
+  border-top-left-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: start;
+}
+.sidebar-feedback > .header {
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+  width: 166px;
+  height: 24px;
+}
+.sidebar-feedback > .header > .ico-feedback {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--color-gray-100);
+}
+.sidebar-feedback > .header > .feedback {
+  color: var(--ink-primary);
+  min-width: min(146px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+.sidebar-feedback > .actions {
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.sidebar-feedback > .actions > .select-pulldown {
+  min-width: 0;
+  flex: 1 1 0;
+}
+.sidebar-feedback > .sections {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
+  align-items: flex-start;
+  align-self: stretch;
+  overflow: hidden;
+}
+.sidebar-feedback > .sections > .input {
+  min-width: 0;
+  align-self: stretch;
+  width: auto;
+  --field-min: 0px;
+}
+.sidebar-feedback > .sections > .row-trigger-full_compact {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+}
+.sidebar-feedback > .sections > .row-trigger-full_compact > .cell-label {
+  display: none;
+}
+.sidebar-feedback > .sections > .row-preview-full {
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: 121px;
 }
 
 /* gate */
@@ -2462,6 +2554,46 @@
 .row-trigger-full > .cell-field > .trigger.tone-blue {
   min-height: auto;
   height: 40px;
+}
+
+/* row-trigger-full_compact */
+/* from row-trigger-full_compact.default */
+.row-trigger-full_compact {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  flex-wrap: wrap;
+  align-self: start;
+}
+.row-trigger-full_compact > .cell-label {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  height: 50px;
+}
+.row-trigger-full_compact > .cell-label > .label {
+  color: var(--ink-secondary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+.row-trigger-full_compact > .cell-field {
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 240px;
+  align-self: stretch;
+  height: 50px;
+}
+.row-trigger-full_compact > .cell-field > .trigger {
+  min-height: auto;
+  height: 30px;
 }
 
 /* row-preview-full */
@@ -5938,8 +6070,8 @@
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-  width: 16px;
-  height: 16px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   align-self: auto;
 }
 .list-row--bucket > .board > .trigger:nth-child(2) > .ico,

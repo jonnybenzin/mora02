@@ -407,6 +407,7 @@
   flex: none;
   width: 16px;
   height: 16px;
+  color: var(--ink-primary);
   transition: transform var(--motion-select-pulldown-chevron);
 }
 .select-pulldown.is-open > .field > .chevron,
@@ -523,6 +524,7 @@
   flex: none;
   width: 10px;
   height: 10px;
+  color: var(--ink-secondary);
   order: -1;
   transition: transform var(--motion-select-pulldown-chevron);
 }
