@@ -126,12 +126,14 @@ async def query(
     size: int = 50,
     page: int = 1,
     all_pages: bool = False,
+    search: str | None = None,
     user_id: str = "default",
 ) -> list[dict]:
     """Query rows from the named table.
 
     Args:
         filter: see :func:`_filter_params` for syntax.
+        search: Baserow's own search, through every column of the table.
         order_by: Baserow order string, e.g. ``"-created_at"`` (``-`` = desc).
         size: rows per page (max 200 in Baserow).
         page: starting page (1-based).
@@ -142,6 +144,8 @@ async def query(
     params: dict[str, str] = {"user_field_names": "true", "size": str(size)}
     if order_by:
         params["order_by"] = order_by
+    if search and search.strip():
+        params["search"] = search.strip()
     params.update(_filter_params(filter))
 
     results: list[dict] = []

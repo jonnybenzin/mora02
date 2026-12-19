@@ -86,8 +86,10 @@ async def read_last_sessions(n: int = 3, *, user_id: str = "default") -> list[di
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.get(
             # newest first: without order_by Baserow hands out the OLDEST n rows
-            # and the sort below only reorders those (review 5, B10)
-            f"{_url()}/api/database/rows/table/{TABLE_SESSIONS}/?user_field_names=true&size={n}&order_by=-id",
+            # and the sort below only reorders those (review 5, B10).
+            # Only rows with a summary: a chat saved as it goes has a row and none.
+            f"{_url()}/api/database/rows/table/{TABLE_SESSIONS}/?user_field_names=true&size={n}&order_by=-id"
+            "&filter__summary__not_empty",
             headers=_headers(),
         )
         if resp.status_code == 200:
