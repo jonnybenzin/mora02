@@ -33,6 +33,17 @@ wanted change does not carry:
                   at the opposite). A row swapped into an expander arrives with its
                   main's 20 and is set to 0 by this. Needs no snapshot either.
 
+  override lost   a copy that held a sizing, a margin or a padding of its own in the
+                  snapshot and now holds exactly what its main says, token included,
+                  while the main says what it said then. Penpot threw the copy's own
+                  setting away (2026-12-20: about 270 layers over forms, command faces
+                  and sidebars in one night, rows back at margin 20 / space.020, chips
+                  and a textarea back at a fixed height). A main that was changed on
+                  purpose says something else than in the snapshot: its copies follow
+                  it and are left alone. A main that is itself set back in this run
+                  counts as unchanged, so damage that ran down a chain of copies
+                  (primitive -> row -> form) is set back on every level.
+
 Every other change since the snapshot is listed as "taken as yours" and left alone.
 
 The reference is the GOOD snapshot: the state somebody looked at and accepted (--accept).
@@ -60,6 +71,7 @@ import collections
 import importlib.util
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -154,6 +166,91 @@ def damage(was: dict, now: dict, main: dict | None, row_slot: bool = False, in_l
     return [(ops, sized)] if ops else [], words
 
 
+def _bare(value):
+    """A sizing as one word. A layer without the attribute is laid out as Fix, and Penpot
+    writes the word out when it next touches the layer: no change, so both read `fix`."""
+    if isinstance(value, str) and value.startswith("~:"):
+        value = value[2:]
+    return value or "fix"
+
+
+def lost_overrides(was: dict, now: dict, main_now: dict, main_was: dict, main_plan: dict, taken: dict,
+                   token_value, margin_too: bool = True) -> tuple[list, list[str], list[str], list[str], list[str]]:
+    """What a copy held as its own in the snapshot and gave up for its main's value.
+
+    Returns (operations, words, sizing attributes set, spacing maps that stay the copy's
+    own, spacing maps that follow the main again). `main_plan` is what this run sets back
+    on the main (attribute -> value), `taken` what other rules already set on this layer.
+    """
+    ops, words, sized, own, follow = [], [], [], [], []
+
+    def after(attr):   # what the main says once this run is through
+        return main_plan[attr] if attr in main_plan else main_now.get(attr)
+
+    for snap, attr, word in AXES:
+        if attr in taken or was.get(snap) is None:
+            continue
+        w, n = _bare(was.get(snap)), _bare(now.get(attr))
+        if w == n or n != _bare(main_now.get(attr)):
+            continue   # unchanged, or changed to something that is not the main's value
+        if _bare(after(attr)) != _bare(main_was.get(snap)):
+            continue   # the main was changed: the copy follows it
+        ops.append((attr, f"~:{w}"))
+        sized.append(attr)
+        words.append(f"{word} {W.SIZING_WORD.get(n, n)} -> {W.SIZING_WORD.get(w, w)} (the copy's own, lost)")
+
+    if "spacing" not in was or "spacing" not in main_was:
+        return ops, words, sized, own, follow
+
+    def held_value(value, token):
+        # a main standing free on its board holds no margin, only the token (see damage())
+        if value:
+            return value
+        said = token_value(token) if token and token_value else None
+        return said or 0
+
+    tokens = dict(taken.get("~:applied-tokens") or now.get("~:applied-tokens") or {})
+    main_tokens = after("~:applied-tokens") or {}
+    tokens_changed = False
+    for letter, (attr, word) in MAPS.items():
+        if attr in taken or (letter == "m" and not margin_too):
+            continue   # another rule has the last word on this map
+        held, main_map, back = dict(now.get(attr) or {}), after(attr) or {}, []
+        for n, side in W.SIDES.items():
+            key, tkey = f"{letter}{n}", f"~:{letter}{n}"
+            before, here = was["spacing"].get(key) or 0, held.get(tkey) or 0
+            if before == here:
+                continue
+            theirs = held_value(main_map.get(tkey), main_tokens.get(tkey))
+            if here != theirs:
+                continue
+            if theirs != held_value(main_was["spacing"].get(key), (main_was.get("spacing_tokens") or {}).get(key)):
+                continue
+            token = (was.get("spacing_tokens") or {}).get(key)
+            held[tkey] = before
+            if tokens.get(tkey) != token:
+                tokens_changed = True
+                if token:
+                    tokens[tkey] = token
+                else:
+                    tokens.pop(tkey, None)
+            back.append((side, here, before, token))
+        if not back:
+            continue
+        ops.append((attr, held))
+        said = {}
+        for side, here, before, token in back:
+            said.setdefault((here, before, token), []).append(side)
+        words += [f"{word} {'/'.join(sides)} {here:g} -> {before:g} ({token or 'no token'}; the copy's own, lost)"
+                  for (here, before, token), sides in said.items()]
+        differs = any((held.get(f"~:{letter}{n}") or 0) != held_value(main_map.get(f"~:{letter}{n}"), main_tokens.get(f"~:{letter}{n}"))
+                      for n in W.SIDES)
+        (own if differs else follow).append(attr)
+    if tokens_changed:
+        ops.append(("~:applied-tokens", tokens))
+    return ops, words, sized, own, follow
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Set layers back that Penpot changed on its own.")
     ap.add_argument("file")
@@ -196,21 +293,34 @@ def main() -> int:
             return float(str(P.resolve(tokens[name]["$value"], tokens)).replace("px", ""))
         except (KeyError, ValueError, TypeError):
             return None
-    todo = []                      # (page id, layer id, path, ops, sizing attrs set, in a copy, touched, touched after)
+    todo = []                      # (page id, layer id, path, ops, in a copy, touched, touched after, words)
     per_frame = collections.Counter()
     repaired_paths = set()
-    for lid, (pid, now) in layers.items():
+    plan = {}                      # layer id -> {attribute: value} this run sets back on it
+    seen = set()
+
+    def bare_id(key):
+        return key[2:] if isinstance(key, str) and key.startswith("~u") else key
+
+    def shape_of(key):
+        return layers.get(bare_id(key), (None, {}))[1]
+
+    def visit(lid):
+        if lid in seen or lid not in layers:
+            return
+        seen.add(lid)
+        pid, now = layers[lid]
+        ref = now.get("~:shape-ref")
+        main_id = bare_id(ref) if ref else None
+        if main_id:
+            visit(main_id)         # a main first: what is set back on it decides about its copies
         # the rules that need no snapshot also hold for a layer drawn since it was taken
         was = before.get(lid) or {}
         here = (after.get(lid) or was).get("path", "")
         if not here or not here.startswith(args.under):
-            continue
-        ref = now.get("~:shape-ref")
-        main_shape = layers.get(ref[2:] if isinstance(ref, str) and ref.startswith("~u") else ref, (None, None))[1] if ref else None
-        pref = now.get("~:parent-id")
-        def shape_of(key):
-            return layers.get(key[2:] if isinstance(key, str) and key.startswith("~u") else key, (None, {}))[1]
-        above = shape_of(pref)
+            return
+        main_shape = layers.get(main_id, (None, None))[1] if main_id else None
+        above = shape_of(now.get("~:parent-id"))
         is_row = str(now.get("~:name", "")).startswith("row-")
         in_expander = above.get("~:name") == "content" and "expander" in str(shape_of(above.get("~:parent-id")).get("~:name", ""))
         root, hops = main_shape, 0
@@ -219,24 +329,44 @@ def main() -> int:
             if not nxt:
                 break
             root, hops = nxt, hops + 1
+        expander_row = is_row and in_expander and bool(ref)
         found, words = damage(was, now, main_shape, is_row and above.get("~:name") == "col", bool(above.get("~:layout")), root,
-                              is_row and in_expander and bool(ref), token_value)
-        if not found:
-            continue
-        ops, sized = found[0]
+                              expander_row, token_value)
+        ops, sized = (list(found[0][0]), list(found[0][1])) if found else ([], [])
+        own, follow = [], []
+        main_plan = plan.get(main_id, {})
+        if was and main_shape is not None and main_id in before:
+            more, more_words, more_sized, own, follow = lost_overrides(was, now, main_shape, before[main_id], main_plan, dict(ops),
+                                                                      token_value, margin_too=not expander_row)
+            # one map, one operation: the tokens of the expander rule and of this one are the same map
+            ops = [(attr, val) for attr, val in ops if attr not in dict(more)] + more
+            sized += more_sized
+            words += more_words
+        if not ops:
+            return
+        plan[lid] = dict(ops)
         touched = now.get("~:touched")
         names = list(touched[2]) if touched else []
-        # A sizing set back in a copy is an override only where the main says something
+        # A value set back in a copy is an override only where the main says something
         # else (a row is Fix in its main and Fill in a form): there it must stay among
         # the copy's overrides, or the next sync takes it away again. Where the main
         # says the same, it must not stand there, so the copy follows its main again.
+        # "The main" is the main as this run leaves it.
         back = dict((attr, val) for attr, val in ops if attr in sized)
-        same = [attr for attr in sized if main_shape is not None and main_shape.get(attr) == back[attr]]
-        left = sorted(set(n for n in names if n not in same) | (set(sized) - set(same) if ref else set()))
+        same = [attr for attr in sized if main_shape is not None
+                and _bare(main_plan.get(attr, main_shape.get(attr))) == _bare(back[attr])] + follow
+        # A margin or padding handed to a copy is its own unless it follows the main again
+        # (Penpot notes every attribute set on a copy as an override by itself; here it is
+        # said outright, so a copy that only got its main's value back keeps following).
+        maps_set = [attr for attr, _ in ops if attr in (m[0] for m in MAPS.values()) and attr not in follow]
+        left = sorted(set(n for n in names if n not in same) | (set(sized + own + maps_set) - set(same) if ref else set()))
         where = here   # as the layer is called now: it may have been renamed since
         todo.append((pid, lid, where, ops, bool(ref), names, left, words))
         per_frame[" / ".join(where.split(" / ")[:5])] += 1
         repaired_paths.add(where)
+
+    for lid in list(layers):
+        visit(lid)
 
     # everything else that changed since the snapshot: named, not touched
     lines, new, gone = W.flips({k: v for k, v in before.items() if v.get("path", "").startswith(args.under)},
@@ -247,6 +377,10 @@ def main() -> int:
     if todo:
         copies = sum(1 for x in todo if x[4])
         print(f"\nDAMAGE: {len(todo)} layer(s) to set back ({copies} inside copies, {len(todo) - copies} plain)")
+        kinds = collections.Counter(re.sub(r"\d+(\.\d+)?", "N", w) for x in todo for w in x[7])
+        for kind, n in kinds.most_common():
+            print(f"{n:>4}x {kind}")
+        print()
         for frame, n in sorted(per_frame.items()):
             print(f"{n:>4}  {frame}")
         for _, _, where, _, in_copy, _, _, words in sorted(todo, key=lambda x: x[2])[:40]:
@@ -271,8 +405,11 @@ def main() -> int:
     changes = []
     for pid, lid, _, ops, in_copy, names, left, _ in todo:
         operations = [{"~:type": "~:set", "~:attr": attr, "~:val": val} for attr, val in ops]
-        if in_copy and sorted(left) != sorted(names):
-            # said outright, after the values: which of them are the copy's own (see above)
+        if in_copy:
+            # said outright, after the values: which of them are the copy's own (see above).
+            # Always, also when the list stays as it is: left unsaid, Penpot adds every
+            # attribute set here to the overrides, and a chip that got back the Fit its
+            # main holds too would stop following that main (probe 2026-12-20, 48 chips).
             operations.append({"~:type": "~:set", "~:attr": "~:touched", "~:val": ("TAG", "set", left) if left else None})
         changes.append({"~:type": "~:mod-obj", "~:id": f"~u{lid}", "~:page-id": f"~u{pid}", "~:operations": operations})
     api.snapshot(fid, "before sizing repair")
@@ -284,8 +421,7 @@ def main() -> int:
     for _, lid, where, ops, _, _, left, _ in todo:
         now = layers.get(lid, (None, {}))[1]
         still = list(now["~:touched"][2]) if now.get("~:touched") else []
-        # the overrides are checked for the sizing only: what Penpot notes for a margin it was handed is its own business
-        watched = {attr for _, attr, _ in AXES}
+        watched = {attr for _, attr, _ in AXES} | {m[0] for m in MAPS.values()}
         wrong = sorted(n for n in still if n in watched) != sorted(n for n in left if n in watched)
         for attr, val in ops:
             held = now.get(attr)
