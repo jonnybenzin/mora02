@@ -20,7 +20,8 @@ check     four questions, each answered by the script that owns it:
           Exit code 0: whole. 1: something found; the lines say what and which command sets it right.
 compile   runs check first and stops on a finding (--force compiles anyway): the compiler
           writes straight into apps/pilot/ui, which the running UI serves - a compile is a
-          deploy to this machine. Then: gallery snapshot, compile, gallery check; the
+          deploy to this machine. Then: gallery snapshot, the whole chain (tokens ->
+          token sheet, icons -> sprite, boards -> CSS and HTML), gallery check; the
           components whose CSS or measures changed are printed, and the compiler's
           findings that were not there at the compile before. Committing is yours.
 repair    in the order that works: sizes and margins, swapped parts, [--draw: the drawing],
@@ -182,6 +183,42 @@ def compile_(file: str, force: bool) -> int:
     code, out = run("gallery-check.py", "snapshot", isolated=False)
     if code:
         print(f"gallery snapshot failed, compiling without a before/after:\n{out.strip()[-300:]}")
+    # The whole chain, as gallery-sync.py runs it: the tokens of the file become the token
+    # sheet the UI reads, the icons their sprite, then the boards their CSS and HTML. With
+    # the compiler alone a token value changed in Penpot stayed at its old value in the UI
+    # until somebody ran the other chain by hand.
+    root = os.path.abspath(os.path.join(HERE, ".."))
+    sheet = os.path.join(root, "apps", "pilot", "ui", "css", "tokens.css")
+    sprite = os.path.join(root, "apps", "pilot", "ui", "icons", "icons.svg")
+
+    def read(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return fh.read()
+        except OSError:
+            return ""
+    sheet_before, sprite_before = read(sheet), read(sprite)
+    for title, script, args in (("tokens", "penpot-inspect.py", ["tokens", file, "--out", os.path.join(root, "assets", "tokens")]),
+                                ("token sheet", "tokens-to-css.py", []),
+                                ("icons", "penpot-to-icons.py", [file])):
+        code, out = run(script, *args)
+        if code:
+            print(f"\nCOMPILE FAILED at {title} ({script}):\n{out.strip()[-1200:]}")
+            return 2
+    was, now = set(sheet_before.splitlines()), set(read(sheet).splitlines())
+    changed = sorted(line.strip() for line in now - was if line.strip().startswith(("--", ".")))   # a value, or a class a typography token makes
+    gone = sorted(line.strip().split(":")[0] for line in was - now if line.strip().startswith(("--", ".")))
+    gone = [name for name in gone if not any(c.startswith(name + ":") for c in changed)]
+    if changed or gone:
+        print(f"\ntoken sheet (css/tokens.css): {len(changed)} value(s) new or changed, {len(gone)} gone")
+        for line in changed[:12]:
+            print(f"  {line[:140]}")
+        for name in gone[:6]:
+            print(f"  gone: {name}")
+        if len(changed) > 12:
+            print(f"  ... and {len(changed) - 12} more")
+    if read(sprite) != sprite_before:
+        print("icons (icons/icons.svg): the sprite changed")
     code, out = run("penpot-to-gallery.py", file)
     findings = [line.strip() for line in out.splitlines() if line.strip().startswith("finding:")]
     if code:
