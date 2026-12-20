@@ -32,7 +32,7 @@
 </div>
 <label><input type="checkbox" id="force"> compile even if Check finds something</label>
 <p class="hint">Repair writes to this file, so it does not run from here: close this tab, then in a terminal
-  <code>python3 scripts/penpot-doctor.py repair</code></p>
+  <code id="repair">python3 scripts/penpot-doctor.py repair</code></p>
 <div id="state">Ready.</div>
 <pre id="out"></pre>
 <script>
@@ -81,6 +81,10 @@
     busy(false);
   }
   buttons.forEach((b) => b.addEventListener("click", () => run(b.id, b)));
+  // the repair line as it can be typed in any folder: only the service knows where the scripts are
+  call("api/info", { method: "GET" }).then((info) => {
+    $("repair").textContent = info.repair + (file && file !== info.default_file ? " " + file : "");
+  }).catch(() => {});
 </script>
 </body>
 </html>

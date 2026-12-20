@@ -51,6 +51,9 @@ REFERENCES = os.path.join(HERE, "..", "output", "_default", "gallery", "referenc
 SIZING = os.path.join(HERE, "..", "output", "_default", "gallery", "sizing")
 
 
+ME = f"python3 {os.path.abspath(__file__)}"   # as it can be typed in any folder
+
+
 def slug(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")
 
@@ -66,6 +69,23 @@ def run(script: str, *args: str, isolated: bool = True) -> tuple[int, str]:
 def count(text: str, pattern: str) -> int | None:
     m = re.search(pattern, text)
     return int(m.group(1)) if m else None
+
+
+def places(text: str, start: str, most: int = 6) -> list[str]:
+    """The places a script names under its heading `start`: a path line and the line that
+    says what is wrong there, as the scripts print them (three spaces, then nine)."""
+    out, lines, on = [], text.splitlines(), False
+    for i, line in enumerate(lines):
+        if line.startswith(start):
+            on = True
+            continue
+        if on and re.match(r"^[A-Z]{3,}", line):
+            break   # the next heading
+        if on and re.match(r"^   \S", line) and i + 1 < len(lines) and lines[i + 1].startswith("         "):
+            where = re.sub(r"^(copy|plain|UNCLEAR)\s+", "", line.strip())
+            out.append(f"{where}\n            {lines[i + 1].strip()}")
+    more = len(out) - most
+    return out[:most] + ([f"... and {more} more: run the script named above to see them all"] if more > 0 else [])
 
 
 def good_reference(file: str) -> str | None:
@@ -89,7 +109,7 @@ def check(file: str, quiet: bool = False) -> int:
     """0 if the file is whole, 1 if something was found, 2 if a check could not run."""
     lines, found, failed = [], 0, 0
 
-    def say(ok, text, fix=""):
+    def say(ok, text, fix="", where=()):
         nonlocal found
         if ok is None:
             lines.append(f"  ?   {text}")
@@ -97,7 +117,10 @@ def check(file: str, quiet: bool = False) -> int:
             lines.append(f"  ok  {text}")
         else:
             found += 1
-            lines.append(f"  !!  {text}" + (f"\n        -> {fix}" if fix else ""))
+            lines.append(f"  !!  {text}")
+            lines.extend(f"        {place}" for place in where)
+            if fix:
+                lines.append(f"        -> {fix}")
 
     code, out = run("penpot-override-guard.py", file)
     stale, notes = count(out, r"STALE TOKENS: (\d+) on"), count(out, r"UNNOTED OVERRIDES: (\d+) cop")
@@ -105,12 +128,14 @@ def check(file: str, quiet: bool = False) -> int:
         failed += 1
         say(None, f"tokens and overrides: the check did not run\n{out.strip()[-400:]}")
     else:
-        say(stale == 0, f"tokens fit their layers ({stale} that do not)", "penpot-doctor.py repair")
-        say(notes == 0, f"copies have their own values noted ({notes} that are not)", "penpot-doctor.py repair")
+        say(stale == 0, f"tokens fit their layers ({stale} that do not)",
+            f"{ME} repair {file}   (all of them: python3 {HERE}/penpot-override-guard.py {file})", places(out, "STALE TOKENS"))
+        say(notes == 0, f"copies have their own values noted ({notes} that are not)",
+            f"{ME} repair {file}   (all of them: python3 {HERE}/penpot-override-guard.py {file})", places(out, "UNNOTED OVERRIDES"))
         unclear = count(out, r"UNCLEAR SWAPS: (\d+)") or 0
         if unclear:
             say(False, f"every swapped part can be told from the main's ({unclear} cannot: the next sync may replace them)",
-                "penpot-override-guard.py FILE lists them; swap them again in the editor")
+                f"python3 {HERE}/penpot-override-guard.py {file}   lists them; swap them again in the editor")
 
     if good_snapshot(file):
         code, out = run("penpot-sizing-repair.py", file)
@@ -119,9 +144,10 @@ def check(file: str, quiet: bool = False) -> int:
             failed += 1
             say(None, f"sizes and margins: the check did not run\n{out.strip()[-400:]}")
         else:
-            say(damage == 0, f"copies kept their sizes and margins ({damage} gave them up for their main's)", "penpot-doctor.py repair")
+            say(damage == 0, f"copies kept their sizes and margins ({damage} gave them up for their main's, since the state you accepted)",
+                f"{ME} repair {file}   - or, if you changed them on purpose: {ME} accept {file}", places(out, "DAMAGE"))
     else:
-        say(None, "sizes and margins: no good snapshot to compare with - run `penpot-doctor.py accept` on a state you looked at")
+        say(None, "sizes and margins: no good snapshot to compare with - on a state you looked at, run: " + f"{ME} accept {file}")
 
     ref = good_reference(file)
     if ref:
@@ -131,9 +157,11 @@ def check(file: str, quiet: bool = False) -> int:
             failed += 1
             say(None, f"swapped parts: the check did not run\n{out.strip()[-400:]}")
         else:
-            say(swaps == 0, f"swapped parts are in place ({swaps} replaced by the main's own)", "penpot-doctor.py repair")
+            say(swaps == 0, f"swapped parts are in place ({swaps} replaced by the main's own, since the state you accepted)",
+                f"{ME} repair {file}   puts back what stood there (right of the arrow) - or, if you changed them on purpose: {ME} accept {file}",
+                places(out, "SWAPS UNDONE"))
     else:
-        say(None, "swapped parts: no good copy to compare with - run `penpot-doctor.py accept` on a state you looked at")
+        say(None, "swapped parts: no good copy to compare with - on a state you looked at, run: " + f"{ME} accept {file}")
 
     if not quiet or found or failed:
         print(f"{file}:")
@@ -166,7 +194,7 @@ def compile_(file: str, force: bool) -> int:
     print(f"\nchanged since the compile before: {len(changed)} component(s) or rule(s)" + ("" if changed else " - nothing"))
     for line in changed:
         print(line[:220])
-    print("\nlook at the UI; `git status` shows the files; when the drawing is right: penpot-doctor.py accept")
+    print("\nlook at the UI; `git status` shows the files; when the drawing is right: " + f"{ME} accept {file}")
     return 0
 
 
@@ -204,7 +232,7 @@ def repair(file: str, draw: bool, yes: bool) -> int:
     if not ref:
         # tokens and marks need no good state: they are judged by what the file holds now
         print("no good state to go back to yet: only tokens and marks are set right. "
-              "`penpot-doctor.py accept` marks a state (one you looked at and found right) for the rest.")
+              f"For the rest, mark a state you looked at and found right: {ME} accept {file}")
     if not yes:
         answer = input(f"This writes to {file} in Penpot. Is the file's tab closed? [y/N] ")
         if answer.strip().lower() not in ("y", "yes", "j", "ja"):

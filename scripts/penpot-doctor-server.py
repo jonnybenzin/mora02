@@ -101,6 +101,11 @@ class Handler(BaseHTTPRequestHandler):
             except FileNotFoundError:
                 return self.answer(404, b"not found", "text/plain")
             return self.answer(200, body, mimetypes.guess_type(name)[0] or "application/octet-stream", cors=True)
+        if path == "/api/info":
+            # what the panel cannot run itself, as a line that works in any terminal
+            if not self.from_panel():
+                return self.json(403, {"error": "not from the panel"})
+            return self.json(200, {"repair": f"python3 {os.path.join(HERE, 'penpot-doctor.py')} repair", "default_file": DEFAULT_FILE})
         m = re.fullmatch(r"/api/job/([0-9a-f-]{36})", path)
         if m:
             if not self.from_panel():
