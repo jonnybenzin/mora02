@@ -269,6 +269,7 @@
     // what was set goes along to the face that shows now (the rows are the same nodes, the values are the face's)
     if (run.el && run.el.dataset.values) run.values = run.el.dataset.values;
     if (run.values) el.dataset.values = run.values;
+    if (run.collapsed) el.classList.add('is-collapsed');   // folded stays folded, whichever face shows
     runs.set(el, run);
     if (!run.holder) {
       // Where a run stands in the thread is not drawn yet (no command sample in chat-thread):
@@ -744,6 +745,16 @@
     var to = String((e.detail && e.detail.value) || '').trim().toLowerCase();
     if (to === 'result') show(run, run.state === 'busy' ? 'busy' : 'done');
     else if (to === 'settings') show(run, 'edit');
+  });
+  /* A command folds to its header on a click on it and opens again (the compiled rule
+   * for `.is-collapsed`, from the pattern vocab.collapsed.command). Only commands fold.
+   * What the header holds to be used - its title field, a key - keeps its own click. */
+  thread.addEventListener('click', function (e) {
+    var head = e.target.closest('.vocab--command > .panel > .header'); if (!head) return;
+    if (e.target.closest('input, textarea, button, a, .trigger')) return;
+    var run = runOf(head); if (!run) return;
+    run.collapsed = !run.collapsed;
+    run.el.classList.toggle('is-collapsed', run.collapsed);
   });
   /* the triggers, by the words the designer wrote on them */
   thread.addEventListener('click', function (e) {

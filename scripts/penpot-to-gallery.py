@@ -148,7 +148,7 @@ def _dotless_ops() -> frozenset:
 # Neither has a real trigger: the script sets `.is-done` / `.is-matching`. `target` (the piece
 # a jump lands on, lit for a moment) comes last, so it shows on a piece in any other state.
 STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "done", "open", "filled", "selected",
-          "dragging", "matching", "target"]
+          "dragging", "matching", "collapsed", "target"]
 # states a live card reaches by typing, with the caption that says how (no still is drawn)
 TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
 TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
@@ -925,10 +925,17 @@ class Reader:
         return None
 
     def part(self, frame: dict, role: str) -> dict | None:
-        """First descendant whose name is the role (depth-first)."""
-        for child in self.children(frame):
+        """The part of this name: the frame's own child before one further down.
+
+        Its own first, because a placed component brings parts of the same names along: the
+        header of an expander holds its `label` and, beside it, a trigger whose one text is
+        a `label` too. Read depth-first in drawing order, the trigger's came first and the
+        expander was headed "new" instead of "Sessions" (2026-12-20)."""
+        kids = self.children(frame)
+        for child in kids:
             if child.get("name") == role:
                 return child
+        for child in kids:
             if child["type"] == "frame":
                 found = self.part(child, role)
                 if found:
@@ -5705,6 +5712,42 @@ def motion_token_findings(lookup: dict) -> list[str]:
     return out
 
 
+COLLAPSED_PATTERN = "vocab.collapsed.command"
+
+
+def collapsed_command_rules(file: dict) -> list[str]:
+    """What a collapsed command shows, from the one pattern that draws it.
+
+    A command in the chat folds to its header on a click and opens again. The drawing
+    says how that looks once (`vocab.collapsed.command`: the panel with its header, the
+    rest switched off); the faces of the commands are derived frames with more in their
+    panels than the pattern holds - the switch, the advanced part, the footer, the result.
+    So the rule is told from what the pattern SHOWS: every part of a command's panel that
+    is not among the pattern's visible parts is gone while the command is collapsed
+    (`.is-collapsed`, set by the chat). Only commands fold; a step in a flow has its
+    medium form for that."""
+    for page in file["data"]["pagesIndex"].values():
+        objs = page["objects"]
+        for o in objs.values():
+            if norm(o.get("name", "")) != COLLAPSED_PATTERN:
+                continue
+            panel = next((objs[k] for k in o.get("shapes", []) if k in objs and part_name(objs[k].get("name"))[0] == "panel"), None)
+            if not panel:
+                return []
+            shown = [css_class(part_name(objs[k].get("name"))[0]) for k in panel.get("shapes", [])
+                     if k in objs and not objs[k].get("hidden")]
+            shown = [c for c in dict.fromkeys(shown) if c]
+            if not shown:
+                return []
+            keep = "".join(f":not(.{c})" for c in shown)
+            return [f"/* from {COLLAPSED_PATTERN}: a collapsed command shows what its pattern shows ({', '.join(shown)}) */\n"
+                    # as specific as a face's own rules for its parts (they name the command and
+                    # the face), and after them in the sheet: this one has the last word
+                    f".{COMMAND_OF}.{COMMAND_OF}--large.{COMMAND_OF}--{COMMAND}[data-command][data-face].is-collapsed > .panel > {keep} "
+                    f"{{\n  display: none;\n}}"]
+    return []
+
+
 def renamed_text_findings(file: dict) -> list[str]:
     """Text layers inside a copy that carry their text as their name.
 
@@ -5981,6 +6024,8 @@ def main():
                 css.append(f"/* {typename(frame['name'])} staged on this board */\n{rules}")
         sections = [(t, [c for sec in sections if sec[0] == t for c in (sec[1] if isinstance(sec[1], list) else [("", sec[1])])])
                     for t in dict.fromkeys(t for t, _ in sections)]
+        if prefix == "comp/":
+            css.extend(collapsed_command_rules(file))
         css.insert(1, ground_rule({t for types in boards for t in types}))
         if prefix == "prim/":
             PRIM_TYPES.update(t for types in boards for t in types)
