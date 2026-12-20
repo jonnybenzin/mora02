@@ -93,6 +93,14 @@ def main():
     create_field(jwt, t1, "tokens_in", "number", number_decimal_places=0)
     create_field(jwt, t1, "tokens_out", "number", number_decimal_places=0)
     create_field(jwt, t1, "cost_usd", "number", number_decimal_places=4)
+    # what a chat that is saved as it goes writes (apps/pilot/chat_archive.py, row_of):
+    # the id that leads back to its file, when it was last written to, how many messages
+    # it holds, and every model that answered in it. Without `session_id` and
+    # `updated_at` the list of sessions cannot be read at all.
+    create_field(jwt, t1, "session_id", "text")
+    create_field(jwt, t1, "updated_at", "date", date_include_time=True)
+    create_field(jwt, t1, "messages", "number", number_decimal_places=0)
+    create_field(jwt, t1, "models_used", "text")
 
     # ── bot_context ──
     print()
