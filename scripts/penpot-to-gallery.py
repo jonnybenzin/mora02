@@ -4315,7 +4315,10 @@ def render_tree(rd: Reader, shape: dict, disabled: bool = False, copy: bool = Fa
         # a hidden layer in a copy is the copy's own choice (a row without a picture) unless
         # the main hides it too (logo-small, off in the default sidebar): then the state or
         # variant rule decides, and the markup must stay switchable
-        main_part = rd.objs.get(ch.get("shapeRef")) if copy and ch.get("hidden") else None
+        # (looked up in every page: a screen's copy has its main on the components page. Asked
+        # of this page only, the main was never found and the small logo of a screen's
+        # sidebar stayed hidden when the sidebar was folded, 2026-12-19)
+        main_part = rd.all.get(ch.get("shapeRef")) if copy and ch.get("hidden") else None
         own_choice = copy and ch.get("hidden") and not (main_part and main_part.get("hidden"))
         # a layer pulled to zero width or height shows nothing in Penpot (the shell's h1
         # placeholder collapsed in a screen copy): nothing here either
