@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mora02 doctor</title>
+<style>
+  /* A tool panel inside Penpot, not part of the Pilot UI: plain, two themes, no design tokens. */
+  :root { --bg: #18181a; --fg: #e8e8e8; --dim: #8f9da3; --line: #2e3434; --btn: #2e3434; --ok: #7efff5; --bad: #ff6b6b; }
+  :root[data-theme="light"] { --bg: #ffffff; --fg: #18181a; --dim: #5c6b70; --line: #e0e4e5; --btn: #eef0f2; --ok: #0a8f86; --bad: #c0392b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--fg); font: 12px/1.45 system-ui, sans-serif; }
+  .file { color: var(--dim); margin: 0 0 10px; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  button { flex: 1; padding: 8px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--btn); color: var(--fg); font: inherit; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.busy { border-color: var(--ok); }
+  .hint { color: var(--dim); margin: 0 0 10px; }
+  .hint code { color: var(--fg); }
+  #state { margin: 8px 0 6px; font-weight: 600; }
+  #state.ok { color: var(--ok); }
+  #state.bad { color: var(--bad); }
+  pre { margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; font: 11px/1.45 ui-monospace, monospace; max-height: 340px; overflow: auto; }
+  label { display: flex; gap: 6px; align-items: center; color: var(--dim); margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<p class="file">File: <span id="file"></span></p>
+<div class="row">
+  <button id="check" title="Look, change nothing: is the file whole?">Check</button>
+  <button id="compile" title="Check, then compile into the live UI">Compile</button>
+  <button id="accept" title="The file as it is now is the good one">Accept</button>
+</div>
+<label><input type="checkbox" id="force"> compile even if Check finds something</label>
+<p class="hint">Repair writes to this file, so it does not run from here: close this tab, then in a terminal
+  <code>python3 scripts/penpot-doctor.py repair</code></p>
+<div id="state">Ready.</div>
+<pre id="out"></pre>
+<script>
+  const params = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = params.get("theme") === "light" ? "light" : "dark";
+  const file = params.get("file") || "";
+  const $ = (id) => document.getElementById(id);
+  $("file").textContent = file || "(the service's default)";
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    if (event.data && event.data.type === "theme") {
+      document.documentElement.dataset.theme = event.data.theme === "light" ? "light" : "dark";
+    }
+  });
+  const buttons = ["check", "compile", "accept"].map($);
+  function busy(on, which) {
+    buttons.forEach((b) => { b.disabled = on; b.classList.toggle("busy", on && b === which); });
+  }
+  async function call(path, options) {
+    const res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json", "X-Doctor": "1" } }, options));
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || res.statusText);
+    return body;
+  }
+  async function run(cmd, button) {
+    busy(true, button);
+    $("state").className = "";
+    $("state").textContent = cmd + " is running\u2026";
+    $("out").textContent = "";
+    try {
+      const job = await call("api/run", { method: "POST", body: JSON.stringify({ cmd, file, force: $("force").checked }) });
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const now = await call("api/job/" + job.id, { method: "GET" });
+        $("out").textContent = now.output;
+        if (now.done) {
+          $("state").className = now.code === 0 ? "ok" : "bad";
+          $("state").textContent = now.code === 0 ? cmd + ": done" : cmd + ": see below (exit " + now.code + ")";
+          break;
+        }
+      }
+    } catch (err) {
+      $("state").className = "bad";
+      $("state").textContent = String(err.message || err);
+    }
+    busy(false);
+  }
+  buttons.forEach((b) => b.addEventListener("click", () => run(b.id, b)));
+</script>
+</body>
+</html>
