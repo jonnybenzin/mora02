@@ -753,9 +753,38 @@
     var head = e.target.closest('.vocab--command > .panel > .header'); if (!head) return;
     if (e.target.closest('input, textarea, button, a, .trigger')) return;
     var run = runOf(head); if (!run) return;
-    run.collapsed = !run.collapsed;
-    run.el.classList.toggle('is-collapsed', run.collapsed);
+    fold(run, !run.collapsed);
   });
+  /* The fold is a move, not a cut: the panel glides between its two heights and holds all
+   * its parts while it does - a card that folds takes them along instead of dropping them
+   * at the start. How long is the library's (motion.vocab.collapse; as long as an expander
+   * takes until that token is set). Who asked for less motion gets the cut. */
+  function fold(run, to) {
+    var el = run.el, panel = q(':scope > .panel', el);
+    if (run.foldEnd) run.foldEnd();   // a fold still on its way ends where it was going
+    run.collapsed = to;
+    if (!panel || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      el.classList.toggle('is-collapsed', to); return;
+    }
+    var from = panel.getBoundingClientRect().height;
+    el.classList.toggle('is-collapsed', to);
+    var target = panel.getBoundingClientRect().height;
+    if (Math.abs(from - target) < 1) return;
+    el.classList.remove('is-collapsed');
+    panel.style.height = from + 'px'; panel.style.overflow = 'hidden';
+    panel.getBoundingClientRect();   // the start height is taken before the way to the other begins
+    panel.style.transition = 'height var(--motion-vocab-collapse, var(--motion-view-expander-content, 300ms)) var(--curve-standard, ease)';
+    panel.style.height = target + 'px';
+    var timer = null;
+    function arrived(e) { if (e.target === panel && e.propertyName === 'height') run.foldEnd(); }
+    run.foldEnd = function () {
+      clearTimeout(timer); panel.removeEventListener('transitionend', arrived); run.foldEnd = null;
+      panel.style.height = ''; panel.style.overflow = ''; panel.style.transition = '';
+      if (run.el === el) el.classList.toggle('is-collapsed', run.collapsed);
+    };
+    panel.addEventListener('transitionend', arrived);
+    timer = setTimeout(run.foldEnd, 2000);   // a transition that never reports (the tab went to the back) must not leave the panel fixed
+  }
   /* the triggers, by the words the designer wrote on them */
   thread.addEventListener('click', function (e) {
     var t = e.target.closest('.vocab--command .trigger'); if (!t || t.disabled) return;
