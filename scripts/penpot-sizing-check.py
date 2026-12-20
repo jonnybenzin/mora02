@@ -219,13 +219,17 @@ def report(a_path: str, b_path: str) -> int:
     return 1 if lines else 0
 
 
-def compile_findings(file: dict, ref: str, most: int = 12) -> list[str]:
+def compile_findings(file: dict, ref: str, most: int = 12, layers: dict | None = None) -> list[str]:
     """For the compiler (penpot-to-gallery.py), on the file it has just read: take a
     snapshot, and word what flipped since the one before as findings. The hints are
     one line with their number; the list is this script's own `hints`. A compile is
     the moment the drawing is looked at anyway, so a flip is seen then."""
     file_slug = slug(ref)
-    layers = layers_of(file)
+    # `layers` is handed in where the caller read them before it changed the file in
+    # memory: the compiler takes stale spacing tokens off its copy first thing, and a
+    # snapshot taken after that says "no token" where Penpot holds one (2026-12-20: the
+    # repair took 69 rows for token-less that were not)
+    layers = layers if layers is not None else layers_of(file)
     earlier = snapshots(file_slug)
     save(file_slug, layers)
     out = []

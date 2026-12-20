@@ -30,8 +30,8 @@ What this does, and nothing else - no value a designer sees is changed:
      least/most size, opacity, stroke width, fill and stroke colour. Typography and
      shadow tokens are composite and are not checked.
   2. adds the missing mark to `touched` for a copy that differs from its main in
-     sizing, margin, padding, gap, alignment, visibility, fill, stroke, opacity or
-     text, and the `swap-slot` mark for a swapped part.
+     size, sizing, margin, padding, gap, alignment, constraints, visibility, fill,
+     stroke, opacity or text, and the `swap-slot` mark for a swapped part.
 
     penpot-override-guard.py FILE                  show what would be done
     penpot-override-guard.py FILE --write          do it (a Penpot version is saved first)
@@ -74,9 +74,9 @@ def bare(key):
     return key[2:] if isinstance(key, str) and key.startswith("~u") else key
 
 
-def transit_layers(api, fid) -> dict:
+def transit_layers(api, fid, tree=None) -> dict:
     """{layer id: (page id, page name, shape)} of every page, in transit terms."""
-    data = P.transit_body(api.file_transit(fid))["~:data"]
+    data = P.transit_body(tree if tree is not None else api.file_transit(fid))["~:data"]
     out = {}
     for pid, page in P.transit_body(data["~:pages-index"]).items():
         page = P.transit_body(page)
@@ -267,6 +267,18 @@ def unnoted(layers: dict, under: str, paths: dict) -> tuple[list, list[str]]:
                 continue
             add.append(mark)
             words.append(attr[2:])
+        # A copy laid out at another size than its main (a row 560 wide in a form, 460 in
+        # its main) holds a geometry of its own. Without the mark, the next sync draws it
+        # at the main's size and lays nothing out again: values right, drawing wrong
+        # (token save of 2026-12-20 on the repaired file: 1,258 layers in 40 frames).
+        if "~:geometry-group" not in names and any(
+                isinstance(shape.get(k), (int, float)) and isinstance(main.get(k), (int, float))
+                and abs(shape[k] - main[k]) > 0.5 for k in ("~:width", "~:height")):
+            add.append("~:geometry-group")
+            words.append("size")
+        if "~:constraints-group" not in names and any(shape.get(k) != main.get(k) for k in ("~:constraints-h", "~:constraints-v")):
+            add.append("~:constraints-group")
+            words.append("constraints")
         if shape.get("~:type") == "~:text" and text_of(shape) != text_of(main) and not names & set(TEXT_GROUPS):
             add += list(TEXT_GROUPS)
             words.append("text")
@@ -310,6 +322,95 @@ def unnoted(layers: dict, under: str, paths: dict) -> tuple[list, list[str]]:
     return [(lid, sorted(set(a)), w) for lid, (a, w) in merged.items()], unclear
 
 
+def paths_of(layers: dict) -> dict:
+    """{layer id: `board / frame / ... / layer`}; a layer in a playground gets a path
+    that starts with a NUL, so no caller's filter lets it through (a playground is a
+    sketch: looked at, never compiled, never written to)."""
+    paths = {}
+
+    def path(lid):
+        if lid not in paths:
+            shape = layers[lid][2]
+            up = bare(shape.get("~:parent-id"))
+            if up == lid or up not in layers:
+                paths[lid] = ""
+            else:
+                above = path(up)
+                paths[lid] = f"{above} / {shape.get('~:name')}" if above else str(shape.get("~:name"))
+        return paths[lid]
+    for lid in layers:
+        path(lid)
+    for lid, where in paths.items():
+        if "playground" in where.replace(" ", "").lower():
+            paths[lid] = "\x00" + where
+    return paths
+
+
+REFERENCES = os.path.join(HERE, "..", "output", "_default", "gallery", "reference")
+KEEP = 30   # full copies kept; one is about 9 MB
+
+
+def save_reference(tree, ref: str) -> str:
+    """Write the file as it is now, whole, next to the other references, and thin them out.
+
+    Why: what Penpot throws away (a swapped part, a text) cannot be worked out from what
+    is left. On 2026-12-20 the only full copy from before the damage was a version Penpot
+    happened to hold, an hour and a half old. A copy per compile is never older than the
+    last look at the drawing. Only copies this function wrote are thinned out (their name
+    carries a time to the second); one put there by hand, or named as the good one, stays."""
+    import datetime
+    import glob
+    import gzip
+    import json
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", ref).strip("-")
+    revn = P.transit_body(tree).get("~:revn", 0)
+    os.makedirs(REFERENCES, exist_ok=True)
+    path = os.path.join(REFERENCES, f"{slug}_{datetime.datetime.now():%y%m%d-%H%M%S}-revn{revn}.transit.json.gz")
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        json.dump(tree, fh)
+    good = ""
+    try:
+        with open(os.path.join(REFERENCES, f"{slug}.good"), encoding="utf-8") as fh:
+            good = fh.read().strip()
+    except FileNotFoundError:
+        pass
+    mine = sorted(f for f in glob.glob(os.path.join(REFERENCES, f"{slug}_*.transit.json.gz"))
+                  if re.search(r"_\d{6}-\d{6}-revn\d+\.transit\.json\.gz$", f))
+    for old in mine[:-KEEP]:
+        if os.path.basename(old) != good:
+            os.remove(old)
+    return path
+
+
+def compile_findings(api, ref: str, tokens: dict, most: int = 6) -> list[str]:
+    """For the compiler (penpot-to-gallery.py): keep a full copy of the file, and word
+    stale tokens and unnoted overrides as findings. A compile is the moment the drawing
+    is read anyway; what is found here is found before a token save sets it off."""
+    fid = api.resolve_file(ref)
+    tree = api.file_transit(fid)
+    save_reference(tree, ref)
+    layers = transit_layers(api, fid, tree)
+    paths = paths_of(layers)
+    stale, _ = stale_tokens(layers, tokens, "", paths)
+    notes, unclear = unnoted(layers, "", paths)
+    out = []
+    if stale:
+        kinds = collections.Counter(re.sub(r"\d$", "", key[2:]) for _, off in stale for key in off)
+        lid, off = stale[0]
+        key, (name, want, here, _) = next(iter(off.items()))
+        out.append(f"guard: {sum(len(o) for _, o in stale)} token(s) say another value than their layer holds "
+                   f"({', '.join(f'{n} {k}' for k, n in kinds.most_common(most))}), e.g. {paths[lid]}: {key[2:]} {name} says {want}, "
+                   f"holds {here} - the next token save writes the token's value; scripts/penpot-override-guard.py {ref} lists them")
+    if notes:
+        kinds = collections.Counter(w for _, _, words in notes for w in words)
+        out.append(f"guard: {len(notes)} cop(ies) hold a value of their own that is not on their list of overrides "
+                   f"({', '.join(f'{n} {k}' for k, n in kinds.most_common(most))}), e.g. {paths[notes[0][0]]} - the next sync "
+                   f"takes it away; scripts/penpot-override-guard.py {ref} lists them")
+    if unclear:
+        out.append(f"guard: {len(unclear)} swapped part(s) cannot be told apart, e.g. {unclear[0]}")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Make a Penpot file hold when a token is saved.")
     ap.add_argument("file")
@@ -323,24 +424,7 @@ def main() -> int:
     layers = transit_layers(api, fid)
     tokens = P.token_lookup(api.file(fid))
 
-    paths = {}
-
-    def path(lid):
-        if lid not in paths:
-            _, page, shape = layers[lid]
-            up = bare(shape.get("~:parent-id"))
-            if up == lid or up not in layers:
-                paths[lid] = ""
-            else:
-                above = path(up)
-                paths[lid] = f"{above} / {shape.get('~:name')}" if above else str(shape.get("~:name"))
-        return paths[lid]
-    for lid in layers:
-        path(lid)
-    # a playground is a sketch: looked at, never compiled, never written to
-    for lid, where in paths.items():
-        if "playground" in where.replace(" ", "").lower():
-            paths[lid] = "\x00" + where   # starts with nothing a caller asks for
+    paths = paths_of(layers)
 
     def frame_of(lid):
         return " / ".join(paths[lid].split(" / ")[:5])

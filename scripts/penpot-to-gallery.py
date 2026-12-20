@@ -5705,7 +5705,38 @@ def motion_token_findings(lookup: dict) -> list[str]:
     return out
 
 
-def sizing_findings(file: dict, ref: str) -> list[str]:
+def _watcher(name: str):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, f"{name}.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def sizing_layers(file: dict) -> dict | None:
+    """What the sizing watcher sees in the file as Penpot holds it: read before
+    drop_stale_spacing_tokens() changes the copy in memory. None if the watcher fails;
+    sizing_findings() then says so."""
+    try:
+        return _watcher("penpot-sizing-check").layers_of(file)
+    except BaseException:   # noqa: BLE001 - the watcher is a check, never a reason to stop (it may SystemExit)
+        return None
+
+
+def guard_findings(ref: str, lookup: dict) -> list[str]:
+    """Stale tokens and unnoted overrides, from scripts/penpot-override-guard.py, and a
+    full copy of the file for scripts/penpot-swap-restore.py and penpot-draw-restore.py.
+
+    Why here: both states look fine in the editor and cost the copies their settings the
+    next time a token is saved (2026-12-19: 13,500 layers rewritten by one save). Like the
+    other watchers this is a check, never a reason to stop: if it fails, that is a finding."""
+    try:
+        return _watcher("penpot-override-guard").compile_findings(API, ref, lookup)
+    except Exception as exc:   # noqa: BLE001 - see above
+        return [f"guard: the check could not run ({exc}); stale tokens and unnoted overrides are not checked, no full copy was kept"]
+
+
+def sizing_findings(file: dict, ref: str, layers: dict | None = None) -> list[str]:
     """What Penpot (or the designer) changed in the sizing of a layer since the last
     compile, from scripts/penpot-sizing-check.py.
 
@@ -5718,7 +5749,7 @@ def sizing_findings(file: dict, ref: str) -> list[str]:
         spec = importlib.util.spec_from_file_location("penpot_sizing_check", os.path.join(HERE, "penpot-sizing-check.py"))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return mod.compile_findings(file, ref)
+        return mod.compile_findings(file, ref, layers=layers)
     except Exception as exc:   # noqa: BLE001 - see above
         return [f"sizing: the watcher could not run ({exc}); sizing flips are not checked"]
 
@@ -5841,6 +5872,7 @@ def main():
     API = Penpot()
     file = API.file(args.file)
     lookup = token_lookup(file)
+    watched = sizing_layers(file)                     # the file as Penpot holds it, tokens and all
     stale = drop_stale_spacing_tokens(file, lookup)   # before anything reads a layer
     name_icon_copies(file)
     name_expander_kinds(file)
@@ -5933,8 +5965,9 @@ def main():
         findings.extend(copy_findings(board, brd, section_ids))
     findings.extend(motion_board_findings(file, lookup))
     findings.extend(motion_token_findings(lookup))   # after every emitter ran: MOTION_ASKED is complete
-    findings.extend(sizing_findings(file, args.file))
+    findings.extend(sizing_findings(file, args.file, watched))
     findings.extend(component_findings(file, args.file))
+    findings.extend(guard_findings(args.file, lookup))
     # read by scripts/penpot-motion-board.py; generated, so it lives with the other output
     slots = os.path.join(HERE, "..", "output", "_default", "gallery", "motion-slots.json")
     try:
