@@ -7,14 +7,14 @@
  * GET /sr/pipeline/flows and GET /sr/pipeline/runs through the pilot (API_BASE and the
  * token wrapper come from js/auth.js).
  *
- * Second slice: a card opens its flow, a row its run, in the third view the designer drew
- * (`builder`: a headline and a column of steps). A step is the drawn medium form of a
- * vocabulary - its name, its two ports typed as the vocabulary takes and gives, its lamp.
- * A flow shows its steps as they are written; a run shows the same steps with what became
- * of each (the drawn states: busy, done green, done red) and is read again while it runs.
- * Nothing can be changed here yet: building and starting are the slices after this one.
- * "Back" in the header leads to the list one came from; the address says what is open
- * (#flow=<name>, #run=<id>), so a reload or a link lands on it again. */
+ * Second slice: a card opens its flow, a row its run, in the third view (`builder`). That
+ * view holds the chain of the lab (js/vocab-lab.js): the flow's steps as the drawn
+ * vocabularies, carried, reordered and opened as there, with the Builder / Runner switch
+ * in the header. A run shows the flow it ran with what became of each step (busy, done,
+ * failed, a stop that waits) and what it made, and is read again while it runs.
+ * Saving the chain and starting a run from it are the slices after this one.
+ * The address says what is open (#flow=<name>, #run=<id>), so a reload or a link lands on
+ * it again, and the browser's Back leads to the list one came from. */
 (function () {
   if (!document.body || document.body.dataset.screen !== 'flows') return;
   var q = function (s, el) { return (el || document).querySelector(s); };
@@ -91,56 +91,173 @@
     });
   }
 
-  /* ── a flow or a run, opened ─────────────────────────────────────────── */
-  var builder = q('.content[data-view=builder]');
-  var column = builder && q('.cards > .column', builder), headline = builder && q('.board > .h1', builder);
-  var stepSample = column && q(':scope > .vocab--medium', column);
-  if (stepSample) stepSample = stepSample.cloneNode(true);
-  var PORTS = { text: 1, image: 1, video: 1, audio: 1, any: 1, 'image-many': 1 };
-  var OPS = {};   // vocabulary name -> the vocabulary; without it a step still shows, its ports as "any"
-  var opsLoaded = fetch(SR + '/pipeline/ops').then(function (r) { return r.ok ? r.json() : { ops: [] }; })
-    .then(function (d) { (d.ops || []).forEach(function (op) { OPS[op.name] = op; }); }).catch(function () {});
-  var cameFrom = 'catalogue', polling = null;
+  /* ── a flow or a run, opened: the builder view holds the chain ─────────────
+   * The chain, the sidebar of vocabularies and what a step does when it is carried, opened
+   * or run are the lab's (js/vocab-lab.js, css/vocab-lab.css - built and tried out on
+   * vocab-lab.html). This screen is its host: the body is the lab, the builder view's
+   * scrolling content its canvas, the header holds the Builder / Runner switch. The lab is
+   * fetched when the first flow or run is opened. A flow is loaded into the chain; a run
+   * shows the flow it ran, each step in the state the run left it in, with what it made.
+   *
+   * Not here yet: saving the chain as the flow, and starting a run from it. */
+  var bodyBox = q('.page > .main > .row > .body'), builder = q('.content[data-view=builder]');
+  var board = builder && q(':scope > .board', builder), headline = board && q(':scope > .h1', board);
+  var cameFrom = 'catalogue', polling = null, labReady = null, open = null, FLOWS = {};   // FLOWS: the names of the saved flows   // open: {flow} or {run, sig: what the chain was built from}
 
-  function setPort(el, side, type) {
-    var port = q(':scope > .static-port-' + side, el); if (!port) return;
-    port.classList.toggle('is-hidden', !type);
-    if (!type) return;
-    type = PORTS[type] ? type : 'any';
-    port.className.split(/\s+/).forEach(function (c) { if (c.indexOf('static-port-' + side + '--') === 0) port.classList.remove(c); });
-    port.classList.add('static-port-' + side + '--' + type);
-    var ico = q('.ico', port), use = ico && q('use', ico);
-    if (ico) ico.setAttribute('class', 'ico-port-' + side + '-' + type + ' ico');
-    if (use) use.setAttribute('href', 'icons/icons.svg#port-' + side + '-' + type);
+  function script(src) {
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = src; s.async = false;
+      s.onload = ok; s.onerror = function () { no(new Error('could not load ' + src)); };
+      document.head.appendChild(s);
+    });
   }
-  /* A step as the flow writes it: {"<vocabulary>": {params}} - or a stop for a person,
-   * {"gate": "question"} / {"review": ...}, which is no vocabulary and has no ports to type. */
-  function stepOf(entry) {
-    var op = Object.keys(entry || {})[0] || '', params = entry ? entry[op] : null, v = OPS[op];
-    var asked = typeof params === 'string' ? params : (params && params.prompt) || '';
-    var id = params && typeof params === 'object' ? params.id : '';
-    return { op: op, name: id || (v && v.label) || (op ? op.charAt(0).toUpperCase() + op.slice(1) : 'Step'),
-             says: v ? (v.label + (v.summary ? ': ' + v.summary : '')) : asked };
+  function lab() {
+    if (labReady) return labReady;
+    if (!bodyBox || !board) return (labReady = Promise.reject(new Error('the screen has no builder view')));
+    var css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = 'css/vocab-lab.css';
+    document.head.appendChild(css);
+    // the places the lab looks for: its root, its canvas, the chain, the sidebar's box, the switch's box
+    bodyBox.classList.add('lab', 'lab--hosted', 'lab-main');
+    bodyBox.dataset.vocabs = 'open'; bodyBox.dataset.mode = 'space';
+    builder.classList.add('lab-canvas');
+    qa(':scope > .cards', board).forEach(function (drawn) { drawn.classList.add('lab-out'); });   // the drawn samples of steps give way to the chain
+    var make = function (tag, cls, into) { var el = document.createElement(tag); el.className = cls; into.appendChild(el); return el; };
+    make('div', 'lab-chain', board);
+    make('div', 'lab-grip', make('aside', 'lab-vocabs', bodyBox));
+    make('div', 'lab-switch', q(':scope > .header', bodyBox));
+    labReady = (window.vocabForm ? Promise.resolve() : script('js/vocab-form.js'))
+      .then(function () { return script('js/vocab-lab.js'); })
+      .then(function () {
+        return new Promise(function (ok, no) {
+          if (bodyBox.dataset.ready === 'true') return ok();
+          document.addEventListener('lab-ready', ok, { once: true });
+          setTimeout(function () { no(new Error('the chain did not start')); }, 15000);
+        });
+      })
+      .then(function () { window.vocabLab.host({ mode: onMode, decide: onDecide }); return window.vocabLab; });
+    return labReady;
   }
-  var LOOK = { ok: ['green', 'is-done', 'is-active'], done: ['green', 'is-done', 'is-active'],
-               failed: ['red', 'is-done', 'is-active'], error: ['red', 'is-done', 'is-active'],
-               running: ['green', 'is-busy', 'is-pulse'], active: ['green', 'is-busy', 'is-pulse'], waiting: ['green', 'is-busy', 'is-pulse'] };
-  function stepCard(step, status, made) {
-    var el = stepSample.cloneNode(true), v = OPS[step.op], look = LOOK[status] || null;
-    set(el, ':scope > .body > .name', step.name);
-    if (step.says) el.dataset.tooltip = step.says; else delete el.dataset.tooltip;
-    var takes = !v ? 'any' : (v.consumes === 'none' || !v.consumes) ? '' : (v.consumes === 'many' && v.input_type === 'image' ? 'image-many' : (v.input_type || 'any'));
-    setPort(el, 'in', takes);
-    setPort(el, 'out', made || (!v ? 'any' : (v.output_type || 'any')));   // what a run's step really made says more than what its vocabulary may make
-    ['is-busy', 'is-done', 'tone-green', 'tone-red', 'tone-pink'].forEach(function (c) { el.classList.remove(c); });
-    var dot = q(':scope > .body > .static-dot', el);
-    if (dot) { tone(dot, 'static-dot', look ? look[0] : 'gray'); dot.classList.remove('is-pulse', 'is-active'); }
-    if (look) {
-      el.classList.add(look[1]);
-      if (look[1] === 'is-done') el.classList.add('tone-' + look[0]);
-      if (dot) dot.classList.add(look[2]);
+  function showOpen(title) {
+    if (headline) headline.textContent = title;
+    if (document.body.dataset.view !== 'builder') cameFrom = document.body.dataset.view || 'catalogue';
+    showView('builder');
+    window.vocabLab.measure();   // the canvas has a size only now
+  }
+  // an address of this machine by another name (mora02.local) is the same file here
+  function sameOrigin(url) {
+    try { var u = new URL(url); return u.port === location.port && location.port ? location.origin + u.pathname + u.search : url; }
+    catch (e) { return url; }
+  }
+
+  async function openFlow(name) {
+    clearTimeout(polling);
+    var L = await lab();
+    var r = await fetch(SR + '/pipeline/flow/' + encodeURIComponent(name)); if (!r.ok) return false;
+    var flow = await r.json();
+    L.load(flow);
+    L.mode('builder');
+    open = { flow: flow.name || name };
+    showOpen(flow.name || name);
+    address('#flow=' + encodeURIComponent(name));
+    return true;
+  }
+
+  /* What a run says about each step of the chain. The run's plan lists its steps with what
+   * became of them (a vocabulary: ok, failed, cancelled, running, pending; a stop for a
+   * person: answered, waiting, pending); a `review` stands in it as two entries, the notice
+   * that is sent and the stop. So the chain's steps are found by their id, its stops in
+   * the order they come. */
+  var STATE_OF = { ok: 'done', failed: 'failed', running: 'busy', answered: 'done', waiting: 'busy' };
+  function statesOf(run, steps) {
+    var plan = run.plan || [], byId = {}, gates = plan.filter(function (p) { return p.kind === 'gate'; }), made = {};
+    plan.forEach(function (p) { if (p.kind !== 'gate') byId[p.id] = p; });
+    (run.steps || []).forEach(function (s) {
+      if (!s.step_id) return;
+      made[s.step_id] = { error: s.error || '',
+        made: s.url ? { url: sameOrigin(s.url), type: s.out_type || '' } : (typeof s.out === 'string' && s.out && s.out.indexOf('asset://') !== 0) ? { text: s.out } : null };
+    });
+    return steps.map(function (step) {
+      var p = step.gate ? gates.shift() : byId[step.id], did = (!step.gate && made[step.id]) || {};
+      return { state: (p && STATE_OF[p.status]) || 'idle', made: did.made || null, error: did.error || '' };
+    });
+  }
+  // the flow a run ran, as far as the run itself tells it: its steps by vocabulary and id
+  function flowOfPlan(run) {
+    var steps = [];
+    (run.plan || []).forEach(function (p) {
+      var entry = {};
+      if (p.kind === 'gate') entry.gate = p.prompt || '';
+      else if (/_send$/.test(p.id) && p.op === 'notify') return;   // the notice of a review: part of the stop that follows
+      else entry[p.op || 'step'] = { id: p.id };
+      steps.push(entry);
+    });
+    return { name: run.pipeline || run.run_id, steps: steps };
+  }
+  /* A run is shown on the flow it ran: the run's own record of it (`spec`, written when it
+   * started), so every step holds the values it really ran on. A run whose record is not
+   * there (an older script-runner) falls back to the flow as it is saved now, where its
+   * steps are still the run's, and else to the bare list of the run's plan. One that is
+   * still on its way is read again every few seconds until it has ended or the view is left;
+   * the chain is built once, so a step that was opened stays open. */
+  async function openRun(id) {
+    clearTimeout(polling);
+    var L = await lab();
+    var r = await fetch(SR + '/pipeline/run/' + encodeURIComponent(id)); if (!r.ok) return false;
+    var run = await r.json(), bare = flowOfPlan(run);
+    var sig = bare.steps.map(function (e) { var k = Object.keys(e)[0]; return k === 'gate' ? 'gate' : k + ':' + e[k].id; }).join('|');
+    var signed = function () { return L.chain().map(function (s) { return s.op === 'gate' ? 'gate' : s.op + ':' + s.id; }).join('|') === sig; };
+    if (!open || open.run !== id || open.sig !== sig) {
+      var flow = run.spec && run.spec.steps ? run.spec : null;
+      if (!flow && run.pipeline && FLOWS[run.pipeline]) {
+        try { var f = await fetch(SR + '/pipeline/flow/' + encodeURIComponent(run.pipeline)); if (f.ok) flow = await f.json(); } catch (err) { flow = null; }
+      }
+      if (flow) L.load(flow);
+      if (!flow || !signed()) L.load(bare);   // the chain has to be the run's: the same vocabularies under the same ids
+      open = { run: id, sig: sig };
     }
-    return el;
+    L.mode('runner');
+    var state = run.waiting_gate ? 'waiting' : (run.state || '');
+    open.state = state; open.data = run;
+    showOpen((run.pipeline || id) + ' · ' + when(run.ts) + (state ? ' · ' + state : ''));
+    L.show(statesOf(run, L.chain().map(function (s) { return { id: s.id, gate: s.op === 'gate' }; })));
+    address('#run=' + encodeURIComponent(id));
+    var over = { done: 1, failed: 1, cancelled: 1, finished: 1 };
+    if (!over[state]) {
+      polling = setTimeout(function () {
+        if (document.body.dataset.view === 'builder' && open && open.run === id) openRun(id);
+      }, 2500);
+    }
+    return true;
+  }
+  /* The switch in the header. Runner on an opened run shows the run again; on a flow it
+   * shows the chain at rest and nothing can be changed (a run is not started from here yet).
+   * Builder gives every step its resting look back: the flow, to be changed. */
+  function onMode(mode) {
+    clearTimeout(polling);
+    if (mode === 'runner' && open && open.run) openRun(open.run);
+  }
+  /* A run that waits at a stop is decided where it stands: the decision goes the way of
+   * the inbox (Pilot files every waiting run there and resumes it). */
+  async function onDecide(approved) {
+    if (!open || !open.run) return;
+    try {
+      var list = await fetch(API_BASE + '/inbox'); if (!list.ok) throw new Error('inbox: HTTP ' + list.status);
+      var item = ((await list.json()).items || []).filter(function (it) { return it.run_id === open.run; })[0];
+      if (!item) throw new Error('this run is not waiting in the inbox');
+      // a stop that asks for more than yes or no (a text to go on with) is answered in the inbox
+      var props = (item.response_schema && item.response_schema.properties) || {}, keys = Object.keys(props);
+      if (keys.length > 1) throw new Error('this stop asks for more than yes or no: answer it in the inbox');
+      var body = keys.length === 1 && props[keys[0]].type === 'boolean' ? { response: {} } : { approve: approved };
+      if (body.response) body.response[keys[0]] = approved;
+      var sent = await fetch(API_BASE + '/inbox/' + encodeURIComponent(item.id) + '/resolve',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!sent.ok) throw new Error('HTTP ' + sent.status);
+      openRun(open.run);
+    } catch (err) {
+      if (headline) headline.textContent = (open.data && open.data.pipeline || open.run) + ' · ' + err.message;
+    }
   }
   function showView(view) {
     document.body.dataset.view = view;
@@ -150,15 +267,6 @@
       var box = q('.content[data-view="' + view + '"]');
       if (box && window.masonryLayout) qa('.masonry', box).forEach(window.masonryLayout);
     }
-  }
-  function showSteps(title, cards) {
-    if (!column || !stepSample) return false;
-    if (headline) headline.textContent = title;
-    while (column.firstChild) column.removeChild(column.firstChild);   // the drawn samples, or what was open before
-    cards.forEach(function (c) { column.appendChild(c); });
-    if (document.body.dataset.view !== 'builder') cameFrom = document.body.dataset.view || 'catalogue';
-    showView('builder');
-    return true;
   }
   /* What is open stands in the address, and opening is a step in the browser's history:
    * its Back button leads to the list again. (The drawn Back trigger of the screen is
@@ -172,43 +280,6 @@
       if (hash && !location.hash) history.pushState({ opened: true }, '', here + hash);
       else history.replaceState(hash ? { opened: true } : null, '', here + (hash || ''));
     } catch (e) {}
-  }
-  async function openFlow(name) {
-    clearTimeout(polling);
-    await opsLoaded;
-    var r = await fetch(SR + '/pipeline/flow/' + encodeURIComponent(name)); if (!r.ok) return false;
-    var flow = await r.json();
-    if (!showSteps(flow.name || name, (flow.steps || []).map(function (entry) { return stepCard(stepOf(entry), ''); }))) return false;
-    address('#flow=' + encodeURIComponent(name));
-    return true;
-  }
-  /* A run names its steps in `plan` (id, vocabulary, what became of it); one that is still
-   * on its way is read again every few seconds until it has ended or the view is left. */
-  async function openRun(id) {
-    clearTimeout(polling);
-    await opsLoaded;
-    var r = await fetch(SR + '/pipeline/run/' + encodeURIComponent(id)); if (!r.ok) return false;
-    var run = await r.json(), plan = run.plan || [];
-    var state = run.waiting_gate ? 'waiting' : (run.state || '');
-    var made = {};   // step id -> the type of what it made, from the run's log
-    (run.steps || []).forEach(function (s) { if (s.step_id && s.out_type) made[s.step_id] = s.out_type; });
-    var cards = plan.map(function (p) {
-      var v = OPS[p.op], status = p.status || '';
-      if (!status && run.current && (run.current === p.id || run.current === p.op)) status = 'running';
-      if (p.kind === 'gate' || p.kind === 'review') status = status || (run.waiting_gate ? 'waiting' : '');
-      return stepCard({ op: p.op || p.kind || '', name: p.id || (v && v.label) || p.op || p.kind || 'Step',
-                        says: v ? (v.label + (v.summary ? ': ' + v.summary : '')) : '' }, status, made[p.id]);
-    });
-    var title = (run.pipeline || id) + ' · ' + when(run.ts) + (state ? ' · ' + state : '');
-    if (!showSteps(title, cards)) return false;
-    address('#run=' + encodeURIComponent(id));
-    var over = { done: 1, failed: 1, cancelled: 1, finished: 1 };
-    if (!over[state]) {
-      polling = setTimeout(function () {
-        if (document.body.dataset.view === 'builder' && location.hash === '#run=' + encodeURIComponent(id)) openRun(id);
-      }, 2500);
-    }
-    return true;
   }
   function closeOpen() {
     clearTimeout(polling);
@@ -228,7 +299,7 @@
   function openFromAddress() {
     var m = /^#(flow|run)=(.+)$/.exec(location.hash || '');
     if (!m) {   // nothing is named any more: the browser went back to the list
-      if (document.body.dataset.view === 'builder') { clearTimeout(polling); showView(cameFrom || 'catalogue'); }
+      if (document.body.dataset.view === 'builder') { clearTimeout(polling); open = null; showView(cameFrom || 'catalogue'); }
       return;
     }
     var what = decodeURIComponent(m[2]);
@@ -243,6 +314,7 @@
       var both = await Promise.all([fetch(SR + '/pipeline/flows'), fetch(SR + '/pipeline/runs')]);
       var flows = both[0].ok ? ((await both[0].json()).flows || []) : [];
       var runs = both[1].ok ? ((await both[1].json()).runs || []) : [];
+      flows.forEach(function (f) { FLOWS[f.name] = true; });
       if (both[0].ok) fillCatalogue(flows, runs);
       if (both[1].ok) fillRuns(runs);
     } catch (err) { console.warn('flows: could not load', err); }
