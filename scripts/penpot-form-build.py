@@ -736,6 +736,18 @@ def marks_of_hand(stands: dict, built: dict) -> list[str]:
             said.append(f"not there: {path}")
     return said
 
+def settle_overrides(api, fid) -> None:
+    """Last step of a write: the override guard notes what this script set in copies
+    (see penpot-override-guard.settle). A check, never a reason to fail the build."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("penpot_override_guard", os.path.join(HERE, "penpot-override-guard.py"))
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        print(guard.settle(api, fid))
+    except Exception as exc:   # noqa: BLE001 - see above
+        print(f"guard: could not run ({exc}); run scripts/penpot-doctor.py check")
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1323,6 +1335,7 @@ def main() -> None:
     order_off = [o["~:name"] for o in shapes if o["~:id"] in after and "~:shapes" in o
                  and after[o["~:id"]].get("~:shapes") != o["~:shapes"]]
     print(f"\nwritten, revision {revn}: {len(shapes) - len(missing)} of {len(shapes)} layers are there")
+    settle_overrides(api, fid)
     for label, names in (("missing", missing), ("under another parent", wrong), ("children in another order", order_off)):
         if names:
             print(f"  NOT AS EXPECTED, {label}: {names[:8]}{' ...' if len(names) > 8 else ''}")

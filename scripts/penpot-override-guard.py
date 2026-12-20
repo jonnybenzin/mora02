@@ -312,6 +312,12 @@ def unnoted(layers: dict, under: str, paths: dict) -> tuple[list, list[str]]:
                 continue
             if len(free) == 1:
                 out.append((k, [f"~:swap-slot-{free.pop()}"], ["swap"]))
+            elif len(kids) == len(theirs) and theirs[kids.index(k)] in free:
+                # several parts swapped in one parent (both keys of a switch): a swap
+                # stands where the part it replaced stood, so the place tells them apart
+                slot = theirs[kids.index(k)]
+                free.remove(slot)
+                out.append((k, [f"~:swap-slot-{slot}"], ["swap"]))
             else:
                 unclear.append(f"{paths.get(k, k)}: swapped, and {len(free)} parts of the main are free - not marked")
     merged = {}
@@ -320,6 +326,69 @@ def unnoted(layers: dict, under: str, paths: dict) -> tuple[list, list[str]]:
         a += add
         w += words
     return [(lid, sorted(set(a)), w) for lid, (a, w) in merged.items()], unclear
+
+
+def write_plan(api, fid, layers: dict, stale: list, notes: list) -> tuple[int, list]:
+    """Write what stale_tokens() and unnoted() found; (revision, layers not as expected)."""
+    plan = {}   # layer id -> [applied tokens or None, marks to add]
+    for lid, off in stale:
+        applied = dict(layers[lid][2]["~:applied-tokens"])
+        for key, (*_, new) in off.items():
+            if new:
+                applied[key] = new
+            else:
+                applied.pop(key, None)
+        plan[lid] = [applied, []]
+    for lid, add, _ in notes:
+        plan.setdefault(lid, [None, []])[1] = add
+    changes, expect = [], {}
+    for lid, (applied, add) in plan.items():
+        pid, _, shape = layers[lid]
+        ops = []
+        if applied is not None:
+            ops.append({"~:type": "~:set", "~:attr": "~:applied-tokens", "~:val": applied or None})
+        touched = shape.get("~:touched")
+        names = list(touched[2]) if touched else []
+        want = sorted(set(names) | set(add))
+        if shape.get("~:shape-ref") and (add or applied is not None):
+            # said outright, also when it stays as it is: left unsaid, Penpot notes every
+            # attribute set on a copy as an override of its own
+            ops.append({"~:type": "~:set", "~:attr": "~:touched", "~:val": ("TAG", "set", want) if want else None})
+        changes.append({"~:type": "~:mod-obj", "~:id": f"~u{lid}", "~:page-id": f"~u{pid}", "~:operations": ops})
+        expect[lid] = (applied, want if shape.get("~:shape-ref") else None)
+    revn = api.update_transit(fid, changes)
+    after, bad = transit_layers(api, fid), []
+    for lid, (applied, want) in expect.items():
+        now = after[lid][2]
+        wrong = applied is not None and (now.get("~:applied-tokens") or {}) != applied
+        if want is not None:
+            t = now.get("~:touched")
+            wrong = wrong or sorted(t[2] if t else []) != want
+        if wrong:
+            bad.append(lid)
+    return revn, bad
+
+
+def settle(api, fid, tokens: dict | None = None, under: str = "") -> str:
+    """For a script that has just written into the file (a form built, a face derived):
+    put fitting tokens on and note the overrides it made, and say so in one line.
+
+    Why: a builder sets a margin, swaps an option, sizes a row - through the API, which
+    keeps none of the books the editor keeps. Left like that, the next token save takes
+    the builder's work apart (2026-12-19). The builder calls this as its last step; the
+    Penpot version it saved before its own write also covers this one."""
+    layers = transit_layers(api, fid)
+    paths = paths_of(layers)
+    tokens = tokens if tokens is not None else P.token_lookup(api.file(fid))
+    stale, _ = stale_tokens(layers, tokens, under, paths)
+    notes, unclear = unnoted(layers, under, paths)
+    if not stale and not notes:
+        return "guard: nothing to note - tokens fit, overrides are on their lists"
+    _, bad = write_plan(api, fid, layers, stale, notes)
+    line = f"guard: {sum(len(off) for _, off in stale)} token(s) fitted, {len(notes)} override(s) noted"
+    if unclear:
+        line += f", {len(unclear)} swap(s) unclear (penpot-override-guard.py lists them)"
+    return line + (f" - {len(bad)} NOT AS EXPECTED, run penpot-override-guard.py" if bad else "")
 
 
 def paths_of(layers: dict) -> dict:
@@ -467,6 +536,7 @@ def main() -> int:
             print(f"   UNCLEAR {line}")
         if len(unclear) > 10:
             print(f"   ... and {len(unclear) - 10} more unclear swap(s)")
+        print(f"UNCLEAR SWAPS: {len(unclear)}")
 
     if not stale and not notes:
         print("\nnothing to do: no stale token, no unnoted override")
@@ -475,46 +545,12 @@ def main() -> int:
         print("\n[shown only] --write does it")
         return 0
 
-    plan = {}   # layer id -> (applied tokens or None, marks to add)
-    for lid, off in stale:
-        applied = dict(layers[lid][2]["~:applied-tokens"])
-        for key, (*_, new) in off.items():
-            if new:
-                applied[key] = new
-            else:
-                applied.pop(key, None)
-        plan[lid] = [applied, []]
-    for lid, add, _ in notes:
-        plan.setdefault(lid, [None, []])[1] = add
-    changes, expect = [], {}
-    for lid, (applied, add) in plan.items():
-        pid, _, shape = layers[lid]
-        ops = []
-        if applied is not None:
-            ops.append({"~:type": "~:set", "~:attr": "~:applied-tokens", "~:val": applied or None})
-        touched = shape.get("~:touched")
-        names = list(touched[2]) if touched else []
-        want = sorted(set(names) | set(add))
-        if shape.get("~:shape-ref") and (add or applied is not None):
-            # said outright, also when it stays as it is: left unsaid, Penpot notes every
-            # attribute set on a copy as an override of its own
-            ops.append({"~:type": "~:set", "~:attr": "~:touched", "~:val": ("TAG", "set", want) if want else None})
-        changes.append({"~:type": "~:mod-obj", "~:id": f"~u{lid}", "~:page-id": f"~u{pid}", "~:operations": ops})
-        expect[lid] = (applied, want if shape.get("~:shape-ref") else None)
     api.snapshot(fid, "before override guard")
-    revn = api.update_transit(fid, changes)
-
-    after, bad = transit_layers(api, fid), 0
-    for lid, (applied, want) in expect.items():
-        now = after[lid][2]
-        wrong = applied is not None and (now.get("~:applied-tokens") or {}) != applied
-        if want is not None:
-            t = now.get("~:touched")
-            wrong = wrong or sorted(t[2] if t else []) != want
-        if wrong:
-            bad += 1
-            print(f"   NOT AS EXPECTED: {paths[lid]}")
-    print(f"\n{'written' if not bad else 'WRITTEN, ' + str(bad) + ' NOT AS EXPECTED'}: {len(changes)} layers, revn {revn}.")
+    revn, bad = write_plan(api, fid, layers, stale, notes)
+    for lid in bad:
+        print(f"   NOT AS EXPECTED: {paths[lid]}")
+    print(f"\n{'written' if not bad else 'WRITTEN, ' + str(len(bad)) + ' NOT AS EXPECTED'}: "
+          f"{len({lid for lid, _ in stale} | {lid for lid, _, _ in notes})} layers, revn {revn}.")
     return 1 if bad else 0
 
 

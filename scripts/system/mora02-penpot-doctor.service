@@ -1,0 +1,29 @@
+# mora02 penpot doctor - the local service behind the "mora02 doctor" plugin in
+# Penpot (scripts/penpot-doctor-server.py: Check, Compile and Accept as buttons).
+# Without this unit the buttons only work while somebody keeps a terminal open.
+#
+# A USER unit, on purpose: the compiler writes into apps/pilot/ui and the gallery
+# check needs the Playwright of whoever works on the repository. Run as a system
+# unit it would be root, leave root-owned files in the clone and find no browser.
+# As a user unit it runs as whoever enables it - so this file names no user, no
+# host and no address (the service itself listens on loopback only), paths are
+# under /opt/mora02, and it passes the clone test (ADR-025).
+#
+# Install: portable source; carrying it to a machine is the host repository's job
+# (its manifest lists this unit with the app: prefix, ADR-032). There:
+#   mkdir -p ~/.config/systemd/user
+#   cd /opt/mora02-host && sudo ./install.sh install mora02-penpot-doctor
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now mora02-penpot-doctor.service
+# It starts with the user's session from then on. Its log:
+#   journalctl --user -u mora02-penpot-doctor.service
+[Unit]
+Description=mora02 Penpot doctor (check, compile, accept for the Penpot plugin)
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/mora02/scripts/penpot-doctor-server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

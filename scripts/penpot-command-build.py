@@ -340,6 +340,18 @@ def put(new: dict, shapes: list, sources: dict, key: str, into: dict, at: int, l
     shapes.extend(rs)
     return head
 
+def settle_overrides(api, fid) -> None:
+    """Last step of a write: the override guard notes what this script set in copies
+    (see penpot-override-guard.settle). A check, never a reason to fail the build."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("penpot_override_guard", os.path.join(HERE, "penpot-override-guard.py"))
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        print(guard.settle(api, fid))
+    except Exception as exc:   # noqa: BLE001 - see above
+        print(f"guard: could not run ({exc}); run scripts/penpot-doctor.py check")
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Make the command forms (default, done) of vocabularies from their forms.")
@@ -634,6 +646,7 @@ def main() -> None:
         ok = not missing and not order_off and listed and not [sid for sid in gone if sid in after]
         print(f"{v:<27} {'as planned' if ok else f'NOT AS EXPECTED: missing {missing[:4]} order {order_off[:4]} listed {listed}'}")
     print(f"written, revision {revn} (read back in transit)")
+    settle_overrides(api, fid)
 
 
 if __name__ == "__main__":

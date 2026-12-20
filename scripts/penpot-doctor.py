@@ -107,6 +107,10 @@ def check(file: str, quiet: bool = False) -> int:
     else:
         say(stale == 0, f"tokens fit their layers ({stale} that do not)", "penpot-doctor.py repair")
         say(notes == 0, f"copies have their own values noted ({notes} that are not)", "penpot-doctor.py repair")
+        unclear = count(out, r"UNCLEAR SWAPS: (\d+)") or 0
+        if unclear:
+            say(False, f"every swapped part can be told from the main's ({unclear} cannot: the next sync may replace them)",
+                "penpot-override-guard.py FILE lists them; swap them again in the editor")
 
     if good_snapshot(file):
         code, out = run("penpot-sizing-repair.py", file)
