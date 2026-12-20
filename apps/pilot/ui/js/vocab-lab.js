@@ -24,6 +24,11 @@
   'use strict';
   var lab = document.querySelector('.lab');
   if (!lab) return;
+  /* On a screen (the builder view of flows, js/screen-flows.js) the lab is a guest: the
+     screen's body is the lab, its scrolling content the canvas. There the chain holds a
+     real flow and shows real runs (HOST: what the screen does when a mode is chosen or a
+     gate is decided); nothing is played, and the lab page's own switches are not there. */
+  var hosted = lab.classList.contains('lab--hosted'), HOST = {};
   var q = function (s, el) { return (el || document).querySelector(s); };
   var qa = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var chain = q('.lab-chain'), canvas = q('.lab-canvas'), sidebarBox = q('.lab-vocabs'), sidebar = null;   // sidebar: the drawn vocab-sidebar, once it is cloned
@@ -68,6 +73,7 @@
       TPL.sidebar = qa('.' + SIDEBAR, doc).filter(function (e) { return e.className === SIDEBAR; })[0];
       TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
+      TPL.switch = q('.select-switch', doc);   // the Builder / Runner switch of a screen's header (hosted)
       // the port of a step that reads a named step, and an entry of a field's source menu
       TPL.fanIn = q('.static-port-in.static-port-in--fan-in', doc);
       TPL.fanOut = q('.static-port-out.static-port-out--fan-out', doc);
@@ -258,22 +264,57 @@
     };
     list.textContent = '';
     if (!source) return;
-    var op = OPS[source.dataset.op];
+    var op = OPS[source.dataset.op], values = {}, sources = sourcesOf(source);
+    try { values = JSON.parse(source.dataset.values || '{}'); } catch (e) { values = {}; }
     add(null, source.dataset.label || shown(op));
-    (op.params || []).forEach(function (p) { add(p.name, p.default == null ? '\u2013' : String(p.default)); });
+    // what the step holds: a value that was set, a text that was typed, the step a field reads, else the default
+    (op.params || []).forEach(function (p) {
+      var mine = sources[p.name] || {}, now = values[p.name] != null ? values[p.name] : mine.from ? '\u2190 ' + mine.from : mine.text != null ? mine.text : p.default;
+      add(p.label || p.name, now == null || now === '' ? '\u2013' : String(now));
+    });
     list.appendChild(table);
   }
+  /* What a step made in a real run (data-made: {url, type} or {text}) stands on the stage of
+     its large face, in the place of the drawn sample; the settings beside it are its own. */
+  function fillMade(el) {
+    if (!hosted || el.classList.contains('gate') && !el.dataset.made) return el;
+    if (!el.classList.contains('gate') && q('.setting-expander .setting-values', el)) fillSettings(el, el);
+    var media = q('.stage > .media', el), made = null;
+    try { made = JSON.parse(el.dataset.made || 'null'); } catch (e) { made = null; }
+    if (!media) return el;
+    if (!made) { if (el.dataset.state === 'done' || el.classList.contains('gate')) media.style.backgroundImage = 'none'; return el; }   // the drawn sample is nobody's result
+    if (made.url && made.type === 'audio') {
+      var audio = document.createElement('audio');
+      audio.src = made.url; audio.controls = true; audio.style.cssText = 'display:block;width:100%';
+      media.classList.add('lab-holds-text'); media.replaceChildren(audio);
+    } else if (made.url && made.type === 'video' && !/\.gif(\?|$)/i.test(made.url)) {
+      var video = document.createElement('video');
+      video.src = made.url; video.controls = true; video.loop = true; video.playsInline = true;
+      video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+      video.addEventListener('loadedmetadata', function () { if (video.videoWidth) media.style.setProperty('--media-ratio', video.videoWidth + ' / ' + video.videoHeight); });
+      media.style.backgroundImage = 'none'; media.replaceChildren(video);
+    } else if (made.url) {
+      media.style.backgroundImage = 'url("' + made.url.replace(/"/g, '%22') + '")';
+      var probe = new Image();
+      probe.onload = function () { if (probe.naturalWidth) media.style.setProperty('--media-ratio', probe.naturalWidth + ' / ' + probe.naturalHeight); };
+      probe.src = made.url;
+    } else if (made.text != null) {
+      var text = document.createElement('pre');
+      text.className = 'lab-text typo-small'; text.textContent = made.text;
+      media.classList.add('lab-holds-text'); media.replaceChildren(text);
+    }
+    return el;
+  }
+  // what a step carries besides its look: all of it goes along through every change of face
+  var CARRIED = ['id', 'sources', 'values', 'instruction', 'kind', 'spec', 'wired', 'modelled', 'made'];
   function keep(from, to) {
     // what the step is and where its fields read from goes along through every change of face
-    if (from.dataset.id) to.dataset.id = from.dataset.id;
-    if (from.dataset.sources) to.dataset.sources = from.dataset.sources;
-    if (from.dataset.values) to.dataset.values = from.dataset.values;
-    if (from.dataset.instruction) to.dataset.instruction = from.dataset.instruction;
+    CARRIED.forEach(function (k) { if (from.dataset[k]) to.dataset[k] = from.dataset[k]; });
     if (from.dataset.error && to.dataset.state === 'failed') to.dataset.error = from.dataset.error;
     if (from.dataset.stamp && to.dataset.state !== 'idle') to.dataset.stamp = from.dataset.stamp;   // a resting gate is undecided
     // the dot of a resting step follows the values it now carries (a paid model: pink)
     if ((!to.dataset.state || to.dataset.state === 'idle') && OPS[to.dataset.op] && !OPS[to.dataset.op].gate) restDot(to, OPS[to.dataset.op]);
-    return fillGate(fillForm(to));
+    return fillMade(fillGate(fillForm(to)));
   }
   /* What a form shows for a vocabulary and what a click in it sets is vocab-form.js, for
      every page that shows a form; the lab says where its steps are. */
@@ -556,7 +597,11 @@
   }
 
   function wireControls() {
+    // the page's scrollbar is always there (stable gutter); the header, the foot and the
+    // sidebar stop left of it, as the float icons of the real screens do
+    lab.style.setProperty('--lab-scrollbar-w', (canvas.offsetWidth - canvas.clientWidth) + 'px');
     var slot = q('[data-lab=buttons]');
+    if (!slot) return;   // on a screen: no panel of switches
     slot.appendChild(button('Menu', function () { lab.dataset.menu = lab.dataset.menu === 'open' ? 'closed' : 'open'; }));
     slot.appendChild(button('Vocabulary', function () { lab.dataset.vocabs = lab.dataset.vocabs === 'open' ? 'closed' : 'open'; }));
     // a long chain at a click, to see it scroll: the live vocabulary in its own order
@@ -568,9 +613,6 @@
     slot.appendChild(button('Clear', function () { chain.textContent = ''; }));
     q('[data-lab=mode]').addEventListener('change', function (e) { lab.dataset.mode = e.target.checked ? 'space' : 'over'; });
     q('[data-lab=foot]').addEventListener('change', function (e) { lab.dataset.foot = e.target.checked ? 'on' : 'off'; });
-    // the page's scrollbar is always there (stable gutter); the header, the foot and the
-    // sidebar stop left of it, as the float icons of the real screens do
-    lab.style.setProperty('--lab-scrollbar-w', (canvas.offsetWidth - canvas.clientWidth) + 'px');
     q('[data-lab=joint]').addEventListener('input', function (e) {
       lab.style.setProperty('--lab-joint', e.target.value + 'px');
       q('[data-lab=joint-out]').textContent = e.target.value;
@@ -599,11 +641,11 @@
     var widest = qa('.content-inner > .vocab', sidebar).reduce(function (w, el) { return Math.max(w, el.offsetWidth); }, 0);
     var cs = getComputedStyle(sidebar);
     minWidth = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
-    q('[data-lab=min-out]').textContent = minWidth;
+    var said = q('[data-lab=min-out]'); if (said) said.textContent = minWidth;
   }
   function setWidth(w) {
     lab.style.setProperty('--lab-vocabs-w', Math.round(w) + 'px');
-    q('[data-lab=width-out]').textContent = Math.round(w);
+    var said = q('[data-lab=width-out]'); if (said) said.textContent = Math.round(w);
   }
   function wireResize() {
     var grip = q('.lab-grip');
@@ -822,7 +864,27 @@
      step above just because its type fits. A face without such rows (the plain large
      face, one field) shows the first parameter. */
   var ids = 0;
-  function idOf(el) { return el.dataset.id || (el.dataset.id = 's' + (++ids)); }
+  function idOf(el) {
+    if (el.dataset.id) return el.dataset.id;
+    var op = OPS[el.dataset.op];
+    if (!hosted || !op || op.gate) return (el.dataset.id = 's' + (++ids));
+    // a flow names a step after its vocabulary (`image.generate` -> image), as the engine
+    // does where no id is written; a second one of the kind gets a number
+    var stem = op.default_id || op.name.split('.')[0], taken = {}, id = stem, n = 1;
+    qa('.lab-chain [data-id], .lab-carried[data-id]').forEach(function (other) { if (other !== el) taken[other.dataset.id] = true; });
+    while (taken[id]) id = stem + (++n);
+    return (el.dataset.id = id);
+  }
+  /* A flow may wire a step's input by name (`in`: a step's id, a list of ids for a step
+     that collects several, or "none" for a step that takes nothing from above). The lab
+     has no field for that; it keeps what the flow says (data-wired), shows the named
+     steps at the fan-in port like the sources of a field, and drops a name whose step is
+     gone or lies below. */
+  function wiredOf(el) {
+    var said = null;
+    try { said = JSON.parse(el.dataset.wired || 'null'); } catch (e) { said = null; }
+    return said == null ? null : { none: said === 'none', ids: said === 'none' ? [] : [].concat(said) };
+  }
   function sourcesOf(el) { try { return JSON.parse(el.dataset.sources || '{}'); } catch (e) { return {}; } }
   function setSources(el, map) {
     Object.keys(map).forEach(function (k) { if (!map[k] || (!map[k].from && map[k].text == null && !map[k].prev)) delete map[k]; });
@@ -850,7 +912,9 @@
     return { mine: mine, from: from || null, prev: prev, source: from ? mine.from : (mine.text != null || !prev || !asked) ? 'custom' : 'previous' };
   }
   function readsAbove(el, list, index, above) {
-    var op = OPS[el.dataset.op], all = takers(op);
+    var op = OPS[el.dataset.op], all = takers(op), wired = wiredOf(el);
+    // wired by name: it reads the step above only where that is the one it names
+    if (wired) return !wired.none && index > 0 && wired.ids.indexOf(list[index - 1].dataset.id) >= 0;
     if (op.gate || !all.length || !op.consumes_optional) return true;
     return all.some(function (param) { return sourceOf(el, list, index, param, above).source === 'previous'; });
   }
@@ -977,6 +1041,12 @@
         else if (named.indexOf(src) < 0) named.push(src);
       });
       if (changed) setSources(el, map);
+      var wired = wiredOf(el);
+      if (wired && !wired.none) {
+        var above = list.slice(0, index), found = wired.ids.map(function (id) { return above.filter(function (s) { return s.dataset.id === id; })[0]; });
+        if (found.some(function (src) { return !src; })) delete el.dataset.wired;   // a named step is gone or below: the step reads the one above again
+        else found.forEach(function (src) { if (named.indexOf(src) < 0 && src !== list[index - 1]) named.push(src); });
+      }
       named.sort(function (a, b) { return list.indexOf(a) - list.indexOf(b); });
       sources.push(named);
       named.forEach(function (src) { readers[list.indexOf(src)].push(el); });
@@ -1186,7 +1256,7 @@
     steps().forEach(function (el) { setState(el, 'idle'); });
   }
   function startRun() {
-    var mine = ++run, failAt = parseInt(q('[data-lab=fail]').value, 10) || 0;
+    var mine = ++run, failAt = parseInt((q('[data-lab=fail]') || {}).value, 10) || 0;
     waiting = null;
     steps().forEach(function (el) { setState(el, 'idle'); });
     // by position, not by element: an open step is exchanged when its state changes
@@ -1228,11 +1298,13 @@
     lab.dataset.run = mode === 'runner' ? 'on' : 'off';
     qa(LARGE).forEach(function (el) { titleField(el).readOnly = mode === 'runner'; fillGate(el); });
     syncSources();   // the fields of the open steps: written in the Builder, read in the Runner
+    // on a screen nothing is played: the Runner shows the run the screen holds (HOST.mode)
+    if (hosted) { if (mode !== 'runner') stopRun(); if (HOST.mode) HOST.mode(mode); return; }
     if (mode !== 'runner') { stopRun(); return; }
     startRun();
   }
   document.addEventListener('switch-change', function (e) {
-    if (e.target.closest('.lab-head')) setMode(e.detail.value);
+    if (e.target.closest('.lab-head, .lab-switch')) setMode(e.detail.value);
   });
 
   document.addEventListener('pointerdown', function (e) {
@@ -1274,7 +1346,152 @@
   document.addEventListener('click', function (e) {
     var act = e.target.closest('.lab-chain > .gate--large.is-busy .actions > .trigger');
     if (act && waiting) waiting(act.classList.contains('tone-blue'));
+    // a real run waits at this gate: the screen passes the decision on
+    else if (act && hosted && HOST.decide) HOST.decide(act.classList.contains('tone-blue'), act.closest('.gate'));
   });
+
+  /* ── a real flow in the chain (hosted) ─────────────────────────────────────
+     A flow is a list of steps, each {"<vocabulary>": {parameters}} or a stop for a person
+     ({"gate": "question"} / {"review": …}). Loading puts one step per entry into the chain:
+
+       id           data-id (the engine's name for the step). An id the flow wrote is also
+                    the step's own name, so three steps of one vocabulary can be told apart.
+       a literal    of a parameter that takes a value from a step (a prompt): the field's
+                    typed text (data-sources {text}); of any other parameter: data-values.
+       {"from": id} of such a parameter: the field reads that step (data-sources {from}).
+       in           data-wired (wiredOf).
+       the rest     a run input ({"arg": …}), a parameter the vocabulary does not list, a
+                    gate's answer form: not shown, kept as written (data-spec).
+
+     Writing the chain back (flowOf) starts from what was read and puts in what the chain
+     says now, so a flow that was only looked at comes back as it was. */
+  function unknownOp(name) {
+    return { name: name, label: name, unknown: true, consumes: 'one', input_type: 'any', output_type: 'any', params: [],
+             plain: 'This step is not in the vocabulary (any more).' };
+  }
+  function loadFlow(flow) {
+    run++; waiting = null;
+    chain.textContent = '';
+    var above = {};   // the ids of the vocabulary steps read so far: what a field can read from
+    ((flow && flow.steps) || []).forEach(function (entry) {
+      var key = Object.keys(entry || {})[0], body = entry[key], el;
+      if (!key) return;
+      if (key === 'gate' || key === 'review') {
+        el = makeStep(GATE);
+        el.dataset.kind = key;
+        el.dataset.spec = JSON.stringify(body == null ? '' : body);
+        var asked = typeof body === 'string' ? body : (body && body.prompt) || '';
+        if (asked) el.dataset.instruction = asked;
+        if (body && typeof body === 'object' && body.id) el.dataset.id = body.id;
+      } else {
+        var op = OPS[key] || (OPS[key] = unknownOp(key)), given = body && typeof body === 'object' ? body : {};
+        var byName = {}, values = {}, sources = {}, modelled = [];
+        (op.params || []).forEach(function (p) { byName[p.name] = p; });
+        Object.keys(given).forEach(function (k) {
+          var v = given[k], param = byName[k];
+          if (k === 'id' || k === 'in' || !param) return;
+          if (v && typeof v === 'object' && !Array.isArray(v)) {
+            // a field that reads a step above; one that reads something else (the answer a person
+            // gave at a stop, `<stop>.<field>`) is not the lab's to show and stays as written
+            if (param.takes && typeof v.from === 'string' && Object.keys(v).length === 1 && above[v.from]) { sources[k] = { from: v.from }; modelled.push(k); }
+            return;
+          }
+          if (param.takes) { if (typeof v === 'string') { sources[k] = { text: v }; modelled.push(k); } return; }
+          values[k] = v; modelled.push(k);
+        });
+        // an id that only repeats the vocabulary's stem (image) says less than the vocabulary's label
+        var stem = op.default_id || key.split('.')[0], id = typeof given.id === 'string' && given.id ? given.id : stem;
+        el = makeStep(op, id !== stem ? id : '');
+        el.dataset.spec = JSON.stringify(given);
+        el.dataset.id = id;
+        above[id] = true;
+        if (given.in != null) el.dataset.wired = JSON.stringify(given.in);
+        if (modelled.length) el.dataset.modelled = JSON.stringify(modelled);
+        if (Object.keys(values).length) el.dataset.values = JSON.stringify(values);
+        if (Object.keys(sources).length) el.dataset.sources = JSON.stringify(sources);
+        restDot(el, op);   // the dot follows the values (a paid model)
+      }
+      evenWidth(chain.appendChild(el));
+    });
+    settle();
+  }
+  function flowOf() {
+    var list = steps();
+    return list.map(function (el, index) {
+      var op = OPS[el.dataset.op], base = null, out = {}, entry = {};
+      try { base = JSON.parse(el.dataset.spec || 'null'); } catch (e) { base = null; }
+      if (op.gate) {
+        var asked = el.dataset.instruction || '';
+        if (base && typeof base === 'object') { Object.keys(base).forEach(function (k) { out[k] = base[k]; }); out.prompt = asked; entry[el.dataset.kind || 'gate'] = out; }
+        else entry[el.dataset.kind || 'gate'] = asked;
+        return entry;
+      }
+      var isNew = base == null, modelled = [], values = {}, sources = sourcesOf(el), now = {};
+      base = base && typeof base === 'object' ? base : {};
+      try { modelled = JSON.parse(el.dataset.modelled || '[]'); } catch (e) { modelled = []; }
+      try { values = JSON.parse(el.dataset.values || '{}'); } catch (e) { values = {}; }
+      Object.keys(values).forEach(function (k) { now[k] = values[k]; });
+      Object.keys(sources).forEach(function (k) {
+        var mine = sources[k], above = index ? list.slice(0, index).reverse().filter(function (s) { return !OPS[s.dataset.op].gate; })[0] : null;
+        if (mine.from) now[k] = { from: mine.from };
+        else if (mine.text != null && mine.text !== '') now[k] = mine.text;
+        else if (mine.prev && above) now[k] = { from: idOf(above) };   // "previous", said for a field that is not the first to read: by name
+      });
+      if (isNew) out.id = idOf(el);   // a step put in here says its name; one that was read keeps what the flow wrote
+      Object.keys(base).forEach(function (k) {
+        if (k === 'id') out.id = el.dataset.id || base.id;
+        else if (k === 'in') { if (el.dataset.wired) out.in = JSON.parse(el.dataset.wired); }
+        else if (k in now) out[k] = now[k];
+        else if (modelled.indexOf(k) < 0) out[k] = base[k];   // not shown: as written; shown and emptied: gone
+      });
+      Object.keys(now).forEach(function (k) { if (!(k in out)) out[k] = now[k]; });
+      entry[op.name] = out;
+      return entry;
+    });
+  }
+  /* A real run on the chain: the screen says what became of each step (`at`: one entry per
+     step of the chain, {state: idle|busy|done|failed, made: {url, type} | {text}, error}).
+     A gate shows what the step above it made. */
+  function showRun(at) {
+    run++; waiting = null;
+    var made = null;
+    (at || []).forEach(function (now, i) {
+      var el = steps()[i];
+      if (!el || !now) return;
+      var op = OPS[el.dataset.op];
+      if (!op.gate) made = now.made || null;
+      var mine = op.gate ? made : now.made;
+      if (mine) el.dataset.made = JSON.stringify(mine); else delete el.dataset.made;
+      var state = now.state || 'idle', same = (el.dataset.state || 'idle') === state;
+      if (same && isLarge(el)) { fillMade(el); return; }   // the same state with a result that came since
+      el = setState(el, state, state === 'failed' && now.error ? { text: now.error } : null);
+      // a stop that starts to wait opens by itself: it shows what is to be decided, and its two actions
+      if (op.gate && state === 'busy' && !isLarge(el)) swapFace(el, true).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+  function chooseMode(mode) {
+    var key = q('.lab-switch .select-switch-option[data-value="' + mode + '"], .lab-head .select-switch-option[data-value="' + mode + '"]');
+    if (key && window.selectSwitchChoose) window.selectSwitchChoose(key);
+    lab.dataset.run = mode === 'runner' ? 'on' : 'off';
+    qa(LARGE).forEach(function (el) { titleField(el).readOnly = mode === 'runner'; fillGate(el); });
+    syncSources();
+    if (mode !== 'runner') stopRun();
+  }
+  /* The Builder / Runner switch of a screen: the drawn select-switch with two keys, in the
+     screen's header (the lab page writes its own out by hand). */
+  function hostSwitch() {
+    var box = q('.lab-switch');
+    if (!box || !TPL.switch || q('.select-switch', box)) return;
+    var sw = TPL.switch.cloneNode(true), keys = qa(':scope > .select-switch-option', sw);
+    keys.slice(2).forEach(function (k) { k.remove(); });
+    [['builder', 'Builder'], ['runner', 'Runner']].forEach(function (pair, i) {
+      var k = keys[i]; if (!k) return;
+      k.dataset.value = pair[0]; k.disabled = false; k.classList.remove('is-in', 'is-disabled');
+      k.setAttribute('aria-checked', String(!i)); k.setAttribute('tabindex', i ? '-1' : '0');
+      (q('.label', k) || k).textContent = pair[1];
+    });
+    box.appendChild(sw);
+  }
 
   /* What the chain holds, for a test or the console: [{id, op, label (its own name or null), in, out, open, matching, shyIn, shyOut, state, sources, fanIn}, …] (shy: that port has
      drawn back; state: idle, busy, done or failed; sources: per parameter {from: <id of a step above>} and/or {text: what was typed},
@@ -1283,6 +1500,14 @@
      reads: the step reads the step above it). A gate also says gate (its instruction, the
      engine's {"gate": "…"}) and stamp (when it was decided, or null); waiting it is busy, declined failed. */
   window.vocabLab = {
+    // hosted: a flow into the chain, the chain as a flow's steps, a run's states on it, the mode
+    load: loadFlow, flow: flowOf, show: showRun, mode: chooseMode,
+    host: function (hooks) { HOST = hooks || {}; },
+    // the canvas has its size only once its view is shown: the scrollbar's width, the pills' even widths
+    measure: function () {
+      lab.style.setProperty('--lab-scrollbar-w', (canvas.offsetWidth - canvas.clientWidth) + 'px');
+      steps().forEach(evenWidth); if (sidebar) measureMin(); settle();
+    },
     chain: function () {
       var minis = function (el, side) {
         return qa(':scope > .static-port-' + side + '--fan-' + side + ' > .fan-' + side + 's > .vocab', el).map(function (m) {
@@ -1313,10 +1538,12 @@
   Promise.all([loadTemplates(), loadOps()]).then(function (res) {
     wireControls();
     setShy();
+    if (hosted) hostSwitch();
     fillSidebar(res[1].ops, res[1].live, res[1].groups);
     measureMin();
     wireResize();
     lab.dataset.ready = 'true';
+    document.dispatchEvent(new CustomEvent('lab-ready'));
   }).catch(function (err) {
     sidebarBox.textContent = 'The lab could not start: ' + err.message;
   });

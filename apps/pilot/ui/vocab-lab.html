@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/primitives.css">
 <link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/vocab-lab.css">
 <style>
   /* Scaffolding only. Sizes come from the sketch: menu 220, header 80, footer 120,
      vocabulary sidebar 214 wide, 182 below the top (under the float icons), 40 above the
@@ -21,8 +22,7 @@
      vocab-sidebar; .lab-vocabs only places it and holds its width (folded: 40, as drawn). */
   html, body { height: 100%; margin: 0; }
   body { background: var(--surface-page); color: var(--ink-primary); overflow: hidden; }
-  .lab { --lab-vocabs-w: 214px; --lab-rail-w: 40px; --lab-joint: 10px; --lab-attract: 0.6; --lab-repel: 8px; --lab-scrollbar-w: 0px; --lab-head-h: 80px;
-         display: flex; height: 100vh; }
+  .lab { --lab-head-h: 80px; display: flex; height: 100vh; }
 
   .lab-menu { flex: none; width: 220px; overflow: hidden; background: var(--color-gray-00);
               transition: width var(--motion-base); box-sizing: border-box; padding: var(--space-016); color: var(--ink-muted); }
@@ -56,88 +56,9 @@
   .lab[data-mode=space][data-vocabs=open] .lab-head { padding-right: var(--lab-vocabs-w); }
   .lab[data-mode=space][data-vocabs=closed] .lab-head { padding-right: var(--lab-rail-w); }
 
-  /* an even width, starting at the canvas's edge instead of being centred in it, keeps
-     the chain's axis on a whole pixel (see evenWidth in vocab-lab.js) */
-  .lab-chain { display: flex; flex-direction: column; align-items: center; min-width: 260px;
-               align-self: flex-start; width: round(down, 100%, 2px); }
-  .lab-chain > :not(:first-child) { margin-top: calc(-1 * var(--lab-joint)); }
-  /* ports that do not fit slide back into their own pill, like a magnetic rubber band
-     (see settle in vocab-lab.js): the symbol moves towards the pill and is cut off at
-     the pill's edge, so it keeps its shape. The spring is a stand-in until the motion
-     is drawn. */
-  .lab-chain .static-port-in, .lab-chain .static-port-out, .lab-carried .static-port-in, .lab-carried .static-port-out {
-    clip-path: inset(0); transition: transform 280ms cubic-bezier(.3, 1.6, .5, 1), clip-path 280ms cubic-bezier(.3, 1.6, .5, 1); }
-  /* the gate's ports are the bare any-symbols, they draw back the same way */
-  .lab-chain .gate > [class*=ico-port], .lab-carried.gate > [class*=ico-port] {
-    clip-path: inset(0); transition: color var(--motion-base), transform 280ms cubic-bezier(.3, 1.6, .5, 1), clip-path 280ms cubic-bezier(.3, 1.6, .5, 1); }
-  .lab-chain .gate > .ico-port-out-any.lab-shy, .lab-carried.gate > .ico-port-out-any.lab-shy { transform: translateY(calc(-1 * var(--lab-shy, 10px))); clip-path: inset(var(--lab-shy, 10px) 0 0 0); }
-  .lab-chain .gate > .ico-port-in-any.lab-shy, .lab-carried.gate > .ico-port-in-any.lab-shy { transform: translateY(var(--lab-shy, 10px)); clip-path: inset(0 0 var(--lab-shy, 10px) 0); }
-  .static-port-out.lab-shy { transform: translateY(calc(-1 * var(--lab-shy, 10px))); clip-path: inset(var(--lab-shy, 10px) 0 0 0); }
-  .static-port-in.lab-shy { transform: translateY(var(--lab-shy, 10px)); clip-path: inset(0 0 var(--lab-shy, 10px) 0); }
-  /* a hug root says align-self: start (it must not stretch in a row of cards); in the
-     chain every step sits on the axis, or the ports of neighbours miss each other */
-  .lab-chain > .vocab, .lab-chain > .gate { align-self: center; }
-  .lab-chain > .vocab--medium, .lab-chain > .gate--medium { cursor: grab; touch-action: none; }
-  .lab[data-run=on] .lab-chain > .vocab--medium, .lab[data-run=on] .lab-chain > .gate--medium { cursor: default; }
-  /* every change of colour fades (user 2026-11-20): states of a run, matching, carrying.
-     A stand-in on motion.base until the vocabulary has a motion token of its own. */
-  .lab-chain .vocab > .body, .lab-chain .vocab > .panel, .lab-chain .vocab .name, .lab-chain .vocab .static-dot,
-  .lab-chain .gate > .body, .lab-chain .gate > .panel, .lab-chain .gate .name, .lab-chain .gate .static-dot,
-  .lab-chain .vocab > [class*=static-port] > .ico, .lab-carried > .body, .lab-carried .name, .lab-carried > [class*=static-port] > .ico {
-    transition: color var(--motion-base), background-color var(--motion-base), outline-color var(--motion-base), box-shadow var(--motion-base); }
-  /* a fix root takes its width from its container; the chain has none to give, so the
-     open step gets its drawn 500 here */
-  .lab-chain > .vocab--large, .lab-chain > .gate--large { width: 500px; }
-  .lab-chain > .vocab--large > .panel > .header, .lab-chain > .gate--large > .panel > .header { cursor: pointer; }
-  /* Not drawn: the gate's instruction while it is written (no ring of the browser's own,
-     a text cursor). While it is empty it shows the words of the resting board. */
-  .lab-chain .gate .instruction[contenteditable] { cursor: text; outline: none; }
-  .lab-chain .gate .instruction[contenteditable]:empty::before { content: attr(data-prompt); }
-  /* the gate's pill sits where the sidebar draws it; the lab only makes it a thing to carry */
-  .lab-vocabs .sections > .gate { cursor: grab; touch-action: none; }
-  /* Not drawn: in the Runner nothing is written, so the title field's pen stays away
-     and the field does not ask for text. */
-  .lab[data-run=on] .lab-chain .input-title > .ico { opacity: 0; }
-  .lab[data-run=on] .lab-chain .input-title-field { cursor: default; }
-  /* A step below a list of sources or readers stands lower by the height of what hangs
-     into the joint (see syncSources in vocab-lab.js); a fan port never draws back, and its
-     list stands outside the port's box, so it is not clipped like the other ports.
-     Not drawn: a mini step in such a list is a way to its step, so it shows the hand. */
-  .lab-chain > .lab-fan:not(:first-child) { margin-top: calc(var(--lab-fan, 0px) - var(--lab-joint)); }
-  .lab-chain .static-port-in--fan-in, .lab-carried .static-port-in--fan-in,
-  .lab-chain .static-port-out--fan-out, .lab-carried .static-port-out--fan-out { clip-path: none; }
-  .lab-chain .fan-ins > .vocab, .lab-chain .fan-outs > .vocab { cursor: pointer; }
-  /* Not drawn: in the Runner the source of a field is read, not changed. */
-  .lab[data-run=on] .lab-chain .input-source > .body > .select-chip-step,
-  .lab[data-run=on] .lab-chain .input-source-field { pointer-events: none; }
-  .lab-slot { flex: none; width: 1px; transition: height var(--motion-base); }
   .lab-hint { color: var(--ink-muted); margin: var(--space-040) 0 0; max-width: 46ch; text-align: center; }
   .lab-chain:not(:empty) + .lab-hint { display: none; }
 
-  /* left of the page's scrollbar, like the float icons of the real screens */
-  .lab-vocabs { position: absolute; right: var(--lab-scrollbar-w); top: 182px; bottom: 40px; width: var(--lab-vocabs-w); box-sizing: border-box;
-                transition: width var(--motion-base); z-index: 3; }
-  .lab[data-vocabs=closed] .lab-vocabs { width: var(--lab-rail-w); }
-  /* the drawn sidebar fills its place: the place holds the width (also folded, so the
-     fold can glide) */
-  /* both names of the sidebar's type: `sidebar-vocab` now, `vocab-sidebar` in a gallery compiled before the move (js: SIDEBAR) */
-  .lab-vocabs > :is(.sidebar-vocab, .vocab-sidebar), .lab-vocabs > .sidebar-vocab.sidebar-vocab--closed, .lab-vocabs > .vocab-sidebar.vocab-sidebar--closed { width: 100%; height: 100%; overflow: hidden; }
-  /* The drawn sidebar has a place for its sections that takes the rest of the height
-     and scrolls (compiled: a clipping column that fills). Not drawn: how its scrollbar
-     looks. */
-  .lab-vocabs > :is(.sidebar-vocab, .vocab-sidebar) > .sections { scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
-  /* not drawn: the header opens and folds the sidebar, the folded sidebar opens on a click anywhere */
-  .lab-vocabs > :is(.sidebar-vocab, .vocab-sidebar) > .header, .lab-vocabs > :is(.sidebar-vocab--closed, .vocab-sidebar--closed) { cursor: pointer; }
-  /* the grip: the sidebar's left edge is pulled to size it; narrower than its smallest
-     useful width it folds on release, and the folded sidebar is pulled open the same way */
-  .lab-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 1; }
-  .lab.is-resizing .lab-vocabs, .lab.is-resizing .lab-canvas, .lab.is-resizing .lab-head { transition: none; }
-  .lab.is-folding .lab-vocabs > :is(.sidebar-vocab, .vocab-sidebar) > * { opacity: .3; }
-  .lab.is-resizing, .lab.is-resizing * { cursor: ew-resize !important; user-select: none; }
-  .lab-vocabs .content-inner > .vocab { cursor: grab; touch-action: none; }
-  /* not drawn: what the sidebar says when it has nothing to show */
-  .lab-note { color: var(--ink-muted); margin: 0; }
-  .lab-out { display: none !important; }
 
   /* the lab's own switches: a panel in the corner, always reachable, never part of the page */
   .lab-tools { position: fixed; left: 0; bottom: 0; width: 220px; box-sizing: border-box; z-index: 20; padding: var(--space-016);
@@ -146,10 +67,6 @@
   .lab-tools input[type=range] { width: 80px; }
   .lab-tools [data-lab=buttons] { display: flex; flex-wrap: wrap; gap: var(--space-008); }
 
-  /* the carried vocabulary follows the pointer above everything; where it lands is
-     decided by the pointer, so it must not catch the pointer itself */
-  .lab-carried { position: fixed !important; left: 0; top: 0; margin: 0 !important; pointer-events: none; z-index: 10; }
-  body.lab-dragging, body.lab-dragging * { cursor: grabbing !important; user-select: none; }
 </style>
 <script src="js/auth.js" defer></script>
 <script src="js/base.js" defer></script>
