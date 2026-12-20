@@ -1514,3 +1514,119 @@ document.addEventListener('click', function (e) {
     else if (word === 'send') send(t);
   });
 })();
+
+/* The sessions in the sidebar (list--sessions): the saved chats, the one last written to
+ * first, as many as fit between the menu and the footer - the drawing holds a few rows
+ * as a pattern, the first of them is the one every row is made from. A click opens the
+ * chat: on the chat screen in place, from any other screen by going there (the chat
+ * screen opens the session its tab holds). The open one is the current page of the
+ * list (aria-current, as the compiled CSS styles it). Titles come from the pilot
+ * (GET /sessions); a chat nobody has written in yet is not in the list. */
+(function () {
+  var list = document.querySelector('.sidebar .list--sessions .list--nav-text');
+  var pattern = list && list.querySelector('.nav-text');
+  if (!pattern || typeof API_BASE === 'undefined') return;
+  var menu = list.closest('.menu'), spacer = menu && menu.querySelector(':scope > .spacer');
+  var onChat = document.body.dataset.screen === 'chat';
+  var sessions = [], rows = [];
+  pattern = pattern.cloneNode(true);
+  while (list.firstChild) list.removeChild(list.firstChild);   // the pattern rows say nothing true
+
+  function held() {
+    var id = ''; try { id = sessionStorage.getItem('pilot_next_sid') || ''; } catch (e) { id = ''; }
+    return id === 'undefined' || id === 'null' ? '' : id;
+  }
+  /* How many rows fit: the spacer below the lists is what is free when no row is shown;
+   * rows are added while their heights (a long title wraps) and the gaps stay within it.
+   * One row is always shown: a list that hides its only entry tells nothing. */
+  function fit() {
+    if (!rows.length) return;
+    var expander = list.closest('.view-expander');
+    if (!spacer || (expander && !expander.classList.contains('is-open')) || !list.offsetParent && !rows[0].offsetParent) {
+      rows.forEach(function (row) { row.classList.remove('is-hidden'); });   // not on show: nothing to measure against
+      return;
+    }
+    rows.forEach(function (row) { row.classList.add('is-hidden'); });
+    var free = spacer.getBoundingClientRect().height;
+    rows.forEach(function (row) { row.classList.remove('is-hidden'); });
+    var gap = parseFloat(getComputedStyle(list).rowGap) || 0, used = 0, shown = 0;
+    var heights = rows.map(function (row) { return row.getBoundingClientRect().height; });
+    for (var i = 0; i < rows.length; i++) {
+      var need = heights[i] + (i ? gap : 0);
+      if (i && used + need > free) break;
+      used += need; shown = i + 1;
+    }
+    rows.forEach(function (row, n) { row.classList.toggle('is-hidden', n >= shown); });
+  }
+  function mark() {
+    var now = onChat ? held() : '';
+    rows.forEach(function (row) {
+      if (now && row.dataset.sid === now) row.setAttribute('aria-current', 'page'); else row.removeAttribute('aria-current');
+    });
+  }
+  function draw() {
+    while (list.firstChild) list.removeChild(list.firstChild);
+    rows = sessions.map(function (s) {
+      var row = pattern.cloneNode(true), label = row.querySelector('.label');
+      row.dataset.sid = s.session_id;
+      row.setAttribute('href', 'next/chat.html');   // the screens set <base href="../">: a link is read from the UI's root
+      if (label) label.textContent = s.title || 'New chat';
+      list.appendChild(row);
+      return row;
+    });
+    mark(); fit();
+  }
+  function load() {
+    return fetch(API_BASE + '/sessions?limit=50')
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { sessions = (d.sessions || []).filter(function (s) { return s.session_id; }); draw(); })
+      .catch(function () { /* the pilot or its table is away: the list stays as it is, the chat itself still works */ });
+  }
+  window.sidebarSessionsRefresh = load;   // the chat calls it when a session was written to or opened
+
+  list.addEventListener('click', function (e) {
+    var row = e.target.closest('.nav-text'); if (!row || !row.dataset.sid) return;
+    if (!onChat) {   // the chat screen opens what its tab holds: say which, then go there by the link
+      try { sessionStorage.setItem('pilot_next_sid', row.dataset.sid); } catch (err) {}
+      return;
+    }
+    e.preventDefault();
+    if (row.dataset.sid === held() || !window.chatOpenSession) return;
+    window.chatOpenSession(row.dataset.sid).then(function (ok) { if (ok) mark(); });
+  });
+  var again = null;
+  function later() { clearTimeout(again); again = setTimeout(fit, 260); }   // after a fold has run its transition
+  window.addEventListener('resize', later);
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.sidebar .view-expander > .header, .sidebar > .collapse .trigger')) later();
+  });
+  load();
+})();
+
+/* The menu of the sidebar. An entry is known by its word, as the drawing names it:
+ *   "New Chat" (or "Chat")  a new chat - the chat screen has no content of its own, it
+ *                           always shows one chat: a new one from here, a kept one from
+ *                           the list of sessions below. On the chat screen it starts in
+ *                           place; from another screen it goes there with no session held.
+ *   "Flows"                 its screen; the entry of the screen one is on is the current page.
+ * An entry whose screen is not built yet is disabled: it looks it and goes nowhere (a bare
+ * "#" would leave the screen, the screens read their links from the UI's root). */
+(function () {
+  var SCREENS = { 'flows': 'next/flows.html' };
+  var NEW_CHAT = { 'new chat': true, 'chat': true };
+  var screen = document.body.dataset.screen || '';
+  document.querySelectorAll('.sidebar > .menu .nav-menu').forEach(function (entry) {
+    var label = entry.querySelector('.label'), word = (label ? label.textContent : '').trim().toLowerCase();
+    if (NEW_CHAT[word]) { entry.setAttribute('href', 'next/chat.html'); entry.dataset.action = 'new-chat'; }
+    else if (SCREENS[word]) {
+      entry.setAttribute('href', SCREENS[word]);
+      if (word === screen) entry.setAttribute('aria-current', 'page');
+    } else entry.setAttribute('aria-disabled', 'true');
+  });
+  document.addEventListener('click', function (e) {
+    var entry = e.target.closest && e.target.closest('.sidebar .nav-menu[data-action="new-chat"]');
+    if (!entry) return;
+    if (screen === 'chat' && window.chatNew) { e.preventDefault(); window.chatNew(); return; }
+    try { sessionStorage.removeItem('pilot_next_sid'); } catch (err) {}   // the chat screen then starts a new one
+  });
+})();

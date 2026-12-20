@@ -111,6 +111,20 @@
     } catch (e) { return false; }
   }
   window.chatOpenSession = openSession;
+  /* A new chat in place (the menu's "New Chat" on this screen): the thread is emptied and
+   * the pilot hands out a new session. The one left is not lost - what was said in it is
+   * kept and stands in the list of sessions; a chat nobody wrote in leaves no trace. */
+  async function newChat() {   // true when the new chat stands
+    if (streaming) return false;
+    sid = null; try { sessionStorage.removeItem('pilot_next_sid'); } catch (e) {}
+    while (thread.firstChild) thread.removeChild(thread.firstChild);
+    if (costEl) costEl.textContent = '0.00$';
+    try { await ensureSession(); } catch (e) { return false; }
+    refreshCost();
+    if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();   // no session is the current one of the list now
+    return true;
+  }
+  window.chatNew = newChat;
 
   async function refreshCost() {
     if (!sid || !costEl) return;
@@ -155,6 +169,7 @@
     }
     streaming = false;
     refreshCost();
+    if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();   // the session written to moves to the top of the list
   }
 
   /* ── commands: a run with faces ──────────────────────────────────────────
