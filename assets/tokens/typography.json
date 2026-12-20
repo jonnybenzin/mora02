@@ -98,6 +98,20 @@
         },
         "$type": "typography",
         "$description": "code inside prose"
+      },
+      "code-inline": {
+        "$value": {
+          "fontFamilies": [
+            "JetBrains Mono"
+          ],
+          "fontSizes": "{font.size.14}",
+          "fontWeights": "{font.weight.regular}",
+          "lineHeights": "1.4",
+          "letterSpacing": "0",
+          "textCase": "{text.case.none}"
+        },
+        "$type": "typography",
+        "$description": "model prose; the one Newsreader size"
       }
     },
     "body": {

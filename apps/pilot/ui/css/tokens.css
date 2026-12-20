@@ -345,6 +345,15 @@
   letter-spacing: 0;
   text-transform: none;
 }
+.typo-prose-code-inline {
+  font-family: JetBrains Mono;
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-regular);
+  font-style: normal;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .typo-body {
   font-family: var(--font-family-ui);
   font-size: var(--font-size-16);

@@ -176,8 +176,8 @@
   align-items: flex-start;
   flex: 1 1 0;
   align-self: stretch;
-  overflow: hidden;
   position: relative;
+  overflow: visible;
 }
 .sidebar > .menu > .static-gradient {
   min-width: 0;
@@ -293,6 +293,9 @@
 }
 
 /* from sidebar.default.collapsed */
+.sidebar--collapsed > .menu {
+  overflow: hidden;
+}
 .sidebar--collapsed > .menu > .header > .ico-logo-small {
   display: block;
   margin-top: var(--space-012);
