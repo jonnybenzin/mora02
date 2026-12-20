@@ -146,7 +146,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .headline > .trigger {
   min-height: auto;
   height: 40px;
-  --mark-size: var(--icon-sm);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .copy {
   margin-bottom: var(--space-016);
@@ -183,7 +182,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filters > .select-chip-row {
   width: 275px;
   height: 26px;
-  --mark-size: var(--icon-sm);
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs {
   display: flex;

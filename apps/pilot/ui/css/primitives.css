@@ -1265,8 +1265,8 @@
   overflow: hidden;
   display: inline-flex;
   vertical-align: middle;
-  width: var(--icon-xxl);
-  height: var(--icon-xxl);
+  width: var(--icon-xl);
+  height: var(--icon-xl);
 }
 
 /* from static-thumb.default.icon */
@@ -1677,8 +1677,8 @@
   box-sizing: border-box;
   overflow: hidden;
   vertical-align: middle;
-  width: var(--icon-xxl);
-  height: var(--icon-xxl);
+  width: var(--icon-xl);
+  height: var(--icon-xl);
 }
 .static-preview > .media {
   padding: 0;
@@ -1786,7 +1786,6 @@
   min-width: 0;
   align-self: auto;
   box-sizing: border-box;
-  overflow: hidden;
   vertical-align: middle;
   height: var(--icon-lg);
 }
@@ -2494,16 +2493,12 @@
   flex: 0 0 auto;
   min-height: auto;
   align-self: auto;
-  width: var(--icon-xl);
-  height: var(--icon-xl);
 }
 .input-drop.is-filled > .static-thumb.static-thumb--icon {
   min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-  width: 60px;
   align-self: auto;
-  height: var(--icon-xl);
   --mark-size: var(--icon-xl);
 }
 .input-drop.is-filled > .main {
