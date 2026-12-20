@@ -8,6 +8,7 @@ from there and neither keeps a copy.
 """
 
 import json
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +22,7 @@ from mora02_core.db import api as db_api
 from mora02_core.db import write_session
 from mora02_core.llm import stream_llm
 from runtime import log
-from session_manager import session_settings, store
+from session_manager import Message, session_settings, store
 
 router = APIRouter()
 
@@ -101,6 +102,48 @@ async def session_messages(sid: str):
             "started_at": session.started_at, "updated_at": session.updated_at,
             "cost_usd": session.get_total_cost(),
             "messages": chat_archive.as_dict(session)["messages"]}
+
+
+RUN_CARD = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+RUN_BYTES = 64 * 1024   # what a kept run may weigh: its settings and a few addresses, never a file
+
+
+@router.post("/session/{sid}/run")
+async def keep_run(sid: str, request: Request):
+    """A command's finished run, kept with the thread it ran in.
+
+    A run goes from the page straight to the pipeline and never passes the chat, so the
+    saved thread knew nothing of it and came back without it. The page hands it in once
+    it has a result: the vocabulary, what was set, the run's id, what it made. It is a
+    message of kind "run" - part of what the user sees, no turn a model is handed.
+    One card is one message: a run started again from the same card takes the place of
+    the one before, as it does on the page."""
+    if not chat_archive.SID.match(sid):
+        return JSONResponse(status_code=400, content={"error": "Not a session id"})
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(status_code=400, content={"error": "The run is not JSON"})
+    card, command = str(body.get("card") or ""), str(body.get("command") or "")
+    result = body.get("result") if isinstance(body.get("result"), dict) else {}
+    if not RUN_CARD.match(card) or not command or not result.get("url"):
+        return JSONResponse(status_code=400, content={"error": "A run needs a card, a command and a result"})
+    values = body.get("values") if isinstance(body.get("values"), dict) else {}
+    data = {"card": card, "command": command, "values": values, "run_id": str(body.get("run_id") or ""),
+            "result": {"url": str(result.get("url")), "type": str(result.get("type") or ""), "ref": str(result.get("ref") or "")}}
+    if len(json.dumps(data)) > RUN_BYTES:
+        return JSONResponse(status_code=413, content={"error": "The run is too large to keep"})
+    session = chat_archive.open_session(sid)
+    # what the list of sessions and a search find of it: the command and its prompt
+    said = f"{command} {values.get('prompt') or ''}".strip()
+    for message in session.messages:
+        if message.kind == "run" and (message.data or {}).get("card") == card:
+            message.content, message.data = said, data
+            break
+    else:
+        session.messages.append(Message(role="assistant", content=said, kind="run", data=data))
+    chat_archive.save_soon(sid)
+    return {"session_id": sid, "card": card}
 
 
 @router.get("/session/{sid}/status")

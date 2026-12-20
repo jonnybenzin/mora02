@@ -90,7 +90,8 @@
   function showThread(d) {
     while (thread.firstChild) thread.removeChild(thread.firstChild);
     (d.messages || []).forEach(function (m) {
-      if ((m.kind || 'text') !== 'text') return;   // a run of a command is drawn by its own slice
+      if (m.kind === 'run') { restoreRun(m.data || {}); return; }   // a command's run: its card again, where it stood
+      if ((m.kind || 'text') !== 'text') return;
       if (m.role === 'user') addUser(m.content, m.timestamp);
       else setAnswer(addAnswer(labelOf(m.model), m.timestamp), m.content || '', true);
     });
@@ -290,6 +291,42 @@
     if (text && prompt && !needs) start(run); else if (prompt) prompt.focus();
     scrollDown(true);
     return run;
+  }
+  /* A run that has made something is kept with the chat (POST /session/{sid}/run): the
+   * vocabulary, what was set, the run's id and what it made. A run goes from here straight
+   * to the pipeline and never passes the chat, so without this the saved thread comes back
+   * without its cards. One card is one entry: started again, it takes the place of the
+   * one before, as on the page. A card that never ran, a run that was cancelled or failed
+   * leave nothing. The files a run was handed are not kept with it. */
+  function keepRun(run) {
+    if (!run.result || !run.result.url) return;
+    if (!run.card) run.card = newRunId();
+    var values = {}; try { values = JSON.parse(run.ranWith || run.values || '{}'); } catch (e) { values = {}; }
+    var kept = { card: run.card, command: run.op, values: values, run_id: run.result.run_id || '',
+                 result: { url: run.result.url, type: run.result.type || '', ref: run.result.ref || '' } };
+    ensureSession().then(function (id) {
+      return fetch(API_BASE + '/session/' + encodeURIComponent(id) + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kept) });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();   // a chat that only ran a command is in the list now
+    }).catch(function (err) { console.warn('the run was not kept with the chat', err); });
+  }
+  /* A kept run stands in the thread again as it ended: the done face with what it made;
+   * its settings are a click on the switch away and it can be started again. The faces
+   * and the vocabulary come a moment after the thread, so its place is held until then. */
+  function restoreRun(d) {
+    var holder = document.createElement('div');
+    thread.appendChild(holder);
+    Promise.all([facesLoaded, opsLoaded]).then(function () {
+      if (!holder.isConnected) return;   // another thread is shown meanwhile
+      if (!d.command || !hasFaces(d.command) || !d.result || !d.result.url) { holder.remove(); return; }
+      holder.style.cssText = 'align-self:center;width:min(100%,' + (faces[d.command].done.dataset.drawnWidth || 500) + 'px)';
+      var run = { op: d.command, state: 'done', ran: true, el: null, holder: holder, rows: null, values: JSON.stringify(d.values || {}), turn: 0,
+                  result: { url: sameOrigin(d.result.url), type: d.result.type || '', run_id: d.run_id || '', ref: d.result.ref || '' },
+                  files: {}, card: d.card || '' };
+      show(run, 'done');
+      scrollDown(true);
+    });
   }
   /* The drop zones of a command take the files a run works on. A zone stands for a
    * parameter that takes an image (start_image) or for what the step is handed (`input`,
@@ -645,6 +682,7 @@
     }
     // read off the settings face, before the busy one takes its place
     var spec = specOf(run), files = filesOf(run), listed = !!fileList(run.el), turn = ++run.turn;
+    run.ranWith = (run.el && run.el.dataset.values) || run.values || '{}';   // what this run is started with: the settings may be changed while it runs
     run.state = 'busy';
     show(run, 'busy'); scrollDown();
     run.runId = newRunId();
@@ -655,6 +693,7 @@
     }).then(function (result) {
       if (turn !== run.turn) return;   // cancelled or started anew meanwhile
       run.result = result; run.state = 'done'; run.ran = true;
+      keepRun(run);
       if (run.el.dataset.face === 'busy') { show(run, 'done'); scrollDown(); }   // on its settings meanwhile: the result key leads to it
     }, function (err) {
       if (turn !== run.turn) return;
