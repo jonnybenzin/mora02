@@ -5705,6 +5705,39 @@ def motion_token_findings(lookup: dict) -> list[str]:
     return out
 
 
+def renamed_text_findings(file: dict) -> list[str]:
+    """Text layers inside a copy that carry their text as their name.
+
+    Why: Penpot names a text layer after what is written in it for as long as nobody
+    named it. Type "New Chat" into the label of a placed menu entry and the layer `label`
+    is called `New Chat`. A part is found by its role name, so the compiled entry comes
+    out with an empty label - and a page that knows its entries by their word no longer
+    knows this one (2026-12-20: the entry went grey and dead, the drawing looked right).
+    The component rule for this (a text layer named after its content) only looks at a
+    component's own parts; this one looks into the copies placed in them."""
+    everything = {oid: o for page in file["data"]["pagesIndex"].values() for oid, o in page["objects"].items()}
+    out = []
+    for page in file["data"]["pagesIndex"].values():
+        if not any(page.get("name") == name for name, _, _ in PAGES) and not str(page.get("name", "")).startswith("03"):
+            continue
+        objs = page["objects"]
+        for o in objs.values():
+            main = everything.get(o.get("shapeRef")) if o.get("type") == "text" else None
+            if not main or o.get("name") == main.get("name") or (o.get("name") or "").strip() != text_of(o.get("content")).strip():
+                continue
+            if (main.get("name") or "").strip() == text_of(main.get("content")).strip():
+                continue   # the main's layer is called like its own text too: no role name is lost (a trigger's one text)
+            path, up = [o.get("name")], objs.get(o.get("parentId"))
+            while up and up.get("parentId") != up.get("id"):
+                path.append(up.get("name"))
+                up = objs.get(up.get("parentId"))
+            if any("playground" in str(name).replace(" ", "").lower() for name in path):
+                continue
+            out.append(f"{' / '.join(str(n) for n in reversed(path))}: the text layer is called like its text; in its main it is "
+                       f"`{main.get('name')}` - rename it to `{main.get('name')}`, or the compiled part comes out empty")
+    return out
+
+
 def _watcher(name: str):
     import importlib.util
     spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, f"{name}.py"))
@@ -5968,6 +6001,7 @@ def main():
     findings.extend(sizing_findings(file, args.file, watched))
     findings.extend(component_findings(file, args.file))
     findings.extend(guard_findings(args.file, lookup))
+    findings.extend(renamed_text_findings(file))
     # read by scripts/penpot-motion-board.py; generated, so it lives with the other output
     slots = os.path.join(HERE, "..", "output", "_default", "gallery", "motion-slots.json")
     try:

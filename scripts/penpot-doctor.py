@@ -21,7 +21,8 @@ check     four questions, each answered by the script that owns it:
 compile   runs check first and stops on a finding (--force compiles anyway): the compiler
           writes straight into apps/pilot/ui, which the running UI serves - a compile is a
           deploy to this machine. Then: gallery snapshot, compile, gallery check; the
-          components whose CSS or measures changed are printed. Committing is yours.
+          components whose CSS or measures changed are printed, and the compiler's
+          findings that were not there at the compile before. Committing is yours.
 repair    in the order that works: sizes and margins, swapped parts, [--draw: the drawing],
           then tokens and marks. Writes to Penpot: close the file's tab first, the command
           asks. Sizes, swapped parts and the drawing need a good state to go back to
@@ -41,6 +42,7 @@ forms look shifted.
 import argparse
 import glob
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -185,10 +187,31 @@ def compile_(file: str, force: bool) -> int:
     if code:
         print(f"\nCOMPILE FAILED:\n{out.strip()[-1500:]}")
         return 2
+    # What the compiler says that it did not say last time is what this session in the
+    # editor brought: a text layer that took the name of its text (and so lost its role,
+    # the compiled label comes out empty), a value without a token. The standing findings
+    # are known; the new ones are the news.
+    seen_path = os.path.join(HERE, "..", "output", "_default", "gallery", f"{slug(file)}.findings.json")
+    try:
+        with open(seen_path, encoding="utf-8") as fh:
+            before = set(json.load(fh))
+    except (FileNotFoundError, ValueError):
+        before = None
+    with open(seen_path, "w", encoding="utf-8") as fh:
+        json.dump(sorted(set(findings)), fh)
     print(f"\ncompiled into apps/pilot/ui (live on this machine): {len(findings)} finding(s)")
-    for line in findings:
-        if line.startswith(("finding: guard:", "finding: sizing:", "finding: components:")):
-            print(f"  {line[:300]}")
+    watch = [line for line in findings if line.startswith(("finding: guard:", "finding: sizing:", "finding: components:"))]
+    fresh = [line for line in findings if before is not None and line not in before and line not in watch]
+    for line in watch:
+        print(f"  {line[:300]}")
+    if fresh:
+        print(f"\nNEW since the compile before ({len(fresh)}):")
+        for line in fresh[:15]:
+            print(f"  {line[len('finding: '):][:300]}")
+        if len(fresh) > 15:
+            print(f"  ... and {len(fresh) - 15} more")
+    elif before is None:
+        print("  (the findings are remembered from now on: the next compile says which are new)")
     code, out = run("gallery-check.py", isolated=False)
     changed = [line for line in out.splitlines() if re.match(r"^  \S+\s+css ", line) or line.startswith("  NEW rule")]
     print(f"\nchanged since the compile before: {len(changed)} component(s) or rule(s)" + ("" if changed else " - nothing"))
