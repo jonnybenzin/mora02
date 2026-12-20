@@ -3472,6 +3472,7 @@
 .vocab--large.is-done.vocab--command[data-command="gif.create"][data-face="done"] > .panel > .footer > .row-trigger-full > .cell-label,
 .vocab--large.is-done.vocab--command[data-command="clip.generate"][data-face="done"] > .panel > .footer > .row-trigger-full > .cell-label,
 .vocab--large.is-done.vocab--command[data-command="video.generate"][data-face="done"] > .panel > .footer > .row-trigger-full > .cell-label,
+.vocab--command.is-collapsed > .panel > .cols,
 .vocab--large > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-text-half:nth-child(4),
 .vocab--large > .panel > .advanced > .view-expander > .content > .content-inner > .col > .row-text-third:nth-child(4) {
   display: none;
@@ -6988,4 +6989,9 @@
   min-height: auto;
   height: 30px;
   align-self: auto;
+}
+
+/* from vocab.collapsed.command: a collapsed command shows what its pattern shows (header) */
+.vocab.vocab--large.vocab--command[data-command][data-face].is-collapsed > .panel > :not(.header) {
+  display: none;
 }
