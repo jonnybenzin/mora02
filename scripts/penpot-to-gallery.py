@@ -5727,6 +5727,8 @@ def renamed_text_findings(file: dict) -> list[str]:
                 continue
             if (main.get("name") or "").strip() == text_of(main.get("content")).strip():
                 continue   # the main's layer is called like its own text too: no role name is lost (a trigger's one text)
+            if str((objs.get(o.get("parentId")) or {}).get("name", "")).startswith("trigger."):
+                continue   # a trigger has one text and is compiled from it whatever the layer is called
             path, up = [o.get("name")], objs.get(o.get("parentId"))
             while up and up.get("parentId") != up.get("id"):
                 path.append(up.get("name"))

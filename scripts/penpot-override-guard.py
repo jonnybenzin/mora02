@@ -468,8 +468,8 @@ def compile_findings(api, ref: str, tokens: dict, most: int = 6) -> list[str]:
         lid, off = stale[0]
         key, (name, want, here, _) = next(iter(off.items()))
         out.append(f"guard: {sum(len(o) for _, o in stale)} token(s) say another value than their layer holds "
-                   f"({', '.join(f'{n} {k}' for k, n in kinds.most_common(most))}), e.g. {paths[lid]}: {key[2:]} {name} says {want}, "
-                   f"holds {here} - the next token save writes the token's value; scripts/penpot-override-guard.py {ref} lists them")
+                   f"({', '.join(f'{n} {k}' for k, n in kinds.most_common(most))}), e.g. {paths[lid]}: {key[2:]} is {here}, the token on it ({name}) says {want} "
+                   f"- the next token save writes the token's value; scripts/penpot-override-guard.py {ref} lists them")
     if notes:
         kinds = collections.Counter(w for _, _, words in notes for w in words)
         out.append(f"guard: {len(notes)} cop(ies) hold a value of their own that is not on their list of overrides "
@@ -519,7 +519,8 @@ def main() -> int:
                 if kind in seen:
                     continue
                 seen.add(kind)
-                print(f"   {paths[lid]}\n         {k[2:]}: {name} says {want}, the layer holds {here} -> {new or 'no token'}")
+                print(f"   {paths[lid]}\n         {k[2:]}: the layer holds {here}, the token on it ({name}) says {want}"
+                      f" -> {'the token becomes ' + new if new else 'the token comes off'}; the layer stays {here}")
         if skipped:
             print("  not checked (composite): " + ", ".join(f"{n} {k}" for k, n in skipped.most_common()))
     if args.only != "tokens":
