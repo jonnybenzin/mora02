@@ -126,11 +126,17 @@ async def keep_run(sid: str, request: Request):
         return JSONResponse(status_code=400, content={"error": "The run is not JSON"})
     card, command = str(body.get("card") or ""), str(body.get("command") or "")
     result = body.get("result") if isinstance(body.get("result"), dict) else {}
-    if not RUN_CARD.match(card) or not command or not result.get("url"):
-        return JSONResponse(status_code=400, content={"error": "A run needs a card, a command and a result"})
+    error = str(body.get("error") or "")[:2000]
+    # a run is kept for what it made - or for why it made nothing: a run that failed
+    # comes back as its settings with what went wrong said under it
+    if not RUN_CARD.match(card) or not command or not (result.get("url") or error):
+        return JSONResponse(status_code=400, content={"error": "A run needs a card, a command and a result or an error"})
     values = body.get("values") if isinstance(body.get("values"), dict) else {}
-    data = {"card": card, "command": command, "values": values, "run_id": str(body.get("run_id") or ""),
-            "result": {"url": str(result.get("url")), "type": str(result.get("type") or ""), "ref": str(result.get("ref") or "")}}
+    data = {"card": card, "command": command, "values": values, "run_id": str(body.get("run_id") or "")}
+    if result.get("url"):
+        data["result"] = {"url": str(result.get("url")), "type": str(result.get("type") or ""), "ref": str(result.get("ref") or "")}
+    else:
+        data["error"] = error
     if len(json.dumps(data)) > RUN_BYTES:
         return JSONResponse(status_code=413, content={"error": "The run is too large to keep"})
     session = chat_archive.open_session(sid)

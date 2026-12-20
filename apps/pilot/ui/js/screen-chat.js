@@ -98,7 +98,7 @@
   function showThread(d) {
     while (thread.firstChild) thread.removeChild(thread.firstChild);
     (d.messages || []).forEach(function (m) {
-      if (m.kind === 'run') { restoreRun(m.data || {}); return; }   // a command's run: its card again, where it stood
+      if (m.kind === 'run') { restoreRun(m.data || {}, m.timestamp); return; }   // a command's run: its card again, where it stood
       if ((m.kind || 'text') !== 'text') return;
       if (m.role === 'user') addUser(m.content, m.timestamp);
       else setAnswer(addAnswer(labelOf(m.model), m.timestamp), m.content || '', true);
@@ -305,14 +305,17 @@
    * vocabulary, what was set, the run's id and what it made. A run goes from here straight
    * to the pipeline and never passes the chat, so without this the saved thread comes back
    * without its cards. One card is one entry: started again, it takes the place of the
-   * one before, as on the page. A card that never ran, a run that was cancelled or failed
-   * leave nothing. The files a run was handed are not kept with it. */
-  function keepRun(run) {
-    if (!run.result || !run.result.url) return;
+   * one before, as on the page. A run that failed is kept with why. A card that never ran
+   * and a run that was cancelled leave nothing. The files a run was handed are not kept. */
+  function keepRun(run, error) {
+    if (!error && (!run.result || !run.result.url)) return;
     if (!run.card) run.card = newRunId();
     var values = {}; try { values = JSON.parse(run.ranWith || run.values || '{}'); } catch (e) { values = {}; }
-    var kept = { card: run.card, command: run.op, values: values, run_id: run.result.run_id || '',
-                 result: { url: run.result.url, type: run.result.type || '', ref: run.result.ref || '' } };
+    // a run that failed is kept with why: it comes back as its settings and what went wrong.
+    // One that failed after an earlier result keeps that result - the card still shows it.
+    var kept = error && !run.ran ? { card: run.card, command: run.op, values: values, run_id: run.runId || '', error: String(error) }
+      : { card: run.card, command: run.op, values: values, run_id: run.result.run_id || '',
+          result: { url: run.result.url, type: run.result.type || '', ref: run.result.ref || '' } };
     ensureSession().then(function (id) {
       return fetch(API_BASE + '/session/' + encodeURIComponent(id) + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kept) });
     }).then(function (r) {
@@ -323,17 +326,19 @@
   /* A kept run stands in the thread again as it ended: the done face with what it made;
    * its settings are a click on the switch away and it can be started again. The faces
    * and the vocabulary come a moment after the thread, so its place is held until then. */
-  function restoreRun(d) {
+  function restoreRun(d, ts) {
     var holder = document.createElement('div');
     thread.appendChild(holder);
+    if (d.error && !(d.result && d.result.url)) setAnswer(addAnswer('Pilot', ts), '**The run failed.** ' + d.error, true);   // said under the card, as when it happened
     Promise.all([facesLoaded, opsLoaded]).then(function () {
       if (!holder.isConnected) return;   // another thread is shown meanwhile
-      if (!d.command || !hasFaces(d.command) || !d.result || !d.result.url) { holder.remove(); return; }
+      var made = d.result && d.result.url;
+      if (!d.command || !hasFaces(d.command) || !(made || d.error)) { holder.remove(); return; }
       holder.style.cssText = 'align-self:center;width:min(100%,' + (faces[d.command].done.dataset.drawnWidth || 500) + 'px)';
-      var run = { op: d.command, state: 'done', ran: true, el: null, holder: holder, rows: null, values: JSON.stringify(d.values || {}), turn: 0,
-                  result: { url: sameOrigin(d.result.url), type: d.result.type || '', run_id: d.run_id || '', ref: d.result.ref || '' },
+      var run = { op: d.command, state: made ? 'done' : 'new', ran: !!made, el: null, holder: holder, rows: null, values: JSON.stringify(d.values || {}), turn: 0,
+                  result: made ? { url: sameOrigin(d.result.url), type: d.result.type || '', run_id: d.run_id || '', ref: d.result.ref || '' } : null,
                   files: {}, card: d.card || '' };
-      show(run, 'done');
+      show(run, made ? 'done' : 'default');   // a run that made nothing is its settings again, ready to be started
       scrollDown(true);
     });
   }
@@ -709,6 +714,7 @@
       run.state = run.ran ? 'done' : 'new';
       if (run.el.dataset.face === 'busy') show(run, run.ran ? 'edit' : 'default');
       setAnswer(addAnswer('Pilot'), '**The run failed.** ' + (err.message || String(err)), true);
+      keepRun(run, err.message || String(err));
       scrollDown();
     });
   }
