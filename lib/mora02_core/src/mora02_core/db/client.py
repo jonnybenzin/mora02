@@ -82,22 +82,6 @@ async def write_session(data: dict, *, user_id: str = "default") -> dict | None:
         return None
 
 
-async def read_last_sessions(n: int = 3, *, user_id: str = "default") -> list[dict]:
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(
-            # newest first: without order_by Baserow hands out the OLDEST n rows
-            # and the sort below only reorders those (review 5, B10).
-            # Only rows with a summary: a chat saved as it goes has a row and none.
-            f"{_url()}/api/database/rows/table/{TABLE_SESSIONS}/?user_field_names=true&size={n}&order_by=-id"
-            "&filter__summary__not_empty",
-            headers=_headers(),
-        )
-        if resp.status_code == 200:
-            results = resp.json().get("results", [])
-            return sorted(results, key=lambda r: r.get("id", 0), reverse=True)[:n]
-        return []
-
-
 async def read_all_sessions(*, user_id: str = "default") -> list[dict]:
     """Read all sessions for cost aggregation."""
     all_results: list[dict] = []
@@ -449,19 +433,6 @@ async def update_post(
 # ============================================================
 # FORMATTERS (pure sync, no HTTP)
 # ============================================================
-
-def format_sessions_context(sessions: list[dict]) -> str:
-    if not sessions:
-        return "No previous sessions found."
-    parts = ["## Recent Sessions"]
-    for s in sessions:
-        goal = s.get("goal") or "n/a"
-        summary = s.get("summary") or "n/a"
-        open_items = s.get("open_items") or "none"
-        model = s.get("model_used") or "?"
-        parts.append(f"- **{goal}** ({model})\n  {summary}\n  Open: {open_items}")
-    return "\n".join(parts)
-
 
 def format_known_issues(issues: list[dict]) -> str:
     if not issues:

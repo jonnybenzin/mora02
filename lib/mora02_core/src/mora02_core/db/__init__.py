@@ -20,7 +20,6 @@ from mora02_core.db.client import (
     url,
     # sessions
     write_session,
-    read_last_sessions,
     read_all_sessions,
     # context
     read_context,
@@ -47,7 +46,6 @@ from mora02_core.db.client import (
     create_post,
     update_post,
     # formatters
-    format_sessions_context,
     format_known_issues,
     format_context_table,
 )
@@ -56,7 +54,6 @@ __all__ = [
     "headers",
     "url",
     "write_session",
-    "read_last_sessions",
     "read_all_sessions",
     "read_context",
     "write_context",
@@ -76,7 +73,6 @@ __all__ = [
     "list_posts",
     "create_post",
     "update_post",
-    "format_sessions_context",
     "format_known_issues",
     "format_context_table",
 ]

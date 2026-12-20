@@ -25,7 +25,15 @@
   while (thread.firstChild) thread.removeChild(thread.firstChild);
 
   var sid = null, streaming = false;
-  function now(ts) { var d = ts ? new Date(ts * 1000) : new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  /* When a message was said: the time, and the day before it when that is not today (a
+   * chat taken up again after a week reads "12 Dec 10:46", one from another year names it). */
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function now(ts) {
+    var d = ts ? new Date(ts * 1000) : new Date(), today = new Date();
+    var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (d.toDateString() === today.toDateString()) return time;
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== today.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + time;
+  }
   function modelLabel() { var lit = sw && sw.querySelector('.select-switch-option[aria-checked=true] .label'); return lit ? lit.textContent.trim() : 'Model'; }
   function modelKey(value) { return String(value || '').trim().toLowerCase().split(/\s+/)[0]; }
   function nearBottom() { return content.scrollHeight - content.scrollTop - content.clientHeight < 120; }
