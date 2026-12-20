@@ -581,6 +581,10 @@ async def pipeline_run_detail(run_id: str):
         "pipeline": start.get("pipeline"),
         "args": start.get("args"),
         "ts": start.get("ts"),
+        # The flow as this run ran it (run_start records it). The saved flow may
+        # have changed since, and a run started from the chat has no saved flow at
+        # all; the Runner view shows each step with the values it really ran on.
+        "spec": start.get("spec"),
         "steps": steps,
         "result": result.get("status") if result else None,
         "state": state["state"],
