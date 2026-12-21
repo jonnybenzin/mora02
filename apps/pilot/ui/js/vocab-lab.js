@@ -286,6 +286,9 @@
     if (made.url && made.type === 'audio') {
       var audio = document.createElement('audio');
       audio.src = made.url; audio.controls = true; audio.style.cssText = 'display:block;width:100%';
+      // the drawn sample picture is set on the element itself and outlives a class: it is
+      // taken off here, or a player (and below, a text) stands on somebody else's picture
+      media.style.backgroundImage = 'none';
       media.classList.add('lab-holds-text'); media.replaceChildren(audio);
     } else if (made.url && made.type === 'video' && !/\.gif(\?|$)/i.test(made.url)) {
       var video = document.createElement('video');
@@ -301,6 +304,7 @@
     } else if (made.text != null) {
       var text = document.createElement('pre');
       text.className = 'lab-text typo-small'; text.textContent = made.text;
+      media.style.backgroundImage = 'none';
       media.classList.add('lab-holds-text'); media.replaceChildren(text);
     }
     return el;

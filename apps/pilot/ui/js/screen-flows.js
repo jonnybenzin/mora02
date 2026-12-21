@@ -146,6 +146,7 @@
                   runner: (function () { var t = bodyBox && q(':scope > .header[data-view="runner"] > .action > .trigger', bodyBox); return t ? t.cloneNode(true) : null; })() };
   if (ACTIONS.builder) ACTIONS.builder.dataset.act = 'save';
   if (ACTIONS.runner) ACTIONS.runner.dataset.act = 'run';
+  var descBox = null, descText = null;   // the drawn description above the chain, found when the lab is set up
   var cameFrom = 'catalogue', polling = null, labReady = null, open = null, FLOWS = {};   // FLOWS: the names of the saved flows   // open: {flow} or {run, sig: what the chain was built from}
 
   function script(src) {
@@ -166,7 +167,26 @@
     bodyBox.classList.add('lab', 'lab--hosted', 'lab-main');
     bodyBox.dataset.vocabs = 'open'; bodyBox.dataset.mode = 'space';
     builder.classList.add('lab-canvas');
-    qa(':scope > .cards', board).forEach(function (drawn) { drawn.classList.add('lab-out'); });   // the drawn samples of steps give way to the chain
+    // The drawn samples of steps give way to the chain. What is drawn above them stays: the
+    // flow's description (a frame named `description`; `decription` as it was first drawn).
+    var DESC = ':scope > .cards > .column > :is(.description, .decription)';
+    qa(':scope > .cards', board).forEach(function (drawn) {
+      if (!q(':scope > .column > :is(.description, .decription)', drawn)) { drawn.classList.add('lab-out'); return; }
+      drawn.classList.add('lab-above');
+      qa(':scope > .column > *', drawn).forEach(function (part) { if (!part.matches('.description, .decription')) part.classList.add('lab-out'); });
+    });
+    descBox = q(DESC, board);
+    descText = descBox && q(':scope > :is(.description, .decription), :scope > .text', descBox);
+    if (descText) {
+      descText.setAttribute('role', 'textbox'); descText.setAttribute('aria-label', 'Description'); descText.setAttribute('aria-multiline', 'true');
+      descText.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); descText.textContent = descText.dataset.before || ''; descText.blur(); } });
+      descText.addEventListener('focus', function () { descText.dataset.before = descText.textContent; });
+      // what is pasted comes as plain text; a browser that knows no plaintext-only field would take the markup along
+      descText.addEventListener('paste', function (e) {
+        if (descText.contentEditable === 'plaintext-only') return;
+        e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'));
+      });
+    }
     var make = function (tag, cls, into) { var el = document.createElement(tag); el.className = cls; into.appendChild(el); return el; };
     make('div', 'lab-chain', board);
     make('div', 'lab-grip', make('aside', 'lab-vocabs', bodyBox));
@@ -214,6 +234,18 @@
     // a run that is shown has been started already and is not the flow: neither action is its
     want.disabled = !!(open && open.run);
   }
+  /* The description stands above the chain, in the frame drawn for it: written in the
+   * Builder on a flow, read otherwise; without a text and nothing to write it is not there. */
+  function describe(text, writable) {
+    if (!descBox || !descText) return;
+    descText.textContent = text || '';
+    descText.contentEditable = writable ? 'plaintext-only' : 'false';
+    if (writable && descText.contentEditable !== 'plaintext-only') descText.contentEditable = 'true';
+    descText.dataset.placeholder = writable ? 'Describe what this flow does…' : '';
+    // nothing to read and nothing to write: the whole frame is out, with the room it takes
+    descBox.closest('.cards').classList.toggle('lab-out', !writable && !text);
+  }
+  function stepsOf(spec) { var n = (spec && spec.steps || []).length; return n + (n === 1 ? ' step' : ' steps'); }
   function showOpen(title, about) {
     if (titleField) {
       titleField.value = title; titleField.dataset.before = title;
@@ -239,7 +271,8 @@
     L.load(flow);
     L.mode('builder');
     open = { flow: flow.name || name, spec: flow };
-    showOpen(flow.name || name, flow.description || '');
+    describe(flow.description || '', true);
+    showOpen(flow.name || name, stepsOf(flow));
     address('#flow=' + encodeURIComponent(name));
     return true;
   }
@@ -300,6 +333,7 @@
     L.mode('runner');
     var state = run.waiting_gate ? 'waiting' : (run.state || '');
     open.state = state; open.data = run;
+    describe((run.spec && run.spec.description) || '', false);
     showOpen(run.pipeline || id, when(run.ts) + (state ? ' · ' + state : ''));
     L.show(statesOf(run, L.chain().map(function (s) { return { id: s.id, gate: s.op === 'gate' }; })));
     address('#run=' + encodeURIComponent(id));
@@ -318,6 +352,7 @@
     clearTimeout(polling);
     action(mode);
     if (titleField) titleField.readOnly = mode === 'runner' || !!(open && open.run);
+    if (descText && open && !open.run) describe(descText.textContent, mode !== 'runner');
     if (mode === 'runner' && open && open.run) openRun(open.run);
   }
   /* Writing the flow's name, as a step's name is written (js/vocab-lab.js): Enter leaves
@@ -338,6 +373,7 @@
     var spec = {}, was = (open && open.spec) || {};
     Object.keys(was).forEach(function (k) { spec[k] = was[k]; });
     spec.name = slug(titleField && titleField.value) || was.name || '';
+    if (descText) { var told = descText.textContent.trim(); if (told || 'description' in was) spec.description = told; }
     spec.steps = window.vocabLab.flow();
     return spec;
   }
@@ -356,7 +392,7 @@
       FLOWS[spec.name] = true;
       open = { flow: spec.name, spec: spec };
       address('#flow=' + encodeURIComponent(spec.name));
-      say('Saved ' + when(new Date()) + (own ? '' : ' as a new flow'));
+      say(stepsOf(spec) + ' · saved ' + when(new Date()) + (own ? '' : ' as a new flow'));
       load();   // the catalogue behind shows it
     } catch (err) { say('Not saved: ' + err.message); }
   }

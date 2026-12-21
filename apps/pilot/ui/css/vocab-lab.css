@@ -124,11 +124,20 @@ body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .hea
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=closed] > .header {
   padding-right: calc(var(--space-040) + max(0px, var(--lab-rail-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
 .lab--hosted.is-resizing > .header, .lab--hosted.is-resizing > .content { transition: none !important; }
+/* The frame of the drawn sample steps, where it also holds the flow's description: the
+   samples are out, the description stays above the chain. The frame is drawn at a fixed
+   height that fitted the samples' first row; here it is as high as what is left in it.
+   Not drawn: the hint in an empty description that can be written, and its outline while written. */
+.lab--hosted .board > .cards.lab-above { height: auto !important; flex: none; }   /* against the screen's own rule, which names the whole path */
+.lab--hosted .board > .cards.lab-above > .column { height: auto !important; }
+.lab--hosted .board > .cards.lab-above [contenteditable]:not([contenteditable=false]) { cursor: text; outline: none; min-height: 1lh; }
+.lab--hosted .board > .cards.lab-above [contenteditable]:not([contenteditable=false]):empty::before { content: attr(data-placeholder); color: var(--ink-muted); }
 /* not drawn: what a step made that is text (a prompt, a description) stands where a
    picture would */
 .lab-chain .stage > .media > .lab-text { margin: 0; padding: var(--space-016); white-space: pre-wrap; overflow-wrap: anywhere;
   max-height: 320px; overflow-y: auto; color: var(--ink-primary); }
-.lab-chain .stage > .media.lab-holds-text { height: auto; aspect-ratio: auto; background-image: none; }
+.lab-chain .stage > .media.lab-holds-text { height: auto !important; aspect-ratio: auto !important; background-image: none; display: block !important; }   /* as high as the text or the player, not as a picture; a block, so a long line wraps in it and is not centred past its edges */
+.lab-chain .stage > .media.lab-holds-text > .lab-text { width: 100%; box-sizing: border-box; text-align: left; }
 /* the chain scrolls under the header and fades out there, so the switch stands on a
    closed ground (the lab page's own header does the same) */
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header::before { content: ""; position: absolute; inset: 0 0 -40px 0; z-index: -1; pointer-events: none;
