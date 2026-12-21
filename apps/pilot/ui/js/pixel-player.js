@@ -156,11 +156,21 @@
         });
       });
     }
+    // The ink is the one of what stood here: an icon is coloured by a rule of its own
+    // (`.x > .ico-m { color }`), not by its place, and the place alone may say another
+    // colour - the animations came out black on a dark page (user 2026-12-21). The custom
+    // property stays a property where the rule names one, so a theme still reaches it.
+    if (!data.inks || !data.inks.length) {
+      var was = el.querySelector('svg.ico, .ico');
+      if (was) this.svg.style.color = getComputedStyle(was).color;
+    }
     el.classList.add('has-pix');
     el.appendChild(this.svg);
     if (spot) {
       if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      var ink = this.svg.style.color;
       this.svg.style.cssText = 'display:block;overflow:visible;position:absolute;left:' + spot.x + 'px;top:' + spot.y + 'px;margin:0';
+      if (ink) this.svg.style.color = ink;
     }
     var self = this;
     // the room may change (a panel opens, a window is dragged): the picture follows in whole pixels
