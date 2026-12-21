@@ -96,6 +96,18 @@
       "$value": "24",
       "$type": "borderRadius",
       "$description": "vocab"
+    },
+    "vocab": {
+      "large": {
+        "$value": "24",
+        "$type": "borderRadius",
+        "$description": "corner radius of a large step"
+      },
+      "medium": {
+        "$value": "999",
+        "$type": "borderRadius",
+        "$description": "corner radius of a medium, small and mini step"
+      }
     }
   },
   "icon": {

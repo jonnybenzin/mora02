@@ -269,6 +269,11 @@
       "$value": "0",
       "$type": "borderWidth",
       "$description": ""
+    },
+    "vocab": {
+      "$value": "2",
+      "$type": "borderWidth",
+      "$description": "outline of a step (vocab, gate, command)"
     }
   },
   "glow": {

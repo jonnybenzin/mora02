@@ -67,6 +67,7 @@
   --stroke-large: 4px;
   --stroke-medium: 2px;
   --stroke-null: 0px;
+  --stroke-vocab: 2px;
   /* set: typography */
   --decoration-underline: underline;
   --font-family-brand: 'JetBrains Mono';
@@ -104,6 +105,8 @@
   --radius-lg: 12px;
   --radius-md: 8px;
   --radius-sm: 4px;
+  --radius-vocab-large: 24px;
+  --radius-vocab-medium: 999px;
   --row-md: 50px;
   --row-sm: 30px;
   --space-000: 0px;
