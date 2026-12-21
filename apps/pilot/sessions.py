@@ -54,11 +54,18 @@ def get_system_prompt(session_id: str, model_key: str) -> str:
     # For local LLMs the routing key is fixed but the actual loaded model
     # rotates via the profile switcher — read the real name from
     # /llm-switch/current.json so the identity block doesn't lie.
+    # Where it runs is said too: the base prompt lists the local LLM under
+    # "System", and a Claude model took that line for itself ("runs locally
+    # via llama.cpp", user 2026-12-21).
     if model["type"] == "openai_compatible":
         identity_name = get_local_profile_label()
+        runs = "locally on this machine via llama.cpp"
     else:
         identity_name = model["name"]
-    identity = f"\n\n## Your Identity\nYou are currently running as: {identity_name} ({model['icon']})\nModel key: {model_key}\nWhen asked which model you are, state this clearly."
+        runs = "in the cloud via the Anthropic API, not on this machine; the local LLM listed under System is a different model"
+    identity = (f"\n\n## Your Identity\nYou are currently running as: {identity_name} ({model['icon']})\n"
+                f"Model key: {model_key}\nYou run {runs}.\n"
+                "When asked which model you are or where you run, state this clearly.")
 
     return base + identity
 
