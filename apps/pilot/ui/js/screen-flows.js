@@ -345,6 +345,15 @@
       // back to it, to be changed and run again. A run started from here keeps the flow it
       // was started from; one opened from the list brings its own (saved under that name or not).
       var mine = open && open.starting === id;
+      // ... and what a run records is the engine's reading of the flow, steps only: the
+      // description and the tags are the saved flow's, and a Save after such a run wrote
+      // the flow back without them (user 2026-12-21)
+      if (!mine && flow && run.pipeline) {
+        try {
+          var kept = await fetch(SR + '/pipeline/flow/' + encodeURIComponent(run.pipeline));
+          if (kept.ok) { kept = await kept.json(); flow = Object.assign({}, kept, { steps: flow.steps }); }
+        } catch (err) { /* not in the library: the run's own spec is all there is */ }
+      }
       open = { run: id, sig: sig,
                flow: mine ? open.flow : (run.pipeline && FLOWS[run.pipeline] ? run.pipeline : null),
                spec: mine ? open.spec : (flow || { name: run.pipeline || id }) };
@@ -352,7 +361,7 @@
     L.mode('runner');
     var state = run.waiting_gate ? 'waiting' : (run.state || '');
     open.state = state; open.data = run;
-    describe((run.spec && run.spec.description) || '', false);
+    describe((open.spec && open.spec.description) || (run.spec && run.spec.description) || '', false);
     showOpen(run.pipeline || id, when(run.ts) + (state ? ' · ' + state : ''));
     L.show(statesOf(run, L.chain().map(function (s) { return { id: s.id, gate: s.op === 'gate' }; })));
     address('#run=' + encodeURIComponent(id));
