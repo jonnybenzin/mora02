@@ -284,6 +284,27 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-items: center;
   flex: 1 1 0;
 }
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .decription {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  width: 500px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .decription > .decription {
+  color: var(--ink-secondary);
+  min-width: min(500px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .decription > .static-divider {
+  min-width: 0;
+  align-self: stretch;
+  width: auto;
+  height: 2px;
+}
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .vocab {
   min-width: 0;
 }
@@ -303,9 +324,9 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   background: var(--color-black-40);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
-  border-radius: var(--radius-delg);
-  outline: var(--stroke-large) solid var(--ink-muted);
-  outline-offset: calc(-1 * var(--stroke-large));
+  border-radius: var(--radius-vocab-large);
+  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline-offset: calc(-1 * var(--stroke-vocab));
   display: flex;
   flex-direction: column;
   row-gap: var(--space-016);
@@ -601,6 +622,27 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-items: center;
   flex: 1 1 0;
 }
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .decription {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  width: 500px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .decription > .decription {
+  color: var(--ink-secondary);
+  min-width: min(500px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .decription > .static-divider {
+  min-width: 0;
+  align-self: stretch;
+  width: auto;
+  height: 2px;
+}
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .vocab {
   min-width: 0;
 }
@@ -620,9 +662,9 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   background: var(--color-black-40);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
-  border-radius: var(--radius-delg);
-  outline: var(--stroke-large) solid var(--ink-muted);
-  outline-offset: calc(-1 * var(--stroke-large));
+  border-radius: var(--radius-vocab-large);
+  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline-offset: calc(-1 * var(--stroke-vocab));
   display: flex;
   flex-direction: column;
   row-gap: var(--space-016);
