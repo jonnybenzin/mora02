@@ -108,8 +108,11 @@ def good_snapshot(file: str) -> bool:
         return False
 
 
-def check(file: str, quiet: bool = False) -> int:
-    """0 if the file is whole, 1 if something was found, 2 if a check could not run."""
+def check(file: str, quiet: bool = False, against_good: bool = True) -> int:
+    """0 if the file is whole, 1 if something was found, 2 if a check could not run.
+
+    against_good=False leaves out the two questions that compare with the accepted state
+    (sizes and margins, swapped parts) and asks only what the file answers by itself."""
     lines, found, failed = [], 0, 0
 
     def say(ok, text, fix="", where=()):
@@ -140,7 +143,9 @@ def check(file: str, quiet: bool = False) -> int:
             say(False, f"every swapped part can be told from the main's ({unclear} cannot: the next sync may replace them)",
                 f"python3 {HERE}/penpot-override-guard.py {file}   lists them; swap them again in the editor")
 
-    if good_snapshot(file):
+    if not against_good:
+        pass
+    elif good_snapshot(file):
         code, out = run("penpot-sizing-repair.py", file)
         damage = 0 if "no damage" in out else count(out, r"DAMAGE: (\d+) layer")
         if damage is None:
@@ -152,8 +157,10 @@ def check(file: str, quiet: bool = False) -> int:
     else:
         say(None, "sizes and margins: no good snapshot to compare with - on a state you looked at, run: " + f"{ME} accept {file}")
 
-    ref = good_reference(file)
-    if ref:
+    ref = good_reference(file) if against_good else None
+    if not against_good:
+        pass
+    elif ref:
         code, out = run("penpot-swap-restore.py", file, "--from", ref)
         swaps = count(out, r"SWAPS UNDONE: (\d+) part")
         if swaps is None:
@@ -259,7 +266,12 @@ def compile_(file: str, force: bool) -> int:
 
 
 def accept(file: str) -> int:
-    state = check(file, quiet=True)
+    # Only what the file answers by itself may stop this: a stale token or an unnoted value
+    # is damage whatever came before. A difference to the state accepted last is the very
+    # thing accept settles - check itself says "if you changed them on purpose: accept", and
+    # refusing on it left a rebuild made on purpose with no way to become the good state
+    # short of a repair that would have undone it (2026-12-21).
+    state = check(file, quiet=True, against_good=False)
     if state:
         print("\nnot accepted: a state with findings must not become what a repair goes back to. Repair first.")
         return state
