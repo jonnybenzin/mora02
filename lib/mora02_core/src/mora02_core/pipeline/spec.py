@@ -462,7 +462,9 @@ def _parse_gate(index: int, value: Any) -> GateStep:
         return GateStep(id="", prompt=value)
     if isinstance(value, dict):
         prompt = value.get("prompt")
-        if not prompt or not isinstance(prompt, str):
+        # An empty prompt is a prompt: the shorthand above takes "" and a run writes it
+        # back in this form, which then refused it - the run died at its own gate.
+        if not isinstance(prompt, str):
             raise PipelineError(f"step {index} (gate): needs a string 'prompt'")
         schema = value.get("responseSchema") or value.get("schema") or dict(_DEFAULT_GATE_SCHEMA)
         # A schema that is not an object passed every check, was saved, and
