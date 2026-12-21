@@ -3303,6 +3303,25 @@ def emit_consumed(ptype, variants, rd, lookup, siblings):
 # --- components: one generic tree emitter ------------------------------------
 
 KNOWN_TYPES = set()   # every type parsed so far (primitives, then components); see main()
+BOARD_FAMILIES = set()   # the families that have a board of their own anywhere in the file (declared_types)
+
+
+def guest_type(o: dict, family: str) -> bool:
+    """Whether a frame on a board of another family is a type of its own that lives there.
+
+    A board holds a family, and a frame of another family on it is a stage (`list.default`
+    on comp/setting-row shows the rows in context and is compiled on comp/list). A family
+    that has no board anywhere is different: its main components are drawn where they are
+    used - the stages of a step (`stage.default.image`, `.text`, ...) beside the steps on
+    comp/vocab. Sending them to a board of their own would be a rule about where to draw;
+    the name already says what they are. So a main component named <type>.<state> whose
+    family owns no board is compiled on the board it stands on."""
+    if not (o.get("mainInstance") and o.get("componentRoot")):
+        return False
+    seg = typename(o.get("name", "")).split(".")
+    if len(seg) < 2 or seg[1] not in STATES or seg[0] == family or seg[0].startswith(family + "-"):
+        return False
+    return not any(seg[0] == fam or seg[0].startswith(fam + "-") for fam in BOARD_FAMILIES)
 GROWING = set()  # (type, variant) whose box grows with its text: a drawn height is its minimum
 MAIN_TOKENS = {}  # (type, state, variant) -> applied tokens of the drawn state frame; a copy's token counts as an override only when it differs
 MAIN_SIZE = {}    # (type, state, variant) -> (width, height) the state frame is drawn at: the shape a placed static-preview keeps
@@ -3322,6 +3341,13 @@ def declared_types(file: dict) -> set:
     as a part of the port, and the port wrote the step's rules a second time under its own
     path. Knowing the names beforehand, the port only places the copy."""
     out = set()
+    BOARD_FAMILIES.clear()
+    for page in file["data"]["pagesIndex"].values():
+        for board in page["objects"].values():
+            name = norm(board.get("name", ""))
+            if board["type"] == "frame" and board.get("parentId") == "00000000-0000-0000-0000-000000000000" \
+                    and name.startswith(tuple(prefix for _, prefix, _ in PAGES)):
+                BOARD_FAMILIES.add(name.split("/", 1)[1])
     for page in file["data"]["pagesIndex"].values():
         objs = page["objects"]
         for board in objs.values():
@@ -3339,7 +3365,7 @@ def declared_types(file: dict) -> set:
                 if (m := SAMPLE.match(own)):
                     own, sample = typename(m.group(1)), m.group(2)
                 seg = own.split(".")
-                if len(seg) >= 2 and seg[1] in STATES and (seg[0] == family or seg[0].startswith(family + "-")):
+                if len(seg) >= 2 and seg[1] in STATES and (seg[0] == family or seg[0].startswith(family + "-") or guest_type(o, family)):
                     out.add(seg[0])
                     if not sample:   # what the main carries, so that a copy's same token is no override (see read_tree)
                         MAIN_TOKENS.setdefault((seg[0], seg[1], ".".join(seg[2:])), o.get("appliedTokens") or {})
@@ -4909,7 +4935,10 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             # Penpot draws it (a 500 px vocab at 563, user 2026-11-13)
             # ... except the shell: a page is the viewport, it takes the row it is given and
             # was shown small at its drawn 1257 px (user 2026-11-18)
-            track = f"minmax(min(100%,{width}px),1fr)" if ptype == "page" else f"min(100%,{width}px)"
+            # ... and a variant drawn wider than the base one gets its own width: the open
+            # vocab, drawn 600, stood in a 500 track and its stage stuck out (user 2026-12-21)
+            wide = max([width] + [round(f["width"]) for f in shown if f.get("layoutItemHSizing") != "auto"])
+            track = f"minmax(min(100%,{width}px),1fr)" if ptype == "page" else f"min(100%,{wide}px)"
             # ... and the row is the drawn height where every frame of the card is drawn at
             # one height that is not hug: a root takes its height from the container too, and without
             # one the folded vocab sidebar (40 x 642 in Penpot) stood there 48 px high beside
@@ -5898,9 +5927,10 @@ def parse_states(board: dict, rd: Reader) -> dict:
             if not nested:
                 rd.samples.setdefault((ptype, ".".join(parts[2:]), parts[1]), []).append((sample, o))
             return
-        if not ptype.startswith(family) or len(parts) < 2:
+        if (not ptype.startswith(family) or len(parts) < 2) and not (not nested and guest_type(o, family)):
             # a frame of another family on this board (`list.default` on comp/setting-row) is a
-            # stage: it shows this family's rows in context and is compiled where it belongs
+            # stage: it shows this family's rows in context and is compiled where it belongs.
+            # (A family without a board of its own is compiled here: guest_type.)
             if norm(name).lower().startswith("playground"):
                 pass   # a sketch beside the boards: looked at, never compiled, nothing to report
             elif not nested and not (len(parts) >= 2 and parts[1] in STATES):
