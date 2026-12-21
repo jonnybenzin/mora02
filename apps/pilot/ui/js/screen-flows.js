@@ -147,7 +147,7 @@
   if (ACTIONS.builder) ACTIONS.builder.dataset.act = 'save';
   if (ACTIONS.runner) ACTIONS.runner.dataset.act = 'run';
   var descBox = null, descText = null;   // the drawn description above the chain, found when the lab is set up
-  var cameFrom = 'catalogue', polling = null, labReady = null, open = null, FLOWS = {};   // FLOWS: the names of the saved flows   // open: {flow} or {run, sig: what the chain was built from}
+  var cameFrom = 'catalogue', polling = null, labReady = null, open = null, FLOWS = {};   // FLOWS: the names of the saved flows   // open: {flow: its saved name or null, spec: what was loaded, run: the run that is shown or null, sig, state}
 
   function script(src) {
     return new Promise(function (ok, no) {
@@ -205,6 +205,17 @@
       var entries = function () { sizes.disconnect(); sizes.observe(bodyBox); qa(':scope > *', icons).forEach(function (el) { sizes.observe(el); }); under(); };
       new MutationObserver(entries).observe(icons, { childList: true });
       entries();
+      // One thing open at this edge at a time (user 2026-12-21): a panel that opens folds
+      // the sidebar of steps, and the sidebar, opened, sends the open panel back to its icon.
+      var wasOpen = icons.classList.contains('has-panel-open');
+      new MutationObserver(function () {
+        var isOpen = icons.classList.contains('has-panel-open');
+        if (isOpen && !wasOpen && bodyBox.dataset.vocabs === 'open') bodyBox.dataset.vocabs = 'closed';
+        wasOpen = isOpen;
+      }).observe(icons, { attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(function () {
+        if (bodyBox.dataset.vocabs === 'open' && window.iconPanels && window.iconPanels.anyOpen()) window.iconPanels.closeAll();
+      }).observe(bodyBox, { attributes: true, attributeFilter: ['data-vocabs'] });
     }
     // the drawn switch is the lab's: its box carries the name the lab listens under
     var switchBox = head && q(':scope > .switch', head);
@@ -231,8 +242,9 @@
     var want = ACTIONS[mode === 'runner' ? 'runner' : 'builder']; if (!actionBox || !want) return;
     var now = q(':scope > .trigger', actionBox);
     if (now !== want) { if (now) actionBox.replaceChild(want, now); else actionBox.appendChild(want); }
-    // a run that is shown has been started already and is not the flow: neither action is its
-    want.disabled = !!(open && open.run);
+    // Save belongs to the Builder and is always there. Run starts the chain as it stands,
+    // again and again; only while a run of it is still on its way there is nothing to start.
+    want.disabled = mode === 'runner' && !!(open && open.run && !OVER[open.state || '']);
   }
   /* The description stands above the chain, in the frame drawn for it: written in the
    * Builder on a flow, read otherwise; without a text and nothing to write it is not there. */
@@ -246,6 +258,7 @@
     descBox.closest('.cards').classList.toggle('lab-out', !writable && !text);
   }
   function stepsOf(spec) { var n = (spec && spec.steps || []).length; return n + (n === 1 ? ' step' : ' steps'); }
+  var OVER = { done: 1, failed: 1, cancelled: 1, finished: 1 };   // a run in one of these has ended
   function showOpen(title, about) {
     if (titleField) {
       titleField.value = title; titleField.dataset.before = title;
@@ -328,7 +341,13 @@
       }
       if (flow) L.load(flow);
       if (!flow || !signed()) L.load(bare);   // the chain has to be the run's: the same vocabularies under the same ids
-      open = { run: id, sig: sig };
+      // The run is shown on its flow, and the flow stays what is open: the Builder leads
+      // back to it, to be changed and run again. A run started from here keeps the flow it
+      // was started from; one opened from the list brings its own (saved under that name or not).
+      var mine = open && open.starting === id;
+      open = { run: id, sig: sig,
+               flow: mine ? open.flow : (run.pipeline && FLOWS[run.pipeline] ? run.pipeline : null),
+               spec: mine ? open.spec : (flow || { name: run.pipeline || id }) };
     }
     L.mode('runner');
     var state = run.waiting_gate ? 'waiting' : (run.state || '');
@@ -337,8 +356,7 @@
     showOpen(run.pipeline || id, when(run.ts) + (state ? ' · ' + state : ''));
     L.show(statesOf(run, L.chain().map(function (s) { return { id: s.id, gate: s.op === 'gate' }; })));
     address('#run=' + encodeURIComponent(id));
-    var over = { done: 1, failed: 1, cancelled: 1, finished: 1 };
-    if (!over[state]) {
+    if (!OVER[state]) {
       polling = setTimeout(function () {
         if (document.body.dataset.view === 'builder' && open && open.run === id) openRun(id);
       }, 2500);
@@ -350,10 +368,21 @@
    * Builder gives every step its resting look back: the flow, to be changed. */
   function onMode(mode) {
     clearTimeout(polling);
+    if (mode !== 'runner' && open && open.run) {
+      // Back in the Builder the chain is the flow again, at rest: what the last run made
+      // and what a stop asked to approve are the run's and have no place here.
+      var L = window.vocabLab;
+      L.show(L.chain().map(function () { return { state: 'idle', made: null, error: '' }; }));
+      open.run = null; open.state = ''; open.data = null;
+      // a run read from the address may have come before the list of flows: its flow is known by now
+      if (!open.flow && open.spec && FLOWS[open.spec.name]) open.flow = open.spec.name;
+      if (titleField) titleField.value = open.flow || (open.spec && open.spec.name) || titleField.value;
+      say(stepsOf({ steps: L.chain() }));
+      address(open.flow ? '#flow=' + encodeURIComponent(open.flow) : '');
+    }
     action(mode);
-    if (titleField) titleField.readOnly = mode === 'runner' || !!(open && open.run);
-    if (descText && open && !open.run) describe(descText.textContent, mode !== 'runner');
-    if (mode === 'runner' && open && open.run) openRun(open.run);
+    if (titleField) titleField.readOnly = mode === 'runner';
+    if (descText && open) describe(descText.textContent || (open.spec && open.spec.description) || '', mode !== 'runner');
   }
   /* Writing the flow's name, as a step's name is written (js/vocab-lab.js): Enter leaves
    * the field, Escape brings back the name it had, leaving tidies what was typed - here
@@ -383,7 +412,7 @@
     return d;
   }
   async function saveFlow() {
-    if (!open || open.run) return;
+    if (!open) return;
     var spec = specNow(); if (!spec.name) { say('The flow needs a name.'); return; }
     var own = spec.name === open.flow;
     try {
@@ -407,17 +436,20 @@
     return '' + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '_' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + '_' + hex;
   }
   async function runFlow() {
-    if (!open || open.run) return;
+    if (!open) return;
     var spec = specNow(), id = newRunId(), btn = ACTIONS.runner;
     if (btn) btn.disabled = true;
+    clearTimeout(polling);
+    // what is started is the chain as it stands: it stays the flow that is open, the run is shown on it
+    open.spec = spec; open.starting = id; open.run = null; open.sig = '';
     say('Starting…');
     fetch(API_BASE + '/pipeline/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                                         body: JSON.stringify({ spec: spec, title: spec.name, run_id: id }) })
-      .then(reply).catch(function (err) { if (!open || open.run !== id) say('Not started: ' + err.message); });
+      .then(reply).catch(function (err) { if (open && open.starting === id && open.run !== id) { say('Not started: ' + err.message); if (btn) btn.disabled = false; } });
     // the run's record is written when it starts: a moment, then it can be shown
     for (var tries = 0; tries < 10; tries++) {
       await new Promise(function (ok) { setTimeout(ok, 700); });
-      if (open && open.run) return;   // something else was opened meanwhile
+      if (!open || open.starting !== id) return;   // something else was opened or started meanwhile
       if (await openRun(id).catch(function () { return false; })) return;
     }
     if (btn) btn.disabled = false;

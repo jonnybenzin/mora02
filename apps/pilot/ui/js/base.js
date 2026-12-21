@@ -1179,6 +1179,14 @@ document.addEventListener('click', function (e) {
     return el;
   };
   var ICON = 40, panels = [];
+  // One thing open at the page's edge at a time, also for what a screen holds there
+  // beside these panels (the flows screen's sidebar of steps): it asks the open panel to
+  // close when it opens itself, and folds when a panel opens (the column carries
+  // has-panel-open then).
+  window.iconPanels = {
+    closeAll: function () { panels.forEach(function (p) { if (p.isOpen()) p.close(); }); },
+    anyOpen: function () { return panels.some(function (p) { return p.isOpen(); }); }
+  };
   window.iconPanel = function (label, how) {
     var shown = null, plain = null, holder = null, closing = null, me = null;
     var grows = 'ResizeObserver' in window ? new ResizeObserver(function () { fit(); }) : null;

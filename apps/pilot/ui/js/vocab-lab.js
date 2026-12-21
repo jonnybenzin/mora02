@@ -276,25 +276,40 @@
   }
   /* What a step made in a real run (data-made: {url, type} or {text}) stands on the stage of
      its large face, in the place of the drawn sample; the settings beside it are its own. */
+  // What a result put on the stage (a text, a player) goes when the step has none any more:
+  // back in the Builder a step is at rest, and what the last run made, or asked a person
+  // to approve, is that run's (user 2026-12-21: the old text stood in the open gate).
+  function clearMade(media) {
+    qa(':scope > .lab-made', media).forEach(function (n) { n.remove(); });
+    media.classList.remove('lab-holds-text');
+    media.style.removeProperty('--media-ratio');
+  }
   function fillMade(el) {
-    if (!hosted || el.classList.contains('gate') && !el.dataset.made) return el;
-    if (!el.classList.contains('gate') && q('.setting-expander .setting-values', el)) fillSettings(el, el);
+    if (!hosted) return el;
+    var gate = el.classList.contains('gate');
+    if (!gate && q('.setting-expander .setting-values', el)) fillSettings(el, el);
     var media = q('.stage > .media', el), made = null;
     try { made = JSON.parse(el.dataset.made || 'null'); } catch (e) { made = null; }
     if (!media) return el;
-    if (!made) { if (el.dataset.state === 'done' || el.classList.contains('gate')) media.style.backgroundImage = 'none'; return el; }   // the drawn sample is nobody's result
+    if (!made) {
+      clearMade(media);
+      if (el.dataset.state === 'done' || gate) media.style.backgroundImage = 'none';   // the drawn sample is nobody's result
+      return el;
+    }
     if (made.url && made.type === 'audio') {
       var audio = document.createElement('audio');
       audio.src = made.url; audio.controls = true; audio.style.cssText = 'display:block;width:100%';
       // the drawn sample picture is set on the element itself and outlives a class: it is
       // taken off here, or a player (and below, a text) stands on somebody else's picture
       media.style.backgroundImage = 'none';
+      audio.classList.add('lab-made');
       media.classList.add('lab-holds-text'); media.replaceChildren(audio);
     } else if (made.url && made.type === 'video' && !/\.gif(\?|$)/i.test(made.url)) {
       var video = document.createElement('video');
       video.src = made.url; video.controls = true; video.loop = true; video.playsInline = true;
       video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
       video.addEventListener('loadedmetadata', function () { if (video.videoWidth) media.style.setProperty('--media-ratio', video.videoWidth + ' / ' + video.videoHeight); });
+      video.classList.add('lab-made');
       media.style.backgroundImage = 'none'; media.replaceChildren(video);
     } else if (made.url) {
       media.style.backgroundImage = 'url("' + made.url.replace(/"/g, '%22') + '")';
@@ -303,7 +318,7 @@
       probe.src = made.url;
     } else if (made.text != null) {
       var text = document.createElement('pre');
-      text.className = 'lab-text typo-small'; text.textContent = made.text;
+      text.className = 'lab-text lab-made typo-small'; text.textContent = made.text;
       media.style.backgroundImage = 'none';
       media.classList.add('lab-holds-text'); media.replaceChildren(text);
     }
