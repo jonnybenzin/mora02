@@ -87,7 +87,7 @@ def main() -> int:
     ix = read_index()
     if args.list:
         for name in ix["animations"]:
-            where = [sel for sel, n in ix["use"].items() if n == name]
+            where = [sel for sel, n in ix["use"].items() if (n.get("name") if isinstance(n, dict) else n) == name]   # an entry may say more than the name
             print(name + ("   plays on " + ", ".join(where) if where else ""))
         return 0
     if args.unuse:

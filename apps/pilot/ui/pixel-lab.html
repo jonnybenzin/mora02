@@ -376,7 +376,7 @@
     const host = $("saved"); host.innerHTML = "";
     (ix.animations || []).forEach((name) => {
       const b = document.createElement("button"); b.textContent = name;
-      const where = Object.keys(ix.use || {}).filter((sel) => ix.use[sel] === name);
+      const where = Object.keys(ix.use || {}).filter((sel) => (ix.use[sel].name || ix.use[sel]) === name);
       if (where.length) b.title = "plays on " + where.join(", ");
       b.onclick = () => fetch("pixel/" + encodeURIComponent(name) + ".json", { cache: "no-store" }).then((r) => r.json()).then(openAnimation);
       host.appendChild(b);

@@ -70,7 +70,7 @@
         var card = el('div', 'card', document.getElementById('anims')), sizes = el('div', 'sizes', card);
         var big = Math.max(2, Math.floor(160 / Math.max(d.grid.W, d.grid.H)));
         [big, Math.max(2, Math.round(big / 2)), Math.max(1, Math.round(big / 5))].forEach(function (px) { box(sizes, name, px, d.grid); });
-        var where = Object.keys(use).filter(function (s) { return use[s] === name; });
+        var where = Object.keys(use).filter(function (s) { return (use[s].name || use[s]) === name; });
         el('code', '', card, name);
         el('small', '', card, d.grid.W + ' × ' + d.grid.H + ' · ' + d.frames.length + ' frames · ' + (d.play || 'loop') + (where.length ? ' · plays on ' + where.join(', ') : ''));
         P.scan(card);

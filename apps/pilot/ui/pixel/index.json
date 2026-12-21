@@ -1,6 +1,7 @@
 {
  "animations": [
   "loader",
+  "logo",
   "port-any-in",
   "port-aud-in",
   "port-aud-out",
@@ -14,6 +15,19 @@
   "port-vid-out"
  ],
  "use": {
-  ".static-loader": "loader"
+  ".static-loader": "loader",
+  ".sidebar > .menu > .header": {
+   "name": "logo",
+   "place": {
+    ".ico-logo-large": "large",
+    ".ico-logo-small": "small"
+   },
+   "when": {
+    "closest": ".sidebar",
+    "class": "sidebar--collapsed",
+    "on": "small",
+    "off": "large"
+   }
+  }
  }
 }

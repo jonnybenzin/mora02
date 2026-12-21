@@ -18,7 +18,19 @@
  *   pixel/index.json "use"               a selector names it, for a part the compiler
  *                                        writes without knowing animations yet
  *                                        ({".static-loader": "loader"}): a stand-in
- *                                        until the drawing can say which one stands where
+ *                                        until the drawing can say which one stands where.
+ *                                        The entry may say more than the name:
+ *                                          {"name": "logo",
+ *                                           "place": {".ico-logo-large": "large", ".ico-logo-small": "small"},
+ *                                           "when": {"closest": ".sidebar", "class": "sidebar--collapsed",
+ *                                                    "on": "small", "off": "large"}}
+ *                                        place  the animation stands where a child of the element
+ *                                               stood: the named frame's pixels lie on the child that
+ *                                               shows when the page loads (a selector alone: the
+ *                                               whole grid lies on it)
+ *                                        when   it shows frame `on` while the named ancestor
+ *                                               carries the class and `off` while it does not,
+ *                                               and travels when that changes
  * The element gives the room (its box) and the ink (its colour): the picture is as large
  * as fits in whole pixels and stands in the middle; an animation with inks of its own
  * (a port: two colours a pixel) uses those. Anything the element held is hidden while
@@ -30,6 +42,8 @@
  *                                                    0-9a-z a pixel in inks[that place]
  *    "inks":   ["--ink-primary", ...],               custom properties or colours, optional
  *    "motion": {...},                                the motor's parameters (pixel-motion.js DEFAULTS, plus glow, glowSize)
+ *    "cell":   4, "fit": "cell",                     a pixel is exactly `cell` px, whatever the room (a logo
+ *                                                    drawn on a 4 px grid); without `fit` the room decides
  *    "play":   "loop" | "once" | "random" | "still"}
  *        loop    frame 1 -> 2 -> ... -> 1, for ever      once   to the last frame, then rest
  *        random  the frames in a shuffled order, seeded  still  frame 1; go() moves it
@@ -101,8 +115,8 @@
   }
 
   /* One animation on one element. */
-  function Run(el, data, P) {
-    this.el = el; this.data = data; this.P = P;
+  function Run(el, data, P, how) {
+    this.el = el; this.data = data; this.P = P; this.how = how || {};
     this.sheets = data.frames.map(function (f) { return sheetOf(P, data, f); });
     this.motion = Object.assign({}, data.motion || {}, { gridW: data.grid.W, gridH: data.grid.H });
     this.shown = 0; this.seq = null; this.raf = 0; this.t0 = 0; this.rects = []; this.done = null;
@@ -120,8 +134,34 @@
       this.group.setAttribute('filter', 'url(#' + id + ')');
     }
     this.svg.appendChild(this.group);
+    // where a child stood: measured while it still shows, the first that has a size
+    var spot = null;
+    if (this.how.place) {
+      var home = el.getBoundingClientRect(), places = typeof this.how.place === 'string' ? {} : this.how.place, me = this;
+      if (typeof this.how.place === 'string') places[this.how.place] = null;
+      var px = Number(data.cell) || 4;
+      Object.keys(places).some(function (sel) {
+        return Array.prototype.some.call(el.querySelectorAll(sel), function (c) {
+          var b = c.getBoundingClientRect();
+          if (!b.width) return false;
+          // the frame's own corner inside the grid: its pixels, not the grid, lie on the child
+          var sh = me.sheets[Math.max(0, frameAt(data, places[sel]))], fx = 0, fy = 0;
+          if (places[sel] != null && sh && sh.cells.length) {
+            fx = Math.min.apply(null, sh.cells.map(function (k) { return k.x; }));
+            fy = Math.min.apply(null, sh.cells.map(function (k) { return k.y; }));
+          }
+          // whole pixels of the screen: a picture on half a pixel is a blurred picture
+          spot = { x: Math.round(b.left - home.left - el.clientLeft - fx * px), y: Math.round(b.top - home.top - el.clientTop - fy * px) };
+          return true;
+        });
+      });
+    }
     el.classList.add('has-pix');
     el.appendChild(this.svg);
+    if (spot) {
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      this.svg.style.cssText = 'display:block;overflow:visible;position:absolute;left:' + spot.x + 'px;top:' + spot.y + 'px;margin:0';
+    }
     var self = this;
     // the room may change (a panel opens, a window is dragged): the picture follows in whole pixels
     this.sizes = 'ResizeObserver' in window ? new ResizeObserver(function () { self.fit(); }) : null;
@@ -134,7 +174,14 @@
     this.seen = true;
     if (this.sight) this.sight.observe(el);
     this.fit();
-    this.begin();
+    // a state of the page decides which picture shows: the class of an ancestor
+    var when = this.how.when, host = when && el.closest(when.closest);
+    if (host) {
+      var frameNow = function () { return host.classList.contains(when['class']) ? when.on : when.off; };
+      this.rest(Math.max(0, frameAt(data, frameNow())));
+      this.states = new MutationObserver(function () { self.go(frameNow(), false); });
+      this.states.observe(host, { attributes: true, attributeFilter: ['class'] });
+    } else this.begin();
   }
   Run.prototype.fit = function () {
     var box = this.el.getBoundingClientRect(), W = this.data.grid.W, H = this.data.grid.H;
@@ -144,7 +191,7 @@
     if (this.svg.parentNode === this.el && this.svg.offsetHeight && !h) h = 0;
     // a room without a height of its own (an inline span) takes the picture's: the width decides
     var cell = Math.floor(Math.min(w / W, h > 1 ? h / H : w / W));
-    if (!(cell >= 1)) cell = Number(this.data.cell) || 4;   // no room yet: the size it was painted for
+    if (this.data.fit === 'cell' || !(cell >= 1)) cell = Number(this.data.cell) || 4;   // a fixed pixel, or no room yet: the size it was painted for
     this.svg.setAttribute('width', W * cell);
     this.svg.setAttribute('height', H * cell);
   };
@@ -222,16 +269,17 @@
     this.stop();
     if (this.sizes) this.sizes.disconnect();
     if (this.sight) this.sight.disconnect();
+    if (this.states) this.states.disconnect();
     if (this.svg.parentNode) this.svg.parentNode.removeChild(this.svg);
     this.el.classList.remove('has-pix');
   };
 
-  function mount(el, name) {
+  function mount(el, name, how) {
     return Promise.all([getMotor(), load(name)]).then(function (got) {
       unmount(el);
       var data = got[1];
       if (!data || !data.grid || !data.frames || !data.frames.length) throw new Error('pixel/' + name + ': no frames');
-      var run = new Run(el, data, got[0]);
+      var run = new Run(el, data, got[0], how);
       live.set(el, run);
       el.dataset.pixOn = data.name || String(name);
       return run;
@@ -288,7 +336,8 @@
       Object.keys(use).forEach(function (sel) {
         var hits = Array.prototype.slice.call(root.querySelectorAll(sel));
         if (root.matches && root.matches(sel)) hits.push(root);
-        hits.forEach(function (el) { if (!el.dataset.pix && !live.has(el)) { el.dataset.pix = use[sel]; mount(el, use[sel]); } });
+        var entry = typeof use[sel] === 'string' ? { name: use[sel] } : use[sel];
+        hits.forEach(function (el) { if (!el.dataset.pix && !live.has(el)) { el.dataset.pix = entry.name; mount(el, entry.name, entry); } });
       });
     });
   }
