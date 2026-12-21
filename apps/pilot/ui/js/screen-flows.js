@@ -290,6 +290,25 @@
     return true;
   }
 
+  /* Create New Flow: the Builder with an empty chain and no name yet. Nothing is written
+   * until Save Flow, which asks for the name in the title. */
+  async function newFlow() {
+    clearTimeout(polling);
+    var L = await lab(), flow = { name: '', steps: [] };
+    L.load(flow);
+    L.mode('builder');
+    open = { flow: null, spec: flow };
+    describe('', true);
+    showOpen('', 'new flow · not saved');
+    address('');
+    if (titleField) titleField.focus();
+  }
+  document.addEventListener('click', function (e) {
+    // the plus trigger in a list view's headline (drawn once per view that has it)
+    var t = e.target.closest && e.target.closest('.content[data-view] > .board > .headline > .trigger--iconlabel');
+    if (t && !t.disabled && t.querySelector('use[href$="#plus"]')) newFlow().catch(function (err) { console.warn('new flow failed', err); });
+  });
+
   /* What a run says about each step of the chain. The run's plan lists its steps with what
    * became of them (a vocabulary: ok, failed, cancelled, running, pending; a stop for a
    * person: answered, waiting, pending); a `review` stands in it as two entries, the notice
