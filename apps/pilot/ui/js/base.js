@@ -373,16 +373,26 @@
  * grows - a composer that gets taller as one types. */
 (function () {
   if (!document.body || !document.body.classList.contains('screen') || !('ResizeObserver' in window)) return;
+  // A screen with views may hold a zone once per view (flows: a header for each); the one
+  // that is shown counts, and showing another one is a change of size like any other.
   function watch(zone, prop) {
-    var el = document.querySelector('.page > .main > .row > .body > .' + zone); if (!el) return;
-    new ResizeObserver(function () { document.body.style.setProperty(prop, el.offsetHeight + 'px'); }).observe(el);
+    var all = document.querySelectorAll('.page > .main > .row > .body > .' + zone); if (!all.length) return;
+    var ro = new ResizeObserver(function () {
+      var high = 0;
+      all.forEach(function (el) { high = Math.max(high, el.offsetHeight); });
+      if (high) document.body.style.setProperty(prop, high + 'px');
+    });
+    all.forEach(function (el) { ro.observe(el); });
   }
   watch('header', '--shell-header-h'); watch('footer', '--shell-footer-h');
   // the floating icon column: how far from the row's right edge the content must stop
   var row = document.querySelector('.page > .main > .row'), icons = row && row.querySelector(':scope > .iconsright');
   if (icons) {
+    var barNow = 0, barRoom = 0;   // the scrollbar's width while it shows, and the room kept for it
     var measure = function () {
-      var wide = Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left)) + 'px';
+      // how far the zones stop short of the row's edge: the column and the room of the
+      // scrollbar, whether the bar shows or not - so nothing but the icons moves when it comes
+      var wide = Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left) - barNow + barRoom) + 'px';
       document.body.style.setProperty('--shell-icons-w', wide);
       // The header is a line of its own above the column's icons (they start below it): it
       // keeps the width it has beside the bare icons and does not give way when the bucket
@@ -392,17 +402,27 @@
     };
     new ResizeObserver(measure).observe(icons); new ResizeObserver(measure).observe(row); measure();
     // The scrollbar of the content box: the icon column stands left of it, at the row's edge
-    // while there is none (css/screen.css, --scrollbar-w). A screen may hold one content box
-    // per view; the one shown counts. A bar that comes or goes changes the box's inner width,
-    // which is what the observer reports; the column has moved then, so it is measured again.
+    // while there is none (css/screen.css, --scrollbar-w). The box keeps the bar's room at
+    // all times (scrollbar-gutter), so what is read does not get wider and jump when the bar
+    // goes - a filter that leaves five rows did that (user 2026-12-21); --scrollbar-room is
+    // that room. A screen may hold one content box per view; the one shown counts. Whether it
+    // scrolls changes with what it holds, so its children are watched as well as the box.
     var boxes = row.querySelectorAll(':scope > .body > .content');
     var bar = function () {
-      var w = 0;
-      boxes.forEach(function (c) { if (c.offsetWidth) w = Math.max(w, c.offsetWidth - c.clientWidth); });
-      document.body.style.setProperty('--scrollbar-w', w + 'px'); measure();
+      var room = 0, now = 0;
+      boxes.forEach(function (c) {
+        if (!c.offsetWidth) return;
+        room = Math.max(room, c.offsetWidth - c.clientWidth);
+        if (c.scrollHeight > c.clientHeight) now = Math.max(now, c.offsetWidth - c.clientWidth);
+      });
+      barNow = now; barRoom = room;
+      document.body.style.setProperty('--scrollbar-w', now + 'px');
+      document.body.style.setProperty('--scrollbar-room', room + 'px');
+      measure();
     };
     var barWatch = new ResizeObserver(bar);
-    boxes.forEach(function (c) { barWatch.observe(c); }); bar();
+    boxes.forEach(function (c) { barWatch.observe(c); Array.prototype.forEach.call(c.children, function (k) { barWatch.observe(k); }); });
+    bar();
   }
 })();
 
@@ -412,14 +432,23 @@
  * fit the frame's inner width (never fewer than one), fixed width, the group centred by
  * the drawn justify, every card in document order into the shortest column (Pinterest),
  * again after every resize. A page adds a card by appending it to any column or to the
- * frame itself and calling window.masonryLayout(frame); cards keep their width. */
+ * frame itself and calling window.masonryLayout(frame); cards keep their width.
+ * Where every card goes is worked out first and the page is only touched when that
+ * differs from where the cards are: a resize that changes nothing moves nothing (every
+ * card used to be put into its column again on each pixel, which flickered). Cards that
+ * do change their place glide there (--motion-base); one that is new just stands. */
 (function () {
   function px(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
-  var seq = 0;
+  // The order a card was first seen in, and whether it has stood in an arrangement, are
+  // kept here and not on the card: a page fills a frame with copies of one drawn card, and
+  // a copy takes every attribute along. With the number on the card all copies had the
+  // same one, the order was whatever the last arrangement left, and each pass dealt the
+  // cards out anew - the flicker on every pixel of a resize (2026-12-21).
+  var seq = 0, order = new WeakMap(), placed = new WeakSet();
   function cards(m) {   // every card, in the order it was first seen (the drawing's, then as pages append)
     var list = Array.prototype.filter.call(m.querySelectorAll(':scope > .column > *, :scope > :not(.column)'), function (e) { return !e.classList.contains('column'); });
-    list.forEach(function (e) { if (!e.dataset.masonryIndex) e.dataset.masonryIndex = String(++seq); });
-    return list.sort(function (a, b) { return a.dataset.masonryIndex - b.dataset.masonryIndex; });
+    list.forEach(function (e) { if (!order.has(e)) order.set(e, ++seq); });
+    return list.sort(function (a, b) { return order.get(a) - order.get(b); });
   }
   function layout(m) {
     var cols = Array.prototype.slice.call(m.querySelectorAll(':scope > .column')); if (!cols.length) return;
@@ -433,12 +462,41 @@
     while (cols.length < n) { var c = cols[0].cloneNode(false); m.appendChild(c); cols.push(c); }
     while (cols.length > n) { var gone = cols.pop(); m.removeChild(gone); }
     var rowGap = px(getComputedStyle(cols[0]).rowGap) || 0, heights = cols.map(function () { return 0; });
+    // the plan: per column the cards it holds, top to bottom (a card is as high in one
+    // column as in another, the columns are equally wide)
+    var plan = cols.map(function () { return []; });
     items.forEach(function (card) {
       var j = 0; for (var i = 1; i < n; i++) { if (heights[i] < heights[j]) j = i; }
-      if (card.parentNode !== cols[j] || cols[j].lastElementChild !== card) cols[j].appendChild(card);
-      heights[j] += card.getBoundingClientRect().height + rowGap;
+      plan[j].push(card);
+      heights[j] += card.offsetHeight + rowGap;
+    });
+    var same = plan.every(function (list, c) {
+      var have = cols[c].children;
+      if (have.length !== list.length) return false;
+      for (var k = 0; k < list.length; k++) { if (have[k] !== list[k]) return false; }
+      return true;
     });
     m.dataset.columns = n;
+    if (same) return;
+    // where the cards stand now, to let them glide from there; the first arrangement of a
+    // frame and a card that was not in it before have no "from"
+    var glide = m.dataset.arranged === 'true' && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var from = glide ? items.map(function (card) { return placed.has(card) ? card.getBoundingClientRect() : null; }) : [];
+    plan.forEach(function (list, c) { list.forEach(function (card) { cols[c].appendChild(card); }); });
+    items.forEach(function (card, k) {
+      placed.add(card);
+      var was = from[k]; if (!was) return;
+      var now = card.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
+      if (!dx && !dy) return;
+      card.style.transition = 'none';
+      card.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      void card.offsetWidth;   // the start is taken before the way back begins
+      card.style.transition = 'transform var(--motion-base, 200ms ease)';
+      card.style.transform = '';
+      var done = function () { card.style.transition = ''; card.removeEventListener('transitionend', done); };
+      card.addEventListener('transitionend', done);
+    });
+    m.dataset.arranged = 'true';
   }
   function all() { document.querySelectorAll('.masonry').forEach(layout); }
   window.masonryLayout = layout;

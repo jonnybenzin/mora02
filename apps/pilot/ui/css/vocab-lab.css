@@ -103,25 +103,26 @@ body.lab-dragging, body.lab-dragging * { cursor: grabbing !important; user-selec
    the screen's body is the lab (.lab--hosted), its scrolling content the canvas, its header
    holds the Builder / Runner switch. Sizes that the lab page takes from the sketch come
    from the shell here (css/screen.css): the zones' heights, the icon column, the scrollbar.
-   Stand-ins until the compiler reads the drawn builder view (`page.flows.view.builder`:
-   the sidebar in the row, the switch in the header) and says them itself. */
+   The header is the drawn one of the builder view (title, switch, action). Stand-in until
+   the compiler reads the rest of that view (`page.flows.view.builder`): the sidebar in the row. */
 /* hosted, the sidebar is one more entry of the icon column: it starts where the column's
    last entry ends (js/screen-flows.js measures it) and moves down with the icons when a
    panel opens above it; no motion of its own, it follows the panel's holder frame by frame */
-.lab--hosted > .lab-vocabs { top: var(--lab-vocabs-top, 182px); bottom: var(--shell-footer-h, 40px); }
-body:not([data-view="builder"]) .lab--hosted > .lab-vocabs,
-body:not([data-view="builder"]) .lab--hosted > .header > .lab-switch { display: none; }
+.lab--hosted > .lab-vocabs { top: var(--lab-vocabs-top, 182px); bottom: var(--shell-footer-h, 40px); right: var(--scrollbar-w, 0px); }   /* at the edge like the icons, left of the bar when it shows */
+body:not([data-view="builder"]) .lab--hosted > .lab-vocabs { display: none; }
 /* the canvas makes room for the sidebar (which stands below the icon column, at the same
    edge) instead of for the icons alone */
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .content.lab-canvas { transition: padding-right var(--motion-base); }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=open] > .content.lab-canvas { padding-right: var(--lab-vocabs-w); }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=closed] > .content.lab-canvas { padding-right: var(--lab-rail-w); }
 /* the switch stands in the middle of the same room the chain is centred in: the header
-   ends at the icon column, the room at the sidebar's left edge */
-body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header { padding-left: 0; transition: padding-right var(--motion-base);
-  padding-right: max(0px, calc(var(--lab-vocabs-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
+   ends at the icon column, the room at the sidebar's left edge. The header's own drawn
+   padding (space.040, the same on both sides) stays inside that room, so the three drawn
+   columns - title, switch, action - are as wide as each other and the switch is over the chain */
+body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header { transition: padding-right var(--motion-base);
+  padding-right: calc(var(--space-040) + max(0px, var(--lab-vocabs-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=closed] > .header {
-  padding-right: max(0px, calc(var(--lab-rail-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
+  padding-right: calc(var(--space-040) + max(0px, var(--lab-rail-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
 .lab--hosted.is-resizing > .header, .lab--hosted.is-resizing > .content { transition: none !important; }
 /* not drawn: what a step made that is text (a prompt, a description) stands where a
    picture would */

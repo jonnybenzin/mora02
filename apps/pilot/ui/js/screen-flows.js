@@ -23,10 +23,6 @@
   var catalogue = q('.content[data-view=catalogue]'), runsView = q('.content[data-view=runs]');
 
   function set(el, sel, text) { var n = q(sel, el); if (n) n.textContent = text == null ? '' : String(text); return n; }
-  function tone(el, prefix, name) {   // one tone class of a family (static-dot--green) at a time
-    el.className.split(/\s+/).forEach(function (c) { if (c.indexOf(prefix + '--') === 0) el.classList.remove(c); });
-    if (name) el.classList.add(prefix + '--' + name);
-  }
   function when(ts) {
     if (!ts) return '';
     var d = new Date(ts); if (isNaN(d)) return String(ts);
@@ -55,53 +51,101 @@
     if (window.masonryLayout) window.masonryLayout(m);
   }
 
-  /* runs: one row per run, newest first as the API lists them; dot and badge say the state */
-  var STATE = { running: ['green', true], failed: ['red', false], waiting: ['orange', true], finished: ['green', false] };
+  /* runs: one row per run, newest first as the API lists them; the badge says the state.
+   * The drawing holds one sample row per state; what a state looks like (tone, active) is
+   * its sample's badge as drawn and is taken from there, never said here. LABEL is the one
+   * thing this file knows: which drawn label stands for which state of the engine
+   * (mora02_core/pipeline/runstate.py). A state without a sample gets the look of the
+   * first sample and its own name. The filter chips carry the same labels. */
+  var LABEL = { running: 'running', paused: 'paused', done: 'finished', failed: 'failed', cancelled: 'canceled', stale: 'stale' };
+  var drawn = null;   // {row, divider, badges: {label: badge}} - the samples, read once before the first fill
+  function key(text) { return String(text || '').trim().toLowerCase(); }
+  function stateOf(r) { return r.waiting_gate ? 'paused' : (r.state || (r.failed ? 'failed' : (r.active ? 'running' : 'done'))); }
+  function runList() { return runsView && qa('.list', runsView).filter(function (l) { return q(':scope > .list-row, :scope > .static-divider', l); })[0]; }
   function fillRuns(runs) {
     // the drawing has a frame `list` holding the list copy: the one that holds the rows is the list
-    var list = runsView && qa('.list', runsView).filter(function (l) { return q(':scope > .list-row', l); })[0]; if (!list) return;
-    var rows = qa(':scope > .list-row', list), dividers = qa(':scope > .static-divider', list);
-    var tplRow = (rows.filter(function (r) { return !r.classList.contains('is-disabled'); })[0] || rows[0]);
-    if (!tplRow) return;
-    tplRow = tplRow.cloneNode(true);
-    // the sample's own forced states (is-active, is-pulse) are the drawing's; a row says its own
-    qa('.static-dot, .static-badge', tplRow).forEach(function (n) {
-      n.className.split(/\s+/).forEach(function (c) { if (c.indexOf('is-') === 0) n.classList.remove(c); });
-    });
-    var tplDiv = dividers.length ? dividers[0].cloneNode(true) : null;
+    var list = runList(); if (!list) return;
+    if (!drawn) {
+      var rows = qa(':scope > .list-row', list), dividers = qa(':scope > .static-divider', list);
+      if (!rows.length) return;
+      drawn = { row: rows[0].cloneNode(true), divider: dividers.length ? dividers[0].cloneNode(true) : null, badges: {}, first: null };
+      rows.forEach(function (r) {
+        var b = q('.static-badge', r); if (!b) return;
+        drawn.badges[key(b.textContent)] = b.cloneNode(true);
+        drawn.first = drawn.first || drawn.badges[key(b.textContent)];
+      });
+    }
     while (list.firstChild) list.removeChild(list.firstChild);
-    if (tplDiv) list.appendChild(tplDiv.cloneNode(true));
+    if (drawn.divider) list.appendChild(drawn.divider.cloneNode(true));
     runs.forEach(function (r) {
-      var el = tplRow.cloneNode(true);
-      el.dataset.run = r.run_id;
-      var state = r.waiting_gate ? 'waiting' : (r.state || (r.failed ? 'failed' : (r.active ? 'running' : 'finished')));
-      var look = STATE[state] || ['gray', false];
-      var dot = q('.static-dot', el);
-      if (dot) { tone(dot, 'static-dot', look[0] === 'gray' ? '' : look[0]); dot.classList.toggle('is-pulse', look[1]); }
-      var badge = q('.static-badge', el);
-      if (badge) { tone(badge, 'static-badge', look[0]); badge.classList.toggle('is-pulse', look[1]); set(badge, '.label', state.toUpperCase()); }
+      var el = drawn.row.cloneNode(true), state = stateOf(r);
+      el.dataset.run = r.run_id; el.dataset.state = state;
+      var badge = q('.static-badge', el), sample = drawn.badges[LABEL[state] || state];
+      if (badge) {
+        var look = (sample || drawn.first).cloneNode(true);
+        if (!sample) set(look, '.label', state);
+        badge.parentNode.replaceChild(look, badge);
+      }
       set(el, ':scope > .title', r.pipeline || r.run_id);
       var step = r.current || r.last_op || '';
       var count = (r.steps_total ? (r.steps_done || 0) + '/' + r.steps_total : (r.steps_done || 0)) + ' steps';
       set(el, ':scope > .text', step ? step + ' · ' + count : count);
       set(el, ':scope > .meta', when(r.ts) + (r.trigger ? ' · ' + r.trigger : ''));
-      var media = q(':scope > .media', el); if (media) { media.style.backgroundImage = ''; media.removeAttribute('data-slot'); }
+      // the sample's picture is the drawing's, not this run's: the place stays, empty, until
+      // the list of runs says what a run made (its detail does; the list does not yet)
+      var thumb = q(':scope > .static-thumb, :scope > .media', el); if (thumb) { thumb.style.backgroundImage = 'none'; }
       list.appendChild(el);
-      if (tplDiv) list.appendChild(tplDiv.cloneNode(true));
+      if (drawn.divider) list.appendChild(drawn.divider.cloneNode(true));
+    });
+    filterRuns();
+  }
+  /* The filter chips: one is pressed at a time. A chip whose label is a state's shows the
+   * runs in that state, any other (All Runs) shows all. A row that does not count is not
+   * there, with the divider that follows it. */
+  function chips() { return runsView ? qa('.filters .select-chip', runsView) : []; }
+  function filterRuns() {
+    var list = runList(); if (!list) return;
+    var on = chips().filter(function (c) { return c.getAttribute('aria-pressed') === 'true'; })[0];
+    var want = on ? Object.keys(LABEL).filter(function (st) { return LABEL[st] === key(on.textContent); })[0] : null;
+    qa(':scope > .list-row', list).forEach(function (row) {
+      var out = !!want && row.dataset.state !== want;
+      row.classList.toggle('is-hidden', out);   // the compiler's own class for what is not shown
+      var div = row.nextElementSibling; if (div && div.classList.contains('static-divider')) div.classList.toggle('is-hidden', out);
     });
   }
+  document.addEventListener('click', function (e) {
+    var chip = e.target.closest && e.target.closest('.select-chip'); if (!chip || chips().indexOf(chip) < 0) return;
+    // base.js has flipped the chip already; here exactly the clicked one is on
+    chips().forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+    filterRuns();
+  });
 
   /* ── a flow or a run, opened: the builder view holds the chain ─────────────
    * The chain, the sidebar of vocabularies and what a step does when it is carried, opened
    * or run are the lab's (js/vocab-lab.js, css/vocab-lab.css - built and tried out on
    * vocab-lab.html). This screen is its host: the body is the lab, the builder view's
-   * scrolling content its canvas, the header holds the Builder / Runner switch. The lab is
-   * fetched when the first flow or run is opened. A flow is loaded into the chain; a run
-   * shows the flow it ran, each step in the state the run left it in, with what it made.
+   * scrolling content its canvas. The lab is fetched when the first flow or run is opened.
+   * A flow is loaded into the chain; a run shows the flow it ran, each step in the state
+   * the run left it in, with what it made.
    *
-   * Not here yet: saving the chain as the flow, and starting a run from it. */
+   * The builder view's header is drawn: the flow's name to the left (a title field, written
+   * like a step's name), the Builder / Runner switch in the middle, one action to the right.
+   * The runner view draws the same header with its own action; here the lab lives in the
+   * builder view in both modes, so the Runner's action is taken from that drawing and
+   * stands in the place of the Builder's while the Runner is on.
+   *   Save Flow  writes the chain under the name in the title (the flow's own name: over
+   *              it; another name: a new flow beside it - nothing is deleted from here)
+   *   Run Flow   starts the chain as it stands, saved or not, and shows the run */
   var bodyBox = q('.page > .main > .row > .body'), builder = q('.content[data-view=builder]');
-  var board = builder && q(':scope > .board', builder), headline = board && q(':scope > .h1', board);
+  var board = builder && q(':scope > .board', builder);
+  var head = bodyBox && q(':scope > .header[data-view="builder"]', bodyBox);
+  var titleField = head && q(':scope > .title .input-title-field', head), metaLine = head && q(':scope > .title > .meta', head);
+  var actionBox = head && q(':scope > .action', head);
+  // the two actions as drawn: the builder's own, and the runner view's from its header
+  var ACTIONS = { builder: actionBox && q(':scope > .trigger', actionBox),
+                  runner: (function () { var t = bodyBox && q(':scope > .header[data-view="runner"] > .action > .trigger', bodyBox); return t ? t.cloneNode(true) : null; })() };
+  if (ACTIONS.builder) ACTIONS.builder.dataset.act = 'save';
+  if (ACTIONS.runner) ACTIONS.runner.dataset.act = 'run';
   var cameFrom = 'catalogue', polling = null, labReady = null, open = null, FLOWS = {};   // FLOWS: the names of the saved flows   // open: {flow} or {run, sig: what the chain was built from}
 
   function script(src) {
@@ -142,7 +186,9 @@
       new MutationObserver(entries).observe(icons, { childList: true });
       entries();
     }
-    make('div', 'lab-switch', q(':scope > .header', bodyBox));
+    // the drawn switch is the lab's: its box carries the name the lab listens under
+    var switchBox = head && q(':scope > .switch', head);
+    if (switchBox) switchBox.classList.add('lab-switch'); else make('div', 'lab-switch', q(':scope > .header', bodyBox));
     labReady = (window.vocabForm ? Promise.resolve() : script('js/vocab-form.js'))
       .then(function () { return script('js/vocab-lab.js'); })
       .then(function () {
@@ -155,8 +201,26 @@
       .then(function () { window.vocabLab.host({ mode: onMode, decide: onDecide }); return window.vocabLab; });
     return labReady;
   }
-  function showOpen(title) {
-    if (headline) headline.textContent = title;
+  /* The header of what is open: its name in the title field, a line about it below. A run
+   * is not renamed and not saved: its name is read only. */
+  function slug(text) {   // a flow's name is its file's name: lowercase letters, digits, dashes
+    return String(text || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  }
+  function say(text) { if (metaLine) metaLine.textContent = text || ''; }
+  function action(mode) {
+    var want = ACTIONS[mode === 'runner' ? 'runner' : 'builder']; if (!actionBox || !want) return;
+    var now = q(':scope > .trigger', actionBox);
+    if (now !== want) { if (now) actionBox.replaceChild(want, now); else actionBox.appendChild(want); }
+    // a run that is shown has been started already and is not the flow: neither action is its
+    want.disabled = !!(open && open.run);
+  }
+  function showOpen(title, about) {
+    if (titleField) {
+      titleField.value = title; titleField.dataset.before = title;
+      titleField.readOnly = !!(open && open.run);
+    }
+    say(about);
+    action(open && open.run ? 'runner' : 'builder');
     if (document.body.dataset.view !== 'builder') cameFrom = document.body.dataset.view || 'catalogue';
     showView('builder');
     window.vocabLab.measure();   // the canvas has a size only now
@@ -174,8 +238,8 @@
     var flow = await r.json();
     L.load(flow);
     L.mode('builder');
-    open = { flow: flow.name || name };
-    showOpen(flow.name || name);
+    open = { flow: flow.name || name, spec: flow };
+    showOpen(flow.name || name, flow.description || '');
     address('#flow=' + encodeURIComponent(name));
     return true;
   }
@@ -236,7 +300,7 @@
     L.mode('runner');
     var state = run.waiting_gate ? 'waiting' : (run.state || '');
     open.state = state; open.data = run;
-    showOpen((run.pipeline || id) + ' · ' + when(run.ts) + (state ? ' · ' + state : ''));
+    showOpen(run.pipeline || id, when(run.ts) + (state ? ' · ' + state : ''));
     L.show(statesOf(run, L.chain().map(function (s) { return { id: s.id, gate: s.op === 'gate' }; })));
     address('#run=' + encodeURIComponent(id));
     var over = { done: 1, failed: 1, cancelled: 1, finished: 1 };
@@ -252,8 +316,80 @@
    * Builder gives every step its resting look back: the flow, to be changed. */
   function onMode(mode) {
     clearTimeout(polling);
+    action(mode);
+    if (titleField) titleField.readOnly = mode === 'runner' || !!(open && open.run);
     if (mode === 'runner' && open && open.run) openRun(open.run);
   }
+  /* Writing the flow's name, as a step's name is written (js/vocab-lab.js): Enter leaves
+   * the field, Escape brings back the name it had, leaving tidies what was typed - here
+   * into a name a file can have. */
+  if (titleField) {
+    titleField.addEventListener('focus', function () { titleField.dataset.before = titleField.value; });
+    titleField.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); titleField.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); titleField.value = titleField.dataset.before || ''; titleField.blur(); }
+    });
+    titleField.addEventListener('blur', function () {
+      titleField.value = slug(titleField.value) || titleField.dataset.before || '';
+    });
+  }
+  // the chain as a flow: what was loaded (its description, its tags) with the steps as they stand
+  function specNow() {
+    var spec = {}, was = (open && open.spec) || {};
+    Object.keys(was).forEach(function (k) { spec[k] = was[k]; });
+    spec.name = slug(titleField && titleField.value) || was.name || '';
+    spec.steps = window.vocabLab.flow();
+    return spec;
+  }
+  async function reply(r) {
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : (d.error || ('HTTP ' + r.status)));
+    return d;
+  }
+  async function saveFlow() {
+    if (!open || open.run) return;
+    var spec = specNow(); if (!spec.name) { say('The flow needs a name.'); return; }
+    var own = spec.name === open.flow;
+    try {
+      await reply(await fetch(SR + '/pipeline/flow/' + encodeURIComponent(spec.name) + (own ? '?overwrite=true' : ''),
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) }));
+      FLOWS[spec.name] = true;
+      open = { flow: spec.name, spec: spec };
+      address('#flow=' + encodeURIComponent(spec.name));
+      say('Saved ' + when(new Date()) + (own ? '' : ' as a new flow'));
+      load();   // the catalogue behind shows it
+    } catch (err) { say('Not saved: ' + err.message); }
+  }
+  /* Run Flow: the chain as it stands is started through Pilot (which files a run that stops
+   * for a person in the inbox). The call only answers when the run is over or waits, so the
+   * run is named here and shown at once; what the call says in the end matters only when
+   * the run never started. */
+  function newRunId() {   // YYYYMMDD_HHMMSS_<8 hex>, as the runner makes them
+    var d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; }, hex = '';
+    var bytes = new Uint8Array(4); window.crypto.getRandomValues(bytes);
+    for (var i = 0; i < bytes.length; i++) hex += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+    return '' + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '_' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + '_' + hex;
+  }
+  async function runFlow() {
+    if (!open || open.run) return;
+    var spec = specNow(), id = newRunId(), btn = ACTIONS.runner;
+    if (btn) btn.disabled = true;
+    say('Starting…');
+    fetch(API_BASE + '/pipeline/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ spec: spec, title: spec.name, run_id: id }) })
+      .then(reply).catch(function (err) { if (!open || open.run !== id) say('Not started: ' + err.message); });
+    // the run's record is written when it starts: a moment, then it can be shown
+    for (var tries = 0; tries < 10; tries++) {
+      await new Promise(function (ok) { setTimeout(ok, 700); });
+      if (open && open.run) return;   // something else was opened meanwhile
+      if (await openRun(id).catch(function () { return false; })) return;
+    }
+    if (btn) btn.disabled = false;
+  }
+  document.addEventListener('click', function (e) {
+    var act = e.target.closest && e.target.closest('.page > .main > .row > .body > .header > .action > .trigger'); if (!act || act.disabled) return;
+    if (act.dataset.act === 'save') saveFlow(); else if (act.dataset.act === 'run') runFlow();
+  });
   /* A run that waits at a stop is decided where it stands: the decision goes the way of
    * the inbox (Pilot files every waiting run there and resumes it). */
   async function onDecide(approved) {
@@ -272,7 +408,7 @@
       if (!sent.ok) throw new Error('HTTP ' + sent.status);
       openRun(open.run);
     } catch (err) {
-      if (headline) headline.textContent = (open.data && open.data.pipeline || open.run) + ' · ' + err.message;
+      say(err.message);
     }
   }
   function showView(view) {
