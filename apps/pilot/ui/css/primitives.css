@@ -1148,14 +1148,13 @@
 }
 .static-badge > .label {
   color: var(--color-blue-90);
-  min-width: min(72px, 100%);
+  min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
-  text-align: center;
   display: block;
-  overflow: visible;
-  white-space: normal;
-  text-overflow: clip;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: none;
 }

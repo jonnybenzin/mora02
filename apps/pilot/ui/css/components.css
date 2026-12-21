@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-vocab, .vocab),
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-vocab, .vocab) * {
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .vocab),
+:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -344,7 +344,7 @@
   display: block;
   width: 20px;
   height: 20px;
-  color: var(--ink-primary);
+  color: var(--ink-secondary);
 }
 .sidebar-vocab > .header > .title {
   color: var(--ink-primary);
@@ -409,6 +409,7 @@
   height: var(--icon-md);
 }
 .sidebar-vocab--closed > .header > .title {
+  color: var(--ink-secondary);
   min-width: min(4px, 100%);
   display: none;
 }
@@ -462,7 +463,7 @@
   display: block;
   width: 20px;
   height: var(--icon-md);
-  color: var(--ink-primary);
+  color: var(--ink-secondary);
 }
 .sidebar-bucket > .header > .title {
   color: var(--ink-primary);
@@ -530,6 +531,67 @@
   margin-left: var(--space-000);
 }
 
+/* sidebar-inbox */
+/* from sidebar-inbox.default */
+.sidebar-inbox {
+  background: var(--color-black-60);
+  padding: var(--space-012);
+  border-top-left-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: start;
+}
+.sidebar-inbox > .header {
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+  width: 166px;
+  height: 24px;
+}
+.sidebar-inbox > .header > .ico-inbox {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--ink-secondary);
+}
+.sidebar-inbox > .header > .title {
+  color: var(--ink-primary);
+  min-width: min(146px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+.sidebar-inbox > .actions {
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.sidebar-inbox > .actions > .trigger {
+  min-height: auto;
+  height: 30px;
+}
+.sidebar-inbox > .sections {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
+  align-items: flex-start;
+  align-self: stretch;
+  overflow: hidden;
+}
+.sidebar-inbox > .sections > .list {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+}
+
 /* sidebar-feedback */
 /* from sidebar-feedback.default */
 .sidebar-feedback {
@@ -556,7 +618,7 @@
   display: block;
   width: var(--icon-md);
   height: var(--icon-md);
-  color: var(--color-gray-100);
+  color: var(--ink-secondary);
 }
 .sidebar-feedback > .header > .feedback {
   color: var(--ink-primary);
@@ -5783,7 +5845,6 @@
   align-items: center;
   justify-content: flex-start;
   align-self: start;
-  width: auto;
   overflow: visible;
   transition: background-color var(--motion-list-row-background), box-shadow var(--motion-list-row-shadow), transform var(--motion-list-row-scale);
 }
@@ -5804,7 +5865,6 @@
 .list-row > .title {
   color: var(--ink-primary);
   margin: var(--space-004) var(--space-000);
-  min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
   align-self: center;
@@ -5826,7 +5886,6 @@
   display: -webkit-box;
   overflow: hidden;
   white-space: normal;
-  text-overflow: clip;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
@@ -5839,56 +5898,50 @@
   align-self: center;
   height: auto;
   max-width: 100px;
-  text-align: right;
   display: -webkit-box;
   overflow: hidden;
   white-space: normal;
-  text-overflow: clip;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
-.list-row > .static-badge {
+.list-row > .badge {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 125px;
+  align-self: stretch;
+}
+.list-row > .badge > .static-badge {
   min-width: 0;
-  margin-right: var(--space-004);
 }
 
 /* from list-row.disabled */
 .list-row[aria-disabled=true],
 .list-row.is-disabled {
-  padding-right: var(--space-004);
   opacity: var(--alpha-disabled);
-  width: fit-content;
-  overflow: hidden;
   cursor: not-allowed;
 }
-.list-row[aria-disabled=true] > .title,
-.list-row.is-disabled > .title {
-  min-width: min(54px, 100%);
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: none;
-  height: auto;
+.list-row[aria-disabled=true] > .ico-drag,
+.list-row.is-disabled > .ico-drag {
+  width: 24px;
+  height: 24px;
 }
-.list-row[aria-disabled=true] > .text,
-.list-row.is-disabled > .text {
-  flex: 0 0 auto;
-  display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-line-clamp: none;
-  height: auto;
+.list-row[aria-disabled=true] > .lorem-ipsum-dolor-sit-amet-consectetur-adipiscing-elit,
+.list-row.is-disabled > .lorem-ipsum-dolor-sit-amet-consectetur-adipiscing-elit {
+  color: var(--ink-secondary);
+  margin: var(--space-004) var(--space-000);
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
   width: auto;
-}
-.list-row[aria-disabled=true] > .meta,
-.list-row.is-disabled > .meta {
-  margin-right: var(--space-012);
-  flex: 0 0 auto;
-  display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-line-clamp: none;
+  align-self: center;
   height: auto;
-  width: auto;
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 /* from list-row.dragging */
@@ -5900,6 +5953,14 @@
   z-index: 1;
   cursor: grabbing;
 }
+.list-row.is-dragging > .ico-drag {
+  width: 24px;
+  height: 24px;
+}
+.list-row.is-dragging > .badge,
+.list-row.is-hover > .badge {
+  margin-right: 4px;
+}
 
 /* from list-row.hover */
 .list-row.is-hover {
@@ -5908,6 +5969,11 @@
 @media (hover: hover) {
 .list-row:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
   background: var(--color-gray-05);
+}
+}
+@media (hover: hover) {
+.list-row:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .badge {
+  margin-right: 4px;
 }
 }
 .list-row.list-row--bucket {
