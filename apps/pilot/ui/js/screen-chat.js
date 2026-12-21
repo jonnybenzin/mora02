@@ -34,6 +34,9 @@
     if (d.toDateString() === today.toDateString()) return time;
     return d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== today.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + time;
   }
+  // a session's cost: cents as usual, and a sum below one cent with the digits that show it
+  // (one short answer from haiku is some 0.0005$ and stood there as 0.00$, user 2026-12-21)
+  function money(v) { v = Number(v) || 0; return (v > 0 && v < 0.01 ? v.toFixed(4) : v.toFixed(2)) + '$'; }
   function modelLabel() { var lit = sw && sw.querySelector('.select-switch-option[aria-checked=true] .label'); return lit ? lit.textContent.trim() : 'Model'; }
   function modelKey(value) { return String(value || '').trim().toLowerCase().split(/\s+/)[0]; }
   function nearBottom() { return content.scrollHeight - content.scrollTop - content.clientHeight < 120; }
@@ -62,7 +65,15 @@
   function addAnswer(label, ts) {
     var el = tplAnswer.cloneNode(true);
     el.setAttribute('aria-busy', 'true');
-    q('.author', el).textContent = label || modelLabel(); q('.time', el).textContent = now(ts);
+    var who = label || modelLabel(), author = q('.author', el);
+    author.textContent = who; q('.time', el).textContent = now(ts);
+    // The name is written in the tone of the model's key in the switch (drawn there:
+    // green the local model, pink Claude's), on the step the answer's own green is drawn
+    // at. Stand-in until an answer is drawn per tone (user 2026-12-21: HAIKU stood in green).
+    var key = sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) {
+      var l = k.querySelector('.label'); return l && l.textContent.trim() === who; });
+    var tone = key && (/(?:^|\s)tone-([a-z]+)/.exec(key.className) || [])[1];
+    if (tone && tone !== 'green') author.style.color = 'var(--color-' + tone + '-60)';
     thread.appendChild(el); scrollDown(true); return el;
   }
   function setAnswer(el, text, done) {
@@ -105,7 +116,7 @@
     });
     var key = keyOf(d.model);
     if (key && key.getAttribute('aria-checked') !== 'true' && window.selectSwitchChoose) window.selectSwitchChoose(key);
-    if (costEl) costEl.textContent = (Number(d.cost_usd) || 0).toFixed(2) + '$';
+    if (costEl) costEl.textContent = money(d.cost_usd);
     scrollDown(true);
   }
   async function openSession(id) {   // true when the session is there and now shown
@@ -139,7 +150,7 @@
     if (!sid || !costEl) return;
     try {
       var r = await fetch(API_BASE + '/session/' + sid + '/status'); if (!r.ok) return;
-      var d = await r.json(); costEl.textContent = (Number(d.cost_usd) || 0).toFixed(2) + '$';
+      var d = await r.json(); costEl.textContent = money(d.cost_usd);
     } catch (e) {}
   }
 
