@@ -1,0 +1,319 @@
+/* pixel-player.js - plays the pixel animations of pixel/<name>.json on the page.
+ *
+ * An animation is painted in the pixel lab (pixel-lab.html) and kept as data: a grid,
+ * the pictures (frames) and how the pixels travel between them. The maths is the
+ * motor's (js/pixel-motion.js, fetched when the first animation is needed); this file
+ * only puts animations on elements and draws what the motor returns - the same that
+ * the lab's stage draws, so what is painted there is what runs here.
+ *
+ * Where an animation runs:
+ *   <span data-pix="loader"></span>      the element names it
+ *   an icon of the same name             <svg class="ico"><use href="icons/icons.svg#loader"/></svg>
+ *                                        is played by the animation `loader`: the name is
+ *                                        the identity. This is how the drawing says which
+ *                                        animation stands where - the icon is placed (and
+ *                                        swapped for another) in Penpot like any icon, its
+ *                                        drawing is the picture at rest, and the compiler
+ *                                        needs to know nothing about animations
+ *   pixel/index.json "use"               a selector names it, for a part the compiler
+ *                                        writes without knowing animations yet
+ *                                        ({".static-loader": "loader"}): a stand-in
+ *                                        until the drawing can say which one stands where
+ * The element gives the room (its box) and the ink (its colour): the picture is as large
+ * as fits in whole pixels and stands in the middle; an animation with inks of its own
+ * (a port: two colours a pixel) uses those. Anything the element held is hidden while
+ * the animation is on it (class has-pix) and comes back when it is taken off.
+ *
+ * The data (pixel/<name>.json):
+ *   {"name", "grid": {"W", "H"},
+ *    "frames": [{"name", "rows": ["..#..", ...]}],   '.' nothing, '#' a pixel in the ink,
+ *                                                    0-9a-z a pixel in inks[that place]
+ *    "inks":   ["--ink-primary", ...],               custom properties or colours, optional
+ *    "motion": {...},                                the motor's parameters (pixel-motion.js DEFAULTS, plus glow, glowSize)
+ *    "play":   "loop" | "once" | "random" | "still"}
+ *        loop    frame 1 -> 2 -> ... -> 1, for ever      once   to the last frame, then rest
+ *        random  the frames in a shuffled order, seeded  still  frame 1; go() moves it
+ *
+ * window.pixelPlayer
+ *   mount(el, name)     put the animation on the element (again: replaces what ran)
+ *   unmount(el)         take it off
+ *   go(el, frame)       travel from the picture that shows to another one, by name or index
+ *                       (a port joins, a logo folds); resolves when it has arrived
+ *   show(el, frame)     the same without the travel
+ *   load(name)          the data, fetched once
+ *   scan(root)          mount what is named under root (done on load and when nodes come)
+ * Who has asked the system for less motion sees every animation at rest (frame 1).
+ */
+(function () {
+  'use strict';
+  if (window.pixelPlayer) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  var here = (document.currentScript && document.currentScript.src) || '';
+  var UI = here ? here.replace(/js\/pixel-player\.js.*$/, '') : '';   // the ui folder, whatever page this runs on
+  var motor = null, index = null, files = {}, live = new Map(), uid = 0;
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function getMotor() {
+    if (window.PixelMotion) return Promise.resolve(window.PixelMotion);
+    motor = motor || new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = UI + 'js/pixel-motion.js';
+      s.onload = function () { ok(window.PixelMotion); };
+      s.onerror = function () { no(new Error('pixel-motion.js did not load')); };
+      document.head.appendChild(s);
+    });
+    return motor;
+  }
+  function getIndex() {
+    index = index || fetch(UI + 'pixel/index.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+    return index;
+  }
+  function load(name) {
+    if (typeof name === 'object' && name) return Promise.resolve(name);   // the data itself (the lab plays what is not saved yet)
+    files[name] = files[name] || fetch(UI + 'pixel/' + encodeURIComponent(name) + '.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('pixel/' + name + '.json: HTTP ' + r.status); return r.json(); });
+    return files[name];
+  }
+
+  // a frame's rows as the motor's sheet: every pixel with the place of its ink
+  function sheetOf(P, data, frame) {
+    var cells = [];
+    (frame.rows || []).forEach(function (row, y) {
+      for (var x = 0; x < row.length; x++) {
+        var ch = row[x];
+        if (ch === '.' || ch === ' ') continue;
+        cells.push([x, y, ch === '#' ? 0 : parseInt(ch, 36) || 0]);
+      }
+    });
+    return P.sheetFromCells(data.grid.W, data.grid.H, cells, frame.name || 'frame');
+  }
+  function inkOf(data, c) {
+    var inks = data.inks;
+    if (!inks || !inks.length) return 'currentColor';
+    var ink = inks[c] || inks[0];
+    return ink.indexOf('--') === 0 ? 'var(' + ink + ')' : ink;
+  }
+  function frameAt(data, which) {
+    if (typeof which === 'number') return Math.max(0, Math.min(data.frames.length - 1, which));
+    for (var i = 0; i < data.frames.length; i++) if (data.frames[i].name === which) return i;
+    return -1;
+  }
+
+  /* One animation on one element. */
+  function Run(el, data, P) {
+    this.el = el; this.data = data; this.P = P;
+    this.sheets = data.frames.map(function (f) { return sheetOf(P, data, f); });
+    this.motion = Object.assign({}, data.motion || {}, { gridW: data.grid.W, gridH: data.grid.H });
+    this.shown = 0; this.seq = null; this.raf = 0; this.t0 = 0; this.rects = []; this.done = null;
+    this.svg = document.createElementNS(NS, 'svg');
+    this.svg.setAttribute('class', 'pix');
+    this.svg.setAttribute('aria-hidden', 'true');
+    this.svg.setAttribute('viewBox', '0 0 ' + data.grid.W + ' ' + data.grid.H);
+    this.svg.style.cssText = 'display:block;flex:none;overflow:visible;margin:auto';
+    this.group = document.createElementNS(NS, 'g');
+    var glow = Number(this.motion.glow) || 0;
+    if (glow && P.glowFilter) {
+      var id = 'pix-glow-' + (++uid), defs = document.createElementNS(NS, 'defs');
+      defs.innerHTML = P.glowFilter(id, 1, glow, Number(this.motion.glowSize) || 0.5);
+      this.svg.appendChild(defs);
+      this.group.setAttribute('filter', 'url(#' + id + ')');
+    }
+    this.svg.appendChild(this.group);
+    el.classList.add('has-pix');
+    el.appendChild(this.svg);
+    var self = this;
+    // the room may change (a panel opens, a window is dragged): the picture follows in whole pixels
+    this.sizes = 'ResizeObserver' in window ? new ResizeObserver(function () { self.fit(); }) : null;
+    if (this.sizes) this.sizes.observe(el);
+    // out of sight nothing is drawn: a loader in a folded step costs nothing
+    this.sight = 'IntersectionObserver' in window ? new IntersectionObserver(function (seen) {
+      self.seen = seen[seen.length - 1].isIntersecting;
+      if (self.seen && self.seq && !self.raf) self.tick();
+    }) : null;
+    this.seen = true;
+    if (this.sight) this.sight.observe(el);
+    this.fit();
+    this.begin();
+  }
+  Run.prototype.fit = function () {
+    var box = this.el.getBoundingClientRect(), W = this.data.grid.W, H = this.data.grid.H;
+    var cs = getComputedStyle(this.el);
+    var w = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var h = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (this.svg.parentNode === this.el && this.svg.offsetHeight && !h) h = 0;
+    // a room without a height of its own (an inline span) takes the picture's: the width decides
+    var cell = Math.floor(Math.min(w / W, h > 1 ? h / H : w / W));
+    if (!(cell >= 1)) cell = Number(this.data.cell) || 4;   // no room yet: the size it was painted for
+    this.svg.setAttribute('width', W * cell);
+    this.svg.setAttribute('height', H * cell);
+  };
+  Run.prototype.pool = function (n) {
+    while (this.rects.length < n) { var r = document.createElementNS(NS, 'rect'); this.group.appendChild(r); this.rects.push(r); }
+    for (var i = n; i < this.rects.length; i++) this.rects[i].setAttribute('opacity', 0);
+  };
+  Run.prototype.draw = function (f) {
+    var i = 0, self = this;
+    this.pool(f.ghosts.reduce(function (s, g) { return s + g.length; }, 0) + f.rects.length);
+    f.ghosts.concat([f.rects]).forEach(function (layer) {
+      layer.forEach(function (r) {
+        var el = self.rects[i++]; if (!el) return;
+        if (!(r.a > 0) || !(r.s > 0)) { el.setAttribute('opacity', 0); return; }
+        el.setAttribute('x', r.x); el.setAttribute('y', r.y);
+        el.setAttribute('width', r.s); el.setAttribute('height', r.s);
+        el.setAttribute('opacity', r.a);
+        el.setAttribute('fill', r.color || inkOf(self.data, r.c));
+        if (r.r) el.setAttribute('transform', 'rotate(' + r.r + ' ' + (r.x + r.s / 2) + ' ' + (r.y + r.s / 2) + ')');
+        else el.removeAttribute('transform');
+      });
+    });
+  };
+  // one picture at rest: its pixels as they are, no motor needed
+  Run.prototype.rest = function (i) {
+    var sh = this.sheets[i] || this.sheets[0], self = this;
+    this.stop(); this.shown = i;
+    this.pool(sh.cells.length);
+    sh.cells.forEach(function (c, k) {
+      var el = self.rects[k];
+      el.setAttribute('x', c.x); el.setAttribute('y', c.y); el.setAttribute('width', 1); el.setAttribute('height', 1);
+      el.setAttribute('opacity', 1); el.setAttribute('fill', inkOf(self.data, c.c || 0)); el.removeAttribute('transform');
+    });
+  };
+  Run.prototype.stop = function () { cancelAnimationFrame(this.raf); this.raf = 0; this.seq = null; };
+  Run.prototype.tick = function () {
+    var self = this;
+    var step = function (now) {
+      self.raf = 0;
+      if (!self.seq) return;
+      var ms = now - self.t0;
+      self.draw(self.P.at(self.seq, ms));
+      if (!self.seq.loop && ms >= self.seq.total) {   // arrived: the last picture, exactly
+        var end = self.endAt, done = self.done;
+        self.done = null;
+        self.rest(end);
+        if (done) done();
+        return;
+      }
+      if (self.seen && self.el.isConnected) self.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  };
+  Run.prototype.run = function (seq, endAt) {
+    this.stop(); this.seq = seq; this.endAt = endAt; this.t0 = performance.now(); this.tick();
+  };
+  Run.prototype.begin = function () {
+    var play = this.data.play || 'loop', n = this.sheets.length;
+    if (n < 2 || play === 'still' || (calm && calm.matches)) { this.rest(0); return; }
+    if (play === 'random') this.run(this.P.randomLoop(this.sheets, this.motion, Math.max(4, n)), 0);
+    else this.run(this.P.sequence(this.sheets, this.motion, play !== 'once'), n - 1);
+  };
+  Run.prototype.go = function (which, still) {
+    var to = frameAt(this.data, which), self = this;
+    if (to < 0) return Promise.reject(new Error('no frame ' + which + ' in ' + this.data.name));
+    if (still || to === this.shown || (calm && calm.matches)) { this.rest(to); return Promise.resolve(); }
+    return new Promise(function (ok) {
+      if (self.done) self.done();   // a travel that is cut short has ended for whoever waited
+      self.done = ok;
+      self.run(self.P.sequence([self.sheets[self.shown], self.sheets[to]], self.motion, false), to);
+      self.shown = to;
+    });
+  };
+  Run.prototype.end = function () {
+    this.stop();
+    if (this.sizes) this.sizes.disconnect();
+    if (this.sight) this.sight.disconnect();
+    if (this.svg.parentNode) this.svg.parentNode.removeChild(this.svg);
+    this.el.classList.remove('has-pix');
+  };
+
+  function mount(el, name) {
+    return Promise.all([getMotor(), load(name)]).then(function (got) {
+      unmount(el);
+      var data = got[1];
+      if (!data || !data.grid || !data.frames || !data.frames.length) throw new Error('pixel/' + name + ': no frames');
+      var run = new Run(el, data, got[0]);
+      live.set(el, run);
+      el.dataset.pixOn = data.name || String(name);
+      return run;
+    }).catch(function (err) { console.warn('pixel:', err.message); return null; });
+  }
+  function unmount(el) {
+    var run = live.get(el);
+    if (run) { run.end(); live.delete(el); delete el.dataset.pixOn; }
+  }
+  function withRun(el, fn) {
+    var run = live.get(el);
+    if (run) return fn(run);
+    return el.dataset.pix ? mount(el, el.dataset.pix).then(function (r) { return r ? fn(r) : null; }) : Promise.resolve(null);
+  }
+
+  /* An icon that has an animation of its name: a span takes the icon's place, with the
+   * icon's own classes, so every rule that sizes and colours the icon (`.x > .ico-loader`)
+   * holds for the animation as well; the icon itself is kept, out of sight. */
+  function iconName(svg) {
+    var use = svg.querySelector('use');
+    var href = use && (use.getAttribute('href') || use.getAttribute('xlink:href')) || '';
+    return href.indexOf('#') >= 0 ? href.slice(href.indexOf('#') + 1) : '';
+  }
+  function takeIcon(svg, name) {
+    if (svg.dataset.pixTaken || svg.classList.contains('pix')) return;
+    var box = svg.getBoundingClientRect(), span = document.createElement('span');
+    span.setAttribute('class', svg.getAttribute('class') || '');
+    span.classList.add('pix-icon');
+    span.setAttribute('aria-hidden', 'true');
+    // what the icon says about itself in the markup goes along: its style, and a size given as attributes
+    if (svg.getAttribute('style')) span.setAttribute('style', svg.getAttribute('style'));
+    if (svg.hasAttribute('width') && box.width) { span.style.width = box.width + 'px'; span.style.height = box.height + 'px'; }
+    span.dataset.pix = name;
+    svg.dataset.pixTaken = name;
+    svg.style.display = 'none';
+    svg.parentNode.insertBefore(span, svg);
+    mount(span, name);
+  }
+
+  // what is named on the page: by the element itself, by an icon's name, or by a selector of the index
+  function scan(root) {
+    root = root && root.querySelectorAll ? root : document;
+    var named = Array.prototype.slice.call(root.querySelectorAll('[data-pix]'));
+    if (root.matches && root.matches('[data-pix]')) named.push(root);
+    named.forEach(function (el) { if (!live.has(el) && el.dataset.pix !== el.dataset.pixOn) mount(el, el.dataset.pix); });
+    return getIndex().then(function (ix) {
+      var names = ix.animations || [];
+      if (names.length) {
+        var icons = Array.prototype.slice.call(root.querySelectorAll('svg.ico'));
+        if (root.matches && root.matches('svg.ico')) icons.push(root);
+        icons.forEach(function (svg) { var n = iconName(svg); if (n && names.indexOf(n) >= 0) takeIcon(svg, n); });
+      }
+      var use = ix.use || {};
+      Object.keys(use).forEach(function (sel) {
+        var hits = Array.prototype.slice.call(root.querySelectorAll(sel));
+        if (root.matches && root.matches(sel)) hits.push(root);
+        hits.forEach(function (el) { if (!el.dataset.pix && !live.has(el)) { el.dataset.pix = use[sel]; mount(el, use[sel]); } });
+      });
+    });
+  }
+
+  window.pixelPlayer = {
+    mount: mount, unmount: unmount, load: load, scan: scan, index: getIndex,
+    go: function (el, frame) { return withRun(el, function (r) { return r.go(frame, false); }); },
+    show: function (el, frame) { return withRun(el, function (r) { return r.go(frame, true); }); },
+    forget: function (name) { if (name) delete files[name]; else { files = {}; index = null; } }   // the lab saved something: read it anew
+  };
+
+  // What an element held gives way while an animation is on it. Said here, with the
+  // script that puts it there, so a page needs no sheet of its own for it.
+  var css = document.createElement('style');
+  css.textContent = '.has-pix > :not(.pix) { display: none !important; } .has-pix { display: inline-flex; align-items: center; justify-content: center; } .pix-icon { box-sizing: border-box; }';
+  document.head.appendChild(css);
+
+  function start() {
+    scan(document);
+    // parts come later too: a step that starts to run, a card the chat adds
+    new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 && !n.classList.contains('pix')) scan(n); });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

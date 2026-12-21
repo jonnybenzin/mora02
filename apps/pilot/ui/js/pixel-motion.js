@@ -1,0 +1,599 @@
+/* pixel-motion.js — the mora02 pixel motion engine.
+ *
+ * One file, no dependencies, runs in the browser (window.PixelMotion) and under
+ * Node (module.exports / `node pixel-motion.js --help`). The maths lives here
+ * once; renderers (SVG in the UI, canvas in the lab, the SMIL export below) only
+ * draw what `frame()` returns, so the live loader and the exported file agree.
+ *
+ * Vocabulary (the same one the Blender logo animator uses, scripts/blender/):
+ *   sheet   a pixel picture: grid w×h plus the cells that are on
+ *   plan    a transition from sheet A to sheet B: one track per cell that moves,
+ *           appears or vanishes, each with its own delay, depth and leg order
+ *   frame   the plan sampled at a time 0..1: rectangles in cell units after the
+ *           perspective projection (x, y, size, alpha, colour)
+ *   sequence several plans in a row, loopable; tracks keep their identity across
+ *           plan borders so an exported rect never jumps
+ *
+ * The one rule of the look: a pixel moves along ONE axis at a time, on the grid.
+ * A travel is a chain of legs (lift in z, run in x, run in y, drop in z), never a
+ * diagonal or a curve, and a pixel never changes size by itself: depth makes it
+ * look smaller through the camera, that is all. Where the run turns a corner the
+ * pixel may spin 90° or 180° in place before it goes on.
+ *
+ * Parameters (all optional, see DEFAULTS): gridW, gridH, duration, stagger, zDepth, focal,
+ * alphaVar, depthFade, appearFade, colorVar, palette, blur (ghost copies), snap, turn, ease, hold, seed.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.PixelMotion = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- random
+  // mulberry32: tiny, deterministic, good enough for motion. Same seed, same film.
+  function rng(seed) {
+    let a = (seed >>> 0) || 1;
+    const next = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    next.range = (lo, hi) => lo + (hi - lo) * next();
+    next.pick = (arr) => arr[Math.floor(next() * arr.length)];
+    next.sign = () => (next() < 0.5 ? -1 : 1);
+    next.shuffle = (arr) => {
+      const out = arr.slice();
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(next() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    };
+    return next;
+  }
+
+  // Any value becomes a seed: numbers as they are, strings hashed (FNV-1a).
+  function seedOf(x) {
+    if (typeof x === "number") return x >>> 0;
+    if (x === undefined || x === null) return (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+    let h = 2166136261;
+    for (const ch of String(x)) {
+      h ^= ch.charCodeAt(0);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // ---------------------------------------------------------------- sheets
+  // The 5×5 pixel font (the Blender tool's letters; copied from pixeltext.js).
+  const FONT = {
+    A: ["#####", "#...#", "#####", "#...#", "#...#"],
+    B: ["#####", "#...#", "####.", "#...#", "#####"],
+    C: ["#####", "#....", "#....", "#....", "#####"],
+    D: ["####.", "#...#", "#...#", "#...#", "####."],
+    E: ["#####", "#....", "#####", "#....", "#####"],
+    F: ["#####", "#....", "#####", "#....", "#...."],
+    G: ["#####", "#....", "#..##", "#...#", "#####"],
+    H: ["#...#", "#...#", "#####", "#...#", "#...#"],
+    I: [".#.", ".#.", ".#.", ".#.", ".#."],
+    J: ["....#", "....#", "....#", "#...#", "#####"],
+    K: ["#...#", "#..#.", "###..", "#..#.", "#...#"],
+    L: ["#....", "#....", "#....", "#....", "#####"],
+    M: ["#####", "#.#.#", "#.#.#", "#.#.#", "#.#.#"],
+    N: ["#####", "#...#", "#...#", "#...#", "#...#"],
+    O: ["#####", "#...#", "#...#", "#...#", "#####"],
+    P: ["#####", "#...#", "#####", "#....", "#...."],
+    Q: ["#####", "#...#", "#...#", "#.#.#", "#####"],
+    R: ["#####", "#...#", "####.", "#...#", "#...#"],
+    S: ["#####", "#....", "#####", "....#", "#####"],
+    T: ["#####", "..#..", "..#..", "..#..", "..#.."],
+    U: ["#...#", "#...#", "#...#", "#...#", "#####"],
+    V: ["#...#", "#...#", "#...#", "#...#", "####."],
+    W: ["#.#.#", "#.#.#", "#.#.#", "#.#.#", "#####"],
+    X: ["#...#", "#...#", ".###.", "#...#", "#...#"],
+    Y: ["#...#", "#...#", "#####", "..#..", "..#.."],
+    Z: ["#####", "....#", ".###.", "#....", "#####"],
+    0: [".###.", "#...#", "#...#", "#...#", ".###."],
+    1: ["#####", "....#", "....#", "....#", "....#"],
+    2: ["#####", "....#", "#####", "#....", "#####"],
+    3: ["#####", "....#", "#####", "....#", "#####"],
+    4: ["#...#", "#...#", "#####", "....#", "....#"],
+    5: ["#####", "#....", "####.", "....#", "####."],
+    6: ["#....", "#....", "#####", "#...#", "#####"],
+    7: ["#####", "....#", "..###", "....#", "....#"],
+    8: ["#####", "#...#", "#####", "#...#", "#####"],
+    9: ["#####", "#...#", "#####", "....#", "....#"],
+    " ": [".", ".", ".", ".", "."],
+    ".": [".....", ".....", ".....", ".....", "..#.."],
+    "!": ["..#..", "..#..", "..#..", ".....", "..#.."],
+    "-": [".....", ".....", ".####", ".....", "....."],
+    "+": [".....", "..#..", "#####", "..#..", "....."],
+  };
+
+  // Rows of '#'/'.' (also 'X'/'o' or '1'/'0') → sheet. The authoring format of
+  // the Blender tool and of pixeltext.js.
+  function sheetFromGrid(rows, name) {
+    const cells = [];
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if ("#X1".includes(row[x])) cells.push({ x, y, c: 0 });
+      }
+    });
+    return { w: Math.max(...rows.map((r) => r.length)), h: rows.length, cells, name: name || "grid" };
+  }
+
+  // Text → sheet via FONT, letters a `gap` apart, lines a `lineGap` apart.
+  function sheetFromText(text, opts = {}) {
+    const gap = opts.gap ?? 1, lineGap = opts.lineGap ?? 1;
+    const lines = String(text).toUpperCase().split("\n");
+    const cells = [];
+    let w = 0, y0 = 0;
+    for (const line of lines) {
+      let x0 = 0;
+      for (const ch of line) {
+        const glyph = FONT[ch] || FONT["?"] || FONT["."];
+        glyph.forEach((row, y) => {
+          for (let x = 0; x < row.length; x++) if (row[x] === "#") cells.push({ x: x0 + x, y: y0 + y, c: 0 });
+        });
+        x0 += glyph[0].length + gap;
+      }
+      w = Math.max(w, x0 - gap);
+      y0 += 5 + lineGap;
+    }
+    return { w, h: y0 - lineGap, cells, name: text };
+  }
+
+  // Cells on an explicit grid, e.g. from the painter: [[x,y],...] or [{x,y,c}].
+  function sheetFromCells(w, h, cells, name) {
+    return { w, h, name: name || "cells", cells: cells.map((p) => (Array.isArray(p) ? { x: p[0], y: p[1], c: p[2] || 0 } : { c: 0, ...p })) };
+  }
+
+  // SVG markup → sheet. Reads every <rect> and every <path> whose bounding box is
+  // one cell (the way penpot-to-icons.py writes the logos: one square per pixel).
+  // `cell` is the pixel size of one cell; when absent, the smallest square wins.
+  // With `symbol`, only that <symbol id> of a sprite is read.
+  function sheetFromSvg(svg, opts = {}) {
+    let src = String(svg);
+    if (opts.symbol) {
+      const m = src.match(new RegExp(`<symbol[^>]*id="${opts.symbol}"[\\s\\S]*?</symbol>`));
+      if (!m) throw new Error(`symbol #${opts.symbol} not found`);
+      src = m[0];
+    }
+    const boxes = [];
+    for (const r of src.matchAll(/<rect\b([^>]*)>/g)) {
+      const a = (n) => parseFloat((r[1].match(new RegExp(`\\b${n}="([^"]+)"`)) || [])[1]);
+      boxes.push({ x: a("x") || 0, y: a("y") || 0, w: a("width"), h: a("height") });
+    }
+    for (const p of src.matchAll(/\bd="([^"]+)"/g)) {
+      const nums = p[1].match(/-?\d*\.?\d+(?:e-?\d+)?/g).map(Number);
+      const xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2 === 1);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      boxes.push({ x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y });
+    }
+    const vb = (src.match(/viewBox="([^"]+)"/) || [])[1];
+    const [vx, vy, vw, vh] = vb ? vb.split(/[\s,]+/).map(Number) : [0, 0, 0, 0];
+    const cell = opts.cell || Math.min(...boxes.map((b) => Math.min(b.w, b.h)).filter((v) => v > 0));
+    const seen = new Set(), cells = [];
+    for (const b of boxes) {
+      // a bigger box (a bar drawn as one rect) is split into cells
+      for (let yy = 0; yy < Math.round(b.h / cell); yy++) {
+        for (let xx = 0; xx < Math.round(b.w / cell); xx++) {
+          const cx = Math.round((b.x - vx) / cell) + xx, cy = Math.round((b.y - vy) / cell) + yy;
+          const k = cx + "," + cy;
+          if (!seen.has(k)) { seen.add(k); cells.push({ x: cx, y: cy, c: 0 }); }
+        }
+      }
+    }
+    const w = vw ? Math.round(vw / cell) : Math.max(...cells.map((c) => c.x)) + 1;
+    const h = vh ? Math.round(vh / cell) : Math.max(...cells.map((c) => c.y)) + 1;
+    return { w, h, cells, name: opts.symbol || "svg" };
+  }
+
+  // Put sheets of different sizes on one common grid, each centred. The grid is
+  // at least minW×minH (the stage, e.g. 16×9 over a video) and never smaller
+  // than the biggest picture; 5×5 is the floor, one letter of the font.
+  function normalize(sheets, minW = 0, minH = 0) {
+    const W = Math.max(5, minW | 0, ...sheets.map((s) => s.w));
+    const H = Math.max(5, minH | 0, ...sheets.map((s) => s.h));
+    return sheets.map((s) => {
+      const dx = Math.floor((W - s.w) / 2), dy = Math.floor((H - s.h) / 2);
+      return { w: W, h: H, name: s.name, cells: s.cells.map((c) => ({ x: c.x + dx, y: c.y + dy, c: c.c || 0 })) };
+    });
+  }
+
+  // ---------------------------------------------------------------- planning
+  const DEFAULTS = {
+    gridW: 0,       // stage width in cells (0 = as wide as the widest picture, floor 5)
+    gridH: 0,       // stage height in cells (0 = as tall as the tallest picture, floor 5)
+    aspect: "",     // "16:9": the stage is the smallest multiple of that ratio the pictures fit in (overrides gridW/H)
+    style: "morph", // morph | slide-left | slide-right | slide-up | slide-down | zoom-in | zoom-out
+    duration: 900,  // ms for one transition (token: motion.pixel.travel)
+    hold: 400,      // ms the picture rests before the next transition
+    stagger: 0.45,  // 0..1 share of the duration over which the cells start
+    zDepth: 1.5,    // depth excursion in cell units (0 = flat)
+    focal: 24,      // camera distance in cell units (smaller = stronger perspective)
+    snap: false,    // true: a running pixel hops from cell to cell instead of sliding
+    turn: 0.5,      // 0..1 share of pixels that turn (90° or 180°) where their run changes direction
+    alphaVar: 0.4,  // 0..1 how much a travelling cell may dim (random per cell)
+    depthFade: 0.5, // 0..1 how much depth takes from alpha: 0 none, 1 gone at full depth (only away from the camera)
+    appearFade: 1,  // 0..1 how much a cell that appears or vanishes fades (0 = only its depth shows it)
+    colorVar: 0.2,  // 0..1 share of travelling cells that borrow a palette colour
+    palette: [],    // colours to borrow from (tokens in the UI, hex in exports)
+    blur: 0,        // number of ghost copies trailing a cell (motion blur)
+    ghostGap: 0.035, // time distance between ghosts, in plan time 0..1
+    ease: "inout",  // "inout" | "out" | "linear"
+    seed: undefined,
+  };
+
+  const EASE = {
+    linear: (p) => p,
+    out: (p) => 1 - (1 - p) * (1 - p) * (1 - p),
+    inout: (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  };
+
+  // Pair the cells of A with the cells of B. Greedy nearest neighbour for small
+  // sheets; for big ones (100×100 and up) a scanline pairing, which is O(n log n).
+  function match(aCells, bCells, rand) {
+    const small = aCells.length <= bCells.length ? aCells : bCells;
+    const large = small === aCells ? bCells : aCells;
+    const pairs = [], used = new Uint8Array(large.length);
+    if (small.length * large.length > 2.5e6) {
+      const key = (c) => c.y * 1e4 + c.x;
+      const s = small.slice().sort((p, q) => key(p) - key(q)), l = large.slice().sort((p, q) => key(p) - key(q));
+      const step = l.length / s.length;
+      s.forEach((c, i) => { const j = Math.min(l.length - 1, Math.floor(i * step)); pairs.push([c, l[j]]); used[large.indexOf(l[j])] = 1; });
+    } else {
+      for (const c of rand.shuffle(small)) {
+        let best = -1, bd = Infinity;
+        for (let j = 0; j < large.length; j++) {
+          if (used[j]) continue;
+          const d = (large[j].x - c.x) ** 2 + (large[j].y - c.y) ** 2;
+          if (d < bd) { bd = d; best = j; }
+        }
+        used[best] = 1;
+        pairs.push([c, large[best]]);
+      }
+    }
+    const rest = large.filter((_, j) => !used[j]);
+    const aFirst = small === aCells;
+    return { moves: pairs.map(([s, l]) => (aFirst ? [s, l] : [l, s])), appear: aFirst ? rest : [], vanish: aFirst ? [] : rest };
+  }
+
+  // A plan from sheet a to sheet b (same grid, see normalize()).
+  function plan(a, b, opts = {}) {
+    const o = { ...DEFAULTS, ...opts };
+    const rand = rng(seedOf(o.seed));
+    const track = (kind, from, to) => ({
+      kind, x0: from.x, y0: from.y, x1: to.x, y1: to.y, c0: from.c || 0, c1: to.c || 0,
+      d: rand(),                     // start delay share
+      zs: rand.sign(), zk: rand.range(0.4, 1), // depth direction and amount
+      xy: rand() < 0.5,              // run x first, then y (or the other way)
+      lift: rand() < 0.75,           // travel at depth (lift, run, drop) or flat
+      turn: rand() < o.turn ? rand.pick([90, 180]) * rand.sign() : 0, // spin at the corner
+      av: rand(),                    // dimming amount
+      col: rand() < o.colorVar && o.palette.length ? rand.pick(o.palette) : null,
+    });
+    let tracks;
+    const style = o.style || "morph";
+    if (style.startsWith("slide-")) {
+      // the old picture slides off one edge, the new one comes in from the other,
+      // leading edge first; straight runs only, no lift, no turn
+      const dir = style.slice(6);
+      const vx = dir === "right" ? 1 : dir === "left" ? -1 : 0, vy = dir === "down" ? 1 : dir === "up" ? -1 : 0;
+      const span = (vx ? a.w : a.h) + 1;
+      const lead = (c) => (vx ? (vx > 0 ? c.x : a.w - 1 - c.x) / Math.max(1, a.w - 1) : (vy > 0 ? c.y : a.h - 1 - c.y) / Math.max(1, a.h - 1));
+      const straight = (tr, c) => ({ ...tr, lift: false, turn: 0, d: lead(c) * 0.8 + rand() * 0.2 });
+      tracks = [
+        ...a.cells.map((c) => straight(track("move", c, { x: c.x + vx * span, y: c.y + vy * span, c: c.c }), c)),
+        ...b.cells.map((c) => straight(track("move", { x: c.x - vx * span, y: c.y - vy * span, c: c.c }, c), c)),
+      ];
+    } else if (style === "zoom-in" || style === "zoom-out") {
+      // starfield: zoom-in flies forward (old picture passes the camera, new one
+      // approaches from the depth), zoom-out the reverse; pure z, so cells far from
+      // the centre drift outward through the perspective
+      const toward = style === "zoom-in" ? -1 : 1;
+      tracks = [
+        ...a.cells.map((c) => ({ ...track("out", c, c), zs: toward })),
+        ...b.cells.map((c) => ({ ...track("in", c, c), zs: -toward })),
+      ];
+    } else {
+      const m = match(a.cells, b.cells, rand);
+      tracks = [
+        ...m.moves.map(([f, t]) => track("move", f, t)),
+        ...m.appear.map((t) => track("in", t, t)),
+        ...m.vanish.map((f) => track("out", f, f)),
+      ];
+    }
+    return { W: a.w, H: a.h, from: a.name, to: b.name, tracks, opts: o };
+  }
+
+  // ---------------------------------------------------------------- sampling
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+  // One rectangle of one track at plan time t (0..1). Cell units, projected.
+  function sampleTrack(tr, t, o, W, H) {
+    const travel = 1 - o.stagger;
+    const raw = clamp01((t - tr.d * o.stagger) / travel);
+    const p = tr.kind === "move" ? raw : EASE[o.ease](raw);
+    const arc = Math.sin(Math.PI * raw);
+    let cx, cy, z, alpha, rot = 0;
+    if (tr.kind === "move") {
+      // legs along one axis each; a leg's share of the time is its length
+      const dx = tr.x1 - tr.x0, dy = tr.y1 - tr.y0;
+      const lift = tr.lift && (dx || dy) ? o.zDepth * tr.zk * tr.zs : 0; // a pixel that stays, stays
+      const legs = [];
+      if (lift) legs.push(["z", 0, lift]);
+      const runs = tr.xy ? [["x", 0, dx], ["y", 0, dy]] : [["y", 0, dy], ["x", 0, dx]];
+      // a corner (both runs present) may carry a turn: a leg of its own, one cell's worth of time
+      if (dx && dy && tr.turn) runs.splice(1, 0, ["r", 0, tr.turn, 1]);
+      for (const r of runs) if (r[2]) legs.push(r);
+      if (lift) legs.push(["z", lift, 0]);
+      const weight = (l) => (l[3] !== undefined ? l[3] : Math.abs(l[2] - l[1]));
+      const total = legs.reduce((sum, l) => sum + weight(l), 0) || 1;
+      let x = 0, y = 0, zz = 0, acc = 0;
+      for (const leg of legs) {
+        const [axis, from, to] = leg;
+        if (p < acc) break; // this leg has not started: keep the state the last one left
+        const share = weight(leg) / total;
+        let q = share ? clamp01((p - acc) / share) : 1;
+        q = EASE[o.ease](q);
+        let v = from + (to - from) * q;
+        if (o.snap && (axis === "x" || axis === "y")) v = Math.round(v);
+        if (axis === "x") x = v; else if (axis === "y") y = v; else if (axis === "z") zz = v; else rot = v;
+        acc += share;
+      }
+      cx = tr.x0 + x + 0.5; cy = tr.y0 + y + 0.5; z = zz;
+      alpha = 1 - o.alphaVar * tr.av * arc;
+    } else if (tr.kind === "in") {
+      cx = tr.x1 + 0.5; cy = tr.y1 + 0.5;
+      z = o.zDepth * tr.zk * tr.zs * (1 - p) * 2;
+      alpha = 1 - o.appearFade * (1 - p);
+    } else {
+      cx = tr.x0 + 0.5; cy = tr.y0 + 0.5;
+      z = o.zDepth * tr.zk * tr.zs * p * 2;
+      alpha = 1 - o.appearFade * p;
+    }
+    // depth fade: the further away, the fainter (never for cells coming closer)
+    if (z > 0 && o.depthFade) alpha *= 1 - o.depthFade * Math.min(1, z / (o.zDepth || 1));
+    // perspective: a cell further away (z > 0) shrinks and drifts to the centre
+    const s = o.focal / (o.focal + z);
+    const px = W / 2 + (cx - W / 2) * s, py = H / 2 + (cy - H / 2) * s;
+    const moving = p > 0 && p < 1;
+    return { x: px - s / 2, y: py - s / 2, s, a: clamp01(alpha), r: rot, color: moving && tr.col ? tr.col : null, c: p < 0.5 ? tr.c0 : tr.c1, p };
+  }
+
+  // The whole plan at time t: main rects plus `blur` ghost layers behind them.
+  function frame(pl, t) {
+    const o = pl.opts;
+    const rects = pl.tracks.map((tr) => sampleTrack(tr, t, o, pl.W, pl.H));
+    const ghosts = [];
+    for (let k = 1; k <= (o.blur | 0); k++) {
+      const fade = (1 - k / (o.blur + 1)) * 0.5;
+      ghosts.push(pl.tracks.map((tr, i) => {
+        const g = sampleTrack(tr, t - k * o.ghostGap, o, pl.W, pl.H);
+        // a ghost only shows while its cell is on the move
+        g.a = rects[i].p > 0 && rects[i].p < 1 ? g.a * fade : 0;
+        return g;
+      }));
+    }
+    return { W: pl.W, H: pl.H, rects, ghosts };
+  }
+
+  // ---------------------------------------------------------------- sequences
+  // Plans from sheet to sheet; with loop the last one returns to the first.
+  // Track order is carried over so rect i of plan k+1 starts where rect i of
+  // plan k ended: an exported rectangle pool never jumps.
+  function sequence(sheets, opts = {}, loop = true) {
+    const o = { ...DEFAULTS, ...opts };
+    const base = seedOf(o.seed);
+    let minW = o.gridW, minH = o.gridH;
+    if (o.aspect) {
+      // the ratio reduced (16:9 stays, 1920:1080 becomes 16:9), then the smallest multiple that holds the pictures
+      let [a, b] = String(o.aspect).split(/[:x\/]/).map(Number);
+      const gcd = (p, q) => (q ? gcd(q, p % q) : p);
+      const g = gcd(a, b) || 1; a /= g; b /= g;
+      const needW = Math.max(5, ...sheets.map((s) => s.w)), needH = Math.max(5, ...sheets.map((s) => s.h));
+      const k = Math.max(1, Math.ceil(needW / a), Math.ceil(needH / b));
+      minW = a * k; minH = b * k;
+    }
+    const sh = normalize(sheets, minW, minH);
+    const plans = [];
+    const n = loop ? sh.length : sh.length - 1;
+    for (let i = 0; i < n; i++) {
+      const pl = plan(sh[i], sh[(i + 1) % sh.length], { ...o, seed: (base + i * 7919) >>> 0 });
+      if (plans.length) carryOver(plans[plans.length - 1], pl);
+      plans.push(pl);
+    }
+    const size = Math.max(...plans.map((p) => p.tracks.length));
+    plans.forEach((p) => { p.pool = size; });
+    return { plans, loop, W: sh[0].w, H: sh[0].h, opts: o, total: plans.reduce((s, p) => s + p.opts.duration + p.opts.hold, 0) };
+  }
+
+  function carryOver(prev, next) {
+    const slot = new Map();
+    prev.tracks.forEach((tr, i) => { if (tr && tr.kind !== "out") slot.set(tr.x1 + "," + tr.y1, i); });
+    const placed = new Array(Math.max(prev.tracks.length, next.tracks.length)).fill(null);
+    const rest = [];
+    for (const tr of next.tracks) {
+      const i = tr.kind !== "in" ? slot.get(tr.x0 + "," + tr.y0) : undefined;
+      if (i !== undefined && !placed[i]) placed[i] = tr; else rest.push(tr);
+    }
+    for (let i = 0; i < placed.length && rest.length; i++) if (!placed[i]) placed[i] = rest.shift();
+    next.tracks = placed.concat(rest).map((tr) => tr || null);
+  }
+
+  // Frame of a sequence at wall time ms (wraps when looping). Null tracks (free
+  // pool slots) come back as invisible rects so indices stay stable.
+  function at(seq, ms) {
+    let t = seq.loop ? ((ms % seq.total) + seq.total) % seq.total : Math.min(ms, seq.total - 1);
+    for (const pl of seq.plans) {
+      const len = pl.opts.duration + pl.opts.hold;
+      if (t < len || pl === seq.plans[seq.plans.length - 1]) {
+        const local = clamp01(t / pl.opts.duration);
+        return padFrame(frameSparse(pl, local), pl.pool);
+      }
+      t -= len;
+    }
+  }
+
+  function frameSparse(pl, t) {
+    const live = { ...pl, tracks: pl.tracks.filter(Boolean) };
+    const f = frame(live, t);
+    // put rects back onto the pool index of their track
+    const place = (arr) => { const out = []; let j = 0; pl.tracks.forEach((tr, i) => { out[i] = tr ? arr[j++] : null; }); return out; };
+    return { W: f.W, H: f.H, rects: place(f.rects), ghosts: f.ghosts.map(place) };
+  }
+
+  function padFrame(f, pool) {
+    const hidden = { x: 0, y: 0, s: 0, a: 0, r: 0, color: null, c: 0, p: 1 };
+    const pad = (arr) => { const out = arr.slice(); for (let i = 0; i < pool; i++) if (!out[i]) out[i] = hidden; return out; };
+    return { W: f.W, H: f.H, rects: pad(f.rects), ghosts: f.ghosts.map(pad) };
+  }
+
+  // A loop made of random picks from a repertoire of sheets: the live loader.
+  // Every call with the same seed gives the same film.
+  function randomLoop(sheets, opts = {}, count = 4) {
+    const o = { ...DEFAULTS, ...opts };
+    const rand = rng(seedOf(o.seed));
+    const order = [];
+    let last = -1;
+    for (let i = 0; i < count; i++) {
+      let k;
+      do { k = Math.floor(rand() * sheets.length); }
+      while (sheets.length > 1 && (k === last || (i === count - 1 && sheets[k] === order[0])));
+      order.push(sheets[k]); last = k;
+    }
+    // vary the feel a little from loop to loop, within the given ranges
+    const vary = { zDepth: o.zDepth * rand.range(0.5, 1.5), stagger: clamp01(o.stagger * rand.range(0.7, 1.2)) };
+    return sequence(order, { ...o, ...vary, seed: seedOf(o.seed) }, true);
+  }
+
+  // ---------------------------------------------------------------- SVG output
+  const fmt = (v) => (Math.round(v * 100) / 100).toString();
+
+  // How big to draw: either `cell` px per cell, or a `width`×`height` frame in px
+  // into which the grid fits with whole-pixel cells, centred, never stretched.
+  function fit(W, H, opts) {
+    if (opts.width || opts.height) {
+      const w = opts.width || Infinity, h = opts.height || Infinity;
+      const cell = Math.max(1, Math.floor(Math.min(w / W, h / H)));
+      const width = isFinite(w) ? w : W * cell, height = isFinite(h) ? h : H * cell;
+      return { cell, width, height, ox: Math.floor((width - W * cell) / 2), oy: Math.floor((height - H * cell) / 2) };
+    }
+    const cell = opts.cell || 4;
+    return { cell, width: W * cell, height: H * cell, ox: 0, oy: 0 };
+  }
+  // A glow filter: the pixels blurred in their own colour, laid under themselves.
+  // `glow` 0..1 is the strength (how bright the halo), `size` 0..1 its reach in
+  // cells (1 = about one and a half cells). 0 strength = no filter.
+  function glowFilter(id, cell, glow, size = 0.5) {
+    if (!glow) return "";
+    const grow = fmt(size * cell * 0.08), radius = fmt(Math.max(0.1, size * cell * 1.2));
+    const gain = fmt(glow); // halo alpha: the blurred copy at this share of its own alpha
+    return `<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%"><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer><feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  }
+  const wrap = (f, body, bg, glow, glowSize) => {
+    const filt = glowFilter("glow", f.cell || 1, glow, glowSize);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.width} ${f.height}" width="${f.width}" height="${f.height}" shape-rendering="crispEdges">${filt ? `<defs>${filt}</defs>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}<g transform="translate(${f.ox},${f.oy})"${filt ? ' filter="url(#glow)"' : ""}>${body}</g></svg>`;
+  };
+
+  function rectSvg(r, cell, color, ghost) {
+    if (r.a <= 0 || r.s <= 0) return "";
+    const fill = r.color || color;
+    const rot = r.r ? ` transform="rotate(${fmt(r.r)} ${fmt((r.x + r.s / 2) * cell)} ${fmt((r.y + r.s / 2) * cell)})"` : "";
+    return `<rect x="${fmt(r.x * cell)}" y="${fmt(r.y * cell)}" width="${fmt(r.s * cell)}" height="${fmt(r.s * cell)}" fill="${fill}" opacity="${fmt(r.a)}"${rot}${ghost ? ' class="ghost"' : ""}/>`;
+  }
+
+  // A still: one frame as SVG.
+  function toSvg(f, opts = {}) {
+    const ft = fit(f.W, f.H, opts), cell = ft.cell, color = opts.color || "currentColor";
+    const parts = [];
+    f.ghosts.forEach((layer) => layer.forEach((r) => parts.push(rectSvg(r, cell, color, true))));
+    f.rects.forEach((r) => parts.push(rectSvg(r, cell, color, false)));
+    return wrap(ft, parts.join(""), opts.bg, opts.glow, opts.glowSize);
+  }
+
+  // The film: a self-contained SVG with SMIL animation, one <rect> per pool slot
+  // (plus ghosts), sampled `fps` times per second. Loops when the sequence does.
+  function toAnimatedSvg(seq, opts = {}) {
+    const ft = fit(seq.W, seq.H, opts), cell = ft.cell, color = opts.color || "#e6e6e6", fps = opts.fps || 24;
+    const steps = Math.max(2, Math.round((seq.total / 1000) * fps));
+    const dur = fmt(seq.total / 1000) + "s";
+    const times = [], frames = [];
+    for (let i = 0; i <= steps; i++) {
+      times.push(fmt(i / steps));
+      frames.push(at(seq, Math.min(seq.total - 0.001, (i / steps) * seq.total)));
+    }
+    const keyTimes = times.join(";");
+    const repeat = seq.loop ? ' repeatCount="indefinite"' : ' fill="freeze"';
+    const anim = (name, vals, discrete) =>
+      `<animate attributeName="${name}" values="${vals.join(";")}" keyTimes="${keyTimes}" dur="${dur}"${repeat}${discrete ? ' calcMode="discrete"' : ""}/>`;
+    const rectFor = (pick, ghost) => {
+      const out = [];
+      for (let i = 0; i < seq.plans[0].pool; i++) {
+        const rs = frames.map((f) => pick(f)[i]);
+        if (rs.every((r) => r.a <= 0)) continue;
+        const x = rs.map((r) => fmt(r.x * cell)), y = rs.map((r) => fmt(r.y * cell)), s = rs.map((r) => fmt(r.s * cell));
+        const a = rs.map((r) => fmt(r.a)), fills = rs.map((r) => r.color || color);
+        const colored = fills.some((f) => f !== color);
+        const turns = rs.some((r) => r.r);
+        const rot = turns ? `<animateTransform attributeName="transform" type="rotate" values="${rs.map((r) => `${fmt(r.r)} ${fmt((r.x + r.s / 2) * cell)} ${fmt((r.y + r.s / 2) * cell)}`).join(";")}" keyTimes="${keyTimes}" dur="${dur}"${repeat}/>` : "";
+        out.push(`<rect fill="${color}"${ghost ? ' class="ghost"' : ""}>${anim("x", x)}${anim("y", y)}${anim("width", s)}${anim("height", s)}${anim("opacity", a)}${colored ? anim("fill", fills, true) : ""}${rot}</rect>`);
+      }
+      return out.join("");
+    };
+    let body = "";
+    for (let k = 0; k < (seq.opts.blur | 0); k++) body += rectFor((f) => f.ghosts[k], true);
+    body += rectFor((f) => f.rects, false);
+    return wrap(ft, body, opts.bg, opts.glow, opts.glowSize);
+  }
+
+  // A contact sheet: n stills of the sequence side by side (for checking).
+  function toStripSvg(seq, n = 6, opts = {}) {
+    const ft = fit(seq.W, seq.H, opts), gap = (opts.gap ?? 2) * ft.cell;
+    const parts = [];
+    for (let i = 0; i < n; i++) {
+      const f = at(seq, (i / (n - 1)) * (seq.total - 1));
+      const inner = toSvg(f, { ...opts, bg: undefined, glow: 0 }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+      // a nested <svg> clips: pixels that slid off one still do not leak into the next
+      parts.push(`<svg x="${i * (ft.width + gap)}" y="0" width="${ft.width}" height="${ft.height}" viewBox="0 0 ${ft.width} ${ft.height}">${inner}</svg>`);
+    }
+    return wrap({ width: n * ft.width + (n - 1) * gap, height: ft.height, ox: 0, oy: 0, cell: ft.cell }, parts.join(""), opts.bg, opts.glow, opts.glowSize);
+  }
+
+  const api = { rng, seedOf, FONT, DEFAULTS, glowFilter, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
+
+  // ---------------------------------------------------------------- Node CLI
+  // node pixel-motion.js --from MORA02 --to M2 --out film.svg [--strip 6] [--seed 7]
+  //   --from / --to / --via accept text, `grid:#.#/###` or `svg:FILE[#symbol]`
+  if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
+    const fs = require("fs");
+    const args = {};
+    const argv = process.argv.slice(2);
+    for (let i = 0; i < argv.length; i++) {
+      if (argv[i].startsWith("--")) { const k = argv[i].slice(2); const v = argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[++i] : true; (args[k] = args[k] === undefined ? v : [].concat(args[k], v)); }
+    }
+    if (args.help || !args.from) {
+      console.log("usage: node pixel-motion.js --from A [--via B ...] --to C [--out film.svg] [--strip N] [--no-loop]\n       [--seed S] [--cell PX | --width PX --height PX] [--aspect 16:9] [--style morph|slide-left|slide-right|slide-up|slide-down|zoom-in|zoom-out] [--glow 0..1 --glowSize 0..1] [--color HEX] [--bg HEX] [--fps N] + any DEFAULTS key (--zDepth 2 --blur 2 ...)");
+      process.exit(args.help ? 0 : 1);
+    }
+    const load = (spec) => {
+      if (spec.startsWith("grid:")) return sheetFromGrid(spec.slice(5).split("/"));
+      if (spec.startsWith("svg:")) { const [file, sym] = spec.slice(4).split("#"); return sheetFromSvg(fs.readFileSync(file, "utf8"), { symbol: sym }); }
+      return sheetFromText(spec);
+    };
+    const sheets = [args.from, ...[].concat(args.via || []), ...[].concat(args.to || [])].map(load);
+    const opts = {};
+    for (const k of Object.keys(DEFAULTS)) if (args[k] !== undefined) opts[k] = k === "ease" ? args[k] : k === "palette" ? String(args[k]).split(",") : k === "snap" ? args[k] !== "false" : k === "aspect" || k === "style" ? String(args[k]) : Number(args[k]);
+    if (args.seed !== undefined) opts.seed = isNaN(Number(args.seed)) ? args.seed : Number(args.seed);
+    const seq = sequence(sheets, opts, !args["no-loop"]);
+    const render = { cell: Number(args.cell) || 4, width: Number(args.width) || 0, height: Number(args.height) || 0, color: args.color || "#e6e6e6", bg: args.bg, fps: Number(args.fps) || 24, glow: Number(args.glow) || 0, glowSize: args.glowSize !== undefined ? Number(args.glowSize) : 0.5 };
+    const svg = args.strip ? toStripSvg(seq, Number(args.strip), render) : toAnimatedSvg(seq, render);
+    if (args.out) { fs.writeFileSync(args.out, svg); console.error(`${args.out}: ${sheets.map((s) => s.name).join(" -> ")}, ${seq.plans[0].pool} rects, ${seq.total} ms, ${(svg.length / 1024).toFixed(1)} KB`); }
+    else process.stdout.write(svg);
+  }
+
+  return api;
+});

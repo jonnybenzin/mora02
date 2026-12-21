@@ -459,18 +459,17 @@
     m.dataset.columnWidth = colW;   // the drawn width, remembered before any column is cloned or removed
     var n = Math.max(1, Math.floor((inner + gap) / (colW + gap)));
     var items = cards(m);
-    while (cols.length < n) { var c = cols[0].cloneNode(false); m.appendChild(c); cols.push(c); }
-    while (cols.length > n) { var gone = cols.pop(); m.removeChild(gone); }
-    var rowGap = px(getComputedStyle(cols[0]).rowGap) || 0, heights = cols.map(function () { return 0; });
+    var rowGap = px(getComputedStyle(cols[0]).rowGap) || 0, heights = [];
+    for (var h = 0; h < n; h++) heights.push(0);
     // the plan: per column the cards it holds, top to bottom (a card is as high in one
     // column as in another, the columns are equally wide)
-    var plan = cols.map(function () { return []; });
+    var plan = heights.map(function () { return []; });
     items.forEach(function (card) {
       var j = 0; for (var i = 1; i < n; i++) { if (heights[i] < heights[j]) j = i; }
       plan[j].push(card);
       heights[j] += card.offsetHeight + rowGap;
     });
-    var same = plan.every(function (list, c) {
+    var same = cols.length === n && plan.every(function (list, c) {
       var have = cols[c].children;
       if (have.length !== list.length) return false;
       for (var k = 0; k < list.length; k++) { if (have[k] !== list[k]) return false; }
@@ -482,7 +481,12 @@
     // frame and a card that was not in it before have no "from"
     var glide = m.dataset.arranged === 'true' && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     var from = glide ? items.map(function (card) { return placed.has(card) ? card.getBoundingClientRect() : null; }) : [];
+    // the columns change only now, after the cards were measured where they stand: a card
+    // in a column that goes is out of the page for a moment, and measured then it would
+    // start its way from the page's corner
+    while (cols.length < n) { var c = cols[0].cloneNode(false); m.appendChild(c); cols.push(c); }
     plan.forEach(function (list, c) { list.forEach(function (card) { cols[c].appendChild(card); }); });
+    while (cols.length > n) { m.removeChild(cols.pop()); }
     items.forEach(function (card, k) {
       placed.add(card);
       var was = from[k]; if (!was) return;
@@ -1699,4 +1703,22 @@ document.addEventListener('click', function (e) {
     if (screen === 'chat' && window.chatNew) { e.preventDefault(); window.chatNew(); return; }
     try { sessionStorage.removeItem('pilot_next_sid'); } catch (err) {}   // the chat screen then starts a new one
   });
+})();
+
+/* Pixel animations (js/pixel-player.js, data in pixel/): a page that names one on an
+ * element (data-pix) or shows a part the index maps to one (pixel/index.json "use": the
+ * loader) gets the player. It is fetched from here because every page of the UI loads
+ * this file, and the compiled screens' script tags are the compiler's to write. A page
+ * without animations pays one small request for the index and nothing else. */
+(function () {
+  if (window.pixelPlayer || !document.body) return;
+  var me = document.currentScript && document.currentScript.src;
+  var ui = me ? me.replace(/js\/base\.js.*$/, '') : '';
+  fetch(ui + 'pixel/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (ix) {
+    if (!ix || window.pixelPlayer) return;
+    if (!(ix.animations || []).length) return;   // an animation may stand for an icon of its name or for a part named in `use`: both come and go with the page
+    var s = document.createElement('script');
+    s.src = ui + 'js/pixel-player.js';
+    document.head.appendChild(s);
+  }).catch(function () {});
 })();

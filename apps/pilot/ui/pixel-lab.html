@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pixel lab</title>
+<!-- Throwaway lab for the pixel motion engine (js/pixel-motion.js): paint frames
+     on a grid, turn the knobs, watch the live SVG, export the film or the frames.
+     Not a product screen: the real lab becomes the widget of image.pixel-motion. -->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #ddd; font: 13px/1.4 ui-monospace, "JetBrains Mono", monospace; }
+  main { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  aside { padding: 16px; border-right: 1px solid #222; display: flex; flex-direction: column; gap: 10px; }
+  section { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  h2 { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #777; margin: 8px 0 0; }
+  label { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+  label > span:first-child { color: #888; }
+  label input[type=range] { grid-column: 1 / -1; width: 100%; }
+  input[type=text], input[type=number], select { background: #1a1a1a; color: #eee; border: 1px solid #333; padding: 4px 6px; font: inherit; width: 100%; box-sizing: border-box; }
+  button { background: #222; color: #eee; border: 1px solid #444; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #2a2a2a; }
+  button.primary { border-color: #4f8cff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .stage { background: #0a0a0a; border: 1px solid #222; padding: 24px; display: grid; place-items: center; min-height: 200px; }
+  .stage svg { height: 300px; width: auto; max-width: 100%; shape-rendering: crispEdges; }
+  .mini { display: flex; gap: 24px; align-items: center; color: #777; }
+  .mini svg { height: 40px; width: auto; }
+  .hint { color: #666; margin: 0; }
+  .frames { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .frame { background: #0a0a0a; border: 1px solid #333; padding: 4px; cursor: pointer; display: grid; gap: 2px; justify-items: center; }
+  .frame.is-current { border-color: #4f8cff; }
+  .frame svg { height: 36px; width: auto; shape-rendering: crispEdges; display: block; }
+  .frame small { color: #666; }
+  .painter { background: #0a0a0a; border: 1px solid #222; padding: 16px; display: grid; place-items: center; touch-action: none; }
+  .painter svg { max-width: 100%; height: auto; shape-rendering: crispEdges; cursor: crosshair; }
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <h2>grid</h2>
+  <label><span>grid w × h (cells, min 5)</span><span></span>
+    <span class="row" style="grid-column:1/-1"><input type="number" id="gridW" min="5" value="5"><input type="number" id="gridH" min="5" value="5"></span></label>
+  <label><span>or aspect (16:9, 1:1, 4:5)</span><span></span><input type="text" id="aspect" placeholder="none" style="grid-column:1/-1"></label>
+  <label><span>show grid on stage</span><input type="checkbox" id="showGrid" checked></label>
+  <h2>motion</h2>
+  <label><span>style</span><span></span><select id="style" style="grid-column:1/-1"><option value="morph">morph (pixels find their place)</option><option value="slide-left">slide left</option><option value="slide-right">slide right</option><option value="slide-up">slide up</option><option value="slide-down">slide down</option><option value="zoom-in">zoom in (fly forward)</option><option value="zoom-out">zoom out (fly back)</option></select></label>
+  <label><span>seed</span><span></span><input type="text" id="seed" value="7" style="grid-column:1/-1"></label>
+  <label><span>duration ms</span><output id="o-duration"></output><input type="range" id="duration" min="200" max="4000" step="50" value="900"></label>
+  <label><span>hold ms</span><output id="o-hold"></output><input type="range" id="hold" min="0" max="3000" step="50" value="400"></label>
+  <label><span>stagger</span><output id="o-stagger"></output><input type="range" id="stagger" min="0" max="0.9" step="0.05" value="0.45"></label>
+  <label><span>z depth (cells)</span><output id="o-zDepth"></output><input type="range" id="zDepth" min="0" max="12" step="0.5" value="1.5"></label>
+  <label><span>focal (cells)</span><output id="o-focal"></output><input type="range" id="focal" min="4" max="120" step="1" value="24"></label>
+  <label><span>alpha variance</span><output id="o-alphaVar"></output><input type="range" id="alphaVar" min="0" max="1" step="0.05" value="0.4"></label>
+  <label><span>depth fade</span><output id="o-depthFade"></output><input type="range" id="depthFade" min="0" max="1" step="0.05" value="0.5"></label>
+  <label><span>appear / vanish fade</span><output id="o-appearFade"></output><input type="range" id="appearFade" min="0" max="1" step="0.05" value="1"></label>
+  <label><span>colour variance</span><output id="o-colorVar"></output><input type="range" id="colorVar" min="0" max="1" step="0.05" value="0.2"></label>
+  <label><span>blur (ghosts)</span><output id="o-blur"></output><input type="range" id="blur" min="0" max="6" step="1" value="0"></label>
+  <label><span>turn at corners</span><output id="o-turn"></output><input type="range" id="turn" min="0" max="1" step="0.05" value="0.5"></label>
+  <label><span>snap to cells</span><input type="checkbox" id="snap"></label>
+  <label><span>loop</span><input type="checkbox" id="loop" checked></label>
+  <label><span>glow strength</span><output id="o-glow"></output><input type="range" id="glow" min="0" max="1" step="0.05" value="0"></label>
+  <label><span>glow size</span><output id="o-glowSize"></output><input type="range" id="glowSize" min="0" max="1" step="0.05" value="0.5"></label>
+  <label><span>ink</span><input type="color" id="ink" value="#e6e6e6"></label>
+  <label><span>background</span><input type="color" id="bg" value="#0a0a0a"></label>
+  <label><span>transparent background (export)</span><input type="checkbox" id="bgNone"></label>
+  <label><span>palette</span><span></span><input type="text" id="palette" value="#4f8cff,#f5c542" style="grid-column:1/-1"></label>
+  <h2>output</h2>
+  <label><span>cell px (live + export)</span><output id="o-cell"></output><input type="range" id="cell" min="2" max="24" step="1" value="8"></label>
+  <label><span>export w × h px (empty = cell px)</span><span></span>
+    <span class="row" style="grid-column:1/-1"><input type="number" id="outW" min="16" placeholder="auto"><input type="number" id="outH" min="16" placeholder="auto"></span></label>
+  <div class="row"><button id="play" class="primary">play</button><button id="random">random loop</button><button id="export">export film svg</button></div>
+  <p class="hint" id="info"></p>
+</aside>
+<section>
+  <div class="stage" id="stage"></div>
+  <div class="mini">
+    <span>same film at UI sizes:</span>
+    <div id="mini1"></div><div id="mini2"></div>
+  </div>
+
+  <h2>animation (what the UI plays: the frames, the motion and how it runs)</h2>
+  <div class="row">
+    <input type="text" id="animName" placeholder="name, e.g. loader" style="width:160px">
+    <select id="animPlay" style="width:150px" title="how the UI runs it">
+      <option value="loop">loop (1 → 2 → … → 1)</option>
+      <option value="once">once (to the last frame)</option>
+      <option value="random">random order</option>
+      <option value="still">still (moved by the page)</option>
+    </select>
+    <button id="saveAnim" class="primary">download animation</button>
+    <button id="loadAnimBtn">load animation</button><input type="file" id="loadAnim" accept="application/json" style="display:none">
+  </div>
+  <div class="row" id="saved"></div>
+  <p class="hint">An animation is one file, <code>&lt;name&gt;.json</code>. To let the UI play it: <code>python3 scripts/pixel-add.py ~/Downloads/&lt;name&gt;.json</code> puts it into <code>apps/pilot/ui/pixel/</code> and lists it; with <code>--use ".static-loader"</code> it takes that part's place. Saved ones open here with a click.</p>
+
+  <h2>frames (the pictures the film morphs through, in this order)</h2>
+  <div class="frames" id="frames"></div>
+  <div class="row">
+    <button id="addFrame">+ frame</button>
+    <button id="dupFrame">duplicate</button>
+    <button id="delFrame">delete</button>
+    <button id="clearFrame">clear</button>
+    <span style="width:16px"></span>
+    <input type="text" id="fillText" placeholder="text → frame" style="width:140px">
+    <button id="fillTextBtn">fill from text</button>
+    <select id="fillIcon" style="width:140px"><option value="">icon → frame…</option><option>logo-large</option><option>logo-small</option><option>m2</option><option>m</option></select>
+    <span style="width:16px"></span>
+    <button id="saveFrames">download frames json</button>
+    <button id="loadFramesBtn">load frames json</button><input type="file" id="loadFrames" accept="application/json" style="display:none">
+  </div>
+  <p class="hint">paint: click or drag to set, right-click or drag with the right button to erase. Frames are kept in this browser.</p>
+  <div class="painter" id="painter"></div>
+</section>
+</main>
+<script src="js/pixel-motion.js"></script>
+<script>
+(function () {
+  const P = window.PixelMotion;
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (id) => document.getElementById(id);
+  const KNOBS = ["duration", "hold", "stagger", "zDepth", "focal", "alphaVar", "depthFade", "appearFade", "colorVar", "blur", "turn", "glow", "glowSize", "cell"];
+  let sprite = null, seq = null, raf = 0, views = [];
+
+  // ------------------------------------------------------------ frames model
+  // frames: [{ name, cells: Set("x,y") }], painted on the stage grid gridW×gridH
+  let frames = [], current = 0;
+
+  function gridSize() {
+    const W = Math.max(5, Number($("gridW").value) || 5), H = Math.max(5, Number($("gridH").value) || 5);
+    return { W, H };
+  }
+  function frameToSheet(fr) {
+    const { W, H } = gridSize();
+    const cells = [...fr.cells].map((k) => k.split(",").map(Number)).filter(([x, y]) => x < W && y < H);
+    return P.sheetFromCells(W, H, cells, fr.name || "frame");
+  }
+  function sheetToFrame(sh, name) {
+    // centre the sheet on the stage grid
+    const { W, H } = gridSize();
+    const dx = Math.floor((W - sh.w) / 2), dy = Math.floor((H - sh.h) / 2);
+    return { name: name || sh.name, cells: new Set(sh.cells.map((c) => (c.x + dx) + "," + (c.y + dy))) };
+  }
+  function save() {
+    try { localStorage.setItem("pixel-lab", JSON.stringify({ grid: gridSize(), frames: frames.map((f) => ({ name: f.name, cells: [...f.cells] })) })); } catch (e) { /* no storage: fine */ }
+  }
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem("pixel-lab") || "null");
+      if (d && d.frames && d.frames.length) {
+        $("gridW").value = d.grid.W; $("gridH").value = d.grid.H;
+        frames = d.frames.map((f) => ({ name: f.name, cells: new Set(f.cells) }));
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    frames = [sheetToFrame(P.sheetFromText("M"), "M"), sheetToFrame(P.sheetFromText("2"), "2")];
+  }
+
+  // ------------------------------------------------------------ frames strip
+  function thumb(fr) {
+    const sh = frameToSheet(fr);
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${sh.w} ${sh.h}`);
+    svg.innerHTML = `<rect width="${sh.w}" height="${sh.h}" fill="#000"/>` + sh.cells.map((c) => `<rect x="${c.x}" y="${c.y}" width="1" height="1" fill="#ddd"/>`).join("");
+    return svg;
+  }
+  function renderFrames() {
+    const host = $("frames"); host.innerHTML = "";
+    frames.forEach((fr, i) => {
+      const el = document.createElement("div");
+      el.className = "frame" + (i === current ? " is-current" : "");
+      el.appendChild(thumb(fr));
+      const s = document.createElement("small"); s.textContent = `${i + 1} · ${fr.cells.size}`; el.appendChild(s);
+      el.onclick = () => { current = i; renderFrames(); renderPainter(); };
+      host.appendChild(el);
+    });
+  }
+
+  // ------------------------------------------------------------ painter
+  let painting = null; // true = set, false = erase, null = idle
+  function renderPainter() {
+    const { W, H } = gridSize();
+    const fr = frames[current];
+    const host = $("painter"); host.innerHTML = "";
+    const px = Math.max(8, Math.min(40, Math.floor(820 / W), Math.floor(480 / H)));
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W * px} ${H * px}`); svg.setAttribute("width", W * px); svg.setAttribute("height", H * px);
+    let body = "";
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const on = fr && fr.cells.has(x + "," + y);
+      body += `<rect data-k="${x},${y}" x="${x * px}" y="${y * px}" width="${px}" height="${px}" fill="${on ? "#e6e6e6" : "#161616"}" stroke="#262626" stroke-width="1"/>`;
+    }
+    svg.innerHTML = body;
+    const cellAt = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const x = Math.floor((ev.clientX - r.left) / r.width * W), y = Math.floor((ev.clientY - r.top) / r.height * H);
+      return x >= 0 && y >= 0 && x < W && y < H ? x + "," + y : null;
+    };
+    const apply = (k) => {
+      if (!k || !fr) return;
+      if (painting) fr.cells.add(k); else fr.cells.delete(k);
+      svg.querySelector(`[data-k="${k}"]`).setAttribute("fill", painting ? "#e6e6e6" : "#161616");
+    };
+    svg.oncontextmenu = (e) => e.preventDefault();
+    svg.onpointerdown = (e) => { const k = cellAt(e); if (!k) return; painting = e.button === 2 ? false : !fr.cells.has(k); apply(k); svg.setPointerCapture(e.pointerId); };
+    svg.onpointermove = (e) => { if (painting !== null) apply(cellAt(e)); };
+    svg.onpointerup = svg.onpointercancel = () => { if (painting !== null) { painting = null; save(); renderFrames(); play(); } };
+    host.appendChild(svg);
+  }
+
+  // ------------------------------------------------------------ live view
+  function makeView(host, cellPx) {
+    const svg = document.createElementNS(NS, "svg");
+    host.innerHTML = ""; host.appendChild(svg);
+    let rects = [];
+    return {
+      reset(s) {
+        svg.setAttribute("viewBox", `0 0 ${s.W * cellPx} ${s.H * cellPx}`);
+        svg.setAttribute("width", s.W * cellPx); svg.setAttribute("height", s.H * cellPx);
+        svg.innerHTML = ""; rects = [];
+        if ($("showGrid").checked) {
+          const pat = document.createElementNS(NS, "pattern");
+          pat.setAttribute("id", "grid-" + cellPx); pat.setAttribute("width", cellPx); pat.setAttribute("height", cellPx); pat.setAttribute("patternUnits", "userSpaceOnUse");
+          const sq = document.createElementNS(NS, "rect");
+          sq.setAttribute("width", cellPx); sq.setAttribute("height", cellPx); sq.setAttribute("fill", "none"); sq.setAttribute("stroke", "#2a2a2a"); sq.setAttribute("stroke-width", "1");
+          pat.appendChild(sq); svg.appendChild(pat);
+          const bg = document.createElementNS(NS, "rect");
+          bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", `url(#grid-${cellPx})`);
+          svg.appendChild(bg);
+        }
+        // the pixels live in one group so a single glow filter covers them all
+        const glow = Number($("glow").value) || 0;
+        const g = document.createElementNS(NS, "g");
+        if (glow) {
+          const defs = document.createElementNS(NS, "defs");
+          defs.innerHTML = P.glowFilter("glow-" + cellPx, cellPx, glow, Number($("glowSize").value));
+          svg.appendChild(defs);
+          g.setAttribute("filter", `url(#glow-${cellPx})`);
+        }
+        svg.appendChild(g);
+        const n = s.plans[0].pool * (1 + (s.opts.blur | 0));
+        for (let i = 0; i < n; i++) { const r = document.createElementNS(NS, "rect"); g.appendChild(r); rects.push(r); }
+      },
+      draw(f, ink) {
+        let i = 0;
+        [...f.ghosts, f.rects].forEach((layer) => layer.forEach((r) => {
+          const el = rects[i++]; if (!el) return;
+          if (r.a <= 0 || r.s <= 0) { el.setAttribute("opacity", 0); return; }
+          el.setAttribute("x", r.x * cellPx); el.setAttribute("y", r.y * cellPx);
+          el.setAttribute("width", r.s * cellPx); el.setAttribute("height", r.s * cellPx);
+          el.setAttribute("opacity", r.a); el.setAttribute("fill", r.color || ink);
+          el.setAttribute("transform", r.r ? `rotate(${r.r} ${(r.x + r.s / 2) * cellPx} ${(r.y + r.s / 2) * cellPx})` : "");
+        }));
+      },
+    };
+  }
+
+  function opts() {
+    const o = {};
+    for (const k of KNOBS) { o[k] = Number($(k).value); $("o-" + k).textContent = $(k).value; }
+    const seedRaw = $("seed").value.trim();
+    o.seed = seedRaw === "" ? undefined : isNaN(Number(seedRaw)) ? seedRaw : Number(seedRaw);
+    o.snap = $("snap").checked;
+    const g = gridSize(); o.gridW = g.W; o.gridH = g.H;
+    o.aspect = $("aspect").value.trim();
+    o.style = $("style").value;
+    o.palette = $("palette").value.split(",").map((s) => s.trim()).filter(Boolean);
+    return o;
+  }
+  const sheets = () => frames.map(frameToSheet).filter((s) => s.cells.length);
+
+  function applyBg() {
+    const bg = $("bgNone").checked ? "transparent" : $("bg").value;
+    $("stage").style.background = bg; $("mini1").style.background = bg; $("mini2").style.background = bg;
+  }
+  function start(s) {
+    seq = s;
+    applyBg();
+    cancelAnimationFrame(raf);
+    views = [makeView($("stage"), Number($("cell").value)), makeView($("mini1"), 4), makeView($("mini2"), 2)];
+    views.forEach((v) => v.reset(seq));
+    $("info").textContent = `grid ${seq.W}×${seq.H} · ${seq.plans.map((p) => p.from + " → " + p.to).join(", ")} · ${seq.plans[0].pool} rects · ${seq.total} ms`;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const f = P.at(seq, now - t0);
+      views.forEach((v) => v.draw(f, $("ink").value));
+      if (seq.loop || now - t0 < seq.total) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+  function play() {
+    const sh = sheets();
+    if (sh.length < 2) { cancelAnimationFrame(raf); $("info").textContent = "paint at least two frames with pixels"; return; }
+    start(P.sequence(sh, opts(), $("loop").checked));
+  }
+
+  // ------------------------------------------------------------ wiring
+  $("play").onclick = play;
+  $("random").onclick = () => { const o = opts(); if (o.seed === undefined) o.seed = Date.now(); const sh = sheets(); if (sh.length >= 2) start(P.randomLoop(sh, o, 5)); };
+  $("export").onclick = () => {
+    if (!seq) return;
+    const outW = Number($("outW").value) || 0, outH = Number($("outH").value) || 0;
+    const svg = P.toAnimatedSvg(seq, { cell: Number($("cell").value), width: outW, height: outH, color: $("ink").value, glow: Number($("glow").value) || 0, glowSize: Number($("glowSize").value), bg: $("bgNone").checked ? undefined : $("bg").value });
+    download(svg, "image/svg+xml", `pixel-motion_${stamp()}.svg`);
+  };
+  $("saveFrames").onclick = () => download(JSON.stringify({ grid: gridSize(), frames: sheets() }, null, 1), "application/json", `pixel-frames_${stamp()}.json`);
+  $("loadFramesBtn").onclick = () => $("loadFrames").click();
+  $("loadFrames").onchange = (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    file.text().then((t) => {
+      const d = JSON.parse(t);
+      if (d.grid) { $("gridW").value = d.grid.W; $("gridH").value = d.grid.H; }
+      frames = d.frames.map((sh) => ({ name: sh.name, cells: new Set(sh.cells.map((c) => c.x + "," + c.y)) }));
+      current = 0; afterEdit();
+    });
+  };
+  $("addFrame").onclick = () => { frames.splice(current + 1, 0, { name: "frame", cells: new Set() }); current++; afterEdit(); };
+  $("dupFrame").onclick = () => { frames.splice(current + 1, 0, { name: frames[current].name, cells: new Set(frames[current].cells) }); current++; afterEdit(); };
+  $("delFrame").onclick = () => { if (frames.length <= 1) return; frames.splice(current, 1); current = Math.max(0, current - 1); afterEdit(); };
+  $("clearFrame").onclick = () => { frames[current].cells.clear(); frames[current].name = "frame"; afterEdit(); };
+  $("fillTextBtn").onclick = () => { const t = $("fillText").value; if (!t) return; frames[current] = sheetToFrame(P.sheetFromText(t), t); afterEdit(); };
+  $("fillIcon").onchange = () => { const id = $("fillIcon").value; if (!id || !sprite) return; frames[current] = sheetToFrame(P.sheetFromSvg(sprite, { symbol: id }), id); $("fillIcon").value = ""; afterEdit(); };
+  function afterEdit() { save(); renderFrames(); renderPainter(); play(); }
+  KNOBS.forEach((k) => { $(k).oninput = play; });
+  ["snap", "loop", "showGrid", "style"].forEach((k) => { $(k).onchange = play; });
+  ["seed", "palette", "aspect"].forEach((k) => { $(k).oninput = play; }); // text fields react while typing
+  ["gridW", "gridH"].forEach((k) => { $(k).onchange = afterEdit; });
+  $("bg").oninput = applyBg; $("bgNone").onchange = applyBg;
+
+  // ------------------------------------------------------------ animation file
+  // What the UI plays (js/pixel-player.js): the frames as rows of a grid ('#' a pixel,
+  // '.' nothing), the motion as it is set here, and how it runs. The old frames file
+  // (cells, no motion) is still read.
+  const MOTION = KNOBS.filter((k) => k !== "cell");
+  function animation() {
+    const { W, H } = gridSize(), o = opts();
+    const motion = { style: o.style, snap: o.snap, seed: o.seed === undefined ? 1 : o.seed };
+    MOTION.forEach((k) => { motion[k] = o[k]; });
+    if (o.colorVar > 0) motion.palette = o.palette;
+    return {
+      name: slug($("animName").value) || "animation", grid: { W, H }, cell: Number($("cell").value),
+      frames: frames.map((fr) => {
+        const rows = Array.from({ length: H }, () => Array(W).fill("."));
+        fr.cells.forEach((k) => { const [x, y] = k.split(",").map(Number); if (x < W && y < H) rows[y][x] = "#"; });
+        return { name: fr.name || "frame", rows: rows.map((r) => r.join("")) };
+      }).filter((f) => f.rows.some((r) => r.indexOf("#") >= 0)),
+      motion, play: $("animPlay").value,
+    };
+  }
+  function slug(t) { return String(t || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+  function openAnimation(d) {
+    if (d.grid) { $("gridW").value = d.grid.W; $("gridH").value = d.grid.H; }
+    frames = d.frames.map((f) => {
+      const cells = new Set();
+      if (f.rows) f.rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== "." && row[x] !== " ") cells.add(x + "," + y); });
+      else (f.cells || []).forEach((c) => cells.add(c.x + "," + c.y));
+      return { name: f.name, cells };
+    });
+    const m = d.motion || {};
+    MOTION.forEach((k) => { if (m[k] !== undefined) $(k).value = m[k]; });
+    if (d.cell) $("cell").value = d.cell;
+    if (m.style) $("style").value = m.style;
+    if (m.snap !== undefined) $("snap").checked = !!m.snap;
+    if (m.seed !== undefined) $("seed").value = m.seed;
+    if (m.palette) $("palette").value = m.palette.join(",");
+    if (d.name) $("animName").value = d.name;
+    if (d.play) { $("animPlay").value = d.play; $("loop").checked = d.play !== "once"; }
+    current = 0; afterEdit();
+  }
+  $("saveAnim").onclick = () => { const d = animation(); download(JSON.stringify(d, null, 1) + "\n", "application/json", d.name + ".json"); };
+  $("loadAnimBtn").onclick = () => $("loadAnim").click();
+  $("loadAnim").onchange = (e) => { const file = e.target.files[0]; if (file) file.text().then((t) => openAnimation(JSON.parse(t))); e.target.value = ""; };
+  // the animations the UI has (pixel/index.json): one click opens one to go on painting
+  fetch("pixel/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((ix) => {
+    const host = $("saved"); host.innerHTML = "";
+    (ix.animations || []).forEach((name) => {
+      const b = document.createElement("button"); b.textContent = name;
+      const where = Object.keys(ix.use || {}).filter((sel) => ix.use[sel] === name);
+      if (where.length) b.title = "plays on " + where.join(", ");
+      b.onclick = () => fetch("pixel/" + encodeURIComponent(name) + ".json", { cache: "no-store" }).then((r) => r.json()).then(openAnimation);
+      host.appendChild(b);
+    });
+    if (host.firstChild) host.insertAdjacentHTML("afterbegin", '<span class="hint" style="align-self:center">in the UI:</span>');
+  }).catch(() => {});
+
+  function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; }
+  function download(text, type, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
+
+  fetch("icons/icons.svg").then((r) => r.text()).then((t) => { sprite = t; });
+  load(); opts(); renderFrames(); renderPainter(); play();
+})();
+</script>
+</body>
+</html>

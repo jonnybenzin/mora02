@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pixel animations</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tokens.css">
+<!--
+  Every pixel animation the UI has (pixel/index.json), played by the same player the
+  screens use (js/pixel-player.js): a page to look at them, nothing is edited here.
+  Painting is the pixel lab's (pixel-lab.html), the ports' the key lab's (key-lab.html).
+-->
+<style>
+  body { margin: 0; padding: 32px 40px 80px; background: var(--surface-page); color: var(--ink-primary); font: 14px/1.4 var(--font-family-ui, system-ui, sans-serif); }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 36px 0 12px; color: var(--ink-secondary); font-weight: 600; }
+  p { margin: 0 0 8px; color: var(--ink-secondary); max-width: 760px; } a { color: inherit; }
+  .grid { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+  .card { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .card small { color: var(--ink-muted); }
+  .sizes { display: flex; gap: 16px; align-items: flex-end; }
+  .box { display: inline-flex; background: var(--color-black-40, #111); border-radius: 4px; }
+  .pair { display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 12px 16px; border-radius: 4px; background: var(--color-black-40, #111); border: 0; color: inherit; font: inherit; }
+  .pair:focus-visible { outline: 2px solid var(--color-blue-60, #4f8cff); }
+  .pair > span { display: inline-flex; }
+  .pair.is-joined > .in { margin-top: calc(-1 * var(--overlap, 0px)); }
+  .pair > .in { transition: margin-top 320ms; }
+  code { color: var(--ink-primary); }
+</style>
+</head>
+<body>
+<h1>Pixel animations</h1>
+<p>What the UI plays, as it plays it. Paint and change them in the <a href="pixel-lab.html">pixel lab</a>; the ports come from the <a href="key-lab.html">key lab</a>.</p>
+
+<h2>Animations</h2>
+<div class="grid" id="anims"></div>
+
+<h2>An icon with an animation of its name</h2>
+<p>Left: the icon <code>m</code> as the sprite draws it. Right: the same markup with the icon name <code>loader</code> - there is an animation of that name, so it plays in the icon's place, at the icon's size and in its colour. In Penpot this is an icon called <code>ico / loader</code>, placed wherever the animation should run.</p>
+<div class="grid">
+  <svg class="ico" aria-hidden="true" style="width:48px;height:48px;fill:currentColor"><use href="icons/icons.svg#m"/></svg>
+  <svg class="ico" aria-hidden="true" style="width:48px;height:48px;fill:currentColor"><use href="icons/icons.svg#loader"/></svg>
+  <svg class="ico" aria-hidden="true" style="width:24px;height:24px;fill:currentColor;color:var(--color-blue-60)"><use href="icons/icons.svg#loader"/></svg>
+</div>
+
+<h2>Ports — click a pair to join it</h2>
+<p>An out port is a key, the in port below it the mould. At rest each has its own colours; joined, both take the colours painted for that. (The two pictures are laid over each other when joined, as the key lab does.)</p>
+<div class="grid" id="ports"></div>
+
+<script src="js/pixel-motion.js"></script>
+<script src="js/pixel-player.js"></script>
+<script>
+(function () {
+  var P = window.pixelPlayer;
+  function el(tag, cls, into, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (into) into.appendChild(e); return e; }
+  function box(into, name, px, grid) {
+    var b = el('span', 'box', into);
+    b.style.width = (grid.W * px) + 'px'; b.style.height = (grid.H * px) + 'px';
+    b.dataset.pix = name;
+    return b;
+  }
+  P.index().then(function (ix) {
+    var names = ix.animations || [], use = ix.use || {};
+    var ports = {}, rest = [];
+    names.forEach(function (n) { var m = /^port-([a-z]+)-(out|in)$/.exec(n); if (m) (ports[m[1]] = ports[m[1]] || {})[m[2]] = n; else rest.push(n); });
+
+    rest.forEach(function (name) {
+      P.load(name).then(function (d) {
+        var card = el('div', 'card', document.getElementById('anims')), sizes = el('div', 'sizes', card);
+        var big = Math.max(2, Math.floor(160 / Math.max(d.grid.W, d.grid.H)));
+        [big, Math.max(2, Math.round(big / 2)), Math.max(1, Math.round(big / 5))].forEach(function (px) { box(sizes, name, px, d.grid); });
+        var where = Object.keys(use).filter(function (s) { return use[s] === name; });
+        el('code', '', card, name);
+        el('small', '', card, d.grid.W + ' × ' + d.grid.H + ' · ' + d.frames.length + ' frames · ' + (d.play || 'loop') + (where.length ? ' · plays on ' + where.join(', ') : ''));
+        P.scan(card);
+      });
+    });
+
+    Object.keys(ports).sort().forEach(function (kind) {
+      var pair = ports[kind];
+      Promise.all([pair.out ? P.load(pair.out) : null, pair.in ? P.load(pair.in) : null]).then(function (got) {
+        var d = got[0] || got[1], px = 4;
+        var card = el('div', 'card', document.getElementById('ports'));
+        var btn = el('button', 'pair', card); btn.type = 'button'; btn.setAttribute('aria-pressed', 'false');
+        var parts = [];
+        if (pair.out) { var o = el('span', 'out', btn); o.style.width = (d.grid.W * px) + 'px'; o.style.height = (d.grid.H * px) + 'px'; o.dataset.pix = pair.out; parts.push(o); }
+        if (pair.in) { var i = el('span', 'in', btn); i.style.width = (d.grid.W * px) + 'px'; i.style.height = (d.grid.H * px) + 'px'; i.dataset.pix = pair.in; parts.push(i); }
+        btn.style.setProperty('--overlap', (d.grid.H * px) + 'px');
+        el('code', '', card, kind.toUpperCase());
+        el('small', '', card, [pair.out && 'out', pair.in && 'in'].filter(Boolean).join(' + '));
+        P.scan(card);
+        btn.addEventListener('click', function () {
+          var on = btn.classList.toggle('is-joined');
+          btn.setAttribute('aria-pressed', String(on));
+          parts.forEach(function (p) { P.go(p, on ? 'joined' : 'rest'); });
+        });
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

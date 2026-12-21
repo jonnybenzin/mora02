@@ -1,0 +1,19 @@
+{
+ "animations": [
+  "loader",
+  "port-any-in",
+  "port-aud-in",
+  "port-aud-out",
+  "port-img-in",
+  "port-img-out",
+  "port-ims-in",
+  "port-ims-out",
+  "port-txt-in",
+  "port-txt-out",
+  "port-vid-in",
+  "port-vid-out"
+ ],
+ "use": {
+  ".static-loader": "loader"
+ }
+}

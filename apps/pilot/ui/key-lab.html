@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>key lab</title>
+<!-- Throwaway lab for the port keys. A port is a small pixel picture (19 x 19 to start with,
+     any grid from 19 x 9 up) that hangs on the edge of its step, outside it. The out port
+     shows the three letters of what the step gives (AUD, IMG, TXT ...) in the 5 x 5 face
+     of the logo; the in port shows the same letters as a mould, a rim of one pixel around
+     where they go. Each has a line to its own step. Joined, the two lie on one another:
+     the key sits in its mould and the lines run through from step to step.
+     Both pictures are data and both can be painted here, in the colour tokens of the
+     library (css/tokens.css): every pixel has a colour at rest and one when it is joined,
+     and the motion runs from the one to the other. Drag the step by its body onto an in
+     port: the pixels answer while it comes closer, lock when it fits, and let go again
+     when it is pulled away. Motion: js/pixel-motion.js.
+     Not a product screen and not compiled from Penpot: a place to judge the idea. -->
+<link rel="stylesheet" href="css/tokens.css">
+<style>
+  :root { color-scheme: dark; --no: #ff5a5a; --ok: #7dffb0; }
+  body { margin: 0; background: #111; color: #ddd; font: 13px/1.4 ui-monospace, "JetBrains Mono", monospace; }
+  main { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  aside { padding: 16px; border-right: 1px solid #222; display: flex; flex-direction: column; gap: 10px; }
+  h2 { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #777; margin: 8px 0 0; }
+  p { margin: 0; color: #777; }
+  button { background: #222; color: #eee; border: 1px solid #444; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button[aria-pressed=true] { border-color: #4f8cff; color: #fff; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  label { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  label input { grid-column: 1 / -1; width: 100%; }
+  input[type=number] { background: #1a1a1a; color: #eee; border: 1px solid #333; padding: 4px 6px; font: inherit; width: 64px; }
+  textarea { background: #1a1a1a; color: #9c9; border: 1px solid #333; font: 11px/1.25 ui-monospace, monospace; width: 100%; height: 120px; box-sizing: border-box; }
+  #inks { display: grid; grid-template-columns: repeat(12, 20px); gap: 2px; }
+  #inks b { width: 20px; height: 20px; box-sizing: border-box; border: 1px solid #333; cursor: pointer; }
+  #inks b[aria-pressed=true] { outline: 2px solid #4f8cff; outline-offset: 1px; }
+  #paint { display: grid; gap: 1px; background: #222; width: max-content; border: 1px solid #333; touch-action: none; }
+  #paint i { background: #161616; }
+  #paint i.ghost { background: #232a33; }   /* where the other side's shape lies: paint the mould around the key */
+  #paint i.line { box-shadow: inset 0 0 0 2px #111, inset 0 0 0 3px #4f8cff; }   /* a line cell: its colour, with a ring */
+  #stage { position: relative; overflow: hidden; touch-action: none; }
+  #status { position: absolute; left: 16px; top: 12px; color: #999; }
+  .step { position: absolute; width: 220px; height: 64px; background: #1b1b1b; border: 1px solid #333; border-radius: 8px;
+          display: grid; place-items: center; color: #888; user-select: none; }
+  .step.drag { cursor: grab; border-color: #555; color: #ccc; z-index: 2; }   /* its port lies on the port it meets */
+  .step.drag.back { transition: left .28s cubic-bezier(.2, .9, .3, 1.3), top .28s cubic-bezier(.2, .9, .3, 1.3); }
+  /* A port hangs on the edge of its step, outside it: the out port below, the in port above.
+     Joined, the two lie on one another, and the square is the gap between the two steps. */
+  .port { position: absolute; left: 50%; display: block; shape-rendering: crispEdges; overflow: visible; pointer-events: none; }
+  .port.out { top: 100%; transform: translate(-50%, 0); }
+  .port.in { top: 0; transform: translate(-50%, -100%); }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <h2>the step gives</h2>
+    <div class="row" id="types"></div>
+    <div class="row"><span>grid</span><input type="number" id="gw" min="19" max="40" value="19"><span>×</span><input type="number" id="gh" min="9" max="30" value="19"></div>
+    <label><span>cell px</span><output id="o-cell"></output><input type="range" id="cell" min="2" max="8" step="1" value="4"></label>
+    <h2>paint</h2>
+    <div class="row" id="sides"></div>
+    <div class="row" id="layers"></div>
+    <div class="row" id="brushes"></div>
+    <div id="inks"></div>
+    <p id="ink-name"></p>
+    <div id="paint"></div>
+    <p id="hint"></p>
+    <div class="row"><button id="letters">back to the drawn default</button></div>
+    <h2>the ports as data</h2>
+    <textarea id="data" spellcheck="false" readonly></textarea>
+    <div class="row"><button id="download">download ports.json</button><button id="load">load a file</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <p>The file belongs in <code>assets/ports/ports.json</code>: from there the ports are drawn into Penpot.</p>
+  </aside>
+  <section id="stage">
+    <div id="status"></div>
+  </section>
+</main>
+<script src="js/pixel-motion.js"></script>
+<script>
+(function () {
+  "use strict";
+  var P = window.PixelMotion, NS = "http://www.w3.org/2000/svg";
+  /* The grid is data too: 19 x 19 is where it starts. The least is 19 x 9: three letters
+     of 5 x 5 with a column between them are 17 wide, the rim of the mould adds one on
+     every side, and a line needs a cell above and below. */
+  var W = 19, H = 19, TOP = 7;   // TOP: the row the letters start in
+  function grid(w, h) {
+    W = Math.max(19, Math.min(40, w | 0)); H = Math.max(9, Math.min(30, h | 0));
+    TOP = Math.floor((H - 5) / 2);
+  }
+
+  /* ── the ports ────────────────────────────────────────────────────────────────
+     A picture is three sets of rows of the same size, all a port needs to know:
+       px    '#' the shape (the key on an out port, the mould on an in port),
+             '+' the line to the port's own step (it takes no part in the fitting), '.' nothing
+       rest  the colour of every pixel while the port is on its own
+       lit   its colour once the port is joined
+     A colour is one character, the place of a colour token in the file's `inks` list
+     (0-9, a-z), so a pixel never holds a colour value, only the name of a token.
+     Every type has an out and an in picture; ANY is the in port of a gate, a frame that
+     any key goes into. The defaults are drawn from the letters, painting overwrites them. */
+  var TYPES = ["TXT", "IMG", "IMS", "AUD", "VID"], DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+  var INKS = ["--ink-primary", "--ink-muted", "--ink-secondary"];   // the tokens in use; the first three colour the defaults
+  function ink(name) {   // the place of a token in the list; a new one is added
+    var i = INKS.indexOf(name);
+    if (i < 0 && INKS.length < DIGITS.length) { INKS.push(name); i = INKS.length - 1; }
+    return i < 0 ? 0 : i;
+  }
+  function blank() {
+    var rows = [];
+    for (var y = 0; y < H; y++) rows.push(new Array(W + 1).join(".").split(""));
+    return rows;
+  }
+  function text(rows) { return rows.map(function (r) { return r.join(""); }); }
+  function word(code) {
+    var w = P.sheetFromText(code), left = Math.floor((W - w.w) / 2);
+    return w.cells.map(function (c) { return { x: left + c.x, y: TOP + c.y }; });
+  }
+  function line(rows, from, to) {   // the middle column, between two rows, where nothing is yet
+    var x = Math.floor(W / 2);
+    for (var y = from; y <= to; y++) if (rows[y] && rows[y][x] === ".") rows[y][x] = "+";
+  }
+  // a picture from its pixels: the shape in one colour, the line in another, at rest and joined
+  function coloured(px, shapeRest, shapeLit, lineRest, lineLit) {
+    function tone(shape, ln) { return px.map(function (row) { return row.replace(/#/g, DIGITS[shape]).replace(/\+/g, DIGITS[ln]); }); }
+    return { px: px, rest: tone(shapeRest, lineRest), lit: tone(shapeLit, lineLit) };
+  }
+  function drawnOut(code) {   // the letters, and the line up to the step the port hangs under: bright
+    var rows = blank();
+    word(code).forEach(function (c) { rows[c.y][c.x] = "#"; });
+    line(rows, 0, TOP - 2);
+    return coloured(text(rows), 0, 0, 0, 0);
+  }
+  function drawnIn(code) {   // the mould: every cell that touches a letter, and the line down to the step below: dim, lighter when joined
+    var rows = blank(), key = {};
+    word(code).forEach(function (c) { key[c.x + "," + c.y] = 1; });
+    word(code).forEach(function (c) {
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var x = c.x + dx, y = c.y + dy;
+        if (x >= 0 && x < W && y >= 0 && y < H && !key[x + "," + y]) rows[y][x] = "#";
+      }
+    });
+    line(rows, TOP + 6, H - 1);
+    return coloured(text(rows), 1, 2, 1, 0);
+  }
+  function drawnAny() {   // a gate: a frame around where any three letters stand
+    var rows = blank(), x0 = Math.floor((W - 17) / 2) - 1, x1 = x0 + 18, y0 = TOP - 1, y1 = TOP + 5;
+    for (var x = x0; x <= x1; x++) { rows[y0][x] = "#"; rows[y1][x] = "#"; }
+    for (var y = y0; y <= y1; y++) { rows[y][x0] = "#"; rows[y][x1] = "#"; }
+    line(rows, y1 + 1, H - 1);
+    return coloured(text(rows), 1, 2, 1, 0);
+  }
+  function drawn(type, side) { return type === "ANY" ? drawnAny() : side === "out" ? drawnOut(type) : drawnIn(type); }
+
+  var STORE = "key-lab-ports", stored = {};
+  try { stored = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { stored = {}; }
+  if (!stored.sets) stored = { w: 19, h: 19, sets: {} };   // one set per grid, so a painted 19 x 19 survives a look at 24 x 12
+  if (Array.isArray(stored.inks) && stored.inks.length >= 3) INKS = stored.inks;
+  var PORTS = {};
+  function portsFor(w, h) {
+    grid(w, h);
+    var set = stored.sets[W + "x" + H] || {};
+    function rowsOk(rows) { return Array.isArray(rows) && rows.length === H && rows.every(function (r) { return r.length === W; }); }
+    // a picture painted before the colours came is rows only: it keeps its pixels and takes the default colours
+    function kept(pic, type, side) {
+      if (rowsOk(pic)) { var d = side === "out" ? [0, 0, 0, 0] : [1, 2, 1, 0]; return coloured(pic, d[0], d[1], d[2], d[3]); }
+      return pic && rowsOk(pic.px) && rowsOk(pic.rest) && rowsOk(pic.lit) ? pic : drawn(type, side);
+    }
+    PORTS = {};
+    TYPES.forEach(function (t) {
+      var s = set[t] || {};
+      PORTS[t] = { out: kept(s.out, t, "out"), in: kept(s.in, t, "in") };
+    });
+    PORTS.ANY = { in: kept((set.ANY || {}).in, "ANY", "in") };
+  }
+  portsFor(stored.w, stored.h);
+  function asFile() {   // the grid, the tokens in use, and the pictures: what leaves the lab
+    return JSON.stringify({ grid: [W, H], inks: INKS, ports: PORTS }, null, 1).replace(/\n\s+"([#+.0-9a-z]+)"(?=,?\n)/g, '\n     "$1"') + "\n";
+  }
+  function save() {
+    stored.w = W; stored.h = H; stored.inks = INKS; stored.sets[W + "x" + H] = PORTS;
+    localStorage.setItem(STORE, JSON.stringify(stored));
+    document.getElementById("data").value = asFile();
+  }
+
+  // cells of a picture: {x, y, l, r, t}: l = a line cell (it stays where it is), r and t = its colour at rest and joined
+  function cells(type, side) {
+    var pic = PORTS[type][side], out = [];
+    pic.px.forEach(function (row, y) {
+      for (var x = 0; x < W; x++) if (row[x] !== ".") {
+        out.push({ x: x, y: y, l: row[x] === "+", r: Math.max(0, DIGITS.indexOf(pic.rest[y][x])), t: Math.max(0, DIGITS.indexOf(pic.lit[y][x])) });
+      }
+    });
+    return out;
+  }
+  function shape(type, side) { return cells(type, side).filter(function (c) { return !c.l; }); }
+  function joint(outType, inType) { return cells(outType, "out").concat(cells(inType, "in")); }
+  /* It fits when the key lies in its cut-out: no pixel is there twice, and the mould
+     closes every side of the key (up, down, left, right). What else the in port shows
+     around the cut-out (a thicker rim, a frame, an ornament) is its own business, and so
+     are the colours. A gate's frame takes every key that lies inside it. All of it is
+     read from the two pictures, so a painted port fits what it was painted for.
+     misfit() says what is in the way, or "" when it fits. */
+  function misfit(outType, inType) {
+    var key = {}, mould = {}, k = shape(outType, "out"), m = shape(inType, "in");
+    k.forEach(function (c) { key[c.x + "," + c.y] = 1; });
+    m.forEach(function (c) { mould[c.x + "," + c.y] = 1; });
+    if (!k.length) return "the out port has no shape";
+    if (!m.length) return "the in port has no shape";
+    var twice = m.filter(function (c) { return key[c.x + "," + c.y]; }).length;
+    if (twice) return twice + (twice > 1 ? " pixels of the mould lie" : " pixel of the mould lies") + " on the key";
+    if (inType === "ANY") {
+      var xs = m.map(function (c) { return c.x; }), ys = m.map(function (c) { return c.y; });
+      var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+      return k.every(function (c) { return c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1; }) ? "" : "the key does not lie inside the frame";
+    }
+    var open = 0;
+    k.forEach(function (c) {
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
+        var at = (c.x + d[0]) + "," + (c.y + d[1]);
+        if (!key[at] && !mould[at]) open++;
+      });
+    });
+    return open ? "the mould is open at " + open + " side" + (open > 1 ? "s" : "") + " of the key" : "";
+  }
+  function fits(outType, inType) { return misfit(outType, inType) === ""; }
+
+  /* ── drawing ──────────────────────────────────────────────────────────────── */
+  var cellPx = 4;
+  function svgPort(cls) {
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("class", "port " + cls);
+    return s;
+  }
+  function tone(i) { return "var(" + (INKS[i] || INKS[0]) + ")"; }
+  // on the way from the colour at rest to the joined one: p 0..1
+  function between(r, t, p) {
+    if (r === t || p <= 0) return tone(r);
+    if (p >= 1) return tone(t);
+    return "color-mix(in srgb, " + tone(t) + " " + (p * 100).toFixed(1) + "%, " + tone(r) + ")";
+  }
+  // rects in cell units: {x, y, s (size, 1 = a cell), a (alpha), fill}
+  function draw(svg, rects) {
+    svg.setAttribute("width", W * cellPx); svg.setAttribute("height", H * cellPx);
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    var html = "";
+    rects.forEach(function (r) {
+      var s = r.s === undefined ? 1 : r.s;
+      html += '<rect x="' + r.x.toFixed(3) + '" y="' + r.y.toFixed(3) + '" width="' + s.toFixed(3) + '" height="' + s.toFixed(3) +
+              '" fill="' + r.fill + '" opacity="' + (r.a === undefined ? 1 : r.a).toFixed(3) + '"/>';
+    });
+    svg.innerHTML = html;
+  }
+  function still(list, lit) {   // a picture as it stands, at rest or joined
+    return list.map(function (c) { return { x: c.x, y: c.y, fill: tone(lit ? c.t : c.r) }; });
+  }
+
+  /* ── the stage ────────────────────────────────────────────────────────────── */
+  var stage = document.getElementById("stage"), status = document.getElementById("status");
+  function step(label, x, y, cls) {
+    var el = document.createElement("div");
+    el.className = "step " + (cls || "");
+    el.textContent = label;
+    el.style.left = x + "px"; el.style.top = y + "px";
+    stage.appendChild(el);
+    return el;
+  }
+  var HOME = { x: 60, y: 60 };
+  var carrier = step("drag me", HOME.x, HOME.y, "drag"), outPort = svgPort("out");
+  carrier.appendChild(outPort);
+  var targets = ["AUD", "IMG", "TXT", "ANY"].map(function (type, i) {
+    var el = step(type === "ANY" ? "gate (takes any)" : "takes " + type, 340 + (i % 2) * 280, 190 + Math.floor(i / 2) * 260), port = svgPort("in");
+    el.appendChild(port);
+    return { type: type, el: el, port: port };
+  });
+
+  var carry = "AUD", joined = null, film = null;   // joined: the target the carrier is locked to; film: a running transition
+  function rest() {
+    draw(outPort, still(cells(carry, "out")));
+    targets.forEach(function (t) { draw(t.port, still(cells(t.type, "in"))); });
+  }
+  function centre(el) { var b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }
+
+  /* While the step comes closer (p 0..1) the pixels answer, on the grid and one cell at a
+     time; the lines stay, they belong to the steps. Where it fits, the key steps towards
+     the port column by column, the mould comes up to meet it, and both turn towards their
+     joined colour. Where it does not, the key shivers and reddens and the mould backs off. */
+  function approach(t, p, tick) {
+    var ok = fits(carry, t.type), glow = Math.max(0, (p - 0.4) / 0.6);
+    draw(outPort, cells(carry, "out").map(function (c) {
+      if (ok) return { x: c.x, y: c.y + (!c.l && p > 0.25 + 0.5 * c.x / W ? 1 : 0), fill: between(c.r, c.t, glow) };
+      if (c.l) return { x: c.x, y: c.y, fill: tone(c.r) };
+      var shake = ((c.x * 7 + c.y * 13 + tick) % 5 === 0 && p > 0.3) ? (tick % 2 ? 1 : -1) : 0;
+      return { x: c.x + shake, y: c.y, fill: p > 0.55 ? "var(--no)" : tone(c.r) };
+    }));
+    draw(t.port, cells(t.type, "in").map(function (c) {
+      if (ok) return { x: c.x, y: c.y - (!c.l && p > 0.25 + 0.5 * (W - c.x) / W ? 1 : 0), fill: between(c.r, c.t, glow) };
+      return { x: c.x, y: c.y + (!c.l && p > 0.5 ? 1 : 0), fill: tone(c.r), a: 1 - 0.5 * p };
+    }));
+    status.textContent = carry + " → " + t.type + (ok ? ": fits" : ": does not fit (" + misfit(carry, t.type) + ")");
+  }
+
+  /* A transition of the engine, played once on a port; `done` when it has run. The engine
+     moves the pixels; every pixel knows the colour it leaves (c0) and the one it arrives
+     at (c1), and is painted on the way between the two. */
+  function play(svg, from, to, ms, backwards, done) {
+    var plan = P.plan(P.sheetFromCells(W, H, from), P.sheetFromCells(W, H, to),
+      { gridW: W, gridH: H, duration: ms, stagger: 0.5, zDepth: 2.5, focal: 12, turn: 0, alphaVar: 0.15, colorVar: 0, depthFade: 0.6, seed: carry });
+    var t0 = performance.now(), mine = film = {};
+    (function loop(now) {
+      if (film !== mine) return;
+      var t = Math.min(1, (now - t0) / ms), f = P.frame(plan, backwards ? 1 - t : t);
+      draw(svg, f.rects.map(function (r, i) {
+        var tr = plan.tracks[i];
+        return { x: r.x, y: r.y, s: r.s, a: r.a, fill: between(tr.c0, tr.c1, r.p) };
+      }));
+      if (t < 1) requestAnimationFrame(loop); else if (done) done();
+    })(t0);
+  }
+  function asRest(list) { return list.map(function (c) { return { x: c.x, y: c.y, c: c.r }; }); }
+  function asLit(list) { return list.map(function (c) { return { x: c.x, y: c.y, c: c.t }; }); }
+  /* It fits and is let go on the port: the step sits down with the square between the
+     two, the two pictures become one. The mould closes around the key while every pixel
+     turns to its joined colour, the joint flashes twice, and stays. */
+  function lock(t) {
+    joined = t;
+    var a = t.el.offsetLeft, b = t.el.offsetTop - carrier.offsetHeight - H * cellPx;   // the square stays between the two
+    carrier.classList.add("back"); carrier.style.left = a + "px"; carrier.style.top = b + "px";
+    draw(t.port, []);
+    status.textContent = carry + " → " + t.type + ": connected";
+    play(outPort, asRest(cells(carry, "out")), asLit(joint(carry, t.type)), 420, false, function () {
+      var n = 0, lit = still(joint(carry, t.type), true);
+      (function flash() {
+        draw(outPort, lit.map(function (c) { return { x: c.x, y: c.y, fill: n % 2 ? c.fill : "var(--ok)" }; }));
+        if (++n < 6) setTimeout(flash, 70);   // an even count: the last picture is the joint at rest
+      })();
+    });
+  }
+  // pulled away again: the mould lets the key go, the colours fall back, a few pixels drop into place
+  function unlock() {
+    var t = joined;
+    joined = null;
+    status.textContent = carry + " and " + t.type + ": apart";
+    play(outPort, asRest(cells(carry, "out")), asLit(joint(carry, t.type)), 260, true, function () { rest(); });
+  }
+  // let go where it does not fit, or nowhere: back home with a shake
+  function refuse() {
+    carrier.classList.add("back"); carrier.style.left = HOME.x + "px"; carrier.style.top = HOME.y + "px";
+    var n = 0;
+    (function shake() {
+      draw(outPort, cells(carry, "out").map(function (c) {
+        return c.l ? { x: c.x, y: c.y, fill: tone(c.r) } : { x: c.x + (n % 2 ? 1 : -1) * (n < 5 ? 1 : 0), y: c.y, fill: n < 5 ? "var(--no)" : tone(c.r) };
+      }));
+      if (++n <= 6) setTimeout(shake, 45); else rest();
+    })();
+  }
+
+  /* ── carrying ─────────────────────────────────────────────────────────────── */
+  var RANGE = 170, SNAP = 26, grip = null, tick = 0;
+  function nearest() {
+    var o = centre(outPort), best = null;
+    targets.forEach(function (t) {
+      var c = centre(t.port), d = Math.hypot(c.x - o.x, c.y - o.y);
+      if (!best || d < best.d) best = { t: t, d: d };
+    });
+    return best;
+  }
+  carrier.addEventListener("pointerdown", function (e) {
+    carrier.setPointerCapture(e.pointerId);
+    carrier.classList.remove("back");
+    grip = { dx: e.clientX - carrier.offsetLeft, dy: e.clientY - carrier.offsetTop, x: e.clientX, y: e.clientY };
+  });
+  carrier.addEventListener("pointermove", function (e) {
+    if (!grip) return;
+    if (joined) {
+      if (Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 8) return;   // a joint holds against a small pull
+      unlock();
+    }
+    carrier.style.left = (e.clientX - grip.dx) + "px"; carrier.style.top = (e.clientY - grip.dy) + "px";
+    if (film) return;   // the pixels are still falling back
+    var n = nearest(); tick++;
+    targets.forEach(function (t) { if (t !== n.t) draw(t.port, still(cells(t.type, "in"))); });
+    if (n.d < RANGE) approach(n.t, 1 - Math.max(0, n.d - SNAP) / (RANGE - SNAP), tick);
+    else { draw(outPort, still(cells(carry, "out"))); draw(n.t.port, still(cells(n.t.type, "in"))); status.textContent = "drag the step onto a port"; }
+  });
+  carrier.addEventListener("pointerup", function () {
+    if (!grip) return;
+    grip = null;
+    if (joined) return;
+    film = null;
+    var n = nearest();
+    if (n.d <= SNAP * 2 && fits(carry, n.t.type)) lock(n.t);
+    else {
+      var said = n.d >= RANGE ? "drag the step onto a port"
+        : fits(carry, n.t.type) ? carry + " → " + n.t.type + ": fits, let go on the port" : carry + " → " + n.t.type + ": does not fit";
+      if (n.d < RANGE) draw(n.t.port, still(cells(n.t.type, "in")));
+      refuse();
+      status.textContent = said;
+    }
+  });
+
+  /* ── the side: type, size, painter ────────────────────────────────────────── */
+  var typesEl = document.getElementById("types"), paintEl = document.getElementById("paint");
+  var sidesEl = document.getElementById("sides"), layersEl = document.getElementById("layers"), brushesEl = document.getElementById("brushes");
+  var inksEl = document.getElementById("inks"), inkName = document.getElementById("ink-name"), hint = document.getElementById("hint");
+  // what is painted: the out or in picture of the chosen type, or the gate's; its colours at rest or joined; with which brush and token
+  var side = "out", layer = "rest", brush = "#", colour = "--ink-primary";
+  function home() {
+    joined = null; film = null;
+    carrier.classList.remove("back"); carrier.style.left = HOME.x + "px"; carrier.style.top = HOME.y + "px";
+    rest();
+    status.textContent = "drag the step onto a port";
+  }
+  function target() { return side === "gate" ? { type: "ANY", side: "in" } : { type: carry, side: side }; }
+  function painter() {
+    var t = target(), pic = PORTS[t.type][t.side], ghost = {};
+    // the key of the same type shows through while its mould is painted, and the other way round
+    if (t.type !== "ANY") shape(t.type, t.side === "out" ? "in" : "out").forEach(function (c) { ghost[c.x + "," + c.y] = 1; });
+    paintEl.innerHTML = "";
+    var px = Math.max(8, Math.min(18, Math.floor(260 / W) - 1));   // the painter keeps its width, the cells get smaller
+    paintEl.style.gridTemplateColumns = "repeat(" + W + ", " + px + "px)";
+    pic.px.forEach(function (row, y) {
+      for (var x = 0; x < W; x++) {
+        var i = document.createElement("i");
+        i.className = row[x] === "#" ? "on" : row[x] === "+" ? "on line" : ghost[x + "," + y] ? "ghost" : "";
+        if (row[x] !== ".") i.style.background = tone(Math.max(0, DIGITS.indexOf(pic[layer][y][x])));
+        i.dataset.x = x; i.dataset.y = y;
+        i.style.width = i.style.height = px + "px";
+        paintEl.appendChild(i);
+      }
+    });
+    hint.textContent = (layer === "rest" ? "Colours while the port is on its own. " : "Colours once the port is joined. ")
+      + (t.type === "ANY" ? "The gate's in port: a frame that every key lies in."
+      : t.side === "out" ? "The out port of " + t.type + ": the key. Bluish: where its mould stands."
+      : "The in port of " + t.type + ": the mould around the key (bluish). " + (fits(t.type, t.type) ? "It fits its key." : "It does NOT fit its key: " + misfit(t.type, t.type) + "."));
+  }
+  var painting = false;
+  function put(rows, x, y, ch) { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1); }
+  /* One dab: the brush sets what the pixel is (shape, line, nothing) and the colour of the
+     layer that is shown. A pixel that was not there before takes the colour in both
+     layers, so a fresh stroke is never invisible in the other one. */
+  function dab(e) {
+    var i = document.elementFromPoint(e.clientX, e.clientY);
+    if (!i || i.parentNode !== paintEl) return;
+    var t = target(), x = +i.dataset.x, y = +i.dataset.y, pic = PORTS[t.type][t.side], was = pic.px[y][x], d = DIGITS[ink(colour)];
+    if (brush === ".") {
+      if (was === ".") return;
+      put(pic.px, x, y, "."); put(pic.rest, x, y, "."); put(pic.lit, x, y, ".");
+    } else {
+      if (was === brush && pic[layer][y][x] === d) return;
+      put(pic.px, x, y, brush);
+      put(pic[layer], x, y, d);
+      if (was === ".") put(pic[layer === "rest" ? "lit" : "rest"], x, y, d);
+    }
+    save(); painter(); home();
+  }
+  paintEl.addEventListener("pointerdown", function (e) { painting = true; paintEl.setPointerCapture(e.pointerId); dab(e); });
+  paintEl.addEventListener("pointermove", function (e) { if (painting) dab(e); });
+  paintEl.addEventListener("pointerup", function () { painting = false; });
+  document.getElementById("letters").onclick = function () {
+    var t = target();
+    PORTS[t.type][t.side] = drawn(t.type, t.side);
+    save(); painter(); home();
+  };
+  function choice(el, items, get, set) {   // a row of buttons, one pressed
+    el.innerHTML = "";
+    items.forEach(function (item) {
+      var b = document.createElement("button");
+      b.textContent = item[1];
+      b.setAttribute("aria-pressed", get() === item[0]);
+      b.onclick = function () {
+        set(item[0]);
+        [].forEach.call(el.children, function (o) { o.setAttribute("aria-pressed", o === b); });
+        painter(); home();
+      };
+      el.appendChild(b);
+    });
+  }
+  choice(typesEl, TYPES.map(function (t) { return [t, t]; }), function () { return carry; }, function (v) { carry = v; });
+  choice(sidesEl, [["out", "out port"], ["in", "in port"], ["gate", "gate in"]], function () { return side; }, function (v) { side = v; });
+  choice(layersEl, [["rest", "at rest"], ["lit", "joined"]], function () { return layer; }, function (v) { layer = v; });
+  choice(brushesEl, [["#", "shape"], ["+", "line"], [".", "erase"]], function () { return brush; }, function (v) { brush = v; });
+  /* The colours are the library's tokens, read from css/tokens.css: the palette and the
+     inks. A pixel holds the token's name, so a change of the token changes the port. */
+  (function inks() {
+    var names = [];
+    [].forEach.call(document.styleSheets, function (sheet) {
+      var rules; try { rules = sheet.cssRules; } catch (e) { return; }
+      [].forEach.call(rules, function (rule) {
+        if (!rule.style) return;
+        for (var i = 0; i < rule.style.length; i++) {
+          var n = rule.style[i];
+          if (/^--(color|ink)-/.test(n) && names.indexOf(n) < 0) names.push(n);
+        }
+      });
+    });
+    names.sort(function (a, b) { return (a.indexOf("--ink") ? 1 : 0) - (b.indexOf("--ink") ? 1 : 0) || a.localeCompare(b, undefined, { numeric: true }); });
+    function pick(n) {
+      colour = n;
+      [].forEach.call(inksEl.children, function (o) { o.setAttribute("aria-pressed", o.dataset.ink === n); });
+      inkName.textContent = n.slice(2).replace(/-/g, ".").replace(/^(color\.[a-z]+)\./, "$1.") + (names.length ? "" : " (css/tokens.css gave no colours)");
+    }
+    names.forEach(function (n) {
+      var b = document.createElement("b");
+      b.dataset.ink = n; b.title = n.slice(2); b.style.background = "var(" + n + ")";
+      b.onclick = function () { pick(n); };
+      inksEl.appendChild(b);
+    });
+    pick(colour);
+  })();
+
+  /* The ports leave the browser as one file: the grid, the tokens in use and, per type,
+     the rows of its out and in picture. A page served as a file cannot write into the
+     project, so the file is downloaded and laid into assets/ports/ by hand; `load` reads
+     one back. */
+  document.getElementById("download").onclick = function () {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([asFile()], { type: "application/json" }));
+    a.download = "ports.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  var fileEl = document.getElementById("file");
+  document.getElementById("load").onclick = function () { fileEl.click(); };
+  fileEl.onchange = function () {
+    if (!fileEl.files[0]) return;
+    var name = fileEl.files[0].name;
+    fileEl.files[0].text().then(function (body) {
+      var d = JSON.parse(body);
+      if (Array.isArray(d.inks) && d.inks.length >= 3) INKS = d.inks;
+      stored.sets[d.grid[0] + "x" + d.grid[1]] = d.ports;
+      portsFor(d.grid[0], d.grid[1]);
+      gw.value = W; gh.value = H;
+      save(); painter(); home(); cellEl.oninput();
+      status.textContent = "loaded " + name;
+      fileEl.value = "";
+    }).catch(function (err) { status.textContent = "this file is no ports.json: " + err.message; });
+  };
+  var cellEl = document.getElementById("cell");
+  cellEl.oninput = function () { cellPx = +cellEl.value; document.getElementById("o-cell").textContent = cellPx + " px, port " + W * cellPx + " × " + H * cellPx + " px"; rest(); };
+  var gw = document.getElementById("gw"), gh = document.getElementById("gh");
+  gw.value = W; gh.value = H;
+  gw.onchange = gh.onchange = function () {
+    portsFor(+gw.value, +gh.value);
+    gw.value = W; gh.value = H;
+    save(); painter(); home(); cellEl.oninput();
+  };
+  cellEl.oninput();
+  save(); painter(); home();
+  window.keyLab = { fits: fits, misfit: misfit, ports: function () { return PORTS; }, inks: function () { return INKS; },
+                    grid: function () { return [W, H, TOP]; },
+                    state: function () { return { carry: carry, joined: joined && joined.type, status: status.textContent }; } };
+})();
+</script>
+</body>
+</html>
