@@ -391,6 +391,18 @@
       if (!icons.classList.contains('has-panel-open')) document.body.style.setProperty('--shell-icons-rest-w', wide);
     };
     new ResizeObserver(measure).observe(icons); new ResizeObserver(measure).observe(row); measure();
+    // The scrollbar of the content box: the icon column stands left of it, at the row's edge
+    // while there is none (css/screen.css, --scrollbar-w). A screen may hold one content box
+    // per view; the one shown counts. A bar that comes or goes changes the box's inner width,
+    // which is what the observer reports; the column has moved then, so it is measured again.
+    var boxes = row.querySelectorAll(':scope > .body > .content');
+    var bar = function () {
+      var w = 0;
+      boxes.forEach(function (c) { if (c.offsetWidth) w = Math.max(w, c.offsetWidth - c.clientWidth); });
+      document.body.style.setProperty('--scrollbar-w', w + 'px'); measure();
+    };
+    var barWatch = new ResizeObserver(bar);
+    boxes.forEach(function (c) { barWatch.observe(c); }); bar();
   }
 })();
 
