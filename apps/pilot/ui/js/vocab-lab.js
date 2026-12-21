@@ -73,6 +73,20 @@
       TPL.sidebar = qa('.' + SIDEBAR, doc).filter(function (e) { return e.className === SIDEBAR; })[0];
       TPL.expander = TPL.sidebar && q('.sections > .view-expander', TPL.sidebar);
       TPL.trigger = q('button.trigger.trigger--compact', doc);
+      // The stage of a step, one drawing per kind of result (stage.default is the picture's,
+      // stage.default.video / .audio / .text / .any the others'): what a step made is put
+      // on the stage drawn for it. A gallery compiled before the family has none: the stage
+      // the step carries is used as it is.
+      TPL.stage = {};
+      qa('article.stage', doc).forEach(function (st) {
+        var kind = (/(?:^|\s)stage--([a-z]+)/.exec(st.className) || [])[1] || 'image';
+        TPL.stage[kind] = st;
+      });
+      // the open step is as wide as it is drawn: a fix root takes its width from its
+      // container, so the gallery's card track is where the drawn width stands
+      var drawn = function (t) { var g = t && t.closest('.comp-grid'); return (/grid-template-columns:[^;]*?(\d+)px/.exec((g && g.getAttribute('style')) || '') || [])[1]; };
+      var wide = { vocab: drawn(TPL.large), gate: drawn(q('.gate.gate--large', doc)) };
+      Object.keys(wide).forEach(function (k) { if (wide[k]) document.documentElement.style.setProperty('--lab-' + k + '-w', wide[k] + 'px'); });
       TPL.switch = q('.select-switch', doc);   // the Builder / Runner switch of a screen's header (hosted)
       // the port of a step that reads a named step, and an entry of a field's source menu
       TPL.fanIn = q('.static-port-in.static-port-in--fan-in', doc);
@@ -113,6 +127,7 @@
      comes and hands it on unchanged, so its output is the output of the step above. */
   var GATE = { name: 'gate', label: 'Approval', gate: true, consumes: 'one', input_type: 'any', output_type: 'any',
                plain: 'Stops the run, shows the result so far and waits for your approval.' };
+  var ASKS = 'Please check this result.';   // what a gate without an instruction asks
   var STEP = '.lab-chain > .vocab, .lab-chain > .gate';
   var MEDIUM = '.lab-chain > .vocab--medium, .lab-chain > .gate--medium';
   var LARGE = '.lab-chain > .vocab--large, .lab-chain > .gate--large';
@@ -276,51 +291,99 @@
   }
   /* What a step made in a real run (data-made: {url, type} or {text}) stands on the stage of
      its large face, in the place of the drawn sample; the settings beside it are its own. */
-  // What a result put on the stage (a text, a player) goes when the step has none any more:
-  // back in the Builder a step is at rest, and what the last run made, or asked a person
-  // to approve, is that run's (user 2026-12-21: the old text stood in the open gate).
-  function clearMade(media) {
-    qa(':scope > .lab-made', media).forEach(function (n) { n.remove(); });
-    media.classList.remove('lab-holds-text');
-    media.style.removeProperty('--media-ratio');
+  /* What a step made stands on the stage drawn for that kind of result. The kinds are the
+     ports' (image, video, audio, text) and `any` for what is none of them: a file to open.
+     The step's face carries the picture's stage; another kind swaps it for its own drawing
+     (TPL.stage). Not drawn, so the browser's: the controls of a sound and a film. */
+  var PICTURE = /\.(png|jpe?g|gif|webp|avif|svg|bmp)(\?|#|$)/i;
+  function kindOf(made) {
+    if (!made) return '';
+    if (!made.url) return made.text != null ? 'text' : '';
+    if (made.type === 'audio') return 'audio';
+    if (made.type === 'video') return /\.gif(\?|$)/i.test(made.url) ? 'image' : 'video';
+    if (made.type === 'image' || PICTURE.test(made.url)) return 'image';
+    return 'any';
+  }
+  // the step's stage as the one drawn for this kind; returns its media
+  function stageOf(el, kind) {
+    var stage = q('.stage', el);
+    if (!stage) return null;
+    var has = stage.dataset.kind || 'image', tpl = TPL.stage && TPL.stage[kind];
+    if (kind && kind !== has && tpl) {
+      var next = document.createElement('div');
+      next.className = tpl.className;
+      next.innerHTML = tpl.innerHTML;
+      next.dataset.kind = kind;
+      next.labWas = stage.labWas || stage;   // the stage the face was drawn with, for the way back
+      stage.parentNode.replaceChild(next, stage);
+      stage = next;
+    }
+    return q(':scope > .media, :scope > .body > .media', stage);
   }
   function fillMade(el) {
     if (!hosted) return el;
     var gate = el.classList.contains('gate');
     if (!gate && q('.setting-expander .setting-values', el)) fillSettings(el, el);
-    var media = q('.stage > .media', el), made = null;
+    var made = null, said = null;
     try { made = JSON.parse(el.dataset.made || 'null'); } catch (e) { made = null; }
+    var kind = kindOf(made), media = null;
+    if (made) media = stageOf(el, kind);
+    else {
+      // nothing made (any more): the stage is the one the face was drawn with again
+      var now = q('.stage', el);
+      if (now && now.labWas) { now.parentNode.replaceChild(now.labWas, now); now = now.labWas; }
+      else if (now && now.dataset.kind) qa('.text, .link', now).forEach(function (n) { n.textContent = ''; });   // a copy of a swapped stage: its words at least go
+      media = now && q(':scope > .media, :scope > .body > .media', now);
+    }
     if (!media) return el;
+    // a step that failed says why on the stage drawn for that
+    var why = q('.stage .errormessage', el);
+    if (why) {
+      try { said = JSON.parse(el.dataset.error || 'null'); } catch (e) { said = null; }
+      why.textContent = (said && said.text) || '';
+    }
     if (!made) {
-      clearMade(media);
+      // Back in the Builder a step is at rest: what the last run made, or asked a person to
+      // approve, is that run's (user 2026-12-21: the old text stood in the open gate).
+      qa(':scope > .lab-made', media).forEach(function (n) { n.remove(); });
+      media.style.removeProperty('--media-ratio');
+      var hint = q(':scope > .hint', media);
+      if (hint) hint.classList.remove('lab-out');
       if (el.dataset.state === 'done' || gate) media.style.backgroundImage = 'none';   // the drawn sample is nobody's result
       return el;
     }
-    if (made.url && made.type === 'audio') {
+    // the drawn sample (a picture set on the element itself, a line of text) is nobody's result
+    media.style.backgroundImage = 'none';
+    qa(':scope > .lab-made', media).forEach(function (n) { n.remove(); });
+    var wait = q(':scope > .hint', media);
+    if (wait) wait.classList.add('lab-out');   // a stop's "please wait" gives way to what is to be approved
+    if (kind === 'text') {
+      var text = q(':scope > .text', media);
+      if (!text) { text = document.createElement('span'); text.className = 'text typo-body lab-made'; media.appendChild(text); }   // a stage without a place for text (a stop): the text's own
+      text.textContent = made.text;
+    } else if (kind === 'audio') {
       var audio = document.createElement('audio');
-      audio.src = made.url; audio.controls = true; audio.style.cssText = 'display:block;width:100%';
-      // the drawn sample picture is set on the element itself and outlives a class: it is
-      // taken off here, or a player (and below, a text) stands on somebody else's picture
-      media.style.backgroundImage = 'none';
-      audio.classList.add('lab-made');
-      media.classList.add('lab-holds-text'); media.replaceChildren(audio);
-    } else if (made.url && made.type === 'video' && !/\.gif(\?|$)/i.test(made.url)) {
+      audio.src = made.url; audio.controls = true; audio.className = 'lab-made';
+      media.appendChild(audio);
+    } else if (kind === 'video') {
       var video = document.createElement('video');
-      video.src = made.url; video.controls = true; video.loop = true; video.playsInline = true;
+      video.src = made.url; video.controls = true; video.loop = true; video.playsInline = true; video.className = 'lab-made';
       video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
       video.addEventListener('loadedmetadata', function () { if (video.videoWidth) media.style.setProperty('--media-ratio', video.videoWidth + ' / ' + video.videoHeight); });
-      video.classList.add('lab-made');
-      media.style.backgroundImage = 'none'; media.replaceChildren(video);
-    } else if (made.url) {
+      media.appendChild(video);
+    } else if (kind === 'any') {
+      var link = q(':scope > .link', media);
+      if (link) {
+        var a = document.createElement('a');
+        a.className = link.className; a.href = made.url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = decodeURIComponent(made.url.split(/[?#]/)[0].split('/').pop() || made.url);
+        link.parentNode.replaceChild(a, link);
+      }
+    } else {
       media.style.backgroundImage = 'url("' + made.url.replace(/"/g, '%22') + '")';
       var probe = new Image();
       probe.onload = function () { if (probe.naturalWidth) media.style.setProperty('--media-ratio', probe.naturalWidth + ' / ' + probe.naturalHeight); };
       probe.src = made.url;
-    } else if (made.text != null) {
-      var text = document.createElement('pre');
-      text.className = 'lab-text lab-made typo-small'; text.textContent = made.text;
-      media.style.backgroundImage = 'none';
-      media.classList.add('lab-holds-text'); media.replaceChildren(text);
     }
     return el;
   }
@@ -1400,7 +1463,7 @@
         el.dataset.kind = key;
         el.dataset.spec = JSON.stringify(body == null ? '' : body);
         var asked = typeof body === 'string' ? body : (body && body.prompt) || '';
-        if (asked) el.dataset.instruction = asked;
+        if (asked && asked !== ASKS) el.dataset.instruction = asked;   // the stand-in is not the user's words
         if (body && typeof body === 'object' && body.id) el.dataset.id = body.id;
       } else {
         var op = OPS[key] || (OPS[key] = unknownOp(key)), given = body && typeof body === 'object' ? body : {};
@@ -1440,7 +1503,9 @@
       var op = OPS[el.dataset.op], base = null, out = {}, entry = {};
       try { base = JSON.parse(el.dataset.spec || 'null'); } catch (e) { base = null; }
       if (op.gate) {
-        var asked = el.dataset.instruction || '';
+        // an approval nobody wrote an instruction for still asks something: the engine
+        // takes no gate without a prompt, and the flow would not start (user 2026-12-21)
+        var asked = el.dataset.instruction || ASKS;
         if (base && typeof base === 'object') { Object.keys(base).forEach(function (k) { out[k] = base[k]; }); out.prompt = asked; entry[el.dataset.kind || 'gate'] = out; }
         else entry[el.dataset.kind || 'gate'] = asked;
         return entry;

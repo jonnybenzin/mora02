@@ -41,8 +41,9 @@
 .lab-chain .vocab > [class*=static-port] > .ico, .lab-carried > .body, .lab-carried .name, .lab-carried > [class*=static-port] > .ico {
   transition: color var(--motion-base), background-color var(--motion-base), outline-color var(--motion-base), box-shadow var(--motion-base); }
 /* a fix root takes its width from its container; the chain has none to give, so the
-   open step gets its drawn 500 here */
-.lab-chain > .vocab--large, .lab-chain > .gate--large { width: 500px; }
+   open step gets its drawn width here (read from the gallery by vocab-lab.js) */
+.lab-chain > .vocab--large { width: var(--lab-vocab-w, 500px); }
+.lab-chain > .gate--large { width: var(--lab-gate-w, 500px); }
 .lab-chain > .vocab--large > .panel > .header, .lab-chain > .gate--large > .panel > .header { cursor: pointer; }
 /* Not drawn: the gate's instruction while it is written (no ring of the browser's own,
    a text cursor). While it is empty it shows the words of the resting board. */
@@ -132,12 +133,23 @@ body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-v
 .lab--hosted .board > .cards.lab-above > .column { height: auto !important; }
 .lab--hosted .board > .cards.lab-above [contenteditable]:not([contenteditable=false]) { cursor: text; outline: none; min-height: 1lh; }
 .lab--hosted .board > .cards.lab-above [contenteditable]:not([contenteditable=false]):empty::before { content: attr(data-placeholder); color: var(--ink-muted); }
-/* not drawn: what a step made that is text (a prompt, a description) stands where a
-   picture would */
-.lab-chain .stage > .media > .lab-text { margin: 0; padding: var(--space-016); white-space: pre-wrap; overflow-wrap: anywhere;
-  max-height: 320px; overflow-y: auto; color: var(--ink-primary); }
-.lab-chain .stage > .media.lab-holds-text { height: auto !important; aspect-ratio: auto !important; background-image: none; display: block !important; }   /* as high as the text or the player, not as a picture; a block, so a long line wraps in it and is not centred past its edges */
-.lab-chain .stage > .media.lab-holds-text > .lab-text { width: 100%; box-sizing: border-box; text-align: left; }
+/* The stages of what a step made are drawn, one per kind of result (stage.default.*).
+   Not drawn, and said here:
+   - a text keeps its line breaks, and a long one scrolls inside the stage: the text stage
+     is drawn at the height it has at most (560, less its margins). Stand-in until the
+     compiler reads that drawn height as the most instead of leaving it out
+   - a sound's player stands under the drawn picture of a sound, as wide as the stage
+   - a stop shows the text to approve in its own stage, which has no place drawn for text */
+.lab-chain .stage--text > .media { max-height: 520px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+.lab-chain .stage > .media > .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lab-chain .stage > .media > .text.lab-made { color: var(--ink-primary); padding: var(--space-016); align-self: flex-start; max-height: 520px; overflow-y: auto; }
+/* A step is drawn with the picture's stage, in the picture's height; the stage of another
+   kind takes the height of its own drawing (a sound's is low, a text's as high as the
+   text) - against the step's rule for the stage it was drawn with, which names the whole path */
+.lab-chain .stage[data-kind]:not([data-kind="video"]) { height: auto !important; min-height: 0 !important; flex: none !important; }
+.lab-chain .stage[data-kind="text"] > .media, .lab-chain .stage[data-kind="audio"] > .media { aspect-ratio: auto !important; height: auto !important; }   /* no picture's ratio where no picture is */
+.lab-chain .stage--audio > .media { flex-direction: column; row-gap: var(--space-016); }
+.lab-chain .stage--audio > .media > audio { display: block; width: 100%; }
 /* the chain scrolls under the header and fades out there, so the switch stands on a
    closed ground (the lab page's own header does the same) */
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header::before { content: ""; position: absolute; inset: 0 0 -40px 0; z-index: -1; pointer-events: none;
