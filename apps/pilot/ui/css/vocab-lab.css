@@ -105,7 +105,10 @@ body.lab-dragging, body.lab-dragging * { cursor: grabbing !important; user-selec
    from the shell here (css/screen.css): the zones' heights, the icon column, the scrollbar.
    Stand-ins until the compiler reads the drawn builder view (`page.flows.view.builder`:
    the sidebar in the row, the switch in the header) and says them itself. */
-.lab--hosted > .lab-vocabs { bottom: var(--shell-footer-h, 40px); }
+/* hosted, the sidebar is one more entry of the icon column: it starts where the column's
+   last entry ends (js/screen-flows.js measures it) and moves down with the icons when a
+   panel opens above it; no motion of its own, it follows the panel's holder frame by frame */
+.lab--hosted > .lab-vocabs { top: var(--lab-vocabs-top, 182px); bottom: var(--shell-footer-h, 40px); }
 body:not([data-view="builder"]) .lab--hosted > .lab-vocabs,
 body:not([data-view="builder"]) .lab--hosted > .header > .lab-switch { display: none; }
 /* the canvas makes room for the sidebar (which stands below the icon column, at the same

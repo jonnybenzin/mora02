@@ -126,6 +126,22 @@
     var make = function (tag, cls, into) { var el = document.createElement(tag); el.className = cls; into.appendChild(el); return el; };
     make('div', 'lab-chain', board);
     make('div', 'lab-grip', make('aside', 'lab-vocabs', bodyBox));
+    // The sidebar stands under the icon column like one more of its entries: below the
+    // last one, by the column's own gap. An open panel (bucket, feedback) makes the column
+    // longer, its holder grows in motion and entries come and go - each of that is seen.
+    var icons = q('.page > .main > .row > .iconsright');
+    if (icons && 'ResizeObserver' in window) {
+      var under = function () {
+        var last = icons.lastElementChild; if (!last) return;
+        var gap = parseFloat(getComputedStyle(icons).rowGap) || 0;
+        var top = last.getBoundingClientRect().bottom - bodyBox.getBoundingClientRect().top + gap;
+        bodyBox.style.setProperty('--lab-vocabs-top', Math.round(top) + 'px');
+      };
+      var sizes = new ResizeObserver(under);
+      var entries = function () { sizes.disconnect(); sizes.observe(bodyBox); qa(':scope > *', icons).forEach(function (el) { sizes.observe(el); }); under(); };
+      new MutationObserver(entries).observe(icons, { childList: true });
+      entries();
+    }
     make('div', 'lab-switch', q(':scope > .header', bodyBox));
     labReady = (window.vocabForm ? Promise.resolve() : script('js/vocab-form.js'))
       .then(function () { return script('js/vocab-lab.js'); })
