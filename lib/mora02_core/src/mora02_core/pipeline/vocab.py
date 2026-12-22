@@ -352,6 +352,12 @@ class Op:
     # pipeline JSON and logs, and front-ends show it as the tooltip.
     group: str = ""
     label: str = ""
+    # The use case it is one way of doing, where several ops do one job (one of
+    # FAMILIES' keys): a front-end shows the family as ONE step and its ops as the
+    # step's modes. The ops stay ops - each its own contract (requirements, cost,
+    # caveats, parameters with their own descriptions and ranges), and a flow names
+    # the op. A new model or tool for the job is one more op in the family.
+    family: str = ""
 
     # ---- what it costs a human to use ------------------------------------
     # Written for the VOCABULARY table in the Pilot wiki, where someone decides
@@ -543,6 +549,17 @@ _TTS_VOICES = (
 # vocabulary in this order and show the capitalized key as the heading.
 GROUPS: tuple[str, ...] = ("read", "generate", "transform", "analyze", "combine", "write", "switch")
 
+# The families (Op.family): what a person sees as one step, and its ops in the order
+# its mode offers them - the first is what a new step of the family starts as.
+# Decided with the user 2026-12-22: one entry in the Builder per use case, the ops
+# stay apart underneath (see Op.family).
+FAMILIES: dict[str, dict[str, Any]] = {
+    "image.edit": {
+        "label": "Edit Image",
+        "ops": ("image.upscale", "image.expand", "image.edit", "image.erase", "image.facefix", "image.cutout"),
+    },
+}
+
 _OPS: tuple[Op, ...] = (
     # ----- HITL / delivery / sources (wired) --------------------------------
     Op(
@@ -673,6 +690,7 @@ _OPS: tuple[Op, ...] = (
     ),
     Op(
         name="image.upscale",
+        family="image.edit",
         summary="Upscale an image (hybrid SDXL-Tile + UltraSharp).",
         plain="Enlarges a picture and sharpens it, without making it blurry.",
         bucket="image",
@@ -702,6 +720,7 @@ _OPS: tuple[Op, ...] = (
     ),
     Op(
         name="image.expand",
+        family="image.edit",
         summary="Outpaint / expand an image to a larger canvas (FLUX).",
         plain="Extends a picture beyond its edges, inventing more scenery around it (outpainting).",
         bucket="image",
@@ -1649,11 +1668,12 @@ _OPS: tuple[Op, ...] = (
 
     Op(
         name="image.edit",
+        family="image.edit",
         summary="Edit an existing image from a prompt (Gemini image models).",
         plain="Changes a picture you already have — e.g. put a blue hat on the rabbit — instead of drawing a new one.",
         bucket="image",
         group="transform",
-        label="Edit Image",
+        label="Prompt Edit",
         runs_on='cloud',
         service='ComfyUI → Gemini image models',
         cost='paid',
@@ -1680,6 +1700,7 @@ _OPS: tuple[Op, ...] = (
     ),
     Op(
         name="image.cutout",
+        family="image.edit",
         summary="Cut the subject out of an image and return a PNG with an alpha channel.",
         plain="Frees the main subject from its background and hands on a picture with a see-through background.",
         bucket="image",
@@ -1701,6 +1722,7 @@ _OPS: tuple[Op, ...] = (
     ),
     Op(
         name="image.erase",
+        family="image.edit",
         summary="Remove the subject from an image and fill the gap with the surrounding scene (Flux Fill).",
         plain="Takes the main subject out of a picture and paints the background back in where it stood.",
         bucket="image",
@@ -1731,6 +1753,7 @@ _OPS: tuple[Op, ...] = (
     ),
     Op(
         name="image.facefix",
+        family="image.edit",
         summary="Re-render the faces in an image at higher detail, leaving the rest untouched.",
         plain="Sharpens the faces in a picture — useful when people stand far enough away that their features came out mushy.",
         bucket="image",
@@ -2016,7 +2039,10 @@ def to_dict() -> dict[str, Any]:
     """Serialize the whole vocabulary (for ``GET /pipeline/ops`` / front-ends)."""
     # `groups` goes along so a front-end lists the vocabulary in the declared
     # order without keeping a copy of that order itself.
-    return {"groups": list(GROUPS), "ops": [op.to_dict() for op in _live()[1]]}
+    # `families` likewise: a family's name, and its ops in the order of its mode.
+    names = {op.name for op in _live()[1]}
+    families = {key: {"label": fam["label"], "ops": [n for n in fam["ops"] if n in names]} for key, fam in FAMILIES.items()}
+    return {"groups": list(GROUPS), "families": families, "ops": [op.to_dict() for op in _live()[1]]}
 
 
 def slim(after: str | None = None) -> list[dict[str, Any]]:

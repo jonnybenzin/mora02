@@ -50,7 +50,7 @@ The step *ops* a mora02 pipeline is built from, grouped by what a step does for 
 | Grab Last Frame | [`video.last_frame`](#videolast_frame) | Grabs the final still frame of a video, handy to keep a scene going into the next clip. | 🟢 |
 | Summarize Text | [`llm.summarize`](#llmsummarize) | Shortens a long text down to its key points. | 🟢 |
 | Translate Text | [`llm.translate`](#llmtranslate) | Translates text into another language. | 🟢 |
-| Edit Image | [`image.edit`](#imageedit) | Changes a picture you already have — e.g. put a blue hat on the rabbit — instead of drawing a new one. | 🟢 |
+| Prompt Edit | [`image.edit`](#imageedit) | Changes a picture you already have — e.g. put a blue hat on the rabbit — instead of drawing a new one. | 🟢 |
 | Remove Background | [`image.cutout`](#imagecutout) | Frees the main subject from its background and hands on a picture with a see-through background. | 🟢 |
 | Erase Subject | [`image.erase`](#imageerase) | Takes the main subject out of a picture and paints the background back in where it stood. | 🟢 |
 | Fix Faces | [`image.facefix`](#imagefacefix) | Sharpens the faces in a picture — useful when people stand far enough away that their features came out mushy. | 🟢 |
@@ -330,20 +330,21 @@ Makes a brand-new picture from a text description.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | prompt text; falls back to the stdin value if omitted |
-| `model` | enum | no | `photo` | which model makes the picture (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, nanban, nanban-pro, flux-ultra) |
-| `ratio` | enum | no |  | the proportions of the picture; empty = the model's own (one of: square, portrait, landscape) |
+| `model` | enum | no | `photo` | which model makes the picture (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, nanban, flux-ultra, nanban-pro) |
+| `ratio` | enum | no |  | the proportions of the picture; empty = square (one of: square, portrait, landscape) |
+| `size_preset` | enum | no |  | how large, for the models that make more than one size: 1k, 2k, 4k (the price rises with it); empty = the model's largest (one of: 1k, 2k, 4k) |
 | `size` | string | no |  | exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio |
 | `batch_size` | int | no | `1` | number of images to generate |
 | `testrun` | bool | no |  | set '1' for a fast low-quality test run |
 | `seed` | int | no |  | same seed + same settings = the same picture again; empty = random |
-| `steps` | int | no | `25` | sampler steps; empty = the flow's own (local flows only) |
-| `cfg` | string | no | `7` | how strictly the picture follows the prompt; empty = the flow's own (local flows only) |
-| `negative` | string | no |  | what must NOT be in the picture; added behind the flow's own negative text (sd15, photo, concept, epic) |
-| `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images set the look (photo, concept, epic) |
+| `steps` | int | no | `25` | sampler steps; empty = the flow's own |
+| `cfg` | string | no | `7` | how strictly the picture follows the prompt; empty = the flow's own |
+| `negative` | string | no |  | what must NOT be in the picture; added behind the flow's own negative text |
+| `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images set the look |
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
 | `style_type` | enum | no | `style transfer` | what the reference images hand over: the look only, or the look and the layout (one of: style transfer, strong style transfer, style and composition, composition) |
-| `upscale` | bool | no |  | enlarge the finished picture in the same run (photo, concept, epic) |
-| `facedetail` | bool | no |  | rework the faces in the same run (photo, concept, epic) |
+| `upscale` | bool | no |  | enlarge the finished picture by half in the same run |
+| `facedetail` | bool | no |  | rework the faces in the same run |
 
 #### `video.generate` 🟢
 
@@ -373,8 +374,8 @@ Turns a prompt (or a still image) into a short moving video clip.
 | `end_image` | string | no |  | end frame ref (i2i2v) |
 | `motion` | enum | no | `fast` | fast = 4-step distillation, the prompt barely steers the movement; faithful = camera and motion follow the prompt, 2-3x the time (i2v only) (one of: fast, faithful) |
 | `ratio` | enum | no |  | the proportions of the video; empty = the flow's own (square, start+end: landscape) (one of: landscape, square, portrait) |
-| `size` | string | no |  | exact pixels, WIDTHxHEIGHT, e.g. 832x480; overrides ratio and size preset. 1280x720 runs and takes long, 1080x1080 was too much for this machine |
 | `size_preset` | enum | no | `480p` | how large: the short side in pixels. 720p takes several times as long as 480p (one of: 480p, 720p) |
+| `size` | string | no |  | exact pixels, WIDTHxHEIGHT, e.g. 832x480; overrides ratio and size preset. 1280x720 runs and takes long, 1080x1080 was too much for this machine |
 | `length` | int | no |  | FRAMES, not seconds: 17-201, snapped to 4n+1; at 30 fps 121 frames = 4 s (default 101) |
 | `fps` | int | no |  | frames per second 8–60 |
 | `seed` | int | no |  | same seed + same settings = the same result again; empty = random |
@@ -717,7 +718,7 @@ Translates text into another language.
 
 #### `image.edit` 🟢
 
-**Edit Image**
+**Prompt Edit**
 
 Changes a picture you already have — e.g. put a blue hat on the rabbit — instead of drawing a new one.
 
