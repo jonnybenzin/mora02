@@ -407,6 +407,8 @@
     forms: function () { return qa(LARGE); },
     idOf: function (el) { return idOf(el); },
     onFill: function (el) { errorRow(el); },
+    // the list of a collecting step's inputs is the lab's (showInputs): its rows are steps of the chain
+    owns: function (el, part) { return collects(OPS[el.dataset.op]) && !!q('.list.list--source', part); },
     onSet: function (el, param) { if (param.runs_on) restDot(el, OPS[el.dataset.op]); }
   });
   var fillForm = FORM.fill, paramOf = FORM.paramOf, counts = FORM.counts, offered = FORM.offered, word = FORM.word,
@@ -1077,7 +1079,7 @@
   });
   // every source field of the step, each with the parameter its row stands for
   function showSource(el, list, index) {
-    var op = OPS[el.dataset.op], all = takers(op), roots = qa('.input-source', el), seen = {};
+    var op = OPS[el.dataset.op], all = takers(op), roots = qa('.input-source:not(.lab-adder)', el), seen = {};
     roots.forEach(function (root, n) {
       var part = root.closest('[data-param]'), named = part && el.contains(part) ? all.filter(function (p) { return p.name === part.dataset.param; })[0] : null;
       var param = named || (!n && !q('[data-param] .input-source', el) ? all[0] : null);
@@ -1126,13 +1128,19 @@
       var wired = wiredOf(el);
       if (wired && !wired.none) {
         var above = list.slice(0, index), found = wired.ids.map(function (id) { return above.filter(function (s) { return s.dataset.id === id; })[0]; });
+        if (collects(op) && found.some(function (src) { return !src; })) {
+          // a list of inputs loses the one that is gone (and its seconds), not all of them
+          var secs = secondsOf(el, wired.ids.length);
+          keepInputs(el, wired.ids.filter(function (id, i) { return found[i]; }), secs.filter(function (x, i) { return found[i]; }));
+          found = found.filter(Boolean);
+        }
         if (found.some(function (src) { return !src; })) delete el.dataset.wired;   // a named step is gone or below: the step reads the one above again
         else found.forEach(function (src) { if (named.indexOf(src) < 0 && src !== list[index - 1]) named.push(src); });
       }
       named.sort(function (a, b) { return list.indexOf(a) - list.indexOf(b); });
       sources.push(named);
       named.forEach(function (src) { readers[list.indexOf(src)].push(el); });
-      if (isLarge(el)) showSource(el, list, index);
+      if (isLarge(el)) { showSource(el, list, index); showInputs(el, list, index); }
     });
     // the ports and their lists, then the room they need in the joint
     var hangs = list.map(function (el, index) {
@@ -1147,6 +1155,163 @@
       if (room) el.style.setProperty('--lab-fan', room + 'px'); else el.style.removeProperty('--lab-fan');
     });
   }
+  /* The inputs of a step that collects several (consumes: many - the pictures of a GIF,
+     the parts of a clip). Its form draws them as a list (list.default.source in a
+     row-list): one row per input in the order they are played - grip, picture, the step's
+     name, its seconds, copy, close - below a trigger that adds one. What the list says is
+     the step's wiring (data-wired, the flow's `in`) and the parameter `durations`, one
+     number per row. A step that names no input reads the step above: that one is the row.
+       add      the trigger above the list opens the menu of a source field (a hidden
+                input-source, so the drawn menu and base.js's keys are used as they are)
+                with the steps above whose result fits
+       grip     carries the row to another place: the order of the frames
+       copy     the same input once more, right below
+       close    takes the row out */
+  function collects(op) { return !!op && !op.gate && op.consumes === 'many'; }
+  function inputList(el) { return q('[data-param] .list.list--source', el); }
+  function writable() { return lab.dataset.run !== 'on'; }
+  function fitting(list, index, op) {
+    return list.slice(0, index).filter(function (s) { var o = OPS[s.dataset.op]; return !o.gate && fits(portOut(o), op.input_type); });
+  }
+  // the ids the step reads, top to bottom: as wired, or the step above where nothing is said
+  function inputsOf(el, list, index) {
+    var op = OPS[el.dataset.op], wired = wiredOf(el), can = fitting(list, index, op);
+    if (wired) return wired.ids.filter(function (id) { return can.some(function (s) { return s.dataset.id === id; }); });
+    return can.length && index > 0 ? [idOf(can[can.length - 1])].filter(function () {
+      // "the step above" is the nearest one that makes something: a gate hands it on
+      var above = list.slice(0, index).reverse().filter(function (s) { return !OPS[s.dataset.op].gate; })[0];
+      return above === can[can.length - 1];
+    }) : [];
+  }
+  // one number per input: the parameter's list, its last number for every input past its end
+  function secondsOf(el, n) {
+    var param = paramOf(el, 'durations'), said = FORM.valuesOf(el).durations;
+    if (said == null || said === '') said = param && param.default != null ? param.default : '1';
+    var given = String(said).split(',').map(parseFloat).filter(function (x) { return !isNaN(x); }), all = [];
+    if (!given.length) given = [1];
+    for (var i = 0; i < n; i++) all.push(i < given.length ? given[i] : given[given.length - 1]);
+    return all;
+  }
+  function keepInputs(el, ids, secs) {
+    if (ids.length) el.dataset.wired = JSON.stringify(ids); else delete el.dataset.wired;
+    var values = FORM.valuesOf(el), same = secs.every(function (x) { return x === secs[0]; });
+    if (secs.length) values.durations = same ? String(secs[0]) : secs.join(','); else delete values.durations;
+    if (Object.keys(values).length) el.dataset.values = JSON.stringify(values); else delete el.dataset.values;
+  }
+  function setInputs(el, ids, secs) { keepInputs(el, ids, secs); settle(); }
+  function showInputs(el, list, index) {
+    var op = OPS[el.dataset.op], box = collects(op) && inputList(el);
+    if (!box) return;
+    // the drawn rows are the sample: one row and the line between two are kept, the rest goes
+    if (!box.labRow) { box.labRow = q(':scope > .list-row', box); box.labLine = q(':scope > .static-divider', box); }
+    if (!box.labRow) return;
+    var ids = inputsOf(el, list, index), secs = secondsOf(el, ids.length), free = writable();
+    box.textContent = '';
+    var line = function () { if (box.labLine) box.appendChild(box.labLine.cloneNode(true)); };
+    if (ids.length) line();
+    ids.forEach(function (id, i) {
+      var src = list.filter(function (s) { return s.dataset.id === id; })[0], row = box.labRow.cloneNode(true);
+      var made = null; try { made = JSON.parse(src.dataset.made || 'null'); } catch (e) { made = null; }
+      var title = q(':scope > .title', row), thumb = q(':scope > .static-thumb', row), value = q(':scope > .input-value', row);
+      row.dataset.at = i;
+      if (title) title.textContent = nameAt(src, list.indexOf(src));
+      if (thumb) thumb.style.backgroundImage = kindOf(made) === 'image' ? 'url("' + made.url + '")' : 'none';   // the sample's picture is nobody's
+      if (value) { window.inputValueSet(value, secs[i]); qa('input', value).forEach(function (f) { f.readOnly = !free; }); }
+      qa('.trigger', row).forEach(function (t) { t.disabled = !free; });
+      box.appendChild(row); line();
+    });
+    // the trigger that adds: the first one of the row above the list's row
+    var part = box.closest('[data-param]'), above = part && part.previousElementSibling;
+    var add = above && /(^|\s)row-trigger/.test(above.className) ? q('.trigger:not(.is-hidden)', above) : null;
+    if (!add) return;
+    add.classList.add('lab-add');
+    add.disabled = !free || !fitting(list, index, op).length;
+    if (!q('.lab-adder', add.parentNode) && TPL.chip) {
+      var adder = TPL.chip.closest('.input-source').cloneNode(true);
+      adder.classList.add('lab-adder'); adder.classList.remove('is-open', 'is-step', 'is-media', 'is-long');
+      adder.setAttribute('data-no-custom', ''); adder.removeAttribute('data-param'); adder.dataset.source = '';
+      add.parentNode.appendChild(adder);
+    }
+  }
+  function inputsAt(target) {   // the open step and its list as they stand, for a click in a row
+    var el = target.closest(LARGE), list = steps(), index = list.indexOf(el);
+    if (!el || index < 0 || !collects(OPS[el.dataset.op]) || !writable()) return null;
+    var ids = inputsOf(el, list, index);
+    return { el: el, list: list, index: index, ids: ids, secs: secondsOf(el, ids.length) };
+  }
+  document.addEventListener('click', function (e) {
+    var add = e.target.closest && e.target.closest('.lab-chain .trigger.lab-add');
+    if (add && !add.disabled) {
+      var now = inputsAt(add), adder = now && q('.lab-adder', add.parentNode); if (!adder) return;
+      var menu = q(':scope > .menu', adder); menu.textContent = '';
+      fitting(now.list, now.index, OPS[now.el.dataset.op]).forEach(function (src) {
+        var b = TPL.chip.cloneNode(true);
+        b.dataset.source = idOf(src); b.textContent = nameAt(src, now.list.indexOf(src)); b.setAttribute('aria-pressed', 'false'); b.classList.remove('is-hover');
+        menu.appendChild(b);
+      });
+      adder.dataset.source = '';
+      adder.style.left = add.offsetLeft + 'px';   // below the trigger, wherever the row puts it
+      q(':scope > .body > .select-chip-step', adder).click();   // base.js opens the menu of a source field on its chip
+      return;
+    }
+    var act = e.target.closest && e.target.closest('.lab-chain .list-row--source > .board > .trigger');
+    if (!act || act.disabled) return;
+    var here = inputsAt(act), at = here ? Number(act.closest('.list-row').dataset.at) : -1;
+    if (at < 0 || at >= here.ids.length) return;
+    var copy = !!q('use[href$="#copy"]', act);
+    if (copy) { here.ids.splice(at + 1, 0, here.ids[at]); here.secs.splice(at + 1, 0, here.secs[at]); }
+    else { here.ids.splice(at, 1); here.secs.splice(at, 1); }
+    setInputs(here.el, here.ids, here.secs);
+  });
+  // the menu chose: one more input, at the end
+  document.addEventListener('source-change', function (e) {
+    var adder = e.target.closest && e.target.closest('.lab-chain .lab-adder');
+    if (!adder) return;
+    var now = inputsAt(adder), id = e.detail.source;
+    adder.dataset.source = '';
+    if (!now || !id) return;
+    setInputs(now.el, now.ids.concat(id), now.secs.concat(now.secs.length ? now.secs[now.secs.length - 1] : secondsOf(now.el, 1)[0]));
+  });
+  // a row's seconds: written down, the list stays as it is (the field keeps its cursor)
+  document.addEventListener('value-change', function (e) {
+    var row = e.target.closest && e.target.closest('.lab-chain .list-row--source');
+    if (!row) return;
+    var now = inputsAt(row), at = Number(row.dataset.at);
+    if (!now || !(at < now.ids.length) || isNaN(e.detail.value)) return;
+    now.secs[at] = e.detail.value;
+    keepInputs(now.el, now.ids, now.secs);
+  });
+  // the grip carries a row: it follows the pointer, and where it is let go is its place
+  var lifted = null;
+  document.addEventListener('pointerdown', function (e) {
+    var grip = e.target.closest && e.target.closest('.lab-chain .list-row--source > .ico-drag');
+    if (!grip || e.button !== 0 || lifted || !inputsAt(grip)) return;
+    e.preventDefault();
+    var row = grip.closest('.list-row');
+    lifted = { row: row, y0: e.clientY, from: Number(row.dataset.at), to: Number(row.dataset.at) };
+    row.classList.add('lab-lifted');
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!lifted) return;
+    lifted.row.style.transform = 'translateY(' + (e.clientY - lifted.y0) + 'px)';
+    // its place: as many rows as lie with their middle above the pointer
+    lifted.to = qa(':scope > .list-row', lifted.row.parentNode).filter(function (r) {
+      if (r === lifted.row) return false;
+      var box = r.getBoundingClientRect(); return box.top + box.height / 2 < e.clientY;
+    }).length;
+  });
+  var dropRow = function () {
+    if (!lifted) return;
+    var was = lifted, now = inputsAt(was.row);
+    lifted = null;
+    was.row.classList.remove('lab-lifted'); was.row.style.transform = '';
+    if (!now || was.to === was.from) return;
+    now.ids.splice(was.to, 0, now.ids.splice(was.from, 1)[0]);
+    now.secs.splice(was.to, 0, now.secs.splice(was.from, 1)[0]);
+    setInputs(now.el, now.ids, now.secs);
+  };
+  document.addEventListener('pointerup', dropRow);
+  document.addEventListener('pointercancel', dropRow);
   // the chip chose: remember it on the step, then the port and the joints follow
   document.addEventListener('source-change', function (e) {
     var root = e.target, el = root.closest && root.closest(STEP);
@@ -1529,6 +1694,7 @@
         else if (modelled.indexOf(k) < 0) out[k] = base[k];   // not shown: as written; shown and emptied: gone
       });
       Object.keys(now).forEach(function (k) { if (!(k in out)) out[k] = now[k]; });
+      if (!('in' in out) && el.dataset.wired) out.in = JSON.parse(el.dataset.wired);   // inputs chosen here (showInputs)
       entry[op.name] = out;
       return entry;
     });
