@@ -608,6 +608,9 @@ services:
       - /opt/mora02/llm-switch:/llm-switch:ro
       #upload
       - /opt/mora02/output/_default/uploads:/uploads
+      # pixel lab: SAVE writes the animations here
+      - /opt/mora02/apps/pilot/ui/pixel:/pixel
+
       
     environment:
       - PILOT_BASEROW_TOKEN=${BASEROW_TOKEN}

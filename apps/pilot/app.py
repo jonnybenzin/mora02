@@ -11,6 +11,7 @@ the lifespan, and the two routes that belong to the service as a whole
     generation.py       /vid/*, /music/*, ComfyUI uploads
     costs.py            /costs/monthly and the ledger writers
     pipeline_routes.py  /pipeline/run, /inbox* - the HITL inbox
+    pixel_routes.py     PUT /pixel/{name} - the pixel lab's SAVE
     proxy.py            /sr/{path} passthrough, /api/files/delete
     runtime.py          logger, boot drift checks, upload ceiling
 
@@ -34,6 +35,7 @@ from content import router as content_router
 from costs import router as costs_router
 from generation import router as generation_router
 from pipeline_routes import router as pipeline_router
+from pixel_routes import router as pixel_router
 from proxy import router as proxy_router
 from runtime import _check_profile_label_drift, _check_schema_drift, log
 from sessions import router as sessions_router
@@ -108,7 +110,8 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS,
 # Route registration order is match order; only /bucket/list against
 # /bucket/{row_id} depends on it, and both sit in content.py in that order.
 for _r in (sessions_router, chat_router, content_router, styles_router,
-           generation_router, costs_router, pipeline_router, proxy_router):
+           generation_router, costs_router, pipeline_router, pixel_router,
+           proxy_router):
     app.include_router(_r)
 
 
