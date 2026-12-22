@@ -46,7 +46,13 @@
  *                                                    drawn on a 4 px grid); without `fit` the room decides
  *    "play":   "loop" | "once" | "random" | "still"}
  *        loop    frame 1 -> 2 -> ... -> 1, for ever      once   to the last frame, then rest
- *        random  the frames in a shuffled order, seeded  still  frame 1; go() moves it
+ *        random  the frames in a shuffled order, seeded  still  at rest; a state or go() moves it
+ *
+ * States: a frame may be called like a state of the part the icon stands in, and a `still`
+ * animation shows it while that state is there (they are named in the pixel lab):
+ *   rest   nothing going on; without a frame of that name, frame 1
+ *   open   the nearest control around the icon says aria-expanded="true" (expander, pulldown).
+ *          Such an icon draws its own open picture, so the sheet's turn of the icon is off
  *
  * window.pixelPlayer
  *   mount(el, name)     put the animation on the element (again: replaces what ran)
@@ -56,7 +62,7 @@
  *   show(el, frame)     the same without the travel
  *   load(name)          the data, fetched once
  *   scan(root)          mount what is named under root (done on load and when nodes come)
- * Who has asked the system for less motion sees every animation at rest (frame 1).
+ * Who has asked the system for less motion sees every animation at rest; states change without the travel.
  */
 (function () {
   'use strict';
@@ -65,6 +71,7 @@
   var here = (document.currentScript && document.currentScript.src) || '';
   var UI = here ? here.replace(/js\/pixel-player\.js.*$/, '') : '';   // the ui folder, whatever page this runs on
   var motor = null, index = null, files = {}, live = new Map(), uid = 0;
+  var CONTROL = '[aria-expanded], button, a, summary, [role="button"]';   // the nearest of these is what the icon belongs to
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function getMotor() {
@@ -129,7 +136,7 @@
     var glow = Number(this.motion.glow) || 0;
     if (glow && P.glowFilter) {
       var id = 'pix-glow-' + (++uid), defs = document.createElementNS(NS, 'defs');
-      defs.innerHTML = P.glowFilter(id, 1, glow, Number(this.motion.glowSize) || 0.5);
+      defs.innerHTML = P.glowFilter(id, 1, glow, Number(this.motion.glowSize) || 0.5, [data.grid.W, data.grid.H]);
       this.svg.appendChild(defs);
       this.group.setAttribute('filter', 'url(#' + id + ')');
     }
@@ -191,8 +198,24 @@
       this.rest(Math.max(0, frameAt(data, frameNow())));
       this.states = new MutationObserver(function () { self.go(frameNow(), false); });
       this.states.observe(host, { attributes: true, attributeFilter: ['class'] });
-    } else this.begin();
+    } else {
+      this.begin();
+      this.follow();
+    }
   }
+  // the states of the control the icon stands in; nothing is registered per icon
+  Run.prototype.follow = function () {
+    if ((this.data.play || 'loop') !== 'still' || frameAt(this.data, 'open') < 0) return;
+    this.el.style.transform = 'none';
+    var control = this.el.closest(CONTROL), self = this;
+    if (!control) return;
+    var now = function () { return control.getAttribute('aria-expanded') === 'true' ? frameAt(self.data, 'open') : self.home(); };
+    this.rest(now());
+    this.states = new MutationObserver(function () { var to = now(); if (to !== self.shown) self.go(to, false); });
+    this.states.observe(control, { attributes: true, attributeFilter: ['aria-expanded'] });
+  };
+  // at rest: the frame of that name, else the first - as in Penpot and the sprite (pixel_icon.py)
+  Run.prototype.home = function () { return Math.max(0, frameAt(this.data, 'rest')); };
   Run.prototype.fit = function () {
     var box = this.el.getBoundingClientRect(), W = this.data.grid.W, H = this.data.grid.H;
     var cs = getComputedStyle(this.el);
@@ -260,7 +283,7 @@
   };
   Run.prototype.begin = function () {
     var play = this.data.play || 'loop', n = this.sheets.length;
-    if (n < 2 || play === 'still' || (calm && calm.matches)) { this.rest(0); return; }
+    if (n < 2 || play === 'still' || (calm && calm.matches)) { this.rest(this.home()); return; }
     if (play === 'random') this.run(this.P.randomLoop(this.sheets, this.motion, Math.max(4, n)), 0);
     else this.run(this.P.sequence(this.sheets, this.motion, play !== 'once'), n - 1);
   };
@@ -280,6 +303,7 @@
     if (this.sizes) this.sizes.disconnect();
     if (this.sight) this.sight.disconnect();
     if (this.states) this.states.disconnect();
+    this.el.style.transform = '';
     if (this.svg.parentNode) this.svg.parentNode.removeChild(this.svg);
     this.el.classList.remove('has-pix');
   };

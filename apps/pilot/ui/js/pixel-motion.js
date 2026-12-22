@@ -488,11 +488,17 @@
   // A glow filter: the pixels blurred in their own colour, laid under themselves.
   // `glow` 0..1 is the strength (how bright the halo), `size` 0..1 its reach in
   // cells (1 = about one and a half cells). 0 strength = no filter.
-  function glowFilter(id, cell, glow, size = 0.5) {
+  // `grid` [W, H] in cells: the room the halo may fill is the grid plus its reach on every
+  // side. Without it the room is three times the pixels' own box, and a flat picture (a
+  // dash, one cell high) has its halo cut off above and below.
+  function glowFilter(id, cell, glow, size = 0.5, grid = null) {
     if (!glow) return "";
     const grow = fmt(size * cell * 0.08), radius = fmt(Math.max(0.1, size * cell * 1.2));
     const gain = fmt(glow); // halo alpha: the blurred copy at this share of its own alpha
-    return `<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%"><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer><feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    const reach = Math.ceil(size * 4 + 2) * cell; // three deviations and the growth, and what depth adds
+    const room = grid ? `filterUnits="userSpaceOnUse" x="${-reach}" y="${-reach}" width="${grid[0] * cell + 2 * reach}" height="${grid[1] * cell + 2 * reach}"`
+      : 'x="-100%" y="-100%" width="300%" height="300%"';
+    return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer><feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   }
   const wrap = (f, body, bg, glow, glowSize) => {
     const filt = glowFilter("glow", f.cell || 1, glow, glowSize);
