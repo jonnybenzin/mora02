@@ -115,7 +115,7 @@
     return fetch(API_BASE + '/sr/pipeline/ops').then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
-    }).then(function (d) { return { ops: d.ops || [], groups: d.groups || [], live: true }; })
+    }).then(function (d) { FAMILIES = d.families || {}; return { ops: d.ops || [], groups: d.groups || [], live: true }; })
       .catch(function () { return { ops: STAND_INS, groups: [], live: false }; });
   }
 
@@ -153,12 +153,20 @@
     use.setAttribute('href', 'icons/icons.svg#port-' + side + '-' + type);
   }
 
+  /* A family (vocabulary: families, Op.family): several ops that do one job - the ways
+     to edit a picture. The sidebar holds ONE pill for it, which puts in the family's
+     first op; the open step's form is the family's (drawn once, named after the family)
+     and its first row, Mode, chooses the op. The flow names the op as always. */
+  var FAMILIES = {};
+  function familyOf(op) { var f = op && op.family && FAMILIES[op.family]; return f && f.ops && f.ops.length ? f : null; }
+  function leads(op) { var f = familyOf(op); return !f || f.ops[0] === op.name; }
   function makePill(op) {
-    var el = tpl(op).small.cloneNode(true);
-    q('.name', el).textContent = shown(op);
+    var el = tpl(op).small.cloneNode(true), fam = familyOf(op);
+    q('.name', el).textContent = fam ? fam.label : shown(op);
     el.dataset.op = op.name;
     // the op's name and what it does, in plain words: the page's tooltip (base.js) shows it
-    var tip = (op.label ? [op.name] : []).concat(op.plain ? [op.plain] : []).join(': ');
+    var tip = fam ? fam.label + ': ' + fam.ops.map(function (n) { return shown(OPS[n]) || n; }).join(', ')
+                  : (op.label ? [op.name] : []).concat(op.plain ? [op.plain] : []).join(': ');
     if (tip) el.dataset.tooltip = tip;
     return el;
   }
@@ -402,15 +410,73 @@
      every page that shows a form; the lab says where its steps are. */
   var FORM = window.vocabForm.setup({
     step: STEP,
-    opOf: function (el) { return OPS[el.dataset.op]; },
+    opOf: function (el) { return withMode(OPS[el.dataset.op]); },
     isForm: function (el) { return !!el.dataset.form; },
     forms: function () { return qa(LARGE); },
     idOf: function (el) { return idOf(el); },
     onFill: function (el) { errorRow(el); },
     // the list of a collecting step's inputs is the lab's (showInputs): its rows are steps of the chain
     owns: function (el, part) { return collects(OPS[el.dataset.op]) && !!q('.list.list--source', part); },
-    onSet: function (el, param) { if (param.runs_on) restDot(el, OPS[el.dataset.op]); }
+    afterFill: function (el) { familyRows(el); },
+    onSet: function (el, param) {
+      if (param.name === MODE && familyOf(OPS[el.dataset.op])) { switchMode(el); return; }
+      if (param.runs_on) restDot(el, OPS[el.dataset.op]);
+    }
   });
+  /* The mode of a family's step is a parameter of no op: the form shows it as one (the
+     drawn row `(mode)`, or the pattern's pulldown above the rows where the family's form
+     has none), its choices are the family's ops by their labels, and its value is the op
+     the step is. Choosing another swaps the op: what the two share (a prompt, a seed)
+     stays, the rest of the old one goes, and the face is built anew for the new op. */
+  var MODE = 'mode', MODED = {};
+  function withMode(op) {
+    var fam = familyOf(op);
+    if (!fam) return op;
+    if (MODED[op.name]) return MODED[op.name];
+    var mode = { name: MODE, type: 'enum', kind: 'few', label: 'Mode', required: false, advanced: false,
+                 choices: fam.ops.map(function (n) { return shown(OPS[n]) || n; }), default: shown(op),
+                 desc: 'what is done to the picture: each mode is a vocabulary of its own (' + fam.ops.join(', ') + ')' };
+    var moded = Object.create(op);
+    moded.params = [mode].concat(op.params || []);
+    return (MODED[op.name] = moded);
+  }
+  function familyRows(el) {
+    var op = OPS[el.dataset.op];
+    if (!familyOf(op)) return;
+    var mine = {}; (op.params || []).forEach(function (p) { mine[p.name] = true; });
+    // the rows of the family's other ops are not this step's: they are not there
+    qa('[data-param]', el).forEach(function (part) {
+      var name = part.dataset.param;
+      if (name === MODE || mine[name] || !q('.cell-label', part)) return;
+      part.inert = true; part.dataset.out = ''; part.classList.add('is-hidden');
+    });
+  }
+  // a family's form without a drawn mode row gets the pattern's pulldown row on top
+  function modeRow(form) {
+    if (q('[data-param="' + MODE + '"]', form)) return;
+    var sample = TPL.forms.pattern && q('.row-pulldown-half', TPL.forms.pattern), col = q('.cols > .col', form);
+    if (!sample || !col) return;
+    var row = sample.cloneNode(true);
+    row.dataset.param = MODE;
+    col.insertBefore(row, col.firstChild);
+  }
+  function switchMode(el) {
+    var op = OPS[el.dataset.op], fam = familyOf(op), values = FORM.valuesOf(el), chosen = values[MODE];
+    delete values[MODE];
+    var next = fam.ops.filter(function (n) { return (shown(OPS[n]) || n) === chosen; })[0];
+    var write = function (key, obj) { if (Object.keys(obj).length) el.dataset[key] = JSON.stringify(obj); else delete el.dataset[key]; };
+    if (!next || next === op.name) { write('values', values); return; }
+    var has = {}; (OPS[next].params || []).forEach(function (p) { has[p.name] = true; });
+    var only = function (obj, also) { var out = {}; Object.keys(obj).forEach(function (k) { if (has[k] || (also || []).indexOf(k) >= 0) out[k] = obj[k]; }); return out; };
+    write('values', only(values));
+    write('sources', only(sourcesOf(el)));
+    var base = null; try { base = JSON.parse(el.dataset.spec || 'null'); } catch (e) { base = null; }
+    if (base && typeof base === 'object') el.dataset.spec = JSON.stringify(only(base, ['id', 'in']));
+    var modelled = []; try { modelled = JSON.parse(el.dataset.modelled || '[]'); } catch (e) { modelled = []; }
+    if (modelled.length) el.dataset.modelled = JSON.stringify(modelled.filter(function (k) { return has[k]; }));
+    el.dataset.op = next;
+    swapFace(el, true);
+  }
   var fillForm = FORM.fill, paramOf = FORM.paramOf, counts = FORM.counts, offered = FORM.offered, word = FORM.word,
       tidy = FORM.tidy, lines = FORM.lines, out = FORM.out, gone = FORM.gone;
   /* Why a step failed, as a row of its own in the form (row-error; a copy of it stands in
@@ -500,6 +566,10 @@
   var MADE = {};
   function formFor(op) {
     if (op.gate) return null;
+    // drawn once for the family - as long as it has a row for each of this op's
+    // parameters; until it has, the op's own form (with the mode on top) stands in
+    var whole = familyOf(op) && TPL.forms[op.family];
+    if (whole && (op.params || []).every(function (p) { return p.advanced || q('[data-param="' + p.name + '"]', whole); })) return whole;
     if (TPL.forms[op.name]) return TPL.forms[op.name];
     if (MADE[op.name] !== undefined) return MADE[op.name];
     return (MADE[op.name] = TPL.forms.pattern && (op.params || []).length ? madeForm(op, TPL.forms.pattern) : null);
@@ -564,7 +634,7 @@
     // vocab.done.large.red give the panel. A gate has no form and keeps its own face.
     var face = state === 'failed' && !op.gate ? null : tpl(op).largeBy[state], form = !face && formFor(op);
     var el = (face || tpl(op).large).cloneNode(true);
-    if (form) withForm(el, form);
+    if (form) { withForm(el, form); if (familyOf(op)) modeRow(el); }
     dress(el, op, label);
     var n = ++serial;
     qa('input[name]', el).forEach(function (i) { i.name = i.name + '-' + n; });
@@ -608,7 +678,8 @@
     qa('.view-expander', sidebar).forEach(function (sec) {
       var group = q('.label', sec).textContent.toLowerCase(), left = 0;
       qa('.content-inner > .vocab', sec).forEach(function (pill) {
-        var words = pill.dataset.op + ' ' + shown(OPS[pill.dataset.op]) + ' ' + group;
+        var fam = familyOf(OPS[pill.dataset.op]);
+        var words = (fam ? fam.label + ' ' + fam.ops.map(function (n) { return n + ' ' + shown(OPS[n]); }).join(' ') : pill.dataset.op + ' ' + shown(OPS[pill.dataset.op])) + ' ' + group;
         var hit = !term || words.toLowerCase().indexOf(term) >= 0;
         pill.classList.toggle('lab-out', !hit);
         if (hit) left++;
@@ -654,7 +725,9 @@
       q('.label', sec).textContent = group.charAt(0).toUpperCase() + group.slice(1);
       var inner = q('.content-inner', sec);
       inner.textContent = '';
-      byGroup[group].sort(function (a, b) { return shown(a).localeCompare(shown(b)); })
+      // a family stands once, where its first op stands, under its own name
+      var pillName = function (op) { var f = familyOf(op); return f ? f.label : shown(op); };
+      byGroup[group].filter(leads).sort(function (a, b) { return pillName(a).localeCompare(pillName(b)); })
         .forEach(function (op) { inner.appendChild(makePill(op)); });
       list.appendChild(sec);
     });
