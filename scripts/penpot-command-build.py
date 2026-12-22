@@ -63,7 +63,7 @@ _spec.loader.exec_module(fb)
 COMMANDS = {
     "/img": "image.generate", "/expand": "image.expand", "/upscale": "image.upscale", "/vid": "video.generate",
     "/pix": "pixeltext.render", "/gif": "gif.create", "/clip": "clip.generate", "/typ": "text.overlay",
-    "/stock": "stock.search", "/search": "web.search", "/music": "music.generate", "/voice": "tts.speak",
+    "/edit-image": "image.edit", "/stock": "stock.search", "/search": "web.search", "/music": "music.generate", "/voice": "tts.speak",
 }
 GAP_BELOW = 200   # between the lowest form and the row of commands
 GAP_STATES = 100  # between the row of default forms and the row of done forms
@@ -78,6 +78,8 @@ TRIGGERS = {
     "gif.create": {"default": ("Create", []), "edit": ("Recreate", []), "done": ("Download", ["Bucket", "Create New"])},
     "image.expand": {"default": ("Expand", []), "edit": ("Expand again", []), "done": ("Download", ["Bucket", "Create New"])},
     "image.upscale": {"default": ("Upscale", []), "edit": ("Upscale again", []), "done": ("Download", ["Bucket", "Create New"])},
+    # the Edit Image family (vocab.FAMILIES): its form is drawn once, the mode picks the op
+    "image.edit": {"default": ("Edit", []), "edit": ("Edit again", []), "done": ("Download", ["Bucket", "Create New"])},
 }
 # The faces that show a result are the frames of a step that runs / is done: header, settings, output.
 RESULT_MAINS = {"busy": "vocab.busy.large", "done": "vocab.done.large"}
@@ -92,6 +94,7 @@ SWITCH_FACE = {"default": (0, (1,)), "edit": (0, ()), "busy": (1, ()), "done": (
 TEXT_ROW = "row-textarea-fourth"   # a text typed by hand, whatever its length
 DROP_ROW = "row-drop-fourth"       # an image, a sound or a video dropped by hand
 PORT_INPUT = "input"               # the row for what a step takes through its port and a command has no port for
+STEP_INPUT = "in"                  # a form's row for where a step's input comes from: the port's row in a command
 TRIGGER_ROW = "row-trigger-full"   # drawn with a label, compact triggers and a lit one (`trigger.*.blue`), the last
 
 
@@ -530,7 +533,9 @@ def main() -> None:
         params = {p.name: p for p in ops[v].params}
         op = ops[v]
         port_row = fb.vocab.Param(PORT_INPUT, takes=op.input_type) if op.consumes in ("one", "many") else None
-        port_drawn = any(str(new[rid].get("~:name", "")).endswith(f"({PORT_INPUT})") for rid in row_ids)
+        # the step's input row of a form (`(in)`, vocab-lab.js: where its picture comes from)
+        # is the port's row of the command as well
+        port_drawn = any(str(new[rid].get("~:name", "")).endswith((f"({PORT_INPUT})", f"({STEP_INPUT})")) for rid in row_ids)
         ecol_ids = set(ecols["~:shapes"])
         typed = []
         for rid in sorted(row_ids):
@@ -538,8 +543,9 @@ def main() -> None:
             row_name = str(row.get("~:name", ""))
             bracket = row_name.partition(" (")[2].rstrip(")")
             p = params.get(bracket.partition("=")[0])
-            if bracket == PORT_INPUT and p is None and port_row is not None:
+            if bracket in (PORT_INPUT, STEP_INPUT) and p is None and port_row is not None:
                 p = port_row   # the form gives the port a row of its own: it stays where the designer put it
+                bracket = PORT_INPUT
             if not row_name.startswith("row-source-") or p is None:
                 continue
             # a source row may stand for a parameter that takes nothing (the designer's
