@@ -40,6 +40,9 @@
  *   {"name", "grid": {"W", "H"},
  *    "frames": [{"name", "rows": ["..#..", ...]}],   '.' nothing, '#' a pixel in the ink,
  *                                                    0-9a-z a pixel in inks[that place]
+ *                                                    a frame may add its own times in ms, else the motion's hold:
+ *                                                    "duration" the way to it (a state: and back out), "hold" how
+ *                                                    long it stands (in a film; a state stands as long as it lasts)
  *    "inks":   ["--ink-primary", ...],               custom properties or colours, optional
  *    "motion": {...},                                the motor's parameters (pixel-motion.js DEFAULTS, plus glow, glowSize)
  *    "cell":   4, "fit": "cell",                     a pixel is exactly `cell` px, whatever the room (a logo
@@ -51,6 +54,8 @@
  * States: a frame may be called like a state of the part the icon stands in, and a `still`
  * animation shows it while that state is there (they are named in the pixel lab):
  *   rest   nothing going on; without a frame of that name, frame 1
+ *   hover  the mouse is on the nearest control around the icon; over after a click until it
+ *          comes back, as the sheet's hover is (base.js, is-settled). `open` goes first
  *   open   the nearest control around the icon says aria-expanded="true" (expander, pulldown).
  *          Such an icon draws its own open picture, so the sheet's turn of the icon is off
  *
@@ -203,15 +208,28 @@
       this.follow();
     }
   }
-  // the states of the control the icon stands in; nothing is registered per icon
+  // the states of the control the icon stands in; the record's frames say which ones it knows
   Run.prototype.follow = function () {
-    if ((this.data.play || 'loop') !== 'still' || frameAt(this.data, 'open') < 0) return;
-    this.el.style.transform = 'none';
-    var control = this.el.closest(CONTROL), self = this;
+    var open = frameAt(this.data, 'open'), hover = frameAt(this.data, 'hover');
+    if ((this.data.play || 'loop') !== 'still' || (open < 0 && hover < 0)) return;
+    if (open >= 0) this.el.style.transform = 'none';
+    var control = this.el.closest(CONTROL), self = this, hot = false;
     if (!control) return;
-    var now = function () { return control.getAttribute('aria-expanded') === 'true' ? frameAt(self.data, 'open') : self.home(); };
+    var now = function () {
+      if (open >= 0 && control.getAttribute('aria-expanded') === 'true') return open;
+      return hover >= 0 && hot && !control.disabled && control.getAttribute('aria-disabled') !== 'true' ? hover : self.home();
+    };
+    var update = function () { var to = now(); if (to !== self.shown) self.go(to, false); };
     this.rest(now());
-    this.states = new MutationObserver(function () { var to = now(); if (to !== self.shown) self.go(to, false); });
+    if (hover >= 0) {
+      this.ears = new AbortController();
+      var on = function (what, fn) { control.addEventListener(what, fn, { signal: self.ears.signal }); };
+      on('pointerenter', function (e) { hot = e.pointerType !== 'touch'; update(); });
+      on('pointerleave', function () { hot = false; update(); });
+      // looked at after the click is done: whether it opened something is known only then
+      on('click', function () { hot = false; setTimeout(function () { if (self.el.classList.contains('has-pix')) update(); }, 0); });
+    }
+    this.states = new MutationObserver(update);
     this.states.observe(control, { attributes: true, attributeFilter: ['aria-expanded'] });
   };
   // at rest: the frame of that name, else the first - as in Penpot and the sprite (pixel_icon.py)
@@ -265,9 +283,9 @@
     var step = function (now) {
       self.raf = 0;
       if (!self.seq) return;
-      var ms = now - self.t0;
-      self.draw(self.P.at(self.seq, ms));
-      if (!self.seq.loop && ms >= self.seq.total) {   // arrived: the last picture, exactly
+      var ms = self.back ? self.t0 - now : now - self.t0;
+      self.draw(self.P.at(self.seq, Math.max(0, ms)));
+      if (!self.seq.loop && (self.back ? ms <= 0 : ms >= self.seq.total)) {   // arrived: the last picture, exactly
         var end = self.endAt, done = self.done;
         self.done = null;
         self.rest(end);
@@ -279,13 +297,14 @@
     this.raf = requestAnimationFrame(step);
   };
   Run.prototype.run = function (seq, endAt) {
-    this.stop(); this.seq = seq; this.endAt = endAt; this.t0 = performance.now(); this.tick();
+    this.stop(); this.seq = seq; this.endAt = endAt; this.from = -1; this.back = false; this.t0 = performance.now(); this.tick();
   };
   Run.prototype.begin = function () {
     var play = this.data.play || 'loop', n = this.sheets.length;
     if (n < 2 || play === 'still' || (calm && calm.matches)) { this.rest(this.home()); return; }
-    if (play === 'random') this.run(this.P.randomLoop(this.sheets, this.motion, Math.max(4, n)), 0);
-    else this.run(this.P.sequence(this.sheets, this.motion, play !== 'once'), n - 1);
+    var film = Object.assign({}, this.motion, { times: this.data.frames.map(function (f) { return { duration: f.duration, hold: f.hold }; }) });
+    if (play === 'random') this.run(this.P.randomLoop(this.sheets, film, Math.max(4, n)), 0);
+    else this.run(this.P.sequence(this.sheets, film, play !== 'once'), n - 1);
   };
   Run.prototype.go = function (which, still) {
     var to = frameAt(this.data, which), self = this;
@@ -294,15 +313,35 @@
     return new Promise(function (ok) {
       if (self.done) self.done();   // a travel that is cut short has ended for whoever waited
       self.done = ok;
-      self.run(self.P.sequence([self.sheets[self.shown], self.sheets[to]], self.motion, false), to);
+      var from = self.shown, moving = self.seq && !self.seq.loop;
       self.shown = to;
+      if (moving && to === self.from) {   // back to where it came from: the same way, from where it is
+        var now = performance.now(), way = Math.max(0, Math.min(self.back ? self.t0 - now : now - self.t0, self.seq.opts.duration));
+        self.back = !self.back; self.t0 = self.back ? now + way : now - way;
+        self.from = from; self.endAt = to;
+        return;
+      }
+      var ms = self.P.travelMs(self.data.frames[from], self.data.frames[to], self.motion.duration);
+      self.run(self.P.sequence([moving ? self.midway() : self.sheets[from], self.sheets[to]], Object.assign({}, self.motion, { duration: ms }), false), to);
+      self.from = moving ? -1 : from;
     });
+  };
+  // cut short on the way to a third picture: the pixels where they are now, on the grid
+  Run.prototype.midway = function () {
+    var now = performance.now(), taken = {}, W = this.data.grid.W, H = this.data.grid.H, cells = [];
+    this.P.at(this.seq, Math.max(0, this.back ? this.t0 - now : now - this.t0)).rects.forEach(function (r) {
+      var x = Math.round(r.x + r.s / 2 - 0.5), y = Math.round(r.y + r.s / 2 - 0.5);
+      if (!(r.a > 0.5) || x < 0 || y < 0 || x >= W || y >= H || taken[x + ',' + y]) return;
+      taken[x + ',' + y] = true; cells.push([x, y, r.c]);
+    });
+    return cells.length ? this.P.sheetFromCells(W, H, cells, 'midway') : this.sheets[this.shown];
   };
   Run.prototype.end = function () {
     this.stop();
     if (this.sizes) this.sizes.disconnect();
     if (this.sight) this.sight.disconnect();
     if (this.states) this.states.disconnect();
+    if (this.ears) this.ears.abort();
     this.el.style.transform = '';
     if (this.svg.parentNode) this.svg.parentNode.removeChild(this.svg);
     this.el.classList.remove('has-pix');

@@ -193,10 +193,10 @@
 
   // Put sheets of different sizes on one common grid, each centred. The grid is
   // at least minW×minH (the stage, e.g. 16×9 over a video) and never smaller
-  // than the biggest picture; 5×5 is the floor, one letter of the font.
+  // than the biggest picture.
   function normalize(sheets, minW = 0, minH = 0) {
-    const W = Math.max(5, minW | 0, ...sheets.map((s) => s.w));
-    const H = Math.max(5, minH | 0, ...sheets.map((s) => s.h));
+    const W = Math.max(1, minW | 0, ...sheets.map((s) => s.w));
+    const H = Math.max(1, minH | 0, ...sheets.map((s) => s.h));
     return sheets.map((s) => {
       const dx = Math.floor((W - s.w) / 2), dy = Math.floor((H - s.h) / 2);
       return { w: W, h: H, name: s.name, cells: s.cells.map((c) => ({ x: c.x + dx, y: c.y + dy, c: c.c || 0 })) };
@@ -205,8 +205,8 @@
 
   // ---------------------------------------------------------------- planning
   const DEFAULTS = {
-    gridW: 0,       // stage width in cells (0 = as wide as the widest picture, floor 5)
-    gridH: 0,       // stage height in cells (0 = as tall as the tallest picture, floor 5)
+    gridW: 0,       // stage width in cells (0 = as wide as the widest picture)
+    gridH: 0,       // stage height in cells (0 = as tall as the tallest picture)
     aspect: "",     // "16:9": the stage is the smallest multiple of that ratio the pictures fit in (overrides gridW/H)
     style: "morph", // morph | slide-left | slide-right | slide-up | slide-down | zoom-in | zoom-out
     duration: 900,  // ms for one transition (token: motion.pixel.travel)
@@ -385,6 +385,11 @@
   // Plans from sheet to sheet; with loop the last one returns to the first.
   // Track order is carried over so rect i of plan k+1 starts where rect i of
   // plan k ended: an exported rectangle pool never jumps.
+  // opts.times, one entry a sheet: { duration, hold }, the way to that sheet and how long it
+  // stands; what an entry leaves out is the motion's. Only the times may differ from picture
+  // to picture, the rest of the motion is one for the whole film. A film that does not loop
+  // starts on its first sheet, so that one's own hold comes before everything.
+  const own = (value, least, other) => (Number.isFinite(value) && value >= least ? value : other);
   function sequence(sheets, opts = {}, loop = true) {
     const o = { ...DEFAULTS, ...opts };
     const base = seedOf(o.seed);
@@ -394,7 +399,7 @@
       let [a, b] = String(o.aspect).split(/[:x\/]/).map(Number);
       const gcd = (p, q) => (q ? gcd(q, p % q) : p);
       const g = gcd(a, b) || 1; a /= g; b /= g;
-      const needW = Math.max(5, ...sheets.map((s) => s.w)), needH = Math.max(5, ...sheets.map((s) => s.h));
+      const needW = Math.max(1, ...sheets.map((s) => s.w)), needH = Math.max(1, ...sheets.map((s) => s.h));
       const k = Math.max(1, Math.ceil(needW / a), Math.ceil(needH / b));
       minW = a * k; minH = b * k;
     }
@@ -402,13 +407,27 @@
     const plans = [];
     const n = loop ? sh.length : sh.length - 1;
     for (let i = 0; i < n; i++) {
-      const pl = plan(sh[i], sh[(i + 1) % sh.length], { ...o, seed: (base + i * 7919) >>> 0 });
+      const t = (o.times || [])[(i + 1) % sh.length] || {};
+      const pl = plan(sh[i], sh[(i + 1) % sh.length], { ...o, duration: own(t.duration, 1, o.duration), hold: own(t.hold, 0, o.hold), seed: (base + i * 7919) >>> 0 });
       if (plans.length) carryOver(plans[plans.length - 1], pl);
       plans.push(pl);
     }
     const size = Math.max(...plans.map((p) => p.tracks.length));
     plans.forEach((p) => { p.pool = size; });
-    return { plans, loop, W: sh[0].w, H: sh[0].h, opts: o, total: plans.reduce((s, p) => s + p.opts.duration + p.opts.hold, 0) };
+    const lead = loop ? 0 : own(((o.times || [])[0] || {}).hold, 0, 0);
+    return { plans, loop, lead, W: sh[0].w, H: sh[0].h, opts: o, total: plans.reduce((s, p) => s + p.opts.duration + p.opts.hold, lead) };
+  }
+
+  // The states an icon can have, the quietest first. A frame of such a name may carry a
+  // `duration` of its own: the time of the way into that state and of the way back out.
+  // Between two states the later one in this list says it (a click on an expander takes the
+  // time of `open`, also when it closes and the mouse still rests on it); without a time of
+  // its own the motion's holds. The lab and the page both ask here.
+  const STATES = ["rest", "hover", "active", "open"];
+  function travelMs(from, to, ms) {
+    const rank = (f) => (f.name === "rest" ? -1 : STATES.indexOf(f.name));   // rest has no time: the way there is the other's way back
+    const says = to.name === "rest" || rank(from) > rank(to) ? from : to;
+    return Number(says.duration) > 0 ? Number(says.duration) : ms;
   }
 
   function carryOver(prev, next) {
@@ -428,6 +447,7 @@
   // pool slots) come back as invisible rects so indices stay stable.
   function at(seq, ms) {
     let t = seq.loop ? ((ms % seq.total) + seq.total) % seq.total : Math.min(ms, seq.total - 1);
+    t = Math.max(0, t - (seq.lead || 0));
     for (const pl of seq.plans) {
       const len = pl.opts.duration + pl.opts.hold;
       if (t < len || pl === seq.plans[seq.plans.length - 1]) {
@@ -457,17 +477,19 @@
   function randomLoop(sheets, opts = {}, count = 4) {
     const o = { ...DEFAULTS, ...opts };
     const rand = rng(seedOf(o.seed));
-    const order = [];
+    const order = [], times = [];
     let last = -1;
+    // two pictures can only take turns: an odd number of steps has no order that closes the loop
+    if (sheets.length === 2 && count % 2) count++;
     for (let i = 0; i < count; i++) {
       let k;
       do { k = Math.floor(rand() * sheets.length); }
       while (sheets.length > 1 && (k === last || (i === count - 1 && sheets[k] === order[0])));
-      order.push(sheets[k]); last = k;
+      order.push(sheets[k]); times.push((o.times || [])[k]); last = k;
     }
     // vary the feel a little from loop to loop, within the given ranges
     const vary = { zDepth: o.zDepth * rand.range(0.5, 1.5), stagger: clamp01(o.stagger * rand.range(0.7, 1.2)) };
-    return sequence(order, { ...o, ...vary, seed: seedOf(o.seed) }, true);
+    return sequence(order, { ...o, ...vary, times, seed: seedOf(o.seed) }, true);
   }
 
   // ---------------------------------------------------------------- SVG output
@@ -569,7 +591,7 @@
     return wrap({ width: n * ft.width + (n - 1) * gap, height: ft.height, ox: 0, oy: 0, cell: ft.cell }, parts.join(""), opts.bg, opts.glow, opts.glowSize);
   }
 
-  const api = { rng, seedOf, FONT, DEFAULTS, glowFilter, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
+  const api = { STATES, travelMs, rng, seedOf, FONT, DEFAULTS, glowFilter, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
 
   // ---------------------------------------------------------------- Node CLI
   // node pixel-motion.js --from MORA02 --to M2 --out film.svg [--strip 6] [--seed 7]
