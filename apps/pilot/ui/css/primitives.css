@@ -1741,12 +1741,12 @@
   box-sizing: border-box;
   vertical-align: middle;
 }
-.static-loader > .ico-m {
+.static-loader > .ico-loader {
   flex: none;
   fill: currentColor;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 20px;
+  height: 20px;
   color: var(--ink-primary);
 }
 
@@ -2738,9 +2738,9 @@
 .view-expander > .header > .chevron {
   flex: none;
   fill: currentColor;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  color: var(--ink-secondary);
+  width: 20px;
+  height: 20px;
+  color: var(--ink-primary);
   transform: rotate(0deg);
   transition: transform var(--motion-view-expander-chevron), color var(--motion-view-expander-color);
 }
@@ -2757,7 +2757,6 @@
   overflow: hidden;
 }
 .view-expander.is-hover:not(.is-open) > .header > .label,
-.view-expander.is-hover:not(.is-open) > .header > .chevron,
 .view-expander.is-open > .header > .label,
 .view-expander.is-open > .header > .label {
   color: var(--ink-primary);
@@ -2767,20 +2766,10 @@
   color: var(--ink-primary);
 }
 }
-@media (hover: hover) {
-.view-expander:not(.is-open):has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .chevron {
-  color: var(--ink-primary);
-}
-}
 .view-expander:has(.header:disabled),
 .view-expander.is-disabled {
   cursor: not-allowed;
   opacity: var(--alpha-disabled);
-}
-.view-expander.is-open > .header > .chevron,
-.view-expander.is-open > .header > .chevron {
-  color: var(--ink-primary);
-  transform: rotate(-180deg);
 }
 .view-expander.is-open > .content,
 .view-expander.is-open > .content {
@@ -2788,17 +2777,11 @@
   margin-top: var(--space-012);
   margin-bottom: var(--space-004);
 }
-.view-expander.is-hover.is-open > .header > .label,
-.view-expander.is-hover.is-open > .header > .chevron {
+.view-expander.is-hover.is-open > .header > .label {
   color: var(--ink-secondary);
 }
 @media (hover: hover) {
 .view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .label {
-  color: var(--ink-secondary);
-}
-}
-@media (hover: hover) {
-.view-expander.is-open:has(.header:hover:where(:not(.is-settled)):where(:not(:disabled))) > .header > .chevron {
   color: var(--ink-secondary);
 }
 }

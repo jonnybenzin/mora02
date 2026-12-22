@@ -65,6 +65,7 @@
 .page > .main > .row {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
   flex: 1 1 auto;
   min-height: 0;
   align-self: stretch;
@@ -1842,9 +1843,12 @@
   -webkit-box-orient: vertical;
 }
 .row-filter-full > .row {
+  margin-right: var(--space-000);
+  margin-left: var(--space-000);
   display: flex;
   column-gap: var(--space-012);
   align-items: flex-start;
+  justify-content: flex-start;
   align-self: stretch;
   height: 50px;
 }
@@ -4770,16 +4774,6 @@
   height: var(--icon-xxxl);
   align-self: auto;
 }
-.vocab--large.is-busy.vocab--command[data-command="image.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader > .ico,
-.vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader > .ico,
-.vocab--large.is-busy.vocab--command[data-command="image.upscale"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader > .ico,
-.vocab--large.is-busy.vocab--command[data-command="gif.create"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader > .ico,
-.vocab--large.is-busy.vocab--command[data-command="clip.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader > .ico,
-.vocab--large.is-busy.vocab--command[data-command="video.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader > .ico,
-.vocab--large[aria-busy=true] > .static-port-in > .ico,
-.vocab--large.is-busy > .static-port-in > .ico {
-  color: var(--ink-primary);
-}
 
 /* from command.busy.large (image.expand) */
 .vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .static-divider {
@@ -5512,6 +5506,10 @@
 }
 
 /* from vocab.busy.large */
+.vocab--large[aria-busy=true] > .static-port-in > .ico,
+.vocab--large.is-busy > .static-port-in > .ico {
+  color: var(--ink-primary);
+}
 .vocab--large[aria-busy=true] > .panel,
 .vocab--large.is-busy > .panel {
   outline: var(--stroke-vocab) solid var(--color-blue-90);
@@ -6105,8 +6103,7 @@
   min-height: auto;
   align-self: auto;
 }
-.stage--audio > .media > .static-thumb > .ico,
-.stage--loader > .body > .media > .static-loader > .ico {
+.stage--audio > .media > .static-thumb > .ico {
   color: var(--ink-primary);
 }
 
@@ -7192,6 +7189,7 @@
 .setting-values > .table > .row {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
   width: 381px;
   overflow: hidden;
 }

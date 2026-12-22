@@ -68,22 +68,22 @@
   }
  ],
  "motion": {
-  "style": "zoom-out",
-  "duration": 520,
+  "style": "morph",
+  "duration": 880,
   "hold": 250,
   "stagger": 0.2,
   "zDepth": 10,
   "focal": 24,
-  "alphaVar": 0.4,
-  "depthFade": 0.5,
+  "alphaVar": 1,
+  "depthFade": 1,
   "appearFade": 1,
   "colorVar": 0,
   "blur": 0,
   "turn": 0.5,
   "snap": false,
   "seed": 2,
-  "glow": 0.75,
-  "glowSize": 0.25
+  "glow": 1,
+  "glowSize": 0.35
  },
  "play": "still"
 }
