@@ -368,13 +368,19 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
     if op is None:
         rd.findings.append(f"form ({label}): no vocabulary of this name; parameters not checked")
         return
-    known = [p.name for p in op.params]
+    # The form of a family (vocab.FAMILIES, named after it) is drawn once for all its ops:
+    # their parameters together, and `mode`, the row that chooses the op. Any form of a
+    # step that reads one input may draw `in`, where that input comes from.
+    family = getattr(vocab, "FAMILIES", {}).get(label)
+    ops = [o for o in (vocab.get_op(n) for n in family["ops"]) if o] if family else [op]
+    params = list({p.name: p for o in ops for p in o.params}.values())
+    known = [p.name for p in params] + (["mode"] if family else []) + (["in"] if any(o.consumes == "one" for o in ops) else [])
     mine = FORM_DEFAULTS.setdefault(label, {})
     for param, text in starts.items():
         if param not in known:
             continue   # said below
         try:
-            mine[param] = start_value(next(p for p in op.params if p.name == param), text)
+            mine[param] = start_value(next(p for p in params if p.name == param), text)
         except ValueError as exc:
             rd.findings.append(f"form ({label}): '{named[param][0]} ({param}={text})' is no value of '{param}': {exc}; the start is not taken")
     for param, roles in named.items():
@@ -382,7 +388,7 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
             rd.findings.append(f"form ({label}): '{roles[0]} ({param})' names no parameter of {label} (it has: {', '.join(known)})")
         elif len(roles) > 1:
             rd.findings.append(f"form ({label}): parameter '{param}' is named by {len(roles)} parts ({', '.join(roles)}); one sets it")
-    missing = [k for k in known if k not in named]
+    missing = [k for k in known if k not in named and k not in ("mode", "in")]
     if missing:
         rd.findings.append(f"form ({label}): no part stands for {', '.join(missing)}; name the row that sets it `row-... (parameter)`")
 
