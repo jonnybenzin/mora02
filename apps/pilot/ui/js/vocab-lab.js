@@ -396,7 +396,7 @@
     return el;
   }
   // what a step carries besides its look: all of it goes along through every change of face
-  var CARRIED = ['id', 'sources', 'values', 'instruction', 'kind', 'spec', 'wired', 'modelled', 'made'];
+  var CARRIED = ['id', 'sources', 'values', 'instruction', 'kind', 'spec', 'wired', 'modelled', 'made', 'parked'];
   function keep(from, to) {
     // what the step is and where its fields read from goes along through every change of face
     CARRIED.forEach(function (k) { if (from.dataset[k]) to.dataset[k] = from.dataset[k]; });
@@ -428,7 +428,7 @@
      has none), its choices are the family's ops by their labels, and its value is the op
      the step is. Choosing another swaps the op: what the two share (a prompt, a seed)
      stays, the rest of the old one goes, and the face is built anew for the new op. */
-  var MODE = 'mode', MODED = {};
+  var MODE = 'mode', IN = 'in', MODED = {};
   function withMode(op) {
     var fam = familyOf(op);
     if (!fam) return op;
@@ -447,7 +447,7 @@
     // the rows of the family's other ops are not this step's: they are not there
     qa('[data-param]', el).forEach(function (part) {
       var name = part.dataset.param;
-      if (name === MODE || mine[name] || !q('.cell-label', part)) return;
+      if (name === MODE || name === IN || mine[name] || !q('.cell-label', part)) return;
       part.inert = true; part.dataset.out = ''; part.classList.add('is-hidden');
     });
   }
@@ -468,8 +468,17 @@
     if (!next || next === op.name) { write('values', values); return; }
     var has = {}; (OPS[next].params || []).forEach(function (p) { has[p.name] = true; });
     var only = function (obj, also) { var out = {}; Object.keys(obj).forEach(function (k) { if (has[k] || (also || []).indexOf(k) >= 0) out[k] = obj[k]; }); return out; };
-    write('values', only(values));
-    write('sources', only(sourcesOf(el)));
+    // what the new op has no field for is parked, not lost: leafing through the modes
+    // (a prompt, past Remove Background, which takes none) brings it back where it fits.
+    // Parked is the step's own and never written into the flow.
+    var parked = {}; try { parked = JSON.parse(el.dataset.parked || '{}'); } catch (e) { parked = {}; }
+    var pv = parked.values || {}, ps = parked.sources || {}, sources = sourcesOf(el);
+    Object.keys(values).forEach(function (k) { pv[k] = values[k]; });
+    Object.keys(sources).forEach(function (k) { ps[k] = sources[k]; });
+    write('values', only(pv));
+    write('sources', only(ps));
+    var left = function (obj) { var out = {}; Object.keys(obj).forEach(function (k) { if (!has[k]) out[k] = obj[k]; }); return out; };
+    write('parked', { values: left(pv), sources: left(ps) });
     var base = null; try { base = JSON.parse(el.dataset.spec || 'null'); } catch (e) { base = null; }
     if (base && typeof base === 'object') el.dataset.spec = JSON.stringify(only(base, ['id', 'in']));
     var modelled = []; try { modelled = JSON.parse(el.dataset.modelled || '[]'); } catch (e) { modelled = []; }
@@ -1213,7 +1222,7 @@
       named.sort(function (a, b) { return list.indexOf(a) - list.indexOf(b); });
       sources.push(named);
       named.forEach(function (src) { readers[list.indexOf(src)].push(el); });
-      if (isLarge(el)) { showSource(el, list, index); showInputs(el, list, index); }
+      if (isLarge(el)) { showSource(el, list, index); showInputs(el, list, index); showIn(el, list, index); }
     });
     // the ports and their lists, then the room they need in the joint
     var hangs = list.map(function (el, index) {
@@ -1385,6 +1394,41 @@
   };
   document.addEventListener('pointerup', dropRow);
   document.addEventListener('pointercancel', dropRow);
+  /* Where a step's one input comes from: the drawn row `(in)` - a source field that is
+     not typed into. It offers "previous" (the step above, as the chain reads) and the
+     steps above whose result fits; a step chosen there is the flow's `in`. A step that
+     takes nothing, or several (its list, showInputs), has no such row. */
+  function showIn(el, list, index) {
+    var op = OPS[el.dataset.op], row = q('[data-param="' + IN + '"]', el), root = row && q('.input-source', row);
+    if (!root) return;
+    var takes = !op.gate && op.consumes === 'one';
+    row.classList.toggle('is-hidden', !takes);
+    if (!takes) return;
+    root.setAttribute('data-no-custom', '');
+    var can = fitting(list, index, op), wired = wiredOf(el), menu = q(':scope > .menu', root);
+    var from = wired && !wired.none && wired.ids.length === 1 ? can.filter(function (s) { return s.dataset.id === wired.ids[0]; })[0] : null;
+    if (!root.classList.contains('is-open')) {
+      menu.textContent = '';
+      var entry = function (source, label) {
+        var b = TPL.chip.cloneNode(true);
+        b.dataset.source = source; b.textContent = label; b.setAttribute('aria-pressed', 'false'); b.classList.remove('is-hover');
+        menu.appendChild(b);
+      };
+      if (index > 0) entry('previous', 'previous');
+      can.forEach(function (src) { entry(idOf(src), nameAt(src, list.indexOf(src))); });
+    }
+    var source = from ? idOf(from) : 'previous', label = from ? nameAt(from, list.indexOf(from)) : 'previous';
+    if (root.dataset.source !== source) window.inputSourceSet(root, source, label, '');
+    var field = q('.input-source-field', root);
+    if (field) field.setAttribute('contenteditable', 'false');
+  }
+  document.addEventListener('source-change', function (e) {
+    var root = e.target, row = root.closest && root.closest('.lab-chain [data-param="' + IN + '"]'), el = row && row.closest(STEP);
+    if (!el || lab.dataset.run === 'on') return;
+    var source = e.detail.source;
+    if (source === 'previous') delete el.dataset.wired; else el.dataset.wired = JSON.stringify(source);
+    settle();
+  });
   // the chip chose: remember it on the step, then the port and the joints follow
   document.addEventListener('source-change', function (e) {
     var root = e.target, el = root.closest && root.closest(STEP);

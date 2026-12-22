@@ -419,8 +419,31 @@
       }
     });
     if (cfg.afterFill) cfg.afterFill(el);
+    oneSetter(el);
     tidy(el);
     return el;
+  }
+  /* A parameter may be named by more than one part: a form drawn for several vocabularies
+     (a family) holds seed and steps in a row of two AND in a row of three with cfg
+     (user 2026-12-22). One part sets it: the one whose row is whole - every field of it
+     counts - and, of those, the row with the most fields; where no row is whole, the
+     one with the most fields that count. The other parts go, and with them a row that
+     has nothing left. */
+  function rowOf(part) { return isCell(part) ? part.parentNode : part; }
+  function oneSetter(el) {
+    var by = {};
+    qa('[data-param]', el).forEach(function (part) { (by[part.dataset.param] = by[part.dataset.param] || []).push(part); });
+    Object.keys(by).forEach(function (name) {
+      var parts = by[name];
+      if (parts.length < 2 || !paramOf(el, name)) return;
+      var score = function (part) {
+        var row = rowOf(part), fields = row === part ? [part] : qa(':scope > [data-param]', row);
+        var on = fields.filter(function (f) { return paramOf(el, f.dataset.param) && !out(f); }).length;
+        return (on === fields.length ? 1000 : 0) + on;
+      };
+      var best = parts.reduce(function (a, b) { return score(b) > score(a) ? b : a; });
+      parts.forEach(function (part) { if (part !== best) reach(part, false); });
+    });
   }
   // what is set in a form is the step's own (data-values); an emptied text falls back to the vocabulary's default
   function setValue(target, value) {
