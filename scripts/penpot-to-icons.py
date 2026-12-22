@@ -15,6 +15,9 @@ Rules the boards follow (and this script checks):
 - Penpot stores path data in page coordinates; the board's origin is subtracted
   and the drawing scaled to the 24 grid if the board has another size
 
+A pixel icon (`ico/<name>/2x`) is the exception: its symbol comes from its record, see
+pixel_icon.py.
+
 Usage: penpot-to-icons.py FILE [--out PATH]
 """
 
@@ -24,6 +27,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pixel_icon  # noqa: E402
 from penpot_api import Penpot, children_index, page_by_name  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -106,6 +110,17 @@ def compile_icons(file: dict, findings: list) -> dict[str, str]:
         if board["type"] != "frame" or not name.startswith("ico/"):
             continue
         icon = name[4:]
+        # a pixel icon (`ico/loader/2x`) is a record; its drawing in Penpot is made from the
+        # record (penpot-pix.py) and is not read back: the still comes from where the page's
+        # animation comes from
+        sized = pixel_icon.SIZE_NAME.fullmatch(name)
+        if sized:
+            record = pixel_icon.load(sized[1])
+            if record:
+                symbols[sized[1]] = pixel_icon.symbol(record)
+            else:
+                findings.append(f"{name}: no record pixel/{sized[1]}.json; the icon has no picture")
+            continue
         paths = list(paths_of(board["id"]))
         if not paths:
             continue  # empty board: not drawn yet

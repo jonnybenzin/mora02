@@ -57,6 +57,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pixel_icon  # noqa: E402
 from penpot_api import Penpot, children_index, page_by_name, resolve, text_of, token_lookup  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1451,12 +1452,12 @@ def _pulldown_rules(ptype: str, variant: str, states: dict, opt_states: dict, rd
             # Left out, the arrow took the text colour of whatever holds the pulldown - and
             # stood black on black in the feedback form, where nothing above sets one
             # (2026-12-19).
-            shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool") and color_of(c.get("fills") or []))
+            shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool", "rect") and color_of(c.get("fills") or []))
             if ((shape or {}).get("appliedTokens") or {}).get("fill"):
                 ch["color"] = var(shape["appliedTokens"]["fill"])
             if value and chevron["x"] < value["x"]:
                 ch["order"] = "-1"   # drawn before the value (the compact pulldown: the arrow does not jump with the word)
-            if not t.get("width") or not (t.get("height") or chevron.get("proportionLock")):
+            if chevron.get("id") not in PIXEL_GRID and (not t.get("width") or not (t.get("height") or chevron.get("proportionLock"))):
                 rd.findings.append(f"{frame['name']}: chevron size needs an icon.* token on the width (and the proportion lock or a height token)")
         # the gap between value and chevron is the row's own
         gap = (frame.get("layoutGap") or {}).get("columnGap")
@@ -1660,7 +1661,13 @@ def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dic
         out["height"] = var(t["height"]) if t.get("height") else (out["width"] if square else f"{round(ico['height'])}px")
         # A width token with the proportion lock set is the whole size: Penpot keeps the
         # height following the width, so the designer sets one token, not two.
-        if square and (not t.get("width") or not (t.get("height") or ico.get("proportionLock"))):
+        grid = PIXEL_GRID.get(ico.get("id"))
+        if grid:   # no token: the multiple is the size. Pulled to something between, the player draws the next smaller one
+            k = min(ico["width"] / grid[0], ico["height"] / grid[1])
+            if abs(k - round(k)) > 0.02 or round(k) < 1:
+                rd.findings.append(f"{label}: {out['@icon']} at {ico['width']:g} x {ico['height']:g} px is no whole multiple of its "
+                                   f"{grid[0]} x {grid[1]} pixels; the page plays it at {max(1, int(k + 0.02))}x")
+        elif square and (not t.get("width") or not (t.get("height") or ico.get("proportionLock"))):
             rd.findings.append(f"{label}: icon size needs an icon.* token on the width (and the proportion lock or a height token)")
     shape = rd.find(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and
                     (color_of(c.get("fills") or []) or any(x.get("strokeWidth") for x in (c.get("strokes") or []))))
@@ -2536,9 +2543,9 @@ def emit_view_expander(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
                 t = chevron.get("appliedTokens") or {}
                 ch["width"] = var(t["width"]) if t.get("width") else f"{round(chevron['width'])}px"
                 ch["height"] = var(t["height"]) if t.get("height") else ch["width"]   # square; the lock keeps it so
-                if not t.get("width") or not (t.get("height") or chevron.get("proportionLock")):
+                if chevron.get("id") not in PIXEL_GRID and (not t.get("width") or not (t.get("height") or chevron.get("proportionLock"))):
                     rd.findings.append(f"{label_}: chevron size needs an icon.* token on the width (and the proportion lock or a height token)")
-                shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool") and color_of(c.get("fills") or []))
+                shape = rd.find(chevron, lambda c: c["type"] in ("path", "circle", "bool", "rect") and color_of(c.get("fills") or []))
                 st = (shape or {}).get("appliedTokens") or {}
                 if st.get("fill"):
                     ch["color"] = var(st["fill"])
@@ -3409,6 +3416,9 @@ def instance_of(shape: dict):
     return seg[0], seg[1], ".".join(seg[2:])
 
 
+PIXEL_GRID = {}   # shape id of a sized pixel icon -> its grid (w, h), set by name_icon_copies
+
+
 def name_icon_copies(file: dict) -> None:
     """An icon copy is told by its component, not by its name.
 
@@ -3417,11 +3427,27 @@ def name_icon_copies(file: dict) -> None:
     not rename copies when the main moves into the `ico` folder or is renamed - so a
     `library` placed before its main became `ico / library` stayed `library`, and the
     Library entry of the sidebar lost its icon (2026-11-06). Every copy of a component
-    whose path is `ico` is renamed here, in memory, before any page is read."""
+    whose path is `ico` is renamed here, in memory, before any page is read.
+
+    A pixel animation is one icon in several sizes, `ico / loader / 2x`: a pixel of the
+    grid is 2 px (pixel_icon.py). All of them are the icon `loader`, the size is
+    the copy's own; PIXEL_GRID keeps the grid for the finding in mark_of."""
     comps = file.get("data", {}).get("components") or {}
     icons = {cid: c["name"] for cid, c in comps.items() if c.get("path") == "ico" and c.get("name")}
+    everything = {i: o for pg in file["data"]["pagesIndex"].values() for i, o in pg["objects"].items()}
+    sized = {}   # component id -> (icon, grid width, grid height)
+    for cid, c in comps.items():
+        m = pixel_icon.SIZE_NAME.fullmatch(norm(f"{c.get('path') or ''}/{c.get('name') or ''}"))
+        main = everything.get(c.get("mainInstanceId"))
+        if m and main:
+            sized[cid] = (m[1], round(main["width"] / int(m[2])), round(main["height"] / int(m[2])))
     for pg in file["data"]["pagesIndex"].values():
         for o in pg["objects"].values():
+            if o.get("componentId") in sized:
+                name, gw, gh = sized[o["componentId"]]
+                o["name"] = f"ico/{name}"
+                PIXEL_GRID[o["id"]] = (gw, gh)
+                continue
             cname = icons.get(o.get("componentId"))
             if cname and not norm(o.get("name", "")).startswith("ico/"):
                 o["name"] = f"ico/{cname}"
