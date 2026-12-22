@@ -11,6 +11,10 @@ one port:
   - it runs  penpot-doctor.py check | compile | accept  when the panel asks, one at a
     time, and hands the output back.
 
+  - it runs  penpot-pix.py mora02_UI NAME --write  when the pixel lab's SAVE TO PENPOT
+    asks (/api/draw): the lab is a page in the browser and holds no Penpot access, this
+    service does. It draws the saved record of that name, the lab sends no picture
+
 `repair` is not offered: it writes to the file, and the panel only exists while the
 file's tab is open. It stays a terminal command.
 
@@ -20,7 +24,8 @@ file's tab is open. It stays a terminal command.
 Safety: it listens on this machine only (loopback). The run endpoint takes one of three
 fixed commands and a file NAME, nothing else reaches a command line. A request must come
 from the panel itself (same origin, a header a foreign page cannot send without asking
-first), so another website open in the browser cannot start a compile.
+first), so another website open in the browser cannot start a compile. The pixel lab is
+the one other origin that is let in (LAB), and only to draw and to read how that went.
 
 Run it as the user who owns the repository: the compiler writes into apps/pilot/ui.
 """
@@ -41,14 +46,18 @@ PLUGIN = os.path.join(HERE, "..", "apps", "penpot-doctor")
 STATIC = {"/manifest.json", "/plugin.js", "/index.html", "/icon.png", "/"}
 COMMANDS = ("check", "compile", "accept")
 DEFAULT_FILE = "mora02_UI"
+FILE_NAME = re.compile(r"(?!-)[\w .\-]{1,80}")
+ICON_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")   # as in apps/pilot/pixel_store.py: a name, never a path or an option
+LAB = re.compile(r"http://(127\.0\.0\.1|localhost|mora02\.local):8092")   # where nginx serves the pixel lab
+LAB_PATHS = re.compile(r"/api/(draw|job/[0-9a-f-]{36})")
 
 JOBS = {}                    # id -> {"output": str, "done": bool, "code": int | None, "cmd": str}
 RUNNING = threading.Lock()   # one command at a time: two compiles would write the same files
 
 
-def work(job_id: str, cmd: str, file: str, force: bool) -> None:
+def work(job_id: str, script: str, args: list[str]) -> None:
     job = JOBS[job_id]
-    args = [sys.executable, "-u", os.path.join(HERE, "penpot-doctor.py"), cmd, file] + (["--force"] if force and cmd == "compile" else [])
+    args = [sys.executable, "-u", os.path.join(HERE, script)] + args
     try:
         proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for line in proc.stdout:
@@ -77,6 +86,10 @@ class Handler(BaseHTTPRequestHandler):
         if cors:
             # the editor fetches the manifest and the sandbox script from its own origin
             self.send_header("Access-Control-Allow-Origin", "*")
+        elif self.from_lab():
+            self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Doctor")
+            self.send_header("Vary", "Origin")
         self.end_headers()
         self.wfile.write(body)
 
@@ -90,6 +103,23 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         own = {f"http://{self.headers.get('Host', '')}"}
         return self.headers.get("X-Doctor") == "1" and (origin is None or origin in own)
+
+    def from_lab(self) -> bool:
+        return bool(LAB.fullmatch(self.headers.get("Origin") or "") and LAB_PATHS.fullmatch(self.path))
+
+    def start(self, label: str, script: str, args: list[str]) -> None:
+        """Run a script as a job and answer with its id; one at a time."""
+        if not RUNNING.acquire(blocking=False):
+            return self.json(409, {"error": "another command is still running"})
+        job_id = str(uuid.uuid4())
+        JOBS[job_id] = {"output": "", "done": False, "code": None, "cmd": label}
+        for old in list(JOBS)[:-20]:   # the last few are enough to look back at
+            JOBS.pop(old, None)
+        threading.Thread(target=work, args=(job_id, script, args), daemon=True).start()
+        return self.json(200, {"id": job_id})
+
+    def do_OPTIONS(self):   # noqa: N802 - only the lab is told yes
+        return self.answer(204 if self.from_lab() else 403, b"", "text/plain")
 
     def do_GET(self):   # noqa: N802 - the name http.server asks for
         path = self.path.split("?", 1)[0]
@@ -108,34 +138,36 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, {"repair": f"python3 {os.path.join(HERE, 'penpot-doctor.py')} repair", "default_file": DEFAULT_FILE})
         m = re.fullmatch(r"/api/job/([0-9a-f-]{36})", path)
         if m:
-            if not self.from_panel():
+            if not (self.from_panel() or (self.from_lab() and self.headers.get("X-Doctor") == "1")):
                 return self.json(403, {"error": "not from the panel"})
             job = JOBS.get(m.group(1))
             return self.json(200, job) if job else self.json(404, {"error": "no such job"})
         return self.answer(404, b"not found", "text/plain")
 
     def do_POST(self):   # noqa: N802
-        if self.path.split("?", 1)[0] != "/api/run":
+        path = self.path.split("?", 1)[0]
+        if path not in ("/api/run", "/api/draw"):
             return self.answer(404, b"not found", "text/plain")
-        if not self.from_panel():
+        lab = path == "/api/draw" and self.from_lab() and self.headers.get("X-Doctor") == "1"
+        if not (lab or self.from_panel()):
             return self.json(403, {"error": "not from the panel"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0") or 0)) or b"{}")
         except (ValueError, json.JSONDecodeError):
             return self.json(400, {"error": "the request is not JSON"})
+        if not isinstance(body, dict):
+            return self.json(400, {"error": "the request is not an object"})
         cmd, file = body.get("cmd"), body.get("file") or DEFAULT_FILE
+        if not isinstance(file, str) or not FILE_NAME.fullmatch(file):
+            return self.json(400, {"error": "not a file name"})
+        if path == "/api/draw":
+            name = body.get("name")
+            if not isinstance(name, str) or not ICON_NAME.fullmatch(name):
+                return self.json(400, {"error": "not an icon name"})
+            return self.start("draw", "penpot-pix.py", [file, name, "--write"])
         if cmd not in COMMANDS:
             return self.json(400, {"error": f"unknown command; one of {', '.join(COMMANDS)}"})
-        if not isinstance(file, str) or not re.fullmatch(r"[\w .\-]{1,80}", file) or file.startswith("-"):
-            return self.json(400, {"error": "not a file name"})
-        if not RUNNING.acquire(blocking=False):
-            return self.json(409, {"error": "another command is still running"})
-        job_id = str(uuid.uuid4())
-        JOBS[job_id] = {"output": "", "done": False, "code": None, "cmd": cmd}
-        for old in list(JOBS)[:-20]:   # the last few are enough to look back at
-            JOBS.pop(old, None)
-        threading.Thread(target=work, args=(job_id, cmd, file, bool(body.get("force"))), daemon=True).start()
-        return self.json(200, {"id": job_id})
+        return self.start(cmd, "penpot-doctor.py", [cmd, file] + (["--force"] if body.get("force") and cmd == "compile" else []))
 
 
 def main() -> int:
