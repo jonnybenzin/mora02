@@ -410,48 +410,24 @@
      every page that shows a form; the lab says where its steps are. */
   var FORM = window.vocabForm.setup({
     step: STEP,
-    opOf: function (el) { return withMode(OPS[el.dataset.op]); },
+    opOf: function (el) { return OPS[el.dataset.op]; },
+    families: function () { return FAMILIES; },
+    opNamed: function (name) { return OPS[name]; },
+    onMode: function (el, next) { switchMode(el, next); },
     isForm: function (el) { return !!el.dataset.form; },
     forms: function () { return qa(LARGE); },
     idOf: function (el) { return idOf(el); },
     onFill: function (el) { errorRow(el); },
     // the list of a collecting step's inputs is the lab's (showInputs): its rows are steps of the chain
     owns: function (el, part) { return collects(OPS[el.dataset.op]) && !!q('.list.list--source', part); },
-    afterFill: function (el) { familyRows(el); },
-    onSet: function (el, param) {
-      if (param.name === MODE && familyOf(OPS[el.dataset.op])) { switchMode(el); return; }
-      if (param.runs_on) restDot(el, OPS[el.dataset.op]);
-    }
+    onSet: function (el, param) { if (param.runs_on) restDot(el, OPS[el.dataset.op]); }
   });
-  /* The mode of a family's step is a parameter of no op: the form shows it as one (the
-     drawn row `(mode)`, or the pattern's pulldown above the rows where the family's form
-     has none), its choices are the family's ops by their labels, and its value is the op
-     the step is. Choosing another swaps the op: what the two share (a prompt, a seed)
-     stays, the rest of the old one goes, and the face is built anew for the new op. */
-  var MODE = 'mode', IN = 'in', MODED = {};
-  function withMode(op) {
-    var fam = familyOf(op);
-    if (!fam) return op;
-    if (MODED[op.name]) return MODED[op.name];
-    var mode = { name: MODE, type: 'enum', kind: 'few', label: 'Mode', required: false, advanced: false,
-                 choices: fam.ops.map(function (n) { return shown(OPS[n]) || n; }), default: shown(op),
-                 desc: 'what is done to the picture: each mode is a vocabulary of its own (' + fam.ops.join(', ') + ')' };
-    var moded = Object.create(op);
-    moded.params = [mode].concat(op.params || []);
-    return (MODED[op.name] = moded);
-  }
-  function familyRows(el) {
-    var op = OPS[el.dataset.op];
-    if (!familyOf(op)) return;
-    var mine = {}; (op.params || []).forEach(function (p) { mine[p.name] = true; });
-    // the rows of the family's other ops are not this step's: they are not there
-    qa('[data-param]', el).forEach(function (part) {
-      var name = part.dataset.param;
-      if (name === MODE || name === IN || mine[name] || !q('.cell-label', part)) return;
-      part.inert = true; part.dataset.out = ''; part.classList.add('is-hidden');
-    });
-  }
-  // a family's form without a drawn mode row gets the pattern's pulldown row on top
+  /* A family's step: its mode is the form's (vocab-form.js), choosing another op builds
+     the step anew for it. What the new op has no field for is parked on the step, the
+     values by the form, the sources (a prompt chosen or typed) here; the flow's own
+     record of the step (data-spec) keeps only what the new op knows. The family's form
+     without a drawn mode row gets the pattern's pulldown row on top (modeRow). */
+  var MODE = 'mode', IN = 'in';
   function modeRow(form) {
     if (q('[data-param="' + MODE + '"]', form)) return;
     var sample = TPL.forms.pattern && q('.row-pulldown-half', TPL.forms.pattern), col = q('.cols > .col', form);
@@ -460,27 +436,19 @@
     row.dataset.param = MODE;
     col.insertBefore(row, col.firstChild);
   }
-  function switchMode(el) {
-    var op = OPS[el.dataset.op], fam = familyOf(op), values = FORM.valuesOf(el), chosen = values[MODE];
-    delete values[MODE];
-    var next = fam.ops.filter(function (n) { return (shown(OPS[n]) || n) === chosen; })[0];
-    var write = function (key, obj) { if (Object.keys(obj).length) el.dataset[key] = JSON.stringify(obj); else delete el.dataset[key]; };
-    if (!next || next === op.name) { write('values', values); return; }
+  function switchMode(el, next) {
     var has = {}; (OPS[next].params || []).forEach(function (p) { has[p.name] = true; });
-    var only = function (obj, also) { var out = {}; Object.keys(obj).forEach(function (k) { if (has[k] || (also || []).indexOf(k) >= 0) out[k] = obj[k]; }); return out; };
-    // what the new op has no field for is parked, not lost: leafing through the modes
-    // (a prompt, past Remove Background, which takes none) brings it back where it fits.
-    // Parked is the step's own and never written into the flow.
-    var parked = {}; try { parked = JSON.parse(el.dataset.parked || '{}'); } catch (e) { parked = {}; }
-    var pv = parked.values || {}, ps = parked.sources || {}, sources = sourcesOf(el);
-    Object.keys(values).forEach(function (k) { pv[k] = values[k]; });
+    var parked = FORM.parkedOf(el), ps = parked.sources || {}, sources = sourcesOf(el), now = {}, left = {};
     Object.keys(sources).forEach(function (k) { ps[k] = sources[k]; });
-    write('values', only(pv));
-    write('sources', only(ps));
-    var left = function (obj) { var out = {}; Object.keys(obj).forEach(function (k) { if (!has[k]) out[k] = obj[k]; }); return out; };
-    write('parked', { values: left(pv), sources: left(ps) });
+    Object.keys(ps).forEach(function (k) { (has[k] ? now : left)[k] = ps[k]; });
+    setSources(el, now);
+    parked.sources = left;
+    el.dataset.parked = JSON.stringify(parked);
     var base = null; try { base = JSON.parse(el.dataset.spec || 'null'); } catch (e) { base = null; }
-    if (base && typeof base === 'object') el.dataset.spec = JSON.stringify(only(base, ['id', 'in']));
+    if (base && typeof base === 'object') {
+      var kept = {}; Object.keys(base).forEach(function (k) { if (has[k] || k === 'id' || k === 'in') kept[k] = base[k]; });
+      el.dataset.spec = JSON.stringify(kept);
+    }
     var modelled = []; try { modelled = JSON.parse(el.dataset.modelled || '[]'); } catch (e) { modelled = []; }
     if (modelled.length) el.dataset.modelled = JSON.stringify(modelled.filter(function (k) { return has[k]; }));
     el.dataset.op = next;

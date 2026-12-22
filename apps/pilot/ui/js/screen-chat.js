@@ -212,6 +212,15 @@
   // prefix -> vocabulary, as scripts/penpot-command-build.py names them; one with its four faces drawn opens as a run
   var COMMANDS = { '/img': 'image.generate', '/vid': 'video.generate', '/clip': 'clip.generate', '/gif': 'gif.create',
                    '/expand': 'image.expand', '/upscale': 'image.upscale' };
+  // prefix -> family (vocabulary: families): the command opens the family's faces on its
+  // first op. A prefix of one of its ops (/upscale) opens the same faces with that op as
+  // the mode (user 2026-12-22: the specific commands stay, a mode preselected).
+  var FAMILY_COMMANDS = { '/edit-image': 'image.edit' };
+  var FAMILIES = {};
+  function commandOp(cmd) {
+    var fam = FAMILIES[FAMILY_COMMANDS[cmd]];
+    return COMMANDS[cmd] || (fam && fam.ops && fam.ops[0]) || '';
+  }
   // Commands the pilot answers itself: no faces, the command goes out as a message, as typed.
   // They stand among the suggestions so nobody has to know them by heart (user 2026-12-16);
   // what the line under the chips says is written here, there is no vocabulary to ask.
@@ -234,12 +243,17 @@
   var opsError = '';   // why the vocabulary did not come, said in the thread when a command opens without it
   var OPS = {};   // vocabulary name -> the vocabulary; empty when the pilot does not answer: the rows stay as drawn
   var opsLoaded = fetch(API_BASE + '/sr/pipeline/ops').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (d) { (d.ops || []).forEach(function (op) { OPS[op.name] = op; }); })
+    .then(function (d) { FAMILIES = d.families || {}; (d.ops || []).forEach(function (op) { OPS[op.name] = op; }); })
     .catch(function (err) { opsError = err.message || String(err); console.warn('vocabulary not loaded, command forms stay as drawn', err); });
   var form = window.vocabForm && window.vocabForm.setup({
     step: '.chat-thread .vocab--command',
-    opOf: function (el) { return OPS[el.dataset.command]; },
-    isForm: function (el) { return !!SETTINGS[el.dataset.face] && !!OPS[el.dataset.command]; },
+    // a face of a family stands for the op its mode chose (data-op); others for their command
+    opOf: function (el) { return OPS[el.dataset.op || el.dataset.command]; },
+    isForm: function (el) { return !!SETTINGS[el.dataset.face] && !!OPS[el.dataset.op || el.dataset.command]; },
+    families: function () { return FAMILIES; },
+    opNamed: function (name) { return OPS[name]; },
+    // another mode: the run is that op now, on the same faces
+    onMode: function (el, next) { var run = runs.get(el); if (run) run.op = next; el.dataset.op = next; form.fill(el); },
     forms: function () { return Array.prototype.slice.call(thread.querySelectorAll('.vocab--command')); },
     // the list of a run's files is the page's (fileList below), and so are its drop zones
     owns: function (el, part) { return !!listOf(el, part); },
@@ -252,8 +266,10 @@
     var box = q(':scope > .suggestions', composer), sample = box && q('.select-chip', box);
     if (!sample) return;
     Array.prototype.slice.call(box.querySelectorAll('.select-chip')).forEach(function (chip) { if (chip !== sample) chip.remove(); });
-    Object.keys(COMMANDS).concat(Object.keys(PLAIN)).forEach(function (cmd, i) {
-      var chip = i ? sample.cloneNode(true) : sample, op = OPS[COMMANDS[cmd]] || { plain: PLAIN[cmd] };
+    Object.keys(FAMILY_COMMANDS).concat(Object.keys(COMMANDS), Object.keys(PLAIN)).forEach(function (cmd, i) {
+      var fam = FAMILIES[FAMILY_COMMANDS[cmd]];
+      var chip = i ? sample.cloneNode(true) : sample, op = fam ? { plain: fam.label + ': ' + fam.ops.map(function (n) { return (OPS[n] || {}).label || n; }).join(', ') }
+                                                           : OPS[COMMANDS[cmd]] || { plain: PLAIN[cmd] };
       var words = [].filter.call(chip.childNodes, function (n) { return n.nodeType === 3; })[0];
       if (words) words.nodeValue = cmd; else chip.insertBefore(document.createTextNode(cmd), chip.firstChild);
       chip.setAttribute('aria-pressed', 'false');
@@ -262,7 +278,10 @@
     });
   }
   opsLoaded.then(fillSuggestions);
-  function hasFaces(op) { var f = faces[op]; return !!(f && f.default && f.edit && f.busy && f.done); }
+  function complete(f) { return !!(f && f.default && f.edit && f.busy && f.done); }
+  // the faces of an op: its family's where they are drawn (one form for all its modes), else its own
+  function facesOf(op) { var fam = OPS[op] && OPS[op].family; return fam && FAMILIES[fam] && complete(faces[fam]) ? faces[fam] : faces[op]; }
+  function hasFaces(op) { return complete(facesOf(op)); }
   /* what was set in the form stays the same nodes, whichever settings face shows them */
   function keepRows(run) {
     if (!run.el || !SETTINGS[run.el.dataset.face]) return;
@@ -270,7 +289,8 @@
   }
   function show(run, face) {
     keepRows(run);
-    var el = faces[run.op][face].cloneNode(true);
+    var el = facesOf(run.op)[face].cloneNode(true);
+    el.dataset.op = run.op;
     if (SETTINGS[face] && run.rows) {
       ['cols', 'advanced'].forEach(function (name, i) {
         var mine = q(':scope > .panel > .' + name, el);
@@ -345,7 +365,7 @@
       if (!holder.isConnected) return;   // another thread is shown meanwhile
       var made = d.result && d.result.url;
       if (!d.command || !hasFaces(d.command) || !(made || d.error)) { holder.remove(); return; }
-      holder.style.cssText = 'align-self:center;width:min(100%,' + (faces[d.command].done.dataset.drawnWidth || 500) + 'px)';
+      holder.style.cssText = 'align-self:center;width:min(100%,' + (facesOf(d.command).done.dataset.drawnWidth || 500) + 'px)';
       var run = { op: d.command, state: made ? 'done' : 'new', ran: !!made, el: null, holder: holder, rows: null, values: JSON.stringify(d.values || {}), turn: 0,
                   result: made ? { url: sameOrigin(d.result.url), type: d.result.type || '', run_id: d.run_id || '', ref: d.result.ref || '' } : null,
                   files: {}, card: d.card || '' };
@@ -485,7 +505,7 @@
    * file there is nothing to list and the row is not there. */
   var LISTED = 'durations';
   function listOf(el, part) {
-    var v = OPS[el.dataset.command];
+    var v = OPS[el.dataset.op || el.dataset.command];
     return v && v.consumes === 'many' && part.dataset.param === LISTED ? q('.list', part) : null;
   }
   function fileList(el) { var part = el && q('[data-param="' + LISTED + '"]', el); return part ? listOf(el, part) : null; }
@@ -848,7 +868,7 @@
   composer.addEventListener('composer-submit', function (e) {
     var text = (e.detail && e.detail.text) || '', cmd = e.detail && e.detail.command;
     var clear = function () { var ta = q('.field textarea', composer); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } };
-    var op = cmd && COMMANDS[cmd.trim()];
+    var op = cmd && commandOp(cmd.trim());
     if (op) {   // a command with drawn faces opens as a run, with or without text
       Promise.all([facesLoaded, opsLoaded]).then(function () {
         if (hasFaces(op)) {

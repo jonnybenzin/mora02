@@ -19,6 +19,9 @@
  *                                         //   of the run's files); the form shows the row and leaves the rest
  *     afterFill: function (el) {},        // optional: after the fields are filled, before the rows are tidied
  *     onSet:  function (el, param) {}     // optional: after a value was set
+ *     families: function () {},           // optional: the vocabulary's families ({key: {label, ops}})
+ *     opNamed: function (name) {},        // with families: the op of this name
+ *     onMode: function (el, next, was) {} // with families: the mode chose op `next` - the page makes el that op
  *   });
  *   form.fill(el)   form.setValue(target, value)   form.valuesOf(el) ...
  *
@@ -32,7 +35,59 @@
   // until a page has said where its forms are, nothing on it is one
   var cfg = { step: '.vocab-form-of-no-page', opOf: function () { return undefined; }, isForm: function () { return false; },
               forms: function () { return []; }, idOf: function (el) { return el.dataset.formId || (el.dataset.formId = 'f' + (++ids)); } };
-  function opOf(el) { return cfg.opOf(el); }
+  function opOf(el) { return withMode(cfg.opOf(el)); }
+
+  /* A family (vocabulary: families, Op.family): several ops that do one job - the ways to
+     edit a picture. Its form is drawn once for all of them, and its first row, Mode, says
+     which op the step or command is. The mode is a parameter of no op: the form shows it
+     as one (the drawn row `(mode)`), its choices are the family's ops by their labels, its
+     start the op it is. Choosing another is the page's business (onMode: the lab builds the
+     step anew, the chat changes the run's op); the values the new op has no field for are
+     parked on the form (data-parked) and come back where they fit, never sent. In the form
+     the rows of the family's other ops are not there. */
+  var MODE = 'mode', MODED = {};
+  function familyOf(op) {
+    var all = cfg.families ? cfg.families() || {} : {}, f = op && op.family && all[op.family];
+    return f && f.ops && f.ops.length ? f : null;
+  }
+  function labelOf(name) { var op = cfg.opNamed && cfg.opNamed(name); return (op && op.label) || name; }
+  function withMode(op) {
+    var fam = familyOf(op);
+    if (!fam) return op;
+    var key = op.name + '|' + fam.ops.join(',');
+    if (MODED[key]) return MODED[key];
+    var mode = { name: MODE, type: 'enum', kind: 'few', label: 'Mode', required: false, advanced: false,
+                 choices: fam.ops.map(labelOf), default: labelOf(op.name),
+                 desc: 'what is done: each mode is a vocabulary of its own (' + fam.ops.join(', ') + ')' };
+    var moded = Object.create(op);
+    moded.params = [mode].concat(op.params || []);
+    return (MODED[key] = moded);
+  }
+  function familyRows(el) {
+    var op = cfg.opOf(el), fam = familyOf(op);
+    if (!fam) return;
+    var mine = {}, theirs = {};
+    (op.params || []).forEach(function (p) { mine[p.name] = true; });
+    fam.ops.forEach(function (n) { ((cfg.opNamed && cfg.opNamed(n) || {}).params || []).forEach(function (p) { theirs[p.name] = true; }); });
+    qa('[data-param]', el).forEach(function (part) {
+      var name = part.dataset.param;
+      if (theirs[name] && !mine[name]) reach(part, false);   // another mode's row: not there
+    });
+  }
+  function parkedOf(el) { try { return JSON.parse(el.dataset.parked || '{}'); } catch (e) { return {}; } }
+  function switchMode(el, chosen) {
+    var op = cfg.opOf(el), fam = familyOf(op);
+    var next = fam.ops.filter(function (n) { return labelOf(n) === chosen; })[0];
+    if (!next || next === op.name || !cfg.onMode) return;
+    var has = {}; ((cfg.opNamed(next) || {}).params || []).forEach(function (p) { has[p.name] = true; });
+    var parked = parkedOf(el), pv = parked.values || {}, values = valuesOf(el), now = {}, left = {};
+    Object.keys(values).forEach(function (k) { pv[k] = values[k]; });
+    Object.keys(pv).forEach(function (k) { (has[k] ? now : left)[k] = pv[k]; });
+    if (Object.keys(now).length) el.dataset.values = JSON.stringify(now); else delete el.dataset.values;
+    parked.values = left;
+    el.dataset.parked = JSON.stringify(parked);
+    cfg.onMode(el, next, op.name);
+  }
 
   /* A form says how a parameter is laid out, the vocabulary says what it holds (user
      2026-12-04: design in Penpot, logic from the vocabulary's code). A part of a form that
@@ -419,6 +474,7 @@
       }
     });
     if (cfg.afterFill) cfg.afterFill(el);
+    familyRows(el);
     oneSetter(el);
     tidy(el);
     return el;
@@ -450,6 +506,7 @@
     var part = target.closest ? target.closest('[data-param]') : null, el = part && part.closest(cfg.step);
     var param = el && paramOf(el, part.dataset.param);
     if (!param || (cfg.owns && cfg.owns(el, part))) return;
+    if (param.name === MODE && familyOf(cfg.opOf(el))) { switchMode(el, value); return; }   // another op, not a value
     var values = valuesOf(el);
     if (value === '' && (!(param.choices || []).length || param.kind === 'multi')) delete values[param.name]; else values[param.name] = value;
     // parameters that hang together (vocabulary: sets, follows): a size preset turns the
@@ -525,6 +582,7 @@
       return window.vocabForm;
     },
     fill: fillForm, setValue: setValue, valuesOf: valuesOf, paramOf: paramOf, counts: counts, offered: offered,
+    familyOf: familyOf, parkedOf: parkedOf, MODE: MODE,
     word: word, tidy: tidy, lines: lines, out: out, gone: gone, shape: shapeForm, madeFrom: madeFrom, startOf: startOf, held: held
   };
 })();
