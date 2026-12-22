@@ -3,8 +3,9 @@
 
 Why: a pixel icon is a record, the grid in its original size (pixel/<name>.json, see
 pixel_icon.py). Penpot needs something to place, so that a drawing can say where the icon
-stands and how large: four components, `ico / <name> / 1x` to `4x`, a pixel of the grid
-1 to 4 px wide - as thick as the strokes around it. This script is the only one that
+stands and how large: ten components, `ico / <name> / 1x` to `10x`
+(a large grid fewer: up to 200 px, at least to 4x), a pixel of the grid
+1 to 10 px wide, so it can be as thick as the strokes around it. This script is the only one that
 draws them. Do not edit them in Penpot: paint in the pixel lab, save, draw again.
 
     penpot-pix.py FILE NAME...            compare the drawing with the record, change nothing
@@ -31,7 +32,8 @@ import pixel_icon  # noqa: E402
 from penpot_api import ROOT_ID, Penpot, resolve, t_add, t_geom, t_set, t_uuid, token_lookup, transit_body  # noqa: E402
 
 PAGE = "04 icons"
-SIZES = (1, 2, 3, 4)
+SIZES = range(1, 11)
+LARGEST = 200   # px: a grid of its own size (a QR code) at 10x would be hundreds of layers nobody places
 SPARE = "unused"   # a layer an earlier picture needed: hidden, taken again by the next one that does
 ROOT = f"~u{ROOT_ID}"
 
@@ -118,6 +120,10 @@ def redraw(record: dict, k: int, inks: list, frame: dict, pid: str) -> list[dict
     return changes + t_add([new_layer(r, k, frame, inks) for r in runs[len(have):]], pid)
 
 
+def sizes_of(record: dict) -> list[int]:
+    return [k for k in SIZES if k <= 4 or max(pixel_icon.grid(record)) * k <= LARGEST]
+
+
 def differs(objs: dict, mains: dict, record: dict, k: int, inks: list) -> str | None:
     """None when the drawn size is the record, else what is wrong with it."""
     frame = objs.get(mains.get((record["name"], k)))
@@ -160,7 +166,7 @@ def main() -> int:
     changes, wrong = [], 0
     for r in records:
         x, made = x0, False
-        for k in SIZES:
+        for k in sizes_of(r):
             what = differs(objs, mains, r, k, inks[r["name"]])
             main_id = mains.get((r["name"], k))
             copies = sum(1 for o in every if main_id and o.get("~:shape-ref") == main_id)
@@ -174,7 +180,7 @@ def main() -> int:
                 changes += create(r, k, inks[r["name"]], x, y, pid, fid)
                 x, made = x + pixel_icon.grid(r)[0] * k + 40, True
         if made:
-            y += pixel_icon.grid(r)[1] * SIZES[-1] + 40
+            y += pixel_icon.grid(r)[1] * sizes_of(r)[-1] + 40
     if not wrong:
         return 0
     if not (args.write or args.probe):
@@ -183,7 +189,7 @@ def main() -> int:
     api.snapshot(fid, "before pixel icons")
     revn = api.update_transit(fid, changes)
     _, objs, mains, _ = read(api, fid)   # read back in transit what Penpot stored
-    left = [f"{r['name']} / {k}x: {w}" for r in records for k in SIZES if (w := differs(objs, mains, r, k, inks[r["name"]]))]
+    left = [f"{r['name']} / {k}x: {w}" for r in records for k in sizes_of(r) if (w := differs(objs, mains, r, k, inks[r["name"]]))]
     print(f"written, revision {revn}; read back: " + ("every size is the record" if not left else "NOT as written: " + "; ".join(left)))
     return 1 if left else 0
 
