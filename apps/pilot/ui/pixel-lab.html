@@ -24,6 +24,17 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .stage { background: #0a0a0a; border: 1px solid #222; padding: 24px; display: grid; place-items: center; min-height: 200px; }
   .stage svg { height: 300px; width: auto; max-width: 100%; shape-rendering: crispEdges; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.is-on { border-color: #4f8cff; color: #fff; }
+  /* stays in view while the painter further down is used */
+  .bar { position: sticky; top: 0; z-index: 1; background: #111; padding: 8px 0; margin: -8px 0; }
+  .bar .state { margin-left: auto; color: #999; }
+  #fillText:focus + button { border-color: #4f8cff; background: #2f3f5f; } /* the one Return presses */
+  dialog { background: #1a1a1a; color: #ddd; border: 2px solid #444; padding: 20px; max-width: 380px; font: inherit; }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  dialog p { margin: 0 0 12px; }
+  dialog .row { justify-content: flex-end; margin-top: 16px; }
+  dialog button:focus { outline: none; border-color: #4f8cff; background: #2f3f5f; } /* the one Return presses */
   .mini { display: flex; gap: 24px; align-items: center; color: #777; }
   .mini svg { height: 40px; width: auto; }
   .hint { color: #666; margin: 0; }
@@ -32,6 +43,7 @@
   .frame.is-current { border-color: #4f8cff; }
   .frame svg { height: 36px; width: auto; shape-rendering: crispEdges; display: block; }
   .frame small { color: #666; }
+  .frame small.is-state { color: #4f8cff; }
   .painter { background: #0a0a0a; border: 1px solid #222; padding: 16px; display: grid; place-items: center; touch-action: none; }
   .painter svg { max-width: 100%; height: auto; shape-rendering: crispEdges; cursor: crosshair; }
 </style>
@@ -47,8 +59,8 @@
   <h2>motion</h2>
   <label><span>style</span><span></span><select id="style" style="grid-column:1/-1"><option value="morph">morph (pixels find their place)</option><option value="slide-left">slide left</option><option value="slide-right">slide right</option><option value="slide-up">slide up</option><option value="slide-down">slide down</option><option value="zoom-in">zoom in (fly forward)</option><option value="zoom-out">zoom out (fly back)</option></select></label>
   <label><span>seed</span><span></span><input type="text" id="seed" value="7" style="grid-column:1/-1"></label>
-  <label><span>duration ms</span><output id="o-duration"></output><input type="range" id="duration" min="200" max="4000" step="50" value="900"></label>
-  <label><span>hold ms</span><output id="o-hold"></output><input type="range" id="hold" min="0" max="3000" step="50" value="400"></label>
+  <label><span>duration ms</span><output id="o-duration"></output><input type="range" id="duration" min="50" max="4000" step="10" value="900"></label>
+  <label><span>hold ms</span><output id="o-hold"></output><input type="range" id="hold" min="0" max="3000" step="10" value="400"></label>
   <label><span>stagger</span><output id="o-stagger"></output><input type="range" id="stagger" min="0" max="0.9" step="0.05" value="0.45"></label>
   <label><span>z depth (cells)</span><output id="o-zDepth"></output><input type="range" id="zDepth" min="0" max="12" step="0.5" value="1.5"></label>
   <label><span>focal (cells)</span><output id="o-focal"></output><input type="range" id="focal" min="4" max="120" step="1" value="24"></label>
@@ -74,7 +86,21 @@
   <p class="hint" id="info"></p>
 </aside>
 <section>
+  <div class="row bar">
+    <span class="hint">pixel size on stage:</span>
+    <span class="row" id="scale">
+      <button data-scale="0" class="is-on" title="enlarged, with the grid">large</button>
+      <button data-scale="1" title="1 pixel of the drawing = 1 px on screen">1×</button>
+      <button data-scale="2" title="1 pixel of the drawing = 2 px on screen, as thick as the vocab outline">2×</button>
+      <button data-scale="3" title="1 pixel of the drawing = 3 px on screen">3×</button>
+      <button data-scale="4" title="1 pixel of the drawing = 4 px on screen">4×</button>
+    </span>
+    <span class="state" id="saveState"></span>
+    <button id="saveUi" class="primary" disabled>SAVE</button>
+    <button id="savePenpot" title="saves, then draws the frame rest (or the first) into Penpot (page 04 icons) as ico / name / 1x to 4x">SAVE TO PENPOT</button>
+  </div>
   <div class="stage" id="stage"></div>
+  <div class="row" id="tryRow" hidden></div>
   <div class="mini">
     <span>same film at UI sizes:</span>
     <div id="mini1"></div><div id="mini2"></div>
@@ -89,31 +115,51 @@
       <option value="random">random order</option>
       <option value="still">still (moved by the page)</option>
     </select>
-    <button id="saveAnim" class="primary">download animation</button>
+    <button id="saveAnim">download animation</button>
     <button id="loadAnimBtn">load animation</button><input type="file" id="loadAnim" accept="application/json" style="display:none">
   </div>
   <div class="row" id="saved"></div>
-  <p class="hint">An animation is one file, <code>&lt;name&gt;.json</code>. To let the UI play it: <code>python3 scripts/pixel-add.py ~/Downloads/&lt;name&gt;.json</code> puts it into <code>apps/pilot/ui/pixel/</code> and lists it; with <code>--use ".static-loader"</code> it takes that part's place. Saved ones open here with a click.</p>
+  <p class="hint">SAVE (top right) writes the animation into the UI under its name; a new name makes a new one. SAVE TO PENPOT saves and then draws the frame <code>rest</code> (or the first) into <code>04 icons</code> as <code>ico / name / 1x</code> to <code>4x</code>. Saved ones open here with a click. Which part of the UI plays it: <code>pixel/index.json</code>, or <code>scripts/pixel-add.py FILE --use ".static-loader"</code>.</p>
 
   <h2>frames (the pictures the film morphs through, in this order)</h2>
   <div class="frames" id="frames"></div>
+  <div class="row">
+    <span class="hint">the chosen frame is:</span>
+    <span class="row" id="stateRow">
+      <button data-state="rest" title="nothing going on; this picture is the one in Penpot">rest</button>
+      <button data-state="hover" title="the mouse is over the button or row the icon stands in">hover</button>
+      <button data-state="active" title="pressed">active</button>
+      <button data-state="open" title="the expander or pulldown is open">open</button>
+    </span>
+  </div>
+  <p class="hint">A frame that is a state is shown when the state is there, not one after the other: the first one named sets the run to "still". Each state is one frame; giving it to another frame takes it from the first. Try them with the buttons under the stage.</p>
   <div class="row">
     <button id="addFrame">+ frame</button>
     <button id="dupFrame">duplicate</button>
     <button id="delFrame">delete</button>
     <button id="clearFrame">clear</button>
     <span style="width:16px"></span>
-    <input type="text" id="fillText" placeholder="text → frame" style="width:140px">
-    <button id="fillTextBtn">fill from text</button>
     <select id="fillIcon" style="width:140px"><option value="">icon → frame…</option><option>logo-large</option><option>logo-small</option><option>m2</option><option>m</option></select>
     <span style="width:16px"></span>
     <button id="saveFrames">download frames json</button>
     <button id="loadFramesBtn">load frames json</button><input type="file" id="loadFrames" accept="application/json" style="display:none">
   </div>
   <p class="hint">paint: click or drag to set, right-click or drag with the right button to erase. Frames are kept in this browser.</p>
+  <div class="row">
+    <span class="hint">paint letters:</span>
+    <input type="text" id="fillText" placeholder="e.g. C" title="paints the letters into the chosen frame, in place of what is there; Return or the button" style="width:140px">
+    <button id="fillTextBtn">paint</button>
+    <span class="hint" id="fillNote" hidden style="color:#4f8cff"></span>
+  </div>
   <div class="painter" id="painter"></div>
 </section>
 </main>
+<dialog id="sure">
+  <p id="sureTitle"></p>
+  <p class="hint">Its frame "rest" (without one, the first) goes to the page "04 icons" in four sizes, 1x to 4x. If it is there already, its picture is updated and nothing new is added.</p>
+  <form method="dialog" class="row"><button value="no" autofocus>NO</button><button value="yes">YES</button></form>
+</dialog>
+<script src="js/auth.js"></script>
 <script src="js/pixel-motion.js"></script>
 <script>
 (function () {
@@ -121,10 +167,14 @@
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
   const KNOBS = ["duration", "hold", "stagger", "zDepth", "focal", "alphaVar", "depthFade", "appearFade", "colorVar", "blur", "turn", "glow", "glowSize", "cell"];
+  let scale = 0;                          // stage: 0 = enlarged, else screen px per pixel
+  let opened = "", base = "", extra = {}; // name of the open animation, what is saved of it, what the lab has no knob for
   let sprite = null, seq = null, raf = 0, views = [];
 
   // ------------------------------------------------------------ frames model
-  // frames: [{ name, cells: Set("x,y") }], painted on the stage grid gridW×gridH
+  // frames: [{ name, cells: Set("x,y"), ink: {"x,y": char} }], painted on the stage grid gridW×gridH
+  // ink: the second colour of a port and the like. The lab paints in one colour only,
+  // but what a file says must survive open -> save.
   let frames = [], current = 0;
 
   function gridSize() {
@@ -143,14 +193,15 @@
     return { name: name || sh.name, cells: new Set(sh.cells.map((c) => (c.x + dx) + "," + (c.y + dy))) };
   }
   function save() {
-    try { localStorage.setItem("pixel-lab", JSON.stringify({ grid: gridSize(), frames: frames.map((f) => ({ name: f.name, cells: [...f.cells] })) })); } catch (e) { /* no storage: fine */ }
+    try { localStorage.setItem("pixel-lab", JSON.stringify({ grid: gridSize(), frames: frames.map((f) => ({ name: f.name, cells: [...f.cells], ink: f.ink })), anim: animation(), opened, base })); } catch (e) { /* no storage: fine */ }
   }
   function load() {
     try {
       const d = JSON.parse(localStorage.getItem("pixel-lab") || "null");
       if (d && d.frames && d.frames.length) {
         $("gridW").value = d.grid.W; $("gridH").value = d.grid.H;
-        frames = d.frames.map((f) => ({ name: f.name, cells: new Set(f.cells) }));
+        frames = d.frames.map((f) => ({ name: f.name, cells: new Set(f.cells), ink: f.ink }));
+        if (d.anim) { applySettings(d.anim); opened = d.opened || ""; base = d.base || ""; }
         return;
       }
     } catch (e) { /* fall through */ }
@@ -172,10 +223,52 @@
       el.className = "frame" + (i === current ? " is-current" : "");
       el.appendChild(thumb(fr));
       const s = document.createElement("small"); s.textContent = `${i + 1} · ${fr.cells.size}`; el.appendChild(s);
+      const n = document.createElement("small"); n.textContent = fr.name || "frame"; n.classList.toggle("is-state", STATES.includes(fr.name)); el.appendChild(n);
       el.onclick = () => { current = i; renderFrames(); renderPainter(); };
       host.appendChild(el);
     });
+    renderNames();
   }
+
+  // ------------------------------------------------------------ frame names: the states of an icon
+  // A state is a frame with one of these names, in the same record as the others. The page
+  // reads them (js/pixel-player.js); `rest` is the picture Penpot and the sprite show.
+  const STATES = ["rest", "hover", "active", "open"];
+  let shown = -1; // the frame the try buttons left on stage, -1 while the film runs
+  const homeFrame = () => Math.max(0, frames.findIndex((f) => f.name === "rest"));
+  function renderNames() {
+    const name = frames[current].name || "";
+    $("stateRow").querySelectorAll("button").forEach((b) => b.classList.toggle("is-on", b.dataset.state === name));
+    // to try: every named, painted frame of an icon that is moved by the page
+    const host = $("tryRow"); host.innerHTML = '<span class="hint">try:</span>';
+    const moved = $("animPlay").value === "still" || frames.some((f) => STATES.includes(f.name));
+    const named = frames.map((f, i) => i).filter((i) => frames[i].cells.size && frames[i].name && frames[i].name !== "frame" && frames.findIndex((f) => f.name === frames[i].name) === i);
+    named.forEach((i) => {
+      const b = document.createElement("button"); b.textContent = frames[i].name; b.classList.toggle("is-on", i === shown);
+      b.onclick = () => travel(i); host.appendChild(b);
+    });
+    host.hidden = !moved || named.length < 2;
+  }
+  function nameFrame(name) {
+    if (STATES.includes(name)) {
+      frames.forEach((f, i) => { if (i !== current && f.name === name) f.name = "frame"; });
+      $("animPlay").value = "still";
+    }
+    frames[current].name = name || "frame";
+    renderFrames(); touch();
+  }
+  // from the picture on stage to another one, as the page will do it
+  function travel(to) {
+    const from = shown >= 0 && frames[shown] && frames[shown].cells.size ? shown : homeFrame();
+    if (!frames[from].cells.size) return;
+    // hold 1: the motor ends a run one ms early, without a rest it would stop just short of the picture
+    start(P.sequence([frameToSheet(frames[from]), frameToSheet(frames[to])], Object.assign(opts(), { hold: 1 }), false));
+    shown = to; renderNames();
+  }
+  $("stateRow").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    nameFrame(frames[current].name === b.dataset.state ? "" : b.dataset.state); // a second click takes it off
+  };
 
   // ------------------------------------------------------------ painter
   let painting = null; // true = set, false = erase, null = idle
@@ -210,16 +303,23 @@
   }
 
   // ------------------------------------------------------------ live view
-  function makeView(host, cellPx) {
+  function makeView(host, cellPx, real) {
     const svg = document.createElementNS(NS, "svg");
+    svg.style.overflow = "visible"; // the halo reaches past the grid, as in the UI
     host.innerHTML = ""; host.appendChild(svg);
     let rects = [];
     return {
       reset(s) {
         svg.setAttribute("viewBox", `0 0 ${s.W * cellPx} ${s.H * cellPx}`);
         svg.setAttribute("width", s.W * cellPx); svg.setAttribute("height", s.H * cellPx);
+        if (real) {
+          // true size, no grid (its lines are as thick as the pixels), on whole screen pixels
+          svg.style.width = s.W * cellPx + "px"; svg.style.height = s.H * cellPx + "px"; svg.style.maxWidth = "none";
+          const b = svg.getBoundingClientRect(), off = (v) => Math.round(v) - v;
+          svg.style.transform = `translate(${off(b.left + scrollX)}px, ${off(b.top + scrollY)}px)`;
+        }
         svg.innerHTML = ""; rects = [];
-        if ($("showGrid").checked) {
+        if ($("showGrid").checked && !real) {
           const pat = document.createElementNS(NS, "pattern");
           pat.setAttribute("id", "grid-" + cellPx); pat.setAttribute("width", cellPx); pat.setAttribute("height", cellPx); pat.setAttribute("patternUnits", "userSpaceOnUse");
           const sq = document.createElementNS(NS, "rect");
@@ -234,7 +334,7 @@
         const g = document.createElementNS(NS, "g");
         if (glow) {
           const defs = document.createElementNS(NS, "defs");
-          defs.innerHTML = P.glowFilter("glow-" + cellPx, cellPx, glow, Number($("glowSize").value));
+          defs.innerHTML = P.glowFilter("glow-" + cellPx, cellPx, glow, Number($("glowSize").value), [s.W, s.H]);
           svg.appendChild(defs);
           g.setAttribute("filter", `url(#glow-${cellPx})`);
         }
@@ -278,7 +378,7 @@
     seq = s;
     applyBg();
     cancelAnimationFrame(raf);
-    views = [makeView($("stage"), Number($("cell").value)), makeView($("mini1"), 4), makeView($("mini2"), 2)];
+    views = [makeView($("stage"), scale || Number($("cell").value), scale > 0), makeView($("mini1"), 4), makeView($("mini2"), 2)];
     views.forEach((v) => v.reset(seq));
     $("info").textContent = `grid ${seq.W}×${seq.H} · ${seq.plans.map((p) => p.from + " → " + p.to).join(", ")} · ${seq.plans[0].pool} rects · ${seq.total} ms`;
     const t0 = performance.now();
@@ -290,6 +390,8 @@
     raf = requestAnimationFrame(tick);
   }
   function play() {
+    touch();
+    if (shown >= 0) { shown = -1; renderNames(); }
     const sh = sheets();
     if (sh.length < 2) { cancelAnimationFrame(raf); $("info").textContent = "paint at least two frames with pixels"; return; }
     start(P.sequence(sh, opts(), $("loop").checked));
@@ -316,11 +418,36 @@
     });
   };
   $("addFrame").onclick = () => { frames.splice(current + 1, 0, { name: "frame", cells: new Set() }); current++; afterEdit(); };
-  $("dupFrame").onclick = () => { frames.splice(current + 1, 0, { name: frames[current].name, cells: new Set(frames[current].cells) }); current++; afterEdit(); };
+  $("dupFrame").onclick = () => { frames.splice(current + 1, 0, { name: STATES.includes(frames[current].name) ? "frame" : frames[current].name, cells: new Set(frames[current].cells), ink: Object.assign({}, frames[current].ink) }); current++; afterEdit(); };
   $("delFrame").onclick = () => { if (frames.length <= 1) return; frames.splice(current, 1); current = Math.max(0, current - 1); afterEdit(); };
-  $("clearFrame").onclick = () => { frames[current].cells.clear(); frames[current].name = "frame"; afterEdit(); };
-  $("fillTextBtn").onclick = () => { const t = $("fillText").value; if (!t) return; frames[current] = sheetToFrame(P.sheetFromText(t), t); afterEdit(); };
-  $("fillIcon").onchange = () => { const id = $("fillIcon").value; if (!id || !sprite) return; frames[current] = sheetToFrame(P.sheetFromSvg(sprite, { symbol: id }), id); $("fillIcon").value = ""; afterEdit(); };
+  $("clearFrame").onclick = () => { frames[current].cells.clear(); frames[current].ink = {}; nameByPicture("frame"); afterEdit(); };
+  // a picture larger than the grid would be cut: the grid grows, the other frames stay in the middle
+  function growGrid(w, h) {
+    const { W, H } = gridSize(), nW = Math.max(W, w), nH = Math.max(H, h);
+    if (nW === W && nH === H) return "";
+    const dx = Math.floor((nW - W) / 2), dy = Math.floor((nH - H) / 2);
+    const move = (k) => { const [x, y] = k.split(",").map(Number); return (x + dx) + "," + (y + dy); };
+    frames.forEach((f) => {
+      f.cells = new Set([...f.cells].map(move));
+      f.ink = Object.fromEntries(Object.entries(f.ink || {}).map(([k, v]) => [move(k), v]));
+    });
+    $("gridW").value = nW; $("gridH").value = nH;
+    return `The grid grew from ${W} × ${H} to ${nW} × ${nH} to hold "${$("fillText").value}"; it is the same for all frames.`;
+  }
+  function fillFromText() {
+    const t = $("fillText").value.trim(); if (!t) return;
+    const missing = [...new Set(t.toUpperCase())].filter((ch) => ch !== " " && !P.FONT[ch]);
+    const sheet = P.sheetFromText(t), was = frames[current].name;
+    const note = [growGrid(sheet.w, sheet.h), missing.length ? `The pixel font has no ${missing.join(" ")}; a dot stands there.` : ""].filter(Boolean).join(" ");
+    frames[current] = sheetToFrame(sheet, t); nameByPicture(t, was);
+    $("fillNote").textContent = note; $("fillNote").hidden = !note;
+    afterEdit();
+  }
+  $("fillTextBtn").onclick = fillFromText;
+  $("fillText").onkeydown = (e) => { if (e.key === "Enter") fillFromText(); };
+  $("fillIcon").onchange = () => { const id = $("fillIcon").value; if (!id || !sprite) return; const was = frames[current].name; frames[current] = sheetToFrame(P.sheetFromSvg(sprite, { symbol: id }), id); nameByPicture(id, was); $("fillIcon").value = ""; afterEdit(); };
+  // a new picture brings a name along, but a state stays the state it is
+  function nameByPicture(name, was = frames[current].name) { frames[current].name = STATES.includes(was) ? was : name; }
   function afterEdit() { save(); renderFrames(); renderPainter(); play(); }
   KNOBS.forEach((k) => { $(k).oninput = play; });
   ["snap", "loop", "showGrid", "style"].forEach((k) => { $(k).onchange = play; });
@@ -338,25 +465,33 @@
     const motion = { style: o.style, snap: o.snap, seed: o.seed === undefined ? 1 : o.seed };
     MOTION.forEach((k) => { motion[k] = o[k]; });
     if (o.colorVar > 0) motion.palette = o.palette;
-    return {
+    // fields the lab has no knob for (inks, fit, ...) go back as they came
+    return Object.assign({}, extra, {
       name: slug($("animName").value) || "animation", grid: { W, H }, cell: Number($("cell").value),
       frames: frames.map((fr) => {
         const rows = Array.from({ length: H }, () => Array(W).fill("."));
-        fr.cells.forEach((k) => { const [x, y] = k.split(",").map(Number); if (x < W && y < H) rows[y][x] = "#"; });
+        fr.cells.forEach((k) => { const [x, y] = k.split(",").map(Number); if (x < W && y < H) rows[y][x] = (fr.ink && fr.ink[k]) || "#"; });
         return { name: fr.name || "frame", rows: rows.map((r) => r.join("")) };
-      }).filter((f) => f.rows.some((r) => r.indexOf("#") >= 0)),
-      motion, play: $("animPlay").value,
-    };
+      }).filter((f) => f.rows.some((r) => /[^.]/.test(r))),
+      motion: Object.assign({}, extra.motion, motion), play: $("animPlay").value,
+    });
   }
   function slug(t) { return String(t || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
-  function openAnimation(d) {
+  function openAnimation(d, saved) {
     if (d.grid) { $("gridW").value = d.grid.W; $("gridH").value = d.grid.H; }
     frames = d.frames.map((f) => {
-      const cells = new Set();
-      if (f.rows) f.rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== "." && row[x] !== " ") cells.add(x + "," + y); });
+      const cells = new Set(), ink = {};
+      if (f.rows) f.rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== "." && row[x] !== " ") { cells.add(x + "," + y); if (row[x] !== "#") ink[x + "," + y] = row[x]; } });
       else (f.cells || []).forEach((c) => cells.add(c.x + "," + c.y));
-      return { name: f.name, cells };
+      return { name: f.name, cells, ink };
     });
+    opened = saved ? d.name : "";
+    applySettings(d);
+    base = saved ? JSON.stringify(animation()) : "";
+    current = 0; afterEdit();
+  }
+  function applySettings(d) {
+    extra = Object.assign({}, d);
     const m = d.motion || {};
     MOTION.forEach((k) => { if (m[k] !== undefined) $(k).value = m[k]; });
     if (d.cell) $("cell").value = d.cell;
@@ -366,23 +501,108 @@
     if (m.palette) $("palette").value = m.palette.join(",");
     if (d.name) $("animName").value = d.name;
     if (d.play) { $("animPlay").value = d.play; $("loop").checked = d.play !== "once"; }
-    current = 0; afterEdit();
   }
   $("saveAnim").onclick = () => { const d = animation(); download(JSON.stringify(d, null, 1) + "\n", "application/json", d.name + ".json"); };
   $("loadAnimBtn").onclick = () => $("loadAnim").click();
   $("loadAnim").onchange = (e) => { const file = e.target.files[0]; if (file) file.text().then((t) => openAnimation(JSON.parse(t))); e.target.value = ""; };
+
+  // ------------------------------------------------------------ save into the UI
+  let names = [];
+  const isDirty = () => JSON.stringify(animation()) !== base;
+  function touch() { // after every change: keep the draft, say whether there is something to save
+    save();
+    const name = slug($("animName").value), dirty = isDirty();
+    $("saveUi").disabled = !dirty;
+    $("saveUi").textContent = name && opened && name !== opened ? "SAVE AS NEW" : "SAVE";
+    $("saveState").textContent = !name ? "no name yet" : dirty ? name + " · not saved" : name + " · saved";
+  }
+  // resolves true when the UI holds what is on screen
+  async function saveUi() {
+    if (!slug($("animName").value)) { $("animName").focus(); $("saveState").textContent = "give it a name first"; return false; }
+    const d = animation(), sent = JSON.stringify(d);
+    if (!d.frames.length) { $("saveState").textContent = "nothing painted yet"; return false; }
+    if (d.name !== opened && names.includes(d.name) && !confirm(`"${d.name}" exists already. Replace it?`)) return false;
+    $("saveUi").disabled = true; $("saveState").textContent = "saving…";
+    try {
+      const r = await fetch(API_BASE + "/pixel/" + encodeURIComponent(d.name), { method: "PUT", headers: { "Content-Type": "application/json" }, body: sent });
+      const a = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(a.error || (r.status === 404 ? "this Pilot cannot save animations yet (rebuild it)" : "HTTP " + r.status));
+      $("animName").value = d.name; opened = d.name; base = sent; extra = d;
+      touch(); listSaved();
+      return true;
+    } catch (e) {
+      $("saveUi").disabled = false; $("saveState").textContent = "not saved: " + e.message;
+      return false;
+    }
+  }
+  $("saveUi").onclick = saveUi;
+
+  // Penpot is drawn from the saved record, never from this page: save first, then send
+  // only the name to the local service that has the Penpot access (penpot-doctor-server.py)
+  function sure(question) { // yes / no; Escape is no
+    const box = $("sure");
+    $("sureTitle").textContent = question;
+    box.returnValue = "no"; box.showModal();
+    return new Promise((ok) => box.addEventListener("close", () => ok(box.returnValue === "yes"), { once: true }));
+  }
+  const DOCTOR = "http://127.0.0.1:8109";
+  $("savePenpot").onclick = async () => {
+    const say = (t) => { $("saveState").textContent = t; };
+    const ask = async (path, body) => {
+      const r = await fetch(DOCTOR + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "X-Doctor": "1" }, body: body && JSON.stringify(body) })
+        .catch(() => { throw new Error("the Penpot service does not answer (start or restart scripts/penpot-doctor-server.py)"); });
+      const a = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(a.error || "HTTP " + r.status);
+      return a;
+    };
+    const wanted = slug($("animName").value);
+    if (!wanted) { $("animName").focus(); say("give it a name first"); return; }
+    // every new name leaves four components in the file: ask before, so none gets there by a slip
+    if (!(await sure(`Are you sure you want "${wanted}" in Penpot?`))) return;
+    $("savePenpot").disabled = true;
+    try {
+      if (isDirty() && !(await saveUi())) return;
+      const name = opened;
+      say(name + " · drawing into Penpot…");
+      let job = await ask("/api/draw", { name });
+      const id = job.id;
+      do { await new Promise((ok) => setTimeout(ok, 700)); job = await ask("/api/job/" + id); } while (!job.done);
+      const lines = job.output.trim().split("\n");
+      if (job.code !== 0) throw new Error(lines[lines.length - 1] || "the drawing failed");
+      say(name + (/written/.test(job.output) ? " · saved, drawn into Penpot" : " · saved, Penpot had it already"));
+    } catch (e) {
+      say("not in Penpot: " + e.message);
+    } finally {
+      $("savePenpot").disabled = false;
+    }
+  };
+  $("animName").oninput = touch; $("animPlay").onchange = () => { touch(); renderNames(); };
+  $("scale").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    scale = Number(b.dataset.scale);
+    $("scale").querySelectorAll("button").forEach((x) => x.classList.toggle("is-on", x === b));
+    if (seq) start(seq);
+  };
+
   // the animations the UI has (pixel/index.json): one click opens one to go on painting
-  fetch("pixel/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((ix) => {
-    const host = $("saved"); host.innerHTML = "";
-    (ix.animations || []).forEach((name) => {
-      const b = document.createElement("button"); b.textContent = name;
-      const where = Object.keys(ix.use || {}).filter((sel) => (ix.use[sel].name || ix.use[sel]) === name);
-      if (where.length) b.title = "plays on " + where.join(", ");
-      b.onclick = () => fetch("pixel/" + encodeURIComponent(name) + ".json", { cache: "no-store" }).then((r) => r.json()).then(openAnimation);
-      host.appendChild(b);
-    });
-    if (host.firstChild) host.insertAdjacentHTML("afterbegin", '<span class="hint" style="align-self:center">in the UI:</span>');
-  }).catch(() => {});
+  function listSaved() {
+    return fetch("pixel/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((ix) => {
+      const host = $("saved"); host.innerHTML = "";
+      names = ix.animations || [];
+      names.forEach((name) => {
+        const b = document.createElement("button"); b.textContent = name;
+        const where = Object.keys(ix.use || {}).filter((sel) => (ix.use[sel].name || ix.use[sel]) === name);
+        if (where.length) b.title = "plays on " + where.join(", ");
+        b.onclick = () => {
+          if (opened && isDirty() && !confirm(`"${opened}" has changes that are not saved. Open "${name}" anyway?`)) return;
+          fetch("pixel/" + encodeURIComponent(name) + ".json", { cache: "no-store" }).then((r) => r.json()).then((d) => openAnimation(d, true));
+        };
+        host.appendChild(b);
+      });
+      if (host.firstChild) host.insertAdjacentHTML("afterbegin", '<span class="hint" style="align-self:center">in the UI:</span>');
+    }).catch(() => {});
+  }
+  listSaved();
 
   function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; }
   function download(text, type, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
