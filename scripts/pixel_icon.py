@@ -38,9 +38,10 @@ def grid(record: dict) -> tuple[int, int]:
 
 
 def runs(record: dict) -> list[tuple[int, int, int, int]]:
-    """The picture at rest (the frame `rest`, else the first) as (x, y, length, ink): a row of ten pixels
+    """The picture at rest (the frame `rest`, else the first that is no state) as (x, y, length, ink): a row of ten pixels
     of one ink is one run, not ten."""
-    frame = next((f for f in record["frames"] if f.get("name") == "rest"), record["frames"][0])
+    frame = next((f for f in record["frames"] if f.get("name") == "rest"), None) \
+        or next((f for f in record["frames"] if f.get("name") not in ("hover", "active", "open")), record["frames"][0])
     out = []
     for y, row in enumerate(frame["rows"]):
         x = 0

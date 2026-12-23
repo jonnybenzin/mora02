@@ -218,7 +218,7 @@
     turn: 0.5,      // 0..1 share of pixels that turn (90° or 180°) where their run changes direction
     alphaVar: 0.4,  // 0..1 how much a travelling cell may dim (random per cell)
     depthFade: 0.5, // 0..1 how much depth takes from alpha: 0 none, 1 gone at full depth (only away from the camera)
-    appearFade: 1,  // 0..1 how much a cell that appears or vanishes fades (0 = only its depth shows it)
+    appearFade: 1,  // 0..1 share of its way over which a cell that appears or vanishes fades (0 = it is there or not)
     colorVar: 0.2,  // 0..1 share of travelling cells that borrow a palette colour
     palette: [],    // colours to borrow from (tokens in the UI, hex in exports)
     blur: 0,        // number of ghost copies trailing a cell (motion blur)
@@ -312,6 +312,12 @@
   // ---------------------------------------------------------------- sampling
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+  // How visible a cell is that appears (p: how far it is) or vanishes (p: how far it still has
+  // to go): always nothing at the one end and all at the other. It used to keep 1 - appearFade
+  // where nothing belongs, so what had gone stood on through the rest and jumped away with the
+  // next picture (user 2026-12-23: the loop hitches).
+  const fadeAt = (p, fade) => (p <= 0 ? 0 : p >= fade ? 1 : p / fade);
+
   // One rectangle of one track at plan time t (0..1). Cell units, projected.
   function sampleTrack(tr, t, o, W, H) {
     const travel = 1 - o.stagger;
@@ -349,11 +355,11 @@
     } else if (tr.kind === "in") {
       cx = tr.x1 + 0.5; cy = tr.y1 + 0.5;
       z = o.zDepth * tr.zk * tr.zs * (1 - p) * 2;
-      alpha = 1 - o.appearFade * (1 - p);
+      alpha = fadeAt(p, o.appearFade);
     } else {
       cx = tr.x0 + 0.5; cy = tr.y0 + 0.5;
       z = o.zDepth * tr.zk * tr.zs * p * 2;
-      alpha = 1 - o.appearFade * p;
+      alpha = fadeAt(1 - p, o.appearFade);
     }
     // depth fade: the further away, the fainter (never for cells coming closer)
     if (z > 0 && o.depthFade) alpha *= 1 - o.depthFade * Math.min(1, z / (o.zDepth || 1));
@@ -504,8 +510,8 @@
       const width = isFinite(w) ? w : W * cell, height = isFinite(h) ? h : H * cell;
       return { cell, width, height, ox: Math.floor((width - W * cell) / 2), oy: Math.floor((height - H * cell) / 2) };
     }
-    const cell = opts.cell || 4;
-    return { cell, width: W * cell, height: H * cell, ox: 0, oy: 0 };
+    const cell = opts.cell || 4, pad = (opts.pad || 0) * cell;   // pad: free cells around the grid, room for a halo
+    return { cell, width: W * cell + 2 * pad, height: H * cell + 2 * pad, ox: pad, oy: pad };
   }
   // A glow filter: the pixels blurred in their own colour, laid under themselves.
   // `glow` 0..1 is the strength (how bright the halo), `size` 0..1 its reach in
@@ -513,23 +519,27 @@
   // `grid` [W, H] in cells: the room the halo may fill is the grid plus its reach on every
   // side. Without it the room is three times the pixels' own box, and a flat picture (a
   // dash, one cell high) has its halo cut off above and below.
-  function glowFilter(id, cell, glow, size = 0.5, grid = null) {
+  // `color`: the halo in one colour of its own; without it every pixel glows in its own.
+  function glowFilter(id, cell, glow, size = 0.5, grid = null, color = "") {
     if (!glow) return "";
     const grow = fmt(size * cell * 0.08), radius = fmt(Math.max(0.1, size * cell * 1.2));
     const gain = fmt(glow); // halo alpha: the blurred copy at this share of its own alpha
     const reach = Math.ceil(size * 4 + 2) * cell; // three deviations and the growth, and what depth adds
     const room = grid ? `filterUnits="userSpaceOnUse" x="${-reach}" y="${-reach}" width="${grid[0] * cell + 2 * reach}" height="${grid[1] * cell + 2 * reach}"`
       : 'x="-100%" y="-100%" width="300%" height="300%"';
-    return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer><feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer>${color ? `<feFlood flood-color="${color}" result="c"/><feComposite in="c" in2="h" operator="in" result="h"/>` : ""}<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   }
-  const wrap = (f, body, bg, glow, glowSize) => {
-    const filt = glowFilter("glow", f.cell || 1, glow, glowSize);
+  const wrap = (f, body, bg, glow, glowSize, glowColor) => {
+    const filt = glowFilter("glow", f.cell || 1, glow, glowSize, null, glowColor);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.width} ${f.height}" width="${f.width}" height="${f.height}" shape-rendering="crispEdges">${filt ? `<defs>${filt}</defs>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}<g transform="translate(${f.ox},${f.oy})"${filt ? ' filter="url(#glow)"' : ""}>${body}</g></svg>`;
   };
 
-  function rectSvg(r, cell, color, ghost) {
+  // the colour of a pixel: the one it borrows on its way, else its own ink (a port has two), else the picture's
+  const inkOf = (r, opts, color) => r.color || (opts.inks && opts.inks[r.c]) || color;
+
+  function rectSvg(r, cell, color, ghost, opts = {}) {
     if (r.a <= 0 || r.s <= 0) return "";
-    const fill = r.color || color;
+    const fill = inkOf(r, opts, color);
     const rot = r.r ? ` transform="rotate(${fmt(r.r)} ${fmt((r.x + r.s / 2) * cell)} ${fmt((r.y + r.s / 2) * cell)})"` : "";
     return `<rect x="${fmt(r.x * cell)}" y="${fmt(r.y * cell)}" width="${fmt(r.s * cell)}" height="${fmt(r.s * cell)}" fill="${fill}" opacity="${fmt(r.a)}"${rot}${ghost ? ' class="ghost"' : ""}/>`;
   }
@@ -538,9 +548,9 @@
   function toSvg(f, opts = {}) {
     const ft = fit(f.W, f.H, opts), cell = ft.cell, color = opts.color || "currentColor";
     const parts = [];
-    f.ghosts.forEach((layer) => layer.forEach((r) => parts.push(rectSvg(r, cell, color, true))));
-    f.rects.forEach((r) => parts.push(rectSvg(r, cell, color, false)));
-    return wrap(ft, parts.join(""), opts.bg, opts.glow, opts.glowSize);
+    f.ghosts.forEach((layer) => layer.forEach((r) => parts.push(rectSvg(r, cell, color, true, opts))));
+    f.rects.forEach((r) => parts.push(rectSvg(r, cell, color, false, opts)));
+    return wrap(ft, parts.join(""), opts.bg, opts.glow, opts.glowSize, opts.glowColor);
   }
 
   // The film: a self-contained SVG with SMIL animation, one <rect> per pool slot
@@ -551,7 +561,7 @@
     const dur = fmt(seq.total / 1000) + "s";
     const times = [], frames = [];
     for (let i = 0; i <= steps; i++) {
-      times.push(fmt(i / steps));
+      times.push(String(Math.round((i / steps) * 1e5) / 1e5));   // two decimals are too few: a film of 6 s has 144 steps, and it stuttered
       frames.push(at(seq, Math.min(seq.total - 0.001, (i / steps) * seq.total)));
     }
     const keyTimes = times.join(";");
@@ -564,7 +574,7 @@
         const rs = frames.map((f) => pick(f)[i]);
         if (rs.every((r) => r.a <= 0)) continue;
         const x = rs.map((r) => fmt(r.x * cell)), y = rs.map((r) => fmt(r.y * cell)), s = rs.map((r) => fmt(r.s * cell));
-        const a = rs.map((r) => fmt(r.a)), fills = rs.map((r) => r.color || color);
+        const a = rs.map((r) => fmt(r.a)), fills = rs.map((r) => inkOf(r, opts, color));
         const colored = fills.some((f) => f !== color);
         const turns = rs.some((r) => r.r);
         const rot = turns ? `<animateTransform attributeName="transform" type="rotate" values="${rs.map((r) => `${fmt(r.r)} ${fmt((r.x + r.s / 2) * cell)} ${fmt((r.y + r.s / 2) * cell)}`).join(";")}" keyTimes="${keyTimes}" dur="${dur}"${repeat}/>` : "";
@@ -575,7 +585,7 @@
     let body = "";
     for (let k = 0; k < (seq.opts.blur | 0); k++) body += rectFor((f) => f.ghosts[k], true);
     body += rectFor((f) => f.rects, false);
-    return wrap(ft, body, opts.bg, opts.glow, opts.glowSize);
+    return wrap(ft, body, opts.bg, opts.glow, opts.glowSize, opts.glowColor);
   }
 
   // A contact sheet: n stills of the sequence side by side (for checking).

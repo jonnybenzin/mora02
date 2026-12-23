@@ -44,7 +44,8 @@
  *                                                    "duration" the way to it (a state: and back out), "hold" how
  *                                                    long it stands (in a film; a state stands as long as it lasts)
  *    "inks":   ["--ink-primary", ...],               custom properties or colours, optional
- *    "motion": {...},                                the motor's parameters (pixel-motion.js DEFAULTS, plus glow, glowSize)
+ *    "motion": {...},                                the motor's parameters (pixel-motion.js DEFAULTS, plus glow, glowSize and
+ *                                                    glowColor); a colour in there may be a custom property too
  *    "cell":   4, "fit": "cell",                     a pixel is exactly `cell` px, whatever the room (a logo
  *                                                    drawn on a 4 px grid); without `fit` the room decides
  *    "play":   "loop" | "once" | "random" | "still"}
@@ -52,10 +53,11 @@
  *        random  the frames in a shuffled order, seeded  still  at rest; a state or go() moves it
  *
  * States: a frame may be called like a state of the part the icon stands in, and a `still`
- * animation shows it while that state is there (they are named in the pixel lab):
- *   rest   nothing going on; without a frame of that name, frame 1
+ * animation shows it while that state is there (they are named in the pixel studio):
+ *   rest   nothing going on; without a frame of that name, the first that is no state
  *   hover  the mouse is on the nearest control around the icon; over after a click until it
- *          comes back, as the sheet's hover is (base.js, is-settled). `open` goes first
+ *          comes back, as the sheet's hover is (base.js, is-settled). `active`, `open` go first
+ *   active the control is held down
  *   open   the nearest control around the icon says aria-expanded="true" (expander, pulldown).
  *          Such an icon draws its own open picture, so the sheet's turn of the icon is off
  *
@@ -114,11 +116,11 @@
     });
     return P.sheetFromCells(data.grid.W, data.grid.H, cells, frame.name || 'frame');
   }
+  function colour(c) { return c && c.indexOf('--') === 0 ? 'var(' + c + ')' : c; }   // a custom property or a colour as it is
   function inkOf(data, c) {
     var inks = data.inks;
     if (!inks || !inks.length) return 'currentColor';
-    var ink = inks[c] || inks[0];
-    return ink.indexOf('--') === 0 ? 'var(' + ink + ')' : ink;
+    return colour(inks[c] || inks[0]);
   }
   function frameAt(data, which) {
     if (typeof which === 'number') return Math.max(0, Math.min(data.frames.length - 1, which));
@@ -141,7 +143,7 @@
     var glow = Number(this.motion.glow) || 0;
     if (glow && P.glowFilter) {
       var id = 'pix-glow-' + (++uid), defs = document.createElementNS(NS, 'defs');
-      defs.innerHTML = P.glowFilter(id, 1, glow, Number(this.motion.glowSize) || 0.5, [data.grid.W, data.grid.H]);
+      defs.innerHTML = P.glowFilter(id, 1, glow, Number(this.motion.glowSize) || 0.5, [data.grid.W, data.grid.H], colour(this.motion.glowColor));
       this.svg.appendChild(defs);
       this.group.setAttribute('filter', 'url(#' + id + ')');
     }
@@ -210,20 +212,26 @@
   }
   // the states of the control the icon stands in; the record's frames say which ones it knows
   Run.prototype.follow = function () {
-    var open = frameAt(this.data, 'open'), hover = frameAt(this.data, 'hover');
-    if ((this.data.play || 'loop') !== 'still' || (open < 0 && hover < 0)) return;
+    var open = frameAt(this.data, 'open'), hover = frameAt(this.data, 'hover'), active = frameAt(this.data, 'active');
+    if ((this.data.play || 'loop') !== 'still' || (open < 0 && hover < 0 && active < 0)) return;
     if (open >= 0) this.el.style.transform = 'none';
-    var control = this.el.closest(CONTROL), self = this, hot = false;
+    var control = this.el.closest(CONTROL), self = this, hot = false, held = false;
     if (!control) return;
     var now = function () {
       if (open >= 0 && control.getAttribute('aria-expanded') === 'true') return open;
-      return hover >= 0 && hot && !control.disabled && control.getAttribute('aria-disabled') !== 'true' ? hover : self.home();
+      var on = !control.disabled && control.getAttribute('aria-disabled') !== 'true';
+      if (active >= 0 && held && on) return active;
+      return hover >= 0 && hot && on ? hover : self.home();
     };
     var update = function () { var to = now(); if (to !== self.shown) self.go(to, false); };
     this.rest(now());
+    this.ears = new AbortController();
+    var on = function (what, fn) { control.addEventListener(what, fn, { signal: self.ears.signal }); };
+    if (active >= 0) {
+      on('pointerdown', function (e) { if (e.button > 0) return; held = true; update(); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (what) { on(what, function () { if (held) { held = false; setTimeout(function () { if (self.el.classList.contains('has-pix')) update(); }, 0); } }); });
+    }
     if (hover >= 0) {
-      this.ears = new AbortController();
-      var on = function (what, fn) { control.addEventListener(what, fn, { signal: self.ears.signal }); };
       on('pointerenter', function (e) { hot = e.pointerType !== 'touch'; update(); });
       on('pointerleave', function () { hot = false; update(); });
       // looked at after the click is done: whether it opened something is known only then
@@ -232,8 +240,13 @@
     this.states = new MutationObserver(update);
     this.states.observe(control, { attributes: true, attributeFilter: ['aria-expanded'] });
   };
-  // at rest: the frame of that name, else the first - as in Penpot and the sprite (pixel_icon.py)
-  Run.prototype.home = function () { return Math.max(0, frameAt(this.data, 'rest')); };
+  // at rest: the frame of that name, else the first that is no state - as in Penpot and the sprite (pixel_icon.py)
+  Run.prototype.home = function () {
+    var rest = frameAt(this.data, 'rest'), i = 0, frames = this.data.frames;
+    if (rest >= 0) return rest;
+    while (i < frames.length && ['hover', 'active', 'open'].indexOf(frames[i].name) >= 0) i++;
+    return i < frames.length ? i : 0;
+  };
   Run.prototype.fit = function () {
     var box = this.el.getBoundingClientRect(), W = this.data.grid.W, H = this.data.grid.H;
     var cs = getComputedStyle(this.el);
@@ -260,7 +273,7 @@
         el.setAttribute('x', r.x); el.setAttribute('y', r.y);
         el.setAttribute('width', r.s); el.setAttribute('height', r.s);
         el.setAttribute('opacity', r.a);
-        el.setAttribute('fill', r.color || inkOf(self.data, r.c));
+        el.setAttribute('fill', colour(r.color) || inkOf(self.data, r.c));
         if (r.r) el.setAttribute('transform', 'rotate(' + r.r + ' ' + (r.x + r.s / 2) + ' ' + (r.y + r.s / 2) + ')');
         else el.removeAttribute('transform');
       });
