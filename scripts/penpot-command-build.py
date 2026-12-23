@@ -545,6 +545,12 @@ def main() -> None:
             p = params.get(bracket.partition("=")[0])
             if bracket in (PORT_INPUT, STEP_INPUT) and p is None and port_row is not None:
                 p = port_row   # the form gives the port a row of its own: it stays where the designer put it
+                if bracket == STEP_INPUT:
+                    # ... and its words are the designer's: what the form's row says (Image) is
+                    # what the drop zone says, not the parameter's name (Input)
+                    said = [fb.text_of(t).strip() for c in fb.kids(new, row, "cell-label") for t in fb.kids(new, c, "label", "text")]
+                    if said and said[0]:
+                        p = fb.vocab.Param(PORT_INPUT, takes=op.input_type, label=said[0])
                 bracket = PORT_INPUT
             if not row_name.startswith("row-source-") or p is None:
                 continue
