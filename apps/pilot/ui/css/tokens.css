@@ -202,6 +202,7 @@
   --motion-nav-breadcrumb-color: var(--motion-base);
   --motion-nav-link-color: var(--motion-base);
   --motion-nav-menu-color: var(--motion-base);
+  --motion-page-fade: 180ms;
   --motion-select-check-color: var(--motion-base);
   --motion-select-check-mark: var(--motion-base);
   --motion-select-chip-color: var(--motion-base);
@@ -399,6 +400,15 @@
   font-weight: var(--font-weight-bold);
   font-style: normal;
   line-height: 32px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.typo-formvalue {
+  font-family: JetBrains Mono;
+  font-size: var(--font-size-11);
+  font-weight: var(--font-weight-regular);
+  font-style: normal;
+  line-height: 15px;
   letter-spacing: 0;
   text-transform: none;
 }

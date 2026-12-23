@@ -24,8 +24,9 @@
  * window.selectPulldownSet(root, option) shows a choice from outside, without the event;
  * without an option the field is empty again and shows `text` (its placeholder). */
 (function () {
+  var ROOT = ':is(.select-pulldown, .select-pulldown-icon)';   // select-pulldown-icon: the narrow one, a mark above the value
   function closeAll(except) {
-    document.querySelectorAll('.select-pulldown.is-open').forEach(function (el) {
+    document.querySelectorAll(ROOT + '.is-open').forEach(function (el) {
       if (el !== except) { el.classList.remove('is-open'); el.querySelector('.field').setAttribute('aria-expanded', 'false'); }
     });
   }
@@ -50,18 +51,18 @@
     if (opts[i]) opts[i].classList.add('is-focus');
   }
   document.addEventListener('click', function (e) {
-    var opt = e.target.closest('.select-pulldown .option');
-    if (opt && !opt.classList.contains('is-disabled')) { choose(opt.closest('.select-pulldown'), opt); return; }
-    var field = e.target.closest('.select-pulldown .field');
+    var opt = e.target.closest(ROOT + ' .option');
+    if (opt && !opt.classList.contains('is-disabled')) { choose(opt.closest(ROOT), opt); return; }
+    var field = e.target.closest(ROOT + ' .field');
     if (field && !field.disabled) {
-      var root = field.closest('.select-pulldown'); var open = !root.classList.contains('is-open');
+      var root = field.closest(ROOT); var open = !root.classList.contains('is-open');
       closeAll(root); root.classList.toggle('is-open', open); field.setAttribute('aria-expanded', String(open));
       return;
     }
     closeAll();
   });
   document.addEventListener('keydown', function (e) {
-    var root = e.target.closest && e.target.closest('.select-pulldown'); if (!root) return;
+    var root = e.target.closest && e.target.closest(ROOT); if (!root) return;
     var open = root.classList.contains('is-open');
     if (e.key === 'Escape' && open) { closeAll(); e.preventDefault(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open) { focusOpt(root, e.key === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
@@ -587,6 +588,46 @@
   window.selectColorSet = function (el, colour) { return put(el, colour); };   // a page sets the colour without firing the event
 })();
 
+/* select-brand-color: a colour of the design, picked from its swatches (the compiled
+ * .menu holds them, each with its custom property in data-value and its hex in data-hex;
+ * "" is no colour). A click on the field opens the box over what stands around it, a click
+ * on a swatch takes that colour and closes it; Esc and a click beside it close it as it
+ * was. Fires `color-change` {value: "--color-..." or "", hex}. window.brandColorSet(root,
+ * value) sets it from outside, without the event; a hex the swatches have is that swatch,
+ * any other colour is shown as it is. */
+(function () {
+  function close(except) {
+    document.querySelectorAll('.select-brand-color.is-open').forEach(function (r) {
+      if (r === except) return;
+      r.classList.remove('is-open'); r.querySelector('.field').setAttribute('aria-expanded', 'false');
+    });
+  }
+  function put(root, value) {
+    var all = Array.prototype.slice.call(root.querySelectorAll('.color-swatch')), want = String(value || '').toLowerCase();
+    var hit = all.filter(function (s) { return s.dataset.value.toLowerCase() === want || (want && s.dataset.hex.toLowerCase() === want); })[0];
+    var colour = hit ? (hit.dataset.value ? 'var(' + hit.dataset.value + ')' : '') : want.indexOf('--') === 0 ? 'var(' + value + ')' : value;
+    all.forEach(function (s) { s.setAttribute('aria-selected', String(s === hit)); });
+    if (colour) root.style.setProperty('--picked', colour); else root.style.removeProperty('--picked');
+    root.querySelector('.field > .value').textContent = hit ? (hit.dataset.hex ? hit.dataset.hex.slice(1) : 'none') : String(value).replace(/^#/, '').slice(0, 6);
+    root.dataset.value = value || '';
+    return hit;
+  }
+  document.addEventListener('click', function (e) {
+    var root = e.target.closest('.select-brand-color'), swatch = root && e.target.closest('.color-swatch'), field = root && e.target.closest('.field');
+    close(root);
+    if (swatch) {
+      var was = root.dataset.value || '', hit = put(root, swatch.dataset.value);
+      close(); root.querySelector('.field').focus();
+      if (was !== hit.dataset.value) root.dispatchEvent(new CustomEvent('color-change', { bubbles: true, detail: { value: hit.dataset.value, hex: hit.dataset.hex } }));
+    } else if (field) field.setAttribute('aria-expanded', String(root.classList.toggle('is-open')));
+  });
+  document.addEventListener('keydown', function (e) {
+    var root = e.key === 'Escape' && e.target.closest && e.target.closest('.select-brand-color.is-open');
+    if (root) { close(); root.querySelector('.field').focus(); e.preventDefault(); }
+  });
+  window.brandColorSet = put;
+})();
+
 /* view-expander: the header toggles .is-open on the root; the compiled CSS turns the
  * chevron and folds the content. aria-expanded follows for assistive tech. */
 (function () {
@@ -652,6 +693,14 @@
     if (window.masonryLayout) box.querySelectorAll('.masonry').forEach(window.masonryLayout);
   });
 })();
+
+/* window.pageFade(el): what was changed in place (another article, another chat) comes in like
+ * a page does. As long as the token motion.page.fade says; css/screen.css does the rest. */
+window.pageFade = function (el) {
+  if (!el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var said = getComputedStyle(document.documentElement).getPropertyValue('--motion-page-fade').trim(), ms = parseFloat(said) * (/[^m]s$/.test(said) ? 1000 : 1);
+  if (ms > 0) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' });
+};
 
 /* A link that is disabled (aria-disabled) looks it and must act it: no navigation,
  * no focus. Anchors have no disabled attribute, so this is the one place it lives. */
@@ -1078,7 +1127,8 @@ document.addEventListener('click', function (e) {
  * it is dragged the slider keeps its hover look (is-hover), wherever the pointer goes.
  * A changed number dispatches "value-change" ({value}), on every step of a drag.
  * window.inputSliderSet(root, value) sets it from outside, without the event; without a
- * value it only puts the knob where the slider's number says. */
+ * value it only puts the knob where the slider's number says.
+ * data-axis="y" (input-mixer-labeled): the slider stands upright, its lower end is below. */
 (function () {
   function num(root, key, fallback) { var n = parseFloat(root.dataset[key]); return isNaN(n) ? fallback : n; }
   function off(root) { return root.classList.contains('is-disabled') || root.getAttribute('aria-disabled') === 'true'; }
@@ -1103,10 +1153,11 @@ document.addEventListener('click', function (e) {
     if (!quiet && was !== text) root.dispatchEvent(new CustomEvent('value-change', { bubbles: true, detail: { value: parseFloat(text) } }));
   }
   // where on the knob's way the pointer is: the way is the track less the knob, the knob is held at its middle
-  function at(root, x) {
+  function at(root, e) {
     var track = root.querySelector(':scope > .track'), knob = track.querySelector(':scope > .knob');
-    var box = track.getBoundingClientRect(), k = knob ? knob.getBoundingClientRect().width : 0, way = box.width - k;
-    var share = way > 0 ? (x - box.left - k / 2) / way : 0, min = num(root, 'min', 0), max = num(root, 'max', 100);
+    var box = track.getBoundingClientRect(), up = root.dataset.axis === 'y', size = knob ? knob.getBoundingClientRect() : { width: 0, height: 0 };
+    var k = up ? size.height : size.width, way = (up ? box.height : box.width) - k;
+    var share = way > 0 ? ((up ? box.bottom - e.clientY : e.clientX - box.left) - k / 2) / way : 0, min = num(root, 'min', 0), max = num(root, 'max', 100);
     return min + Math.min(1, Math.max(0, share)) * (max - min);
   }
   window.inputSliderSet = function (root, value) { put(root, value == null ? now(root) : parseFloat(value), true); };
@@ -1120,10 +1171,10 @@ document.addEventListener('click', function (e) {
     held = root; root.classList.add('is-hover');
     if (track.setPointerCapture) { try { track.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer has nothing to capture */ } }
     root.focus({ preventScroll: true });
-    put(root, at(root, e.clientX));
+    put(root, at(root, e));
     e.preventDefault();
   });
-  document.addEventListener('pointermove', function (e) { if (held) put(held, at(held, e.clientX)); });
+  document.addEventListener('pointermove', function (e) { if (held) put(held, at(held, e)); });
   function release() { if (held) { held.classList.remove('is-hover'); held = null; } }
   document.addEventListener('pointerup', release);
   document.addEventListener('pointercancel', release);
@@ -1658,10 +1709,19 @@ document.addEventListener('click', function (e) {
     });
     mark(); fit();
   }
+  /* The list as the tab last knew it stands at once, before the page is first painted: read
+   * anew on every page it was empty for a moment, and the menu jumped (user 2026-12-23). */
+  var KEEP = 'sidebar_sessions', known = '';
+  function take(rows) {
+    var text = JSON.stringify(rows.map(function (s) { return { session_id: s.session_id, title: s.title }; }));
+    if (text === known) { mark(); return; }   // nothing new: the rows on show stay
+    known = text; sessions = JSON.parse(text); draw();
+    try { sessionStorage.setItem(KEEP, text); } catch (e) { /* storage off: the list comes with the answer */ }
+  }
   function load() {
     return fetch(API_BASE + '/sessions?limit=50')
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (d) { sessions = (d.sessions || []).filter(function (s) { return s.session_id; }); draw(); })
+      .then(function (d) { take((d.sessions || []).filter(function (s) { return s.session_id; })); })
       .catch(function () { /* the pilot or its table is away: the list stays as it is, the chat itself still works */ });
   }
   window.sidebarSessionsRefresh = load;   // the chat calls it when a session was written to or opened
@@ -1682,6 +1742,7 @@ document.addEventListener('click', function (e) {
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.sidebar .view-expander > .header, .sidebar > .collapse .trigger')) later();
   });
+  try { var last = JSON.parse(sessionStorage.getItem(KEEP) || '[]'); if (last && last.length) take(last); } catch (e) { /* not ours */ }
   load();
 })();
 
@@ -1690,11 +1751,11 @@ document.addEventListener('click', function (e) {
  *                           always shows one chat: a new one from here, a kept one from
  *                           the list of sessions below. On the chat screen it starts in
  *                           place; from another screen it goes there with no session held.
- *   "Flows"                 its screen; the entry of the screen one is on is the current page.
+ *   "Flows", "Library"      its screen; the entry of the screen one is on is the current page.
  * An entry whose screen is not built yet is disabled: it looks it and goes nowhere (a bare
  * "#" would leave the screen, the screens read their links from the UI's root). */
 (function () {
-  var SCREENS = { 'flows': 'next/flows.html' };
+  var SCREENS = { 'flows': 'next/flows.html', 'library': 'next/library.html' };
   var NEW_CHAT = { 'new chat': true, 'chat': true };
   var screen = document.body.dataset.screen || '';
   document.querySelectorAll('.sidebar > .menu .nav-menu').forEach(function (entry) {
@@ -1705,6 +1766,14 @@ document.addEventListener('click', function (e) {
       if (word === screen) entry.setAttribute('aria-current', 'page');
     } else entry.setAttribute('aria-disabled', 'true');
   });
+  // "All Sessions" above the list of the last ones: its own page
+  var every = Array.prototype.filter.call(document.querySelectorAll('.sidebar .list--sessions .trigger'), function (t) {
+    return t.textContent.trim().toLowerCase().replace(/\s+/g, ' ') === 'all sessions';
+  })[0];
+  if (every) {
+    if (screen === 'sessions') every.setAttribute('aria-current', 'page');
+    every.addEventListener('click', function () { if (screen !== 'sessions') location.href = new URL('next/sessions.html', document.baseURI).href; });
+  }
   document.addEventListener('click', function (e) {
     var entry = e.target.closest && e.target.closest('.sidebar .nav-menu[data-action="new-chat"]');
     if (!entry) return;

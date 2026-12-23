@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab),
-:where(.card-media, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab) * {
+:where(.asset-detail, .card-media, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab),
+:where(.asset-detail, .card-media, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -2799,6 +2799,143 @@
   height: 30px;
 }
 
+/* asset-detail */
+/* from asset-detail.default */
+.asset-detail {
+  display: flex;
+  column-gap: var(--space-032);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.asset-detail > .viewer {
+  background: var(--color-gray-00);
+  border-radius: var(--radius-sm);
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+  flex: 1 1 0;
+  align-self: stretch;
+  overflow: hidden;
+}
+.asset-detail > .viewer > .trigger {
+  min-height: auto;
+  width: 40px;
+  height: 40px;
+}
+.asset-detail > .viewer > .media {
+  padding: var(--space-008);
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  align-self: stretch;
+  height: auto;
+  box-sizing: border-box;
+  background: var(--color-gray-00);
+  aspect-ratio: 245 / 400;
+  overflow: hidden;
+  position: relative;
+}
+.asset-detail > .aside {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  width: 240px;
+}
+.asset-detail > .aside > .static-badge-icon {
+  min-width: 0;
+}
+.asset-detail > .aside > .input-title {
+  min-width: 0;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  height: 36px;
+  --mark-size: var(--icon-sm);
+}
+.asset-detail > .aside > .facts,
+.asset-detail > .aside > .actions {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.asset-detail > .aside > .facts > .fact {
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.asset-detail > .aside > .facts > .fact > .key {
+  color: var(--ink-muted);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+.asset-detail > .aside > .facts > .fact > .value {
+  color: var(--ink-primary);
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+.asset-detail > .aside > .actions > .trigger {
+  min-height: auto;
+  height: 30px;
+}
+
+/* from asset-detail.default.clear */
+.asset-detail--clear > .viewer {
+  background: none;
+}
+
+/* overlay-asset */
+/* from overlay-asset.default */
+.overlay-asset {
+  background: var(--color-black-80);
+  padding: var(--space-032);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.overlay-asset > .bar {
+  padding: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+.overlay-asset > .bar > .trigger {
+  min-height: auto;
+  width: 40px;
+  height: 40px;
+}
+.overlay-asset > .asset-detail {
+  min-width: 0;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: auto;
+  --mark-size: var(--icon-sm);
+}
+
 /* vocab */
 /* from vocab.default.command */
 .vocab {
@@ -4951,7 +5088,7 @@
   height: auto;
   align-self: auto;
   box-sizing: border-box;
-  background: var(--surface-panel);
+  background: var(--color-gray-00);
   aspect-ratio: var(--media-ratio, 560 / 560);
   overflow: hidden;
   position: relative;
@@ -5994,7 +6131,7 @@
   height: auto;
   align-self: auto;
   box-sizing: border-box;
-  background: var(--surface-panel);
+  background: var(--color-gray-00);
   aspect-ratio: var(--media-ratio, 560 / 560);
   overflow: hidden;
   position: relative;
@@ -6033,7 +6170,6 @@
   background: none;
 }
 .stage--audio > .media {
-  background: var(--color-gray-00);
   align-items: center;
   justify-content: center;
   align-self: stretch;
@@ -6352,12 +6488,12 @@
   align-self: stretch;
   width: auto;
   box-sizing: border-box;
-  background: var(--surface-panel);
+  background: var(--color-gray-00);
   aspect-ratio: 223 / 171;
   overflow: hidden;
   position: relative;
 }
-.card-media > .media > .static-badge {
+.card-media > .media > .static-badge-icon {
   min-width: 0;
 }
 .card-media > .content {
@@ -6445,7 +6581,7 @@
   align-self: stretch;
   width: auto;
   box-sizing: border-box;
-  background: var(--surface-panel);
+  background: var(--color-gray-00);
   aspect-ratio: 223 / 221;
   overflow: hidden;
   position: relative;
@@ -6524,6 +6660,56 @@
 .card-teaser[aria-selected=true],
 .card-teaser.is-selected {
   outline: var(--stroke-medium) solid var(--ink-primary);
+}
+
+/* card-pixel */
+/* from card-pixel.default */
+.card-pixel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: start;
+  overflow: hidden;
+}
+.card-pixel > .header {
+  padding-top: var(--space-002);
+  padding-right: var(--space-002);
+  padding-bottom: var(--space-002);
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+}
+.card-pixel > .header > .ico-loader {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-secondary);
+}
+.card-pixel > .header > .board {
+  display: flex;
+  column-gap: 8px;
+  align-items: center;
+  width: 88px;
+  height: 16px;
+}
+.card-pixel > .header > .board > .longer-title {
+  color: var(--ink-secondary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+
+/* from card-pixel.active */
+.card-pixel:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .header > .ico-loader,
+.card-pixel.is-active > .header > .ico-loader,
+.card-pixel:active:where(:not([aria-disabled=true])):where(:not(.is-disabled)) > .header > .board > .longer-title,
+.card-pixel.is-active > .header > .board > .longer-title {
+  color: var(--ink-primary);
 }
 
 /* list */
@@ -6698,6 +6884,7 @@
 /* from list-row.default */
 .list-row {
   padding-right: var(--space-016);
+  padding-left: var(--space-008);
   box-shadow: none;
   display: flex;
   column-gap: var(--space-016);
@@ -6833,6 +7020,7 @@
 /* from list-row.default.bucket */
 .list-row--bucket {
   padding-right: var(--space-000);
+  padding-left: var(--space-000);
   column-gap: var(--space-012);
   overflow: hidden;
 }
@@ -6901,6 +7089,7 @@
 /* from list-row.default.bucketload */
 .list-row--bucketload {
   padding-right: var(--space-000);
+  padding-left: var(--space-000);
   column-gap: var(--space-012);
   justify-content: space-between;
   overflow: hidden;
@@ -6973,6 +7162,7 @@
 /* from list-row.default.source */
 .list-row--source {
   padding-right: var(--space-000);
+  padding-left: var(--space-000);
   column-gap: var(--space-012);
   overflow: hidden;
 }

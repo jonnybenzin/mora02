@@ -1,0 +1,92 @@
+/* The Pixel Studio's own mechanics: what Penpot cannot draw (a canvas, a strip that
+   scrolls, a menu over its neighbours). The look is compiled (next/pixel.css). Hand-written.
+   `:not(#_)` carries the weight of an id: the compiled placements are long paths. */
+
+/* menus and the colour boxes open over what stands around them */
+body[data-screen="pixel"]:not(#_) :is(.workspace, .animation, .picture) { overflow: visible; }
+body[data-screen="pixel"]:not(#_) .select-pulldown.is-open { z-index: 30; position: relative; }
+body[data-screen="pixel"]:not(#_) .select-pulldown > .menu-slot > .menu { max-height: 450px; overflow-y: auto; scrollbar-width: thin; z-index: 30; }
+body[data-screen="pixel"]:not(#_) .format > .preset > .select-pulldown { width: 88px; min-width: 0; }
+body[data-screen="pixel"]:not(#_) .format > .preset .menu { position: absolute; right: 0; }   /* wider than its field: it grows to the left */
+
+/* library: as high as the workspace beside it, the cards scroll */
+body[data-screen="pixel"]:not(#_) .library > .trigger { white-space: nowrap; padding-inline: var(--space-012); }
+body[data-screen="pixel"]:not(#_) .pixel-cards { flex: 1 1 0; min-height: 240px; align-self: stretch; overflow-y: auto; display: flex; flex-direction: column; row-gap: var(--space-008); scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+body[data-screen="pixel"]:not(#_) .pixel-cards > .card-pixel { flex: none; width: 100%; cursor: pointer; }
+body[data-screen="pixel"]:not(#_) .card-pixel > .header > .board { width: auto; min-width: 0; }
+body[data-screen="pixel"]:not(#_) .card-pixel > .header > .pixel-still { overflow: hidden; fill: none; }
+@media (hover: hover) { body[data-screen="pixel"]:not(#_) .card-pixel:hover .pixel-name { color: var(--ink-primary); } }
+
+/* the title takes what the buttons leave */
+body[data-screen="pixel"]:not(#_) .headline { flex-direction: row; flex-wrap: nowrap; align-items: center; column-gap: var(--space-016); }
+body[data-screen="pixel"]:not(#_) .headline > .cell-label { flex: 1 1 0; min-width: 0; align-self: center; }
+body[data-screen="pixel"]:not(#_) .headline > .cell-label > .input-title { width: 100%; }
+body[data-screen="pixel"]:not(#_) .headline > .cell-field { flex: 0 1 auto; min-width: 0; align-self: center; }
+.pixel-said { color: var(--ink-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pixel-said.is-bad { color: var(--color-red-90); }
+
+/* preview and painter: the box keeps its height, the picture stands in the middle */
+body[data-screen="pixel"]:not(#_) .row-preview-full { height: 289px; }
+body[data-screen="pixel"]:not(#_) .row-preview-full > .cell-field { height: 100%; flex: 1 1 0; align-self: stretch; }
+body[data-screen="pixel"]:not(#_) .row-preview-full .static-preview { aspect-ratio: auto; width: 100%; height: 100%; }
+body[data-screen="pixel"]:not(#_) .row-preview-full .media { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pixel-stage { width: 100%; height: 100%; padding: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; outline: none; user-select: none; }
+.pixel-stage:focus-visible { box-shadow: inset 0 0 0 1px var(--ink-muted); }
+.pixel-paper { display: block; cursor: crosshair; touch-action: none; }
+.pixel-still { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+
+/* the small number fields: one line, the hint gives way to the number */
+body[data-screen="pixel"]:not(#_) :is(.seed, .grid-size, .ratio) > .input > .input-field { min-height: 0; height: 100%; padding: 0; text-align: center; }
+body[data-screen="pixel"]:not(#_) :is(.seed, .grid-size, .ratio) > .input > .label { left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; }
+body[data-screen="pixel"]:not(#_) :is(.seed, .grid-size, .ratio) > .input > .input-field:is(:focus, :not(:placeholder-shown)) ~ .label { display: none; }
+
+/* frames */
+body[data-screen="pixel"]:not(#_) .frame-strip { align-items: center; }
+body[data-screen="pixel"]:not(#_) .frame-strip > svg { cursor: pointer; color: var(--ink-primary); }
+body[data-screen="pixel"]:not(#_) .frame-strip > svg.is-off { opacity: var(--alpha-disabled); cursor: default; }
+body[data-screen="pixel"]:not(#_) .frame-list { position: relative; flex: 1 1 0; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; justify-content: flex-start; }
+body[data-screen="pixel"]:not(#_) .frame-list > .frame { flex: none; margin: 0; cursor: pointer; }
+body[data-screen="pixel"]:not(#_) .frame .static-preview { aspect-ratio: auto; width: 50px; height: 50px; }
+body[data-screen="pixel"]:not(#_) .frame .media { width: 50px; height: 50px; padding: 5px; box-sizing: border-box; color: var(--pixel-ink, var(--ink-primary)); }
+body[data-screen="pixel"]:not(#_) .frame > .cell-label { width: 50px; }
+body[data-screen="pixel"]:not(#_) .timing > [hidden] { display: none; }
+/* the field measures its own text; as flex children the frames around it would be measured
+   without a width first, and a long word made the row thousands of pixels high */
+body[data-screen="pixel"]:not(#_) .text-row { display: flex; align-items: flex-start; height: auto; width: 100%; }
+body[data-screen="pixel"]:not(#_) .text-row > .text-field { display: block; flex: 1 1 0; min-width: 0; height: auto; }
+body[data-screen="pixel"]:not(#_) .text-row > .trigger { flex: none; }
+body[data-screen="pixel"]:not(#_) .text-row > .trigger[aria-busy] { cursor: progress; animation: poet-busy 1.2s ease-in-out infinite alternate; }
+@keyframes poet-busy { to { opacity: 0.35; } }
+body[data-screen="pixel"]:not(#_) .text-field > .input { width: 100%; }
+
+/* a frame on its way to another place: a line where it will go */
+body[data-screen="pixel"]:not(#_) .frame { position: relative; overflow: visible; touch-action: pan-x; user-select: none; }
+.is-moving-frame, .is-moving-frame * { cursor: grabbing !important; }
+.frame.is-moved { opacity: var(--alpha-disabled); }
+.frame.is-before::before, .frame.is-after::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-blue-90); z-index: 1; }
+.frame.is-before::before { left: -3px; }
+.frame.is-after::after { right: 0; }
+body[data-screen="pixel"]:not(#_) .frame-list > .frame.is-before:first-child::before { left: 0; }
+
+/* the line between animation and painter is a handle; it is 2 px, the hand gets 16 */
+body[data-screen="pixel"]:not(#_) .picture { flex: none; width: clamp(388px, var(--picture-w, 388px), calc(100% - 534px)); }   /* 500 px, as drawn, stay for the animation */
+body[data-screen="pixel"]:not(#_) .film { width: 100%; align-self: stretch; }
+body[data-screen="pixel"]:not(#_) .timing > .input-slider-labeled { flex: 1 1 0; }
+body[data-screen="pixel"]:not(#_) .look > .colors { flex: none; }
+body[data-screen="pixel"]:not(#_) .workspace > .static-divider { position: relative; cursor: col-resize; touch-action: none; outline: none; overflow: visible; }
+body[data-screen="pixel"]:not(#_) .workspace > .static-divider::before { content: ""; position: absolute; inset: 0 -7px; }
+body[data-screen="pixel"]:not(#_) .workspace > .static-divider:focus-visible { background: var(--ink-muted); }   /* the cursor says it can be moved; the keyboard has no cursor */
+
+/* a narrow window (a tablet): the painter goes below the preview */
+@media (max-width: 1240px) {
+  body[data-screen="pixel"]:not(#_) .workspace { flex-wrap: wrap; row-gap: var(--space-024); }
+  body[data-screen="pixel"]:not(#_) .workspace > .static-divider { display: none; }
+  body[data-screen="pixel"]:not(#_) .animation { flex: 1 1 100%; }
+  body[data-screen="pixel"]:not(#_) .picture { flex: 1 1 100%; width: 100%; max-width: 560px; }
+}
+
+/* what is said below the text field takes the column's width, never widens it */
+body[data-screen="pixel"]:not(#_) .picture > * { min-width: 0; max-width: 100%; }
+body[data-screen="pixel"]:not(#_) .picture .text { min-width: 0; }
+body[data-screen="pixel"]:not(#_) .picture .text > * { max-width: 100%; }
+body[data-screen="pixel"]:not(#_) .picture .note, body[data-screen="pixel"]:not(#_) .picture .note * { white-space: normal; min-width: 0; max-width: 100%; }

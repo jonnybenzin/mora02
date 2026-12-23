@@ -31,10 +31,12 @@
   }
 
   /* catalogue: one card per flow, the badge counts its runs */
+  var card = null;   // the drawn card, read once before the first fill
   function fillCatalogue(flows, runs) {
     var m = catalogue && q('.masonry', catalogue); if (!m) return;
-    var samples = qa('.card-tile', m); if (!samples.length) return;
-    var tpl = samples.slice().sort(function (a, b) { return b.children.length - a.children.length; })[0].cloneNode(true);   // the fullest sample has every part
+    var samples = qa('.card-tile', m);
+    var tpl = card = card || samples.length && samples.slice().sort(function (a, b) { return b.children.length - a.children.length; })[0].cloneNode(true);   // the fullest sample has every part
+    if (!tpl) return;
     var counts = {};
     runs.forEach(function (r) { counts[r.pipeline] = (counts[r.pipeline] || 0) + 1; });
     samples.forEach(function (c) { c.remove(); });
@@ -557,16 +559,28 @@
   window.addEventListener('hashchange', openFromAddress);
   window.addEventListener('popstate', openFromAddress);
 
+  /* What the tab last knew stands at once, before the first paint, instead of the drawing's
+   * sample cards; the answer is drawn only when it says something else (user 2026-12-23). */
+  var KEEP = 'flows_lists', known = '';
+  function show(flows, runs) {
+    var text = JSON.stringify([flows, runs]); if (text === known) return;
+    known = text;
+    if (flows) { flows.forEach(function (f) { FLOWS[f.name] = true; }); fillCatalogue(flows, runs || []); }
+    if (runs) fillRuns(runs);
+    if (flows && runs) try { sessionStorage.setItem(KEEP, text); } catch (e) { /* full or off: the lists come with the answer */ }
+  }
+  function showLast() {
+    fillCatalogue([], []); fillRuns([]);   // the samples go in any case: a first visit starts empty
+    try { var last = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); if (last) show(last[0], last[1]); } catch (e) { /* not ours */ }
+  }
   async function load() {
     try {
       var both = await Promise.all([fetch(SR + '/pipeline/flows'), fetch(SR + '/pipeline/runs')]);
-      var flows = both[0].ok ? ((await both[0].json()).flows || []) : [];
-      var runs = both[1].ok ? ((await both[1].json()).runs || []) : [];
-      flows.forEach(function (f) { FLOWS[f.name] = true; });
-      if (both[0].ok) fillCatalogue(flows, runs);
-      if (both[1].ok) fillRuns(runs);
+      var flows = both[0].ok ? ((await both[0].json()).flows || []) : null;
+      var runs = both[1].ok ? ((await both[1].json()).runs || []) : null;
+      show(flows, runs);
     } catch (err) { console.warn('flows: could not load', err); }
   }
-  load();
+  showLast(); load();
   openFromAddress();
 })();
