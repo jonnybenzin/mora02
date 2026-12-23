@@ -510,7 +510,7 @@
     }
   }
   function showView(view) {
-    document.body.dataset.view = view;
+    window.viewTurn(view);
     if (view !== 'builder') {
       qa('.content[data-view] .view-tabs .view-tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.value === view)); });
       if (window.viewTabsPlace) window.viewTabsPlace(false);

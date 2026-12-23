@@ -645,6 +645,8 @@
   function place(bar, animate) {
     var sel = bar.querySelector('.view-tab[aria-selected=true]'), ind = bar.querySelector('.indicator');
     if (!sel || !ind) return;
+    // it is there already, or on its way there: do not cut its motion short
+    if (!animate && sel.offsetWidth && ind.style.left === sel.offsetLeft + 'px' && ind.style.width === sel.offsetWidth + 'px') { bar.classList.add('has-indicator'); return; }
     if (!animate) ind.style.transition = 'none';
     ind.style.left = sel.offsetLeft + 'px'; ind.style.width = sel.offsetWidth + 'px';
     bar.classList.add('has-indicator');
@@ -672,25 +674,48 @@
   else placeAll(false);
   window.addEventListener('resize', function () { placeAll(false); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { placeAll(false); });
+  window.viewTabsMove = function (bar, from) {   // the indicator slides from where another view's bar had it
+    var ind = bar.querySelector('.indicator'); if (!ind) return;
+    ind.style.transition = 'none'; ind.style.left = from.left + 'px'; ind.style.width = from.width + 'px'; bar.classList.add('has-indicator');
+    void ind.offsetWidth; ind.style.transition = ''; place(bar, true);
+  };
   window.viewTabsPlace = placeAll;   // a view that comes into sight places its bars' indicators
 })();
 
 /* views: a screen compiled from several shell copies (page.<screen>.view.<view>) holds one
  * content box per view; <body data-view> says which one is shown, the screen's own CSS
  * hides the others. A tab whose value names a view switches to it; the bars that come into
- * sight get their indicator placed, a masonry there its columns (hidden boxes measure 0). */
+ * sight get their indicator placed, a masonry there its columns (hidden boxes measure 0).
+ *
+ * window.viewTurn(v) shows view v. Between two views that carry the same bar of tabs the page
+ * stands still (user 2026-12-23): the box that comes does not fade as a whole, its indicator
+ * slides from the tab one leaves, and only what stands below the bar fades in. */
 (function () {
+  function box(v) { return document.querySelector('.content[data-view="' + v + '"]'); }
+  function tabOf(b, v) { return b && Array.prototype.filter.call(b.querySelectorAll('.view-tabs .view-tab'), function (t) { return t.dataset.value === v; })[0]; }
+  window.viewTurn = function (v) {
+    var was = document.body.dataset.view, a = box(was), b = box(v); if (was === v || !b) { document.body.dataset.view = v; return; }
+    var left = tabOf(a, was), next = tabOf(b, v), same = left && next && tabOf(a, v) && tabOf(b, was), from = same && { left: left.offsetLeft, width: left.offsetWidth };
+    var held = same && a.contains(document.activeElement) && document.activeElement.closest('.view-tabs');
+    b.style.animation = same ? 'none' : ''; document.body.dataset.view = v; if (a) a.style.animation = '';
+    if (!same) return;
+    var bar = next.closest('.view-tabs'), part = bar;
+    bar.querySelectorAll('.view-tab').forEach(function (t) { t.setAttribute('aria-selected', String(t === next)); });
+    window.viewTabsMove(bar, from); if (held) next.focus({ preventScroll: true });
+    while (part.parentNode !== b && !part.nextElementSibling) part = part.parentNode;
+    while ((part = part.nextElementSibling)) window.pageFade(part);
+  };
   document.addEventListener('tab-change', function (e) {
     var v = e.detail && e.detail.value; if (!v || !('view' in document.body.dataset)) return;
-    var box = document.querySelector('.content[data-view="' + v + '"]'); if (!box) return;
-    document.body.dataset.view = v;
+    var into = box(v); if (!into) return;
+    window.viewTurn(v);
     // every view carries its own bar; all of them show the same choice, or the view one comes
     // back to would still point at the tab that led away from it
     document.querySelectorAll('.content[data-view] .view-tabs .view-tab').forEach(function (t) {
       t.setAttribute('aria-selected', String(t.dataset.value === v));
     });
     if (window.viewTabsPlace) window.viewTabsPlace(false);
-    if (window.masonryLayout) box.querySelectorAll('.masonry').forEach(window.masonryLayout);
+    if (window.masonryLayout) into.querySelectorAll('.masonry').forEach(window.masonryLayout);
   });
 })();
 
@@ -1299,6 +1324,63 @@ document.addEventListener('click', function (e) {
     return me;
   };
 })();
+
+/* A drawer at the page's right edge, under the icon column: window.edgeDrawer(el, {min}).
+ * It behaves as the sidebar of steps in the flow builder does (js/vocab-lab.js, which has
+ * its own; this is the same behaviour for any other screen): the header folds it to its
+ * icon, the folded one opens on a click anywhere, its left edge is pulled to size it, and
+ * pulled narrower than its widest entry (`min` is a selector for them) it folds on release
+ * and comes back later at the width it had. One thing is open at this edge at a time: a panel
+ * of the icon column that opens folds the drawer, the drawer that opens closes the panel.
+ * The body carries the state (data-drawer open / closed) and the width (--edge-drawer-w);
+ * css/screen.css makes the room. A view that has no drawer hides it by its own rule. */
+window.edgeDrawer = function (el, how) {
+  var page = document.body, main = document.querySelector('.page > .main > .row > .body'), icons = document.querySelector('.page > .main > .row > .iconsright');
+  var RAIL = 40, wide = el.offsetWidth || 240, pulled = 0, box = document.createElement('aside'), grip = document.createElement('div'), header = el.querySelector(':scope > .header');
+  box.className = 'edge-drawer'; grip.className = 'edge-grip'; box.appendChild(el); box.appendChild(grip); main.appendChild(box);
+  function isOpen() { return page.dataset.drawer === 'open'; }
+  function width(w) { page.style.setProperty('--edge-drawer-w', Math.round(w) + 'px'); }
+  function set(open) {
+    page.dataset.drawer = open ? 'open' : 'closed';
+    el.classList.toggle('sidebar-vocab--closed', !open); header.setAttribute('aria-expanded', String(open));
+    if (open && window.iconPanels && window.iconPanels.anyOpen()) window.iconPanels.closeAll();
+  }
+  function least() {
+    var cs = getComputedStyle(el), widest = 0;
+    el.querySelectorAll(how.min).forEach(function (n) { widest = Math.max(widest, n.offsetWidth); });
+    return Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
+  }
+  var narrow = 0;
+  width(wide); set(window.innerWidth >= 1100);   // on a narrow window what is read comes first
+  header.tabIndex = 0; header.setAttribute('role', 'button');
+  el.addEventListener('click', function (e) { if (!isOpen()) set(true); else if (header.contains(e.target)) set(false); });
+  header.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(!isOpen()); } });
+  grip.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return; e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    if (isOpen()) { wide = box.offsetWidth; narrow = least(); } page.classList.add('is-pulling');
+  });
+  grip.addEventListener('pointermove', function (e) {
+    if (!page.classList.contains('is-pulling')) return;
+    var r = main.getBoundingClientRect(); pulled = Math.max(RAIL, Math.min(r.right - e.clientX, r.width * 0.6));
+    if (!isOpen()) { set(true); narrow = least(); }
+    box.classList.toggle('is-folding', pulled < narrow); width(pulled);
+  });
+  function stop() {
+    if (!page.classList.contains('is-pulling')) return;
+    page.classList.remove('is-pulling'); box.classList.remove('is-folding');
+    if (pulled && pulled < narrow) { set(false); width(wide); } else if (pulled) wide = pulled;
+    pulled = 0;
+  }
+  grip.addEventListener('pointerup', stop); grip.addEventListener('pointercancel', stop);
+  if (icons && 'ResizeObserver' in window) {   // under the last icon, also while a panel above it grows
+    var under = function () { var last = icons.lastElementChild; if (last) page.style.setProperty('--edge-drawer-top', Math.round(last.getBoundingClientRect().bottom - main.getBoundingClientRect().top + (parseFloat(getComputedStyle(icons).rowGap) || 0)) + 'px'); };
+    var sizes = new ResizeObserver(under), entries = function () { sizes.disconnect(); sizes.observe(main); Array.prototype.forEach.call(icons.children, function (n) { sizes.observe(n); }); under(); };
+    new MutationObserver(entries).observe(icons, { childList: true }); entries();
+    var was = icons.classList.contains('has-panel-open');
+    new MutationObserver(function () { var now = icons.classList.contains('has-panel-open'); if (now && !was && isOpen()) set(false); was = now; }).observe(icons, { attributes: true, attributeFilter: ['class'] });
+  }
+  return { open: function () { set(true); }, close: function () { set(false); }, isOpen: isOpen };
+};
 
 /* sidebar-bucket: what a session keeps to hand - results put aside with a click, to be
  * looked at, saved under a name and brought back. It lives where the page draws the

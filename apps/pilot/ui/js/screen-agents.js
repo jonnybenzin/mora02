@@ -34,6 +34,12 @@
     badge.classList.add('static-badge--' + name); set(badge, '.label', word); return badge;
   }
   function send(url, method, data) { return json(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
+  /* The service hands out the first 220 characters of a long description: what is shown ends with
+   * its last whole sentence, or with a word and dots. The tool's page has all of it. */
+  function whole(t) {
+    t = t.trim(); if (!t || /[.!?]$/.test(t)) return t; if (t.length < 200) return t;
+    var m = /^[\s\S]{40,}[.!?](?=\s)/.exec(t); return m ? m[0] : t.replace(/[\s,;:—-]+\S*$/, '') + ' …';
+  }
   function pressable(el, name) { el.tabIndex = 0; el.setAttribute('role', 'link'); if (name) el.setAttribute('aria-label', name); return el; }
 
   /* ---- what there is ---- */
@@ -45,7 +51,7 @@
     return agents.filter(function (a) { var has = a[what]; return has === 'unrestricted' || (Array.isArray(has) && has.indexOf(name) >= 0); });
   }
   function readAgents() { return json('/sr/agents/roster?include_inactive=true').then(function (d) { agents = d.agents || []; }); }
-  function readSkills() { return json('/sr/agents/skills').then(function (d) { skills = d.skills || []; }); }
+  function readSkills() { return json('/sr/agents/skills').then(function (d) { skills = d.skills || []; skills.forEach(function (s) { s.what = s.does || s.description; }); }); }
   function readTalks() { return json('/sessions?agent=any&limit=200').then(function (d) { talks = (d.sessions || []).filter(function (s) { return s.agent; }); }, function () { talks = []; }); }
   /* What the gateway does not have yet. Asked aside, it takes some seconds; a page without the
    * answer is complete, it only does not say "not rolled out". */
@@ -96,33 +102,60 @@
   }
   pressed(cards, '.card-teaser', function (el) { go('#agent=' + el.dataset.id); });
 
-  /* ---- skills and tools: lists, each row with who uses it ---- */
+  /* The small cards stand in columns, dealt out line by line: one that unfolds moves only what is
+   * below it. It opens and closes in motion (motion.base): the card is redrawn in its new size and
+   * grows or shrinks to it; closing, it keeps what it showed until it is shut. */
+  function fits(box, least) { var gap = parseFloat(getComputedStyle(box).columnGap) || 0; return Math.max(1, Math.floor((box.clientWidth + gap) / (least + gap))); }
+  function deal(box, els, across) {
+    box.textContent = ''; var cols = [];
+    for (var i = 0; i < across; i++) { cols[i] = document.createElement('div'); cols[i].className = 'mini-col'; box.appendChild(cols[i]); }
+    els.forEach(function (el, i) { cols[i % across].appendChild(el); });
+  }
+  function turned(old, redraw, find) {   // redraws, and lets the card go from the size it had to the one it has now
+    var from = old.getBoundingClientRect().height; redraw(); var el = find(); if (!el) return;
+    q('.title', el).focus({ preventScroll: true }); var to = el.offsetHeight, extra = [];
+    function rest() { extra.forEach(function (n) { n.remove(); }); }
+    if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.scrollIntoView({ block: 'nearest' }); return; }
+    if (to < from) extra = [].slice.call(old.children, el.children.length).map(function (n) { n.inert = true; return el.appendChild(n); });
+    var ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-base')) || 300;
+    var a = el.animate([{ height: from + 'px', overflow: 'hidden' }, { height: to + 'px', overflow: 'hidden' }], { duration: ms, easing: 'ease-out' });
+    a.onfinish = function () { rest(); if (to > from) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; a.oncancel = rest;
+  }
+
+  /* ---- skills and tools: all there are, as the small cards of the builder ----
+   * A click unfolds one to what it does and who uses it, Open leads to its page. */
   function lister(v, o) {
-    var list = q('.board > .list', v), row = q('.list-row', list).cloneNode(true), rule = q('.static-divider', list).cloneNode(true), field = q('.input-field', v);
-    var pill = q('.badge > .static-badge', row).cloneNode(true); q('.badge', row).textContent = '';
+    var list = q('.board > .minis', v), face = { medium: q('.card-mini--medium', list).cloneNode(true), large: q('.card-mini--large', list).cloneNode(true) }, field = q('.input-field', v), wide = {}, across = 0;
+    new ResizeObserver(function () { if (list.clientWidth && fits(list, 190) !== across) draw(); }).observe(list);
     list.textContent = ''; field.type = 'search'; field.autocomplete = 'off'; field.spellcheck = false;
     function draw() {
       var ws = fold(field.value).split(/\s+/).filter(Boolean), items = o.items().filter(function (it) { var hay = fold(o.hay(it)); return ws.every(function (w) { return hay.indexOf(w) >= 0; }); });
-      list.textContent = ''; if (items.length) list.appendChild(rule.cloneNode(true));
+      across = fits(list, 190); var els = [];
       items.forEach(function (it) {
-        var el = pressable(row.cloneNode(true)), box = q('.badge', el);
-        o.fill(el, it, function (t, word) { box.appendChild(tone(pill.cloneNode(true), t, word)); }); el._item = it;
-        list.appendChild(el); list.appendChild(rule.cloneNode(true));
+        var c = o.card(it), big = !!wide[c.id], el = face[big ? 'large' : 'medium'].cloneNode(true), name = set(el, '.title', c.name), n = c.users.length, says = c.says + (n ? ' Used by ' + c.users.join(', ') + '.' : ' No agent uses it.');
+        q('.static-dot', el).className = 'static-dot static-dot--' + c.tone; tone(q('.static-badge', el), c.tone, c.word); set(el, '.meta', c.from + (n ? ' · ' + count(n, 'agent') : ''));
+        if (big) set(el, '.text', says); else el.title = says;
+        el._item = it; el.dataset.id = c.id; name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-expanded', String(big)); els.push(el);
       });
+      deal(list, els, across);
       say(v, failed || (!ready ? 'Loading …' : items.length ? '' : field.value.trim() ? 'Nothing matches “' + field.value.trim() + '”.' : 'Nothing here yet.'));
     }
     field.addEventListener('input', draw);
     field.addEventListener('keydown', function (e) { if (e.key === 'Escape' && field.value) { e.preventDefault(); field.value = ''; draw(); } });
-    pressed(list, '.list-row', function (el) { o.open(el._item); });
+    function press(e) {
+      var el = e.target.closest('.card-mini'); if (!el || String(window.getSelection())) return false;
+      if (e.target.closest('.trigger')) { o.open(el._item); return true; }
+      var id = el.dataset.id; wide[id] = !wide[id];
+      turned(el, draw, function () { return qa('.card-mini', list).filter(function (c) { return c.dataset.id === id; })[0]; }); return true;
+    }
+    list.addEventListener('click', press);
+    list.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.title') && press(e)) e.preventDefault(); });
     return draw;
   }
   var names = function (what, name) { return users(what, name).map(function (a) { return a.label; }); };
   var drawSkills = lister(view.skills, {
-    items: function () { return skills; }, hay: function (s) { return [s.name, s.description].concat(names('skills', s.name)).join(' '); },
-    fill: function (el, s, badge) {
-      set(el, ':scope > .title', s.name); set(el, ':scope > .text', s.description); set(el, ':scope > .meta', count(s.files, 'file'));
-      names('skills', s.name).forEach(function (n) { badge('blue', n); });
-    }, open: function (s) { go('#skill=' + s.name); }
+    items: function () { return skills; }, hay: function (s) { return [s.name, s.what, s.description].concat(names('skills', s.name)).join(' '); },
+    card: function (s) { return { id: s.name, name: s.name, tone: 'blue', word: count(s.files, 'file'), from: s.root === 'local' ? 'Local' : 'mora02', says: s.what, users: names('skills', s.name) }; }, open: function (s) { go('#skill=' + s.name); }
   });
   var ORDER = { read: 0, write: 1, act: 2 };
   var drawTools = lister(view.tools, {
@@ -130,10 +163,7 @@
       return tools.slice().sort(function (a, b) { return (users('tools', b.id).length > 0) - (users('tools', a.id).length > 0) || ORDER[a.risk] - ORDER[b.risk] || plain(a.id).localeCompare(plain(b.id)); });
     },
     hay: function (t) { return [plain(t.id), t.what, RISK[t.risk][1]].concat(names('tools', t.id)).join(' '); },
-    fill: function (el, t, badge) {
-      set(el, ':scope > .title', plain(t.id)); set(el, ':scope > .text', t.what); set(el, ':scope > .meta', t.source === 'mcp' ? 'House' : 'Gateway');
-      badge(RISK[t.risk][0], RISK[t.risk][1]); names('tools', t.id).forEach(function (n) { badge('blue', n); });
-    }, open: function (t) { go('#tool=' + t.id); }
+    card: function (t) { return { id: t.id, name: plain(t.id), tone: RISK[t.risk][0], word: RISK[t.risk][1], from: t.source === 'mcp' ? 'House' : 'Gateway', says: t.what, users: names('tools', t.id) }; }, open: function (t) { go('#tool=' + t.id); }
   });
 
   /* ---- talking to one ---- */
@@ -213,7 +243,7 @@
 
   /* ---- the builder ---- */
   var B = view.builder, blocks = qa('.block', B), block = {}; ['agent', 'prompt', 'orders', 'skills', 'tools', 'limits'].forEach(function (n, i) { block[n] = blocks[i]; });
-  var cardOf = { medium: q('.card-mini--medium', block.tools).cloneNode(true), large: q('.card-mini--large', block.skills).cloneNode(true) }, drawer = q('.sidebar-vocab', B), state = q('.board > .state', B), stateNote = q('.note', state), rollout = button(state, 'roll out');
+  var cardOf = { medium: q('.card-mini--medium', block.tools).cloneNode(true), large: q('.card-mini--large', block.skills).cloneNode(true), offer: q('.card-mini--offer', B).cloneNode(true) }, drawer = q('.sidebar-vocab', B), state = q('.board > .state', B), stateNote = q('.note', state), rollout = button(state, 'roll out');
   var areas = qa('textarea', block.agent), what = areas[0], opening = areas[1], toggles = qa('.toggle-input', block.agent), down = q('.select-pulldown', block.agent), option = q('.option', down).cloneNode(true);
   var soul = q('textarea', block.prompt), shared = q('.shared', block.prompt), chips = qa('.select-chip', block.prompt), soulRow = q('.row-textarea-full', block.prompt);
   var title = q('.input-title-field', head('builder')), saver = button(head('builder'), 'save'), remove = button(q('.end', B), 'delete agent');
@@ -290,11 +320,11 @@
   function has(kind) { var m = draft.manifest; return kind === 'skills' ? m.skills || [] : free() ? tools.map(function (t) { return t.id; }) : (m.tools && m.tools.allow) || []; }
   /* In the middle stands only what the agent has, as small cards. A click unfolds one to what
    * it does (the same card, drawn large), the cross takes it out. */
-  var unfolded = {};
+  var unfolded = {}, across = {};
   function dot(el, name) { var d = q('.static-dot', el); d.className = d.className.replace(/static-dot--\w+/, 'static-dot--' + name); }
   function drawParts() {
     ['skills', 'tools'].forEach(function (kind) {
-      var box = q('.minis', block[kind]); box.textContent = '';
+      var box = q('.minis', block[kind]), els = []; box.textContent = '';
       if (kind === 'tools' && free()) { none(box, 'No list: this agent may use every tool there is.'); return; }
       has(kind).forEach(function (id) {
         var big = !!unfolded[kind + id], el = cardOf[big ? 'large' : 'medium'].cloneNode(true), isTool = kind === 'tools';
@@ -304,8 +334,10 @@
         var says = t ? t.what || t.description : 'The ' + (isTool ? 'gateway' : 'store') + ' does not have it.'; if (big) { set(el, '.text', says); set(el, '.actions > .trigger', 'Open'); show(q('.actions', el), !!t); } else el.title = says;
         var name = set(el, '.title', plain(id)); name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-expanded', String(big));
         var x = q('.header > svg', el); x.classList.add('take-out'); x.setAttribute('role', 'button'); x.setAttribute('tabindex', '0'); x.setAttribute('aria-label', 'Remove ' + plain(id)); x.removeAttribute('aria-hidden');
-        box.appendChild(el);
+        els.push(el);
       });
+      deal(box, els, across[kind] = fits(box, 160));
+      if (!els.length) box.textContent = '';
       if (!has(kind).length) none(box, kind === 'skills' ? 'None. Take one from the right.' : 'None. An agent needs at least one tool.');
     });
   }
@@ -316,10 +348,11 @@
       if (e.target.closest('.take-out')) { give(kind, id, false); return true; }
       if (e.target.closest('.trigger')) { go('#' + (kind === 'skills' ? 'skill=' : 'tool=') + id); return true; }
       if (String(window.getSelection())) return false;
-      unfolded[kind + id] = !unfolded[kind + id]; drawParts();
-      var again = qa('.card-mini', block[kind]).filter(function (c) { return c.dataset.id === id; })[0]; if (again) q('.title', again).focus({ preventScroll: true });
+      unfolded[kind + id] = !unfolded[kind + id];
+      turned(el, drawParts, function () { return qa('.card-mini', block[kind]).filter(function (c) { return c.dataset.id === id; })[0]; });
       return true;
     }
+    new ResizeObserver(function () { var box = q('.minis', block[kind]); if (draft && box.clientWidth && has(kind).length && !(kind === 'tools' && free()) && fits(box, 160) !== across[kind]) drawParts(); }).observe(q('.minis', block[kind]));
     block[kind].addEventListener('click', press);
     block[kind].addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.title, .take-out') && press(e)) e.preventDefault(); });
   });
@@ -328,23 +361,35 @@
     if (kind === 'skills') m.skills = list; else if (!free()) m.tools = Object.assign({}, m.tools, { allow: list });
     drawParts(); drawDrawer(); changed();
   }
-  /* The drawer: what the agent does not have. A click takes it in, so does carrying it over. */
-  var folds = qa('.sections > .view-expander', drawer), pill = q('.card-mini', drawer).cloneNode(true), find = q('.input-field', drawer);
+  /* The drawer: what the agent does not have. A click unfolds a card to what it does, with Add
+   * and Open; carried over to the middle it is taken in at once. */
+  window.edgeDrawer(drawer, { min: '.card-mini--small' }); var peek = '';   // which one is unfolded
+  var folds = qa('.sections > .view-expander', drawer), pill = q('.card-mini--small', drawer).cloneNode(true), find = q('.input-field', drawer);
   find.type = 'search'; find.autocomplete = 'off';
   function drawDrawer() {
     var ws = fold(find.value).split(/\s+/).filter(Boolean);
-    [['skills', skills.map(function (s) { return { id: s.name, what: s.description }; })], ['tools', free() ? [] : tools]].forEach(function (g, i) {
+    [['skills', skills.map(function (s) { return { id: s.name, what: s.what, files: s.files, root: s.root }; })], ['tools', free() ? [] : tools]].forEach(function (g, i) {
       var box = q('.content-inner', folds[i]), mine = has(g[0]); box.textContent = '';
       g[1].filter(function (x) { return mine.indexOf(x.id) < 0 && ws.every(function (w) { return fold(plain(x.id) + ' ' + x.what).indexOf(w) >= 0; }); })
         .sort(function (a, b) { return (ORDER[a.risk] || 0) - (ORDER[b.risk] || 0); }).forEach(function (x) {
-          var el = pill.cloneNode(true); set(el, '.title', plain(x.id)); dot(el, x.risk ? RISK[x.risk][0] : 'blue'); el.title = x.what; el.dataset.kind = g[0]; el.dataset.id = x.id; if (x.risk) el.dataset.risk = x.risk;
-          el.draggable = true; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Add ' + plain(x.id)); box.appendChild(el);
+          var big = peek === g[0] + x.id, el = (big ? cardOf.offer : pill).cloneNode(true), name = set(el, '.title', plain(x.id)), hue = x.risk ? RISK[x.risk][0] : 'blue'; dot(el, hue);
+          if (big) { tone(q('.static-badge', el), hue, x.risk ? RISK[x.risk][1] : count(x.files, 'file')); set(el, '.meta', x.risk ? (x.source === 'mcp' ? 'House' : 'Gateway') : x.root === 'local' ? 'Local' : 'mora02'); set(el, '.text', x.what); } else el.title = x.what; el.dataset.kind = g[0]; el.dataset.id = x.id; if (x.risk) el.dataset.risk = x.risk;
+          el.draggable = true; name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-expanded', String(big)); box.appendChild(el);
         });
       show(folds[i], !!box.firstChild);
     });
   }
   find.addEventListener('input', drawDrawer);
-  pressed(drawer, '.card-mini', function (el) { give(el.dataset.kind, el.dataset.id, true); });
+  function pick(e) {
+    var el = e.target.closest('.card-mini'); if (!el || String(window.getSelection())) return false; var d = el.dataset, t = e.target.closest('.trigger');
+    if (t && t === q('.trigger', el)) { peek = ''; give(d.kind, d.id, true); return true; }
+    if (t) { go('#' + (d.kind === 'skills' ? 'skill=' : 'tool=') + d.id); return true; }
+    peek = peek === d.kind + d.id ? '' : d.kind + d.id;
+    turned(el, drawDrawer, function () { return qa('.card-mini', drawer).filter(function (c) { return c.dataset.id === d.id && c.dataset.kind === d.kind; })[0]; });
+    return true;
+  }
+  drawer.addEventListener('click', pick);
+  drawer.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card-mini .title') && pick(e)) e.preventDefault(); });
   var held = null, MARK = 'application/x-mora02-agent-part';
   drawer.addEventListener('dragstart', function (e) { var el = e.target.closest('.card-mini'); if (!el) return; held = el.dataset; e.dataTransfer.setData(MARK, held.id); e.dataTransfer.effectAllowed = 'copy'; B.classList.add('is-taking'); });
   drawer.addEventListener('dragend', function () { held = null; B.classList.remove('is-taking'); });
@@ -480,21 +525,49 @@
     }).catch(function (err) { kNote.textContent = 'Not saved: ' + err.message; kSave.disabled = false; });
   });
 
-  /* ---- a tool: what it is, to be read ---- */
-  var W = view.tool, wArt = q('.article', W), taker = q('.take', wArt).cloneNode(true); qa('.take', wArt).forEach(function (n) { n.remove(); });
+  /* ---- a tool: what it does, what lies behind it, what agents did with it ----
+   * One heading and one entry are drawn; every section is made of them. The words for people
+   * come from agents/about.json, the ones the agent goes by stand at the end. */
+  var W = view.tool, wArt = q('.article', W), wHead = q('.h3', wArt).cloneNode(true), taker = q('.take', wArt).cloneNode(true), wId = '';
+  function part(title, rows, before) {   // rows: [name, right, text]
+    if (!rows.length) return null;
+    var h = wHead.cloneNode(true); h.textContent = title; wArt.insertBefore(h, before || null);
+    rows.forEach(function (r) {
+      var el = taker.cloneNode(true); set(el, '.name', r[0]); set(el, '.kind', r[1]); set(el, '.what', r[2]); show(q('.head', el), !!(r[0] || r[1])); show(q('.what', el), !!r[2]);
+      wArt.insertBefore(el, before || null);
+    });
+    return h;
+  }
+  function callRow(c) {
+    var by = c.agent ? (agentOf(c.agent) || {}).label || c.agent : 'Outside the chat', took = c.ms >= 1000 ? (c.ms / 1000).toFixed(1) + ' s' : '';
+    return [by, [took, when(c.ts)].filter(Boolean).join(' · '), [c.asked, c.got && (c.ok ? '→ ' : 'Failed: ') + c.got].filter(Boolean).join('\n')];
+  }
   function openTool(id) {
-    var t = toolOf(id); if (!t) { if (ready) swap('#tools'); return; }
-    set(wArt, '.title', plain(id)); set(wArt, '.description', t.description || t.what); set(W, '.top > .meta', t.source === 'mcp' ? 'Part of the house' : 'Part of the gateway');
-    tone(q('.aside > .static-badge', W), RISK[t.risk][0], RISK[t.risk][1]); qa('.take', wArt).forEach(function (n) { n.remove(); });
-    (t.inputs || []).forEach(function (i) { var el = taker.cloneNode(true); set(el, '.name', i.name); set(el, '.kind', [[].concat(i.type).join(' or '), i.required ? 'required' : ''].filter(Boolean).join(', ')); set(el, '.what', i.what); wArt.appendChild(el); });
-    show(q('.h3', wArt), !!(t.inputs || []).length); usedBy(W, users('tools', id)); view_('tool');
+    var t = toolOf(id); if (!t) { if (ready) swap('#tools'); return; } wId = id;
+    var a = t.about, inputs = (t.inputs || []).map(function (i) { return [i.name, [[].concat(i.type).join(' or '), i.required ? 'required' : ''].filter(Boolean).join(', '), i.what]; });
+    set(wArt, '.title', plain(id)); set(wArt, '.description', a ? a.does : t.description || t.what); set(W, '.top > .meta', t.source === 'mcp' ? 'Part of the house' : 'Part of the gateway');
+    tone(q('.aside > .static-badge', W), RISK[t.risk][0], RISK[t.risk][1]); qa('.take, .h3', wArt).forEach(function (n) { n.remove(); });
+    if (a) {
+      part('In use', [['Good for', '', a.good_for], ['Mind', '', a.careful]]);
+      part('What lies behind', [['Code', '', (a.code || []).join('\n')], ['Reaches', '', (a.touches || []).join('\n')]]);
+    }
+    var next = part('What it is handed', inputs);
+    if (a && t.description) { var told = part('What the agent is told', [['', '', t.description]]); next = next || told; }
+    usedBy(W, users('tools', id)); view_('tool');
+    json('/sr/agents/tools/' + encodeURIComponent(id) + '/calls').then(function (d) {
+      if (wId !== id || !wArt.contains(next) && next) return;   // another tool is open, or this one was drawn again
+      qa('[data-call]', wArt).forEach(function (n) { n.remove(); });
+      var was = qa('.h3, .take', wArt), none = [['', '', t.source === 'mcp' ? 'None yet. They are kept from now on.' : 'None yet. Of the gateway\'s own tools only the use is kept, not what was asked.']];
+      part('Last calls', (d.calls || []).length ? d.calls.map(callRow) : none, next);
+      qa('.h3, .take', wArt).forEach(function (n) { if (was.indexOf(n) < 0) n.dataset.call = ''; });
+    }, function () {});   // a service without the record: the page is complete without it
   }
 
   /* ---- which view, and the address ---- */
   function at(hash) { return location.pathname + location.search + hash; }   // <base href="../"> would send a bare # elsewhere
   function place(key) { var m = new RegExp('^#' + key + '=([^&]*)').exec(location.hash); return m ? decodeURIComponent(m[1]) : ''; }
   function view_(v) {
-    var was = body.dataset.view; body.dataset.view = v;
+    var was = body.dataset.view; window.viewTurn(v);
     qa('.header > .switch .select-switch-option').forEach(function (k) { if (k.dataset.value === v && window.selectSwitchChoose) window.selectSwitchChoose(k); });
     qa('.view-tab', view[v]).forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.value === v)); });
     if (window.viewTabsPlace) window.viewTabsPlace(false);
@@ -526,7 +599,7 @@
 
   route();
   var firm = function (p, take_) { return p.then(take_, function (err) { console.warn('agents page:', err); }); };
-  Promise.all([readAgents(), readSkills(), json('/sr/agents/tools').then(function (d) { tools = d.tools || []; }), readTalks(), firm(json('/sr/agents/limits'), function (d) { limits = d.limits || []; })])
+  Promise.all([readAgents(), readSkills(), json('/sr/agents/tools').then(function (d) { tools = d.tools || []; tools.forEach(function (t) { t.what = whole(t.what || ''); }); }), readTalks(), firm(json('/sr/agents/limits'), function (d) { limits = d.limits || []; })])
     .then(function () { ready = true; }, function (err) { ready = true; failed = 'The agents could not be read (' + err.message + ').'; })
     .then(function () { drawSkills(); drawTools(); drawAgents(); route(); });
   firm(json('/sr/agents/models'), function (d) { models = d.models || []; if (draft) drawModels(); if (place('agent')) headAgent('chat', agentOf(who)); });

@@ -6810,6 +6810,9 @@
   background: var(--color-gray-10);
 }
 }
+.card-mini.card-mini--offer {
+  width: 216px;
+}
 
 /* from card-mini.default.small */
 .card-mini--small {

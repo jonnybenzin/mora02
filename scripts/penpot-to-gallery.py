@@ -5743,6 +5743,15 @@ def compile_screens(file: dict, lookup: dict, findings: list, out_dir: str) -> N
             if ct is None:
                 findings.append(f"screen/{name}: view {view!r} has no body > content frame; skipped")
                 continue
+            # A drawer that lies over the page's right edge is drawn absolute in the row, beside
+            # the body (it stands under the icon column and does not scroll). It belongs to this
+            # view alone, so it goes out with the view's content; the page's script puts it at
+            # the edge (base.js: edgeDrawer). Known by its name, `sidebar-...`.
+            row = next((x for x in rd.children(rd.find(c, lambda x: x["type"] == "frame" and x.get("name") == "main") or c)
+                        if x["type"] == "frame" and x.get("name") == "row"), None)
+            for x in rd.children(row) if row else []:
+                if x.get("layoutItemAbsolute") and typename(norm(x["name"])).startswith("sidebar-") and x["id"] not in rd.kids.get(ct["id"], []):
+                    rd.kids.setdefault(ct["id"], []).append(x["id"])
             contents[view] = ct
         views = [(v, c) for v, c in views if v in contents]
         # The header is the hull's as long as every view draws the same one. A view that draws

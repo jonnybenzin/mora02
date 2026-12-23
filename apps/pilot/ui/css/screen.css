@@ -89,6 +89,21 @@ body.screen .page > .main > .row > .iconsright > .panel-holder .row-error { alig
 body.screen .page > .main > .row > .iconsright > .panel-holder .row-error > .static-error { max-width: 100%; height: auto; }
 body.screen .page > .main > .row > .iconsright > .panel-holder .row-error > .static-error > .label { flex: 1 1 auto; white-space: normal; overflow: visible; }
 
+/* a drawer at the page's right edge (base.js: edgeDrawer): under the icons, its left edge is
+   the grip; the look is the drawn sidebar's, folded its `closed` form. The content and the
+   header's middle make room for it, as in the flow builder */
+body.screen { --edge-drawer-rail: 40px; }
+.edge-drawer { position: absolute; z-index: 3; right: var(--scrollbar-w, 0px); top: var(--edge-drawer-top, 224px); bottom: 40px; width: var(--edge-drawer-w, 240px); box-sizing: border-box; transition: width var(--motion-base); }
+body[data-drawer="closed"] .edge-drawer { width: var(--edge-drawer-rail); }
+.edge-drawer > [class].sidebar-vocab { width: 100%; height: 100%; overflow: hidden; }
+.edge-drawer > .sidebar-vocab > .header, .edge-drawer > .sidebar-vocab--closed { cursor: pointer; }
+.edge-drawer > .sidebar-vocab > .header:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: 2px; }
+.edge-drawer > .sidebar-vocab > .sections { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+.edge-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; }
+.edge-drawer.is-folding > .sidebar-vocab > * { opacity: .3; }
+body.is-pulling, body.is-pulling * { cursor: ew-resize !important; user-select: none; }
+body.is-pulling .edge-drawer, body.is-pulling .content, body.is-pulling .header { transition: none !important; }
+
 /* how an answer came about, and what the agent is doing right now (js/thread.js) */
 body:not(#_) .chat-answer .turn { margin: var(--space-008) 0 0; color: var(--ink-muted); }
 body:not(#_) .chat-answer .turn-now { margin: 0; color: var(--ink-muted); }
