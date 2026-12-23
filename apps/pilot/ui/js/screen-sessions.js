@@ -32,18 +32,22 @@
    * Claude's from small to large, whatever the order in the table. */
   var CLAUDE = ['haiku', 'sonnet', 'opus', 'fable'];
   function claude(name) { return CLAUDE.findIndex(function (c) { return name.toLowerCase().indexOf(c) >= 0; }); }
+  var agentNames = {};
+  if (window.agentTalk) agentTalk.roster().then(function (list) { list.forEach(function (a) { agentNames[a.id] = a.label; }); if (ready) draw(); }, function () { /* the ids then */ });
   function fillBadges(slot, s) {
     var pattern = slot.querySelector('.static-badge'); if (!pattern) return;
+    // whose conversation it is, before what answered in it (blue: neither a local nor a cloud model)
+    slot.textContent = '';
+    if (s.agent) slot.appendChild(badge(pattern, 'blue', agentNames[s.agent] || s.agent));
     var names = String(s.models || s.model || '').split(',').map(function (n) { return n.trim(); })
       .filter(function (n, i, list) { return n && list.indexOf(n) === i; });
     names.sort(function (a, b) { return claude(a) - claude(b); });
-    slot.textContent = '';
-    names.forEach(function (n) {
-      var b = pattern.cloneNode(true);
-      Array.prototype.slice.call(b.classList).forEach(function (c) { if (c.indexOf('static-badge--') === 0) b.classList.remove(c); });
-      b.classList.add('static-badge--' + (claude(n) < 0 ? 'green' : 'pink'));
-      set(b, '.label', n); slot.appendChild(b);
-    });
+    names.forEach(function (n) { slot.appendChild(badge(pattern, claude(n) < 0 ? 'green' : 'pink', n)); });
+  }
+  function badge(pattern, tone, word) {
+    var b = pattern.cloneNode(true);
+    Array.prototype.slice.call(b.classList).forEach(function (c) { if (c.indexOf('static-badge--') === 0) b.classList.remove(c); });
+    b.classList.add('static-badge--' + tone); set(b, '.label', word); return b;
   }
   function rowOf(s) {
     var el = row.cloneNode(true), badge = el.querySelector('.badge'), said = [];
@@ -65,7 +69,7 @@
     var ws = words(), theirs = found && found.q === field.value.trim() ? found.ids : null;
     var shown = all.filter(function (s) {
       if (!ws.length || (theirs && theirs[s.session_id])) return true;
-      var hay = fold([s.title, s.summary, s.model, s.models].join(' '));
+      var hay = fold([s.title, s.summary, s.model, s.models, s.agent, agentNames[s.agent]].join(' '));
       return ws.every(function (w) { return hay.indexOf(w) >= 0; });
     });
     list.textContent = '';

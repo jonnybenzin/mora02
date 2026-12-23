@@ -5676,6 +5676,7 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         "<script src=\"js/auth.js\" defer blocking=\"render\"></script>",   # API_BASE and the token wrapper, before any script that calls the API
         "<script src=\"js/vendor/highlight.min.js\" defer blocking=\"render\"></script>", "<script src=\"js/marked.min.js\" defer blocking=\"render\"></script>",
         "<script src=\"js/base.js\" defer blocking=\"render\"></script>", "<script src=\"js/asset-view.js\" defer blocking=\"render\"></script>",
+        "<script src=\"js/thread.js\" defer blocking=\"render\"></script>",   # a conversation and the turns of an agent (chat, agents)
         # A screen whose script fills forms from the vocabulary needs the shared form logic
         # before it. The page is written anew on every run, so a tag put in by hand is gone
         # with the next one (2026-12-16: the chat's command forms were the bare drawing).

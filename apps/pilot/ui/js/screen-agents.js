@@ -1,0 +1,534 @@
+/* The agents (next/agents.html): who there is, what each is made of, and talking to one.
+ *
+ * Seven views of one page: the agents as cards, the skills and the tools as lists, one
+ * agent's conversation, the same agent in the builder, one skill, one tool. The address
+ * says which (#skills, #tools, #agent=recherche, #agent=recherche&session=ab12, #build=...,
+ * #new, #skill=..., #tool=...), so a reload, a link and the browser's Back land right.
+ *
+ * Nothing here draws: cards, rows, blocks and pills are the samples from Penpot (screen /
+ * agents), read once and cloned. Mechanics Penpot cannot draw: css/screen-agents.css.
+ *
+ * What an agent is lives in its folder (agent.json, SOUL.md); script-runner reads and
+ * writes it (/sr/agents...). Saving writes the folder and nothing else; the gateway takes it
+ * over with the rollout, a step of its own. What the page does not show of a manifest (the
+ * `_why` comments, limits borrowed from another agent) is carried through as it was. */
+(function () {
+  if (!document.body || document.body.dataset.screen !== 'agents') return;
+  var q = function (s, el) { return (el || document).querySelector(s); };
+  var qa = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+  var body = document.body, view = {}, talk = window.agentTalk, json = talk.json, plain = talk.plain, count = talk.count;
+  ['agents', 'skills', 'tools', 'chat', 'builder', 'skill', 'tool'].forEach(function (v) { view[v] = q('.content[data-view="' + v + '"]'); });
+  if (!view.agents || !view.chat || !view.builder) return;
+
+  function set(el, sel, text) { var n = q(sel, el); if (n) n.textContent = text == null ? '' : String(text); return n; }
+  function show(el, on) { if (el) el.classList.toggle('is-hidden', !on); }
+  function fold(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function button(box, word) { return qa('.trigger', box).filter(function (t) { return t.textContent.trim().toLowerCase() === word; })[0]; }
+  function head(v) { return q('.header[data-view="' + v + '"]'); }
+  function when(ts) {
+    var d = new Date(ts); if (!ts || isNaN(d)) return ''; var two = function (n) { return String(n).padStart(2, '0'); };
+    return two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  function tone(badge, name, word) {
+    Array.prototype.slice.call(badge.classList).forEach(function (c) { if (c.indexOf('static-badge--') === 0) badge.classList.remove(c); });
+    badge.classList.add('static-badge--' + name); set(badge, '.label', word); return badge;
+  }
+  function send(url, method, data) { return json(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
+  function pressable(el, name) { el.tabIndex = 0; el.setAttribute('role', 'link'); if (name) el.setAttribute('aria-label', name); return el; }
+
+  /* ---- what there is ---- */
+  var RISK = { read: ['green', 'read'], write: ['orange', 'write'], act: ['red', 'acts'] };
+  var agents = [], skills = [], tools = [], models = null, limits = [], talks = [], drift = null, ready = false, failed = '';
+  function agentOf(id) { return agents.filter(function (a) { return a.id === id; })[0]; }
+  function toolOf(id) { return tools.filter(function (t) { return t.id === id; })[0]; }
+  function users(what, name) {   // the agents that have it; "unrestricted" has every tool
+    return agents.filter(function (a) { var has = a[what]; return has === 'unrestricted' || (Array.isArray(has) && has.indexOf(name) >= 0); });
+  }
+  function readAgents() { return json('/sr/agents/roster?include_inactive=true').then(function (d) { agents = d.agents || []; }); }
+  function readSkills() { return json('/sr/agents/skills').then(function (d) { skills = d.skills || []; }); }
+  function readTalks() { return json('/sessions?agent=any&limit=200').then(function (d) { talks = (d.sessions || []).filter(function (s) { return s.agent; }); }, function () { talks = []; }); }
+  /* What the gateway does not have yet. Asked aside, it takes some seconds; a page without the
+   * answer is complete, it only does not say "not rolled out". */
+  function readDrift() { return json('/sr/agents/drift').then(function (d) { drift = d.drift || []; }, function () { drift = null; }); }
+  function pending(id) { return !!drift && drift.some(function (l) { return l.split(/[\/:\s]+/).indexOf(id) >= 0; }); }
+
+  /* ---- the overview: cards ---- */
+  var cards = q('.cards', view.agents), card = q('.card-teaser', cards).cloneNode(true);
+  cards.textContent = '';
+  /* A face of twelve by twelve pixels, mirrored, out of the agent's name and in its colour: the
+   * card has a picture's place and an agent has no picture. The same name gives the same face. */
+  function face(a) {
+    var N = 12, c = document.createElement('canvas'), x = c.getContext('2d'), h = 2166136261, i, k;
+    c.width = c.height = N;
+    for (i = 0; i < a.id.length; i++) h = Math.imul(h ^ a.id.charCodeAt(i), 16777619);
+    function next() { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; }
+    x.fillStyle = /^#[0-9a-f]{6}$/i.test(a.colour || '') ? a.colour : '#8a8a8a';
+    for (i = 1; i < N - 1; i++) for (k = 1; k < N / 2; k++) {
+      var r = next(); if (r > .5) continue;
+      x.globalAlpha = (r < .2 ? 1 : r < .35 ? .55 : .25) * Math.max(.12, 1 - Math.max(0, i - 3) / 5);   // fades out where the words stand
+      x.fillRect(k, i, 1, 1); x.fillRect(N - 1 - k, i, 1, 1);
+    }
+    return c.toDataURL();
+  }
+  function stateOf(a) {
+    if (!a.active) return ['gray', 'Off'];
+    if (talks.some(function (s) { return s.agent === a.id && s.busy; })) return ['orange', 'Working'];
+    return pending(a.id) ? ['blue', 'Not rolled out'] : ['green', 'Ready'];
+  }
+  function drawAgents() {
+    cards.textContent = '';
+    agents.forEach(function (a) {
+      var el = pressable(card.cloneNode(true), a.label), st = stateOf(a), last = talks.filter(function (s) { return s.agent === a.id; })[0];
+      set(el, '.title', a.label); var text = set(el, '.content > .text', a.description);
+      tone(q('.static-badge', el), st[0], st[1]); q('.media', el).style.cssText = 'background-image:url(' + face(a) + ')';
+      var line = text.cloneNode(false); line.classList.add('last'); line.textContent = last ? 'Last talked to ' + when(last.updated_at) : 'Not talked to yet'; text.parentNode.appendChild(line);
+      el.dataset.id = a.id; cards.appendChild(el);
+    });
+    say(view.agents, failed || (ready && !agents.length ? 'No agents yet.' : ready ? '' : 'Loading …'));
+  }
+  function say(v, text) {   // one line at the end of a list
+    var n = q('.board > .none', v); if (!n) { n = document.createElement('p'); n.className = 'none typo-small'; n.setAttribute('role', 'status'); q('.board', v).appendChild(n); }
+    n.textContent = text; show(n, !!text);
+  }
+  function pressed(box, sel, run) {
+    box.addEventListener('click', function (e) { var el = e.target.closest(sel); if (el && box.contains(el) && !String(window.getSelection())) run(el, e); });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches(sel)) { e.preventDefault(); run(e.target, e); } });
+  }
+  pressed(cards, '.card-teaser', function (el) { go('#agent=' + el.dataset.id); });
+
+  /* ---- skills and tools: lists, each row with who uses it ---- */
+  function lister(v, o) {
+    var list = q('.board > .list', v), row = q('.list-row', list).cloneNode(true), rule = q('.static-divider', list).cloneNode(true), field = q('.input-field', v);
+    var pill = q('.badge > .static-badge', row).cloneNode(true); q('.badge', row).textContent = '';
+    list.textContent = ''; field.type = 'search'; field.autocomplete = 'off'; field.spellcheck = false;
+    function draw() {
+      var ws = fold(field.value).split(/\s+/).filter(Boolean), items = o.items().filter(function (it) { var hay = fold(o.hay(it)); return ws.every(function (w) { return hay.indexOf(w) >= 0; }); });
+      list.textContent = ''; if (items.length) list.appendChild(rule.cloneNode(true));
+      items.forEach(function (it) {
+        var el = pressable(row.cloneNode(true)), box = q('.badge', el);
+        o.fill(el, it, function (t, word) { box.appendChild(tone(pill.cloneNode(true), t, word)); }); el._item = it;
+        list.appendChild(el); list.appendChild(rule.cloneNode(true));
+      });
+      say(v, failed || (!ready ? 'Loading …' : items.length ? '' : field.value.trim() ? 'Nothing matches “' + field.value.trim() + '”.' : 'Nothing here yet.'));
+    }
+    field.addEventListener('input', draw);
+    field.addEventListener('keydown', function (e) { if (e.key === 'Escape' && field.value) { e.preventDefault(); field.value = ''; draw(); } });
+    pressed(list, '.list-row', function (el) { o.open(el._item); });
+    return draw;
+  }
+  var names = function (what, name) { return users(what, name).map(function (a) { return a.label; }); };
+  var drawSkills = lister(view.skills, {
+    items: function () { return skills; }, hay: function (s) { return [s.name, s.description].concat(names('skills', s.name)).join(' '); },
+    fill: function (el, s, badge) {
+      set(el, ':scope > .title', s.name); set(el, ':scope > .text', s.description); set(el, ':scope > .meta', count(s.files, 'file'));
+      names('skills', s.name).forEach(function (n) { badge('blue', n); });
+    }, open: function (s) { go('#skill=' + s.name); }
+  });
+  var ORDER = { read: 0, write: 1, act: 2 };
+  var drawTools = lister(view.tools, {
+    items: function () {   // what is in use first, then by what it may do
+      return tools.slice().sort(function (a, b) { return (users('tools', b.id).length > 0) - (users('tools', a.id).length > 0) || ORDER[a.risk] - ORDER[b.risk] || plain(a.id).localeCompare(plain(b.id)); });
+    },
+    hay: function (t) { return [plain(t.id), t.what, RISK[t.risk][1]].concat(names('tools', t.id)).join(' '); },
+    fill: function (el, t, badge) {
+      set(el, ':scope > .title', plain(t.id)); set(el, ':scope > .text', t.what); set(el, ':scope > .meta', t.source === 'mcp' ? 'House' : 'Gateway');
+      badge(RISK[t.risk][0], RISK[t.risk][1]); names('tools', t.id).forEach(function (n) { badge('blue', n); });
+    }, open: function (t) { go('#tool=' + t.id); }
+  });
+
+  /* ---- talking to one ---- */
+  var T = window.chatThread(q('.chat-thread', view.chat), { scroller: view.chat, harmless: window.assetView && window.assetView.harmless });
+  var composer = q('.chat-composer', view.chat), line = q('.field textarea', composer), aside = q('.aside', view.chat), entry = q('.entry', aside).cloneNode(true);
+  qa('.entry', aside).forEach(function (e) { e.remove(); });
+  [q('.suggestions', composer), q('.hint', composer)].forEach(function (n) { if (n) n.remove(); });   // commands belong to the chat
+  qa('.actions .trigger', composer).forEach(function (t) { if (t.getAttribute('aria-label') !== 'send') t.style.visibility = 'hidden'; });
+  var who = '', sid = '', busy = false, turn = 0;
+  function here(mine) { return function () { return mine === turn; }; }
+  function headAgent(v, a) { var h = head(v); set(h, ':scope > .title > .title', a ? a.label : who); set(h, ':scope > .title > .meta', a ? modelWords(a.model) : ''); }
+  function modelWords(key) {
+    var m = (models || []).filter(function (x) { return x.key === key; })[0];
+    if (/^llama-local\//.test(key || '')) return ((m && m.loaded) || 'The loaded local model') + ' · on this machine';
+    return ((m && m.name) || key || '') + ' · leaves the house';
+  }
+  function openTalk(id, session) {
+    var a = agentOf(id); if (!a) { if (ready) swap(''); return; }
+    var same = who === id && sid === (session || '') && body.dataset.view === 'chat'; who = id; headAgent('chat', a);
+    line.setAttribute('placeholder', a.active ? 'Message ' + a.label + ' …' : a.label + ' is switched off'); line.disabled = !a.active;
+    if (!same) sid = session || '';
+    drawTalks(); view_('chat'); if (same) return;
+    var mine = ++turn; busy = false; T.clear();
+    if (!sid) { empty(a); if (a.active) line.focus(); return; }
+    json('/session/' + encodeURIComponent(sid) + '/messages').then(function (d) {
+      if (mine !== turn) return;
+      if (d.agent !== id) { swap('#agent=' + id); return; }
+      (d.messages || []).forEach(function (m) {
+        if ((m.kind || 'text') !== 'text') return;
+        if (m.role === 'user') T.user(m.content, m.timestamp); else talk.say(T, T.answer(a.label, m.timestamp), m);
+      });
+      var last = d.messages[d.messages.length - 1];
+      if (d.busy) attend(mine); else if (last && last.role === 'user') talk.gone(T, T.answer(a.label));
+      window.pageFade(q('.talk', view.chat)); T.down(true);
+    }, function () { if (mine === turn) swap('#agent=' + id); });
+  }
+  function empty(a) {   // before the first word: what this one is for
+    var p = document.createElement('p'); p.className = 'lead typo-body'; p.textContent = a.description; q('.chat-thread', view.chat).appendChild(p);
+  }
+  function attend(mine, el) {
+    var a = agentOf(who); busy = true; el = el || T.answer(a.label);
+    talk.follow(T, el, sid, here(mine)).then(function (stood) {
+      if (!stood) return;
+      busy = false; readTalks().then(drawTalks); if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();
+    });
+  }
+  function tell(text) {
+    var a = agentOf(who); if (busy || !a || !text.trim()) return;
+    busy = true; var mine = turn, lead = q('.lead', view.chat); if (lead) lead.remove();
+    T.user(text); var el = T.answer(a.label);
+    (sid ? Promise.resolve(sid) : json('/session/create', { method: 'POST' }).then(function (d) { return d.session_id; })).then(function (s) {
+      return talk.ask(s, a.id, text).then(function () {
+        if (mine !== turn) return;
+        if (!sid) { sid = s; history.replaceState({ steps: steps }, '', at('#agent=' + a.id + '&session=' + s)); }
+        attend(mine, el); readTalks().then(drawTalks);
+      });
+    }).catch(function (err) { if (mine === turn) { busy = false; T.set(el, '**Error:** ' + err.message, true); } });
+  }
+  composer.addEventListener('composer-submit', function (e) {
+    var text = (e.detail && e.detail.text) || ''; if (busy || !text.trim()) return;   // what was typed stays while the agent is at it
+    line.value = ''; line.dispatchEvent(new Event('input', { bubbles: true })); tell(text);
+  });
+  button(head('chat'), 'new conversation').addEventListener('click', function () { if (sid) go('#agent=' + who); else line.focus(); });
+  function drawTalks() {   // beside the thread: every conversation with this agent, the log of its work
+    qa('.entry, .none', aside).forEach(function (e) { e.remove(); });
+    var mine = talks.filter(function (s) { return s.agent === who; });
+    mine.forEach(function (s) {
+      var el = entry.cloneNode(true), a = q('.nav-text', el), bits = [when(s.updated_at)];
+      set(a, '.label', s.title); a.setAttribute('href', at('#agent=' + who + '&session=' + s.session_id));
+      if (s.session_id === sid) a.setAttribute('aria-current', 'page');
+      if (s.busy) bits.push('working'); else if (s.seconds) bits.push(talk.span(s.seconds));
+      if ((s.tools || []).length) bits.push(count(s.tools.length, 'tool')); if (s.last_failed) bits.push('failed');
+      set(el, '.meta', bits.join(' · ')); el.title = (s.tools || []).map(plain).join(', '); aside.appendChild(el);
+    });
+    if (!mine.length) { var p = document.createElement('p'); p.className = 'none typo-small'; p.textContent = 'None yet.'; aside.appendChild(p); }
+  }
+
+  /* ---- the builder ---- */
+  var B = view.builder, blocks = qa('.block', B), block = {}; ['agent', 'prompt', 'orders', 'skills', 'tools', 'limits'].forEach(function (n, i) { block[n] = blocks[i]; });
+  var cardOf = { medium: q('.card-mini--medium', block.tools).cloneNode(true), large: q('.card-mini--large', block.skills).cloneNode(true) }, drawer = q('.sidebar-vocab', B), state = q('.board > .state', B), stateNote = q('.note', state), rollout = button(state, 'roll out');
+  var areas = qa('textarea', block.agent), what = areas[0], opening = areas[1], toggles = qa('.toggle-input', block.agent), down = q('.select-pulldown', block.agent), option = q('.option', down).cloneNode(true);
+  var soul = q('textarea', block.prompt), shared = q('.shared', block.prompt), chips = qa('.select-chip', block.prompt), soulRow = q('.row-textarea-full', block.prompt);
+  var title = q('.input-title-field', head('builder')), saver = button(head('builder'), 'save'), remove = button(q('.end', B), 'delete agent');
+  var mixers = q('.mixers', block.limits), mixer = q('.input-mixer-labeled', mixers).cloneNode(true), limitNote = null;
+  title.setAttribute('placeholder', 'Name'); set(head('builder'), '.input-title > .label', 'Name');
+  var draft = null, clean = '', file = 'SOUL.md';
+  var FILES = { 'SOUL.md': 'Who the agent is and how it works', 'USER.md': 'Who it works for (instead of what all agents know)', 'TOOLS.md': 'Notes on its tools', 'IDENTITY.md': 'What it calls itself' };
+  function print() { return JSON.stringify([draft.manifest, draft.soul, draft.soul_shared_with, draft.files]); }
+  function dirty() { return !!draft && print() !== clean; }
+  function note(text, roll, bad) { stateNote.textContent = text || ''; state.classList.toggle('is-bad', !!bad); show(state, !!text); show(rollout, !!roll); }
+  function changed() { saver.disabled = !dirty(); if (dirty() && !state.classList.contains('is-bad')) note(''); }
+  /* What was changed and not saved waits here while one looks at another agent or skill. */
+  var waiting = { build: {}, skill: {} };
+  function aside_() { if (dirty()) waiting.build[draft.id] = { d: draft, clean: clean }; }
+  function openBuilder(id) {
+    if (draft && draft.id === id && !(id && !agentOf(id))) { view_('builder'); return; }
+    var a = agentOf(id); if (id && !a) { if (ready) swap(''); return; }
+    aside_(); var kept = waiting.build[id]; delete waiting.build[id];
+    if (id) who = id;
+    if (kept) { take(kept.d); clean = kept.clean; changed(); view_('builder'); return; }
+    if (!id) {
+      take({ id: '', manifest: { label: '', icon: '', colour: '', description: '', opening: '', active: true, model: 'llama-local/current', skills: [], tools: { allow: ['read'] } }, soul: '', soul_shared_with: null, files: {} });
+      view_('builder'); title.focus(); return;
+    }
+    json('/sr/agents/' + encodeURIComponent(id) + '/detail').then(function (d) {
+      if (place('build') !== id) return;
+      take({ id: id, manifest: d.manifest, soul: d.soul || '', soul_shared_with: d.soul_shared_with || null, files: d.files || {}, had: Object.keys(d.files || {}), limits: d.limits_effective });
+      if (pending(id)) note('Saved, but not rolled out: the agent does not work with this version yet.', true);
+      view_('builder');
+    }, function (err) { failed = err.message; swap(''); });
+  }
+  function take(d) {
+    draft = d; draft.had = d.had || []; clean = print(); file = 'SOUL.md'; note('');
+    var m = d.manifest, h = head('builder'); title.value = m.label || ''; title.dispatchEvent(new Event('input', { bubbles: true }));
+    set(h, ':scope > .title > .meta', d.id || 'A new agent'); show(q(':scope > .switch', h), !!d.id); show(remove, !!d.id);
+    what.value = m.description || ''; opening.value = m.opening || ''; unfolded = {}; level();
+    toggles[0].checked = m.active !== false; toggles[1].checked = !!m.sensitive;
+    disarm(); drawModels(); drawPrompt(); drawParts(); drawDrawer(); drawLimits(); changed();
+  }
+  function grow(ta) { ta.dispatchEvent(new Event('input', { bubbles: true })); ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 52) + 'px'; }
+  function level() {   // the two stand side by side: as high as the longer one
+    [what, opening].forEach(grow); var h = Math.max(what.offsetHeight, opening.offsetHeight); what.style.height = opening.style.height = h + 'px';
+  }
+  window.addEventListener('resize', function () { if (body.dataset.view === 'builder' && draft) level(); });
+  function drawModels() {
+    var menu = q('.menu', down), key = draft.manifest.model, list = (models || []).slice(); if (!list.some(function (m) { return m.key === key; })) list.push({ key: key, name: key });
+    menu.textContent = ''; var lit = null;
+    list.forEach(function (m) {
+      var li = option.cloneNode(true); li.dataset.value = m.key; li.classList.remove('is-selected'); li.setAttribute('aria-selected', 'false');
+      li.textContent = m.local ? 'Local: ' + (m.loaded || 'the loaded model') : m.name; menu.appendChild(li); if (m.key === key) lit = li;
+    });
+    window.selectPulldownSet(down, lit);
+    var n = q(':scope > .note', block.agent), local = /^llama-local\//.test(key); n.classList.toggle('is-cloud', !local);
+    n.textContent = local ? 'Runs on this machine: nothing leaves the house.' : 'Leaves the house: what is said to this agent and what it reads goes to the model’s maker.';
+  }
+  down.addEventListener('pulldown-change', function (e) { draft.manifest.model = e.detail.value; drawModels(); changed(); });
+  function drawPrompt() {
+    chips.forEach(function (c) { var n = c.textContent.trim(); c.setAttribute('aria-pressed', String(n === file)); c.classList.toggle('is-blank', n !== 'SOUL.md' && !draft.files[n]); });
+    var own = file !== 'SOUL.md' || !draft.soul_shared_with; show(shared, !own); set(soulRow, '.label', FILES[file]);
+    if (!own) set(shared, '.note', 'Shared with ' + ((agentOf(draft.soul_shared_with) || {}).label || draft.soul_shared_with) + ': it is edited there.');
+    soul.readOnly = !own; soul.value = file === 'SOUL.md' ? draft.soul : draft.files[file] || ''; soul.scrollTop = 0;
+  }
+  chips.forEach(function (c) { c.addEventListener('click', function (e) { e.stopPropagation(); file = c.textContent.trim(); drawPrompt(); }); });
+  button(shared, 'write its own').addEventListener('click', function () { draft.soul_shared_with = null; delete draft.manifest.soul_shared_with; drawPrompt(); changed(); soul.focus(); });
+  soul.addEventListener('input', function () { if (!draft || soul.readOnly) return; if (file === 'SOUL.md') draft.soul = soul.value; else draft.files[file] = soul.value; changed(); });
+  what.addEventListener('input', function () { if (draft) { draft.manifest.description = what.value; changed(); } });
+  opening.addEventListener('input', function () { if (draft) { draft.manifest.opening = opening.value; changed(); } });
+  [what, opening].forEach(function (ta) { ta.addEventListener('input', function (e) { if (e.isTrusted) level(); }); });
+  title.addEventListener('input', function () { if (draft) { draft.manifest.label = title.value; changed(); } });
+  toggles[0].addEventListener('change', function () { draft.manifest.active = toggles[0].checked; changed(); });
+  toggles[1].addEventListener('change', function () { if (toggles[1].checked) draft.manifest.sensitive = true; else delete draft.manifest.sensitive; changed(); });
+
+  function free() { return draft.manifest.tools === 'unrestricted'; }
+  function has(kind) { var m = draft.manifest; return kind === 'skills' ? m.skills || [] : free() ? tools.map(function (t) { return t.id; }) : (m.tools && m.tools.allow) || []; }
+  /* In the middle stands only what the agent has, as small cards. A click unfolds one to what
+   * it does (the same card, drawn large), the cross takes it out. */
+  var unfolded = {};
+  function dot(el, name) { var d = q('.static-dot', el); d.className = d.className.replace(/static-dot--\w+/, 'static-dot--' + name); }
+  function drawParts() {
+    ['skills', 'tools'].forEach(function (kind) {
+      var box = q('.minis', block[kind]); box.textContent = '';
+      if (kind === 'tools' && free()) { none(box, 'No list: this agent may use every tool there is.'); return; }
+      has(kind).forEach(function (id) {
+        var big = !!unfolded[kind + id], el = cardOf[big ? 'large' : 'medium'].cloneNode(true), isTool = kind === 'tools';
+        var t = isTool ? toolOf(id) : skills.filter(function (s) { return s.name === id; })[0], pill = q('.static-badge', el), hue = !t ? 'gray' : isTool ? RISK[t.risk][0] : 'blue';
+        el.dataset.id = id; dot(el, hue); tone(pill, hue, !t ? 'unknown' : isTool ? RISK[t.risk][1] : count(t.files, 'file'));
+        set(el, '.meta', !t ? '' : isTool ? (t.source === 'mcp' ? 'House' : 'Gateway') : t.root === 'local' ? 'Local' : 'mora02');
+        var says = t ? t.what || t.description : 'The ' + (isTool ? 'gateway' : 'store') + ' does not have it.'; if (big) { set(el, '.text', says); set(el, '.actions > .trigger', 'Open'); show(q('.actions', el), !!t); } else el.title = says;
+        var name = set(el, '.title', plain(id)); name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-expanded', String(big));
+        var x = q('.header > svg', el); x.classList.add('take-out'); x.setAttribute('role', 'button'); x.setAttribute('tabindex', '0'); x.setAttribute('aria-label', 'Remove ' + plain(id)); x.removeAttribute('aria-hidden');
+        box.appendChild(el);
+      });
+      if (!has(kind).length) none(box, kind === 'skills' ? 'None. Take one from the right.' : 'None. An agent needs at least one tool.');
+    });
+  }
+  function none(box, text) { var p = document.createElement('p'); p.className = 'none typo-small'; p.textContent = text; box.appendChild(p); }
+  ['skills', 'tools'].forEach(function (kind) {
+    function press(e) {
+      var el = e.target.closest('.card-mini'), id = el && el.dataset.id; if (!el) return false;
+      if (e.target.closest('.take-out')) { give(kind, id, false); return true; }
+      if (e.target.closest('.trigger')) { go('#' + (kind === 'skills' ? 'skill=' : 'tool=') + id); return true; }
+      if (String(window.getSelection())) return false;
+      unfolded[kind + id] = !unfolded[kind + id]; drawParts();
+      var again = qa('.card-mini', block[kind]).filter(function (c) { return c.dataset.id === id; })[0]; if (again) q('.title', again).focus({ preventScroll: true });
+      return true;
+    }
+    block[kind].addEventListener('click', press);
+    block[kind].addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.title, .take-out') && press(e)) e.preventDefault(); });
+  });
+  function give(kind, id, on) {
+    var m = draft.manifest, list = has(kind).filter(function (x) { return x !== id; }); if (on) list.push(id);
+    if (kind === 'skills') m.skills = list; else if (!free()) m.tools = Object.assign({}, m.tools, { allow: list });
+    drawParts(); drawDrawer(); changed();
+  }
+  /* The drawer: what the agent does not have. A click takes it in, so does carrying it over. */
+  var folds = qa('.sections > .view-expander', drawer), pill = q('.card-mini', drawer).cloneNode(true), find = q('.input-field', drawer);
+  find.type = 'search'; find.autocomplete = 'off';
+  function drawDrawer() {
+    var ws = fold(find.value).split(/\s+/).filter(Boolean);
+    [['skills', skills.map(function (s) { return { id: s.name, what: s.description }; })], ['tools', free() ? [] : tools]].forEach(function (g, i) {
+      var box = q('.content-inner', folds[i]), mine = has(g[0]); box.textContent = '';
+      g[1].filter(function (x) { return mine.indexOf(x.id) < 0 && ws.every(function (w) { return fold(plain(x.id) + ' ' + x.what).indexOf(w) >= 0; }); })
+        .sort(function (a, b) { return (ORDER[a.risk] || 0) - (ORDER[b.risk] || 0); }).forEach(function (x) {
+          var el = pill.cloneNode(true); set(el, '.title', plain(x.id)); dot(el, x.risk ? RISK[x.risk][0] : 'blue'); el.title = x.what; el.dataset.kind = g[0]; el.dataset.id = x.id; if (x.risk) el.dataset.risk = x.risk;
+          el.draggable = true; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Add ' + plain(x.id)); box.appendChild(el);
+        });
+      show(folds[i], !!box.firstChild);
+    });
+  }
+  find.addEventListener('input', drawDrawer);
+  pressed(drawer, '.card-mini', function (el) { give(el.dataset.kind, el.dataset.id, true); });
+  var held = null, MARK = 'application/x-mora02-agent-part';
+  drawer.addEventListener('dragstart', function (e) { var el = e.target.closest('.card-mini'); if (!el) return; held = el.dataset; e.dataTransfer.setData(MARK, held.id); e.dataTransfer.effectAllowed = 'copy'; B.classList.add('is-taking'); });
+  drawer.addEventListener('dragend', function () { held = null; B.classList.remove('is-taking'); });
+  var middle = q('.blocks', B);
+  middle.addEventListener('dragover', function (e) { if (held) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  middle.addEventListener('drop', function (e) { if (held) { e.preventDefault(); var h = held; held = null; B.classList.remove('is-taking'); give(h.kind, h.id, true); }   /* the card carried is redrawn: no dragend comes from it */ });
+
+  /* Limits: seconds per turn, and how much a tool may hand back, as one row of upright sliders.
+   * The service names each and says what range is sensible; a value beyond it stretches the
+   * range instead of being bent into it. Those of another agent are shown and left alone. */
+  var TIME = { key: 'timeout', help: 'seconds per turn', label: 'Seconds per turn', default: 180, min: 60, max: 3600, step: 30 };
+  function drawLimits() {
+    var m = draft.manifest, own = m.limits || {}, from = own.same_as; mixers.textContent = ''; if (limitNote) limitNote.remove(); limitNote = null;
+    if (from) { limitNote = document.createElement('p'); limitNote.className = 'none typo-small'; limitNote.textContent = 'The same as ' + ((agentOf(from) || {}).label || from) + ', so that the two can be compared. They are changed there; only the seconds are its own.'; block.limits.insertBefore(limitNote, mixers); }
+    [TIME].concat(limits).forEach(function (l) {
+      var isTime = l === TIME, el = mixer.cloneNode(true), was = isTime ? m.timeout : ((from ? draft.limits : own) || {})[l.key], n = was || l.default;
+      var by = l.step || (l.default > 100 ? 20 : 1), low = l.min || by, high = l.max || l.default * 5;
+      if (n < low) low = n; if (n > high) high = n; if ((n - low) % by) by = 1;
+      el.dataset.min = low; el.dataset.max = high; el.dataset.step = by; delete el.dataset.value;
+      var words = l.label || l.help.charAt(0).toUpperCase() + l.help.slice(1);
+      set(el, '.label', words); el.setAttribute('aria-label', words); el.title = l.help.charAt(0).toUpperCase() + l.help.slice(1) + '. Usual: ' + l.default; mixers.appendChild(el);
+      window.inputSliderSet(el, n); el.classList.toggle('is-default', !was);
+      if (from && !isTime) { el.classList.add('is-disabled'); el.setAttribute('aria-disabled', 'true'); el.tabIndex = -1; }
+      el.addEventListener('value-change', function (e) {
+        if (isTime) m.timeout = e.detail.value; else { m.limits = Object.assign({}, m.limits); m.limits[l.key] = e.detail.value; }
+        el.classList.remove('is-default'); changed();
+      });
+    });
+  }
+
+  /* Standing orders are drawn, not built: the form shows what one will be made of, nothing in
+   * it can be set, and the list is empty because there are none. */
+  (function () {
+    var list = q('.order-cards', block.orders), form = q('.order-form', block.orders), sw = q('.select-switch', block.orders), downs = qa('.select-pulldown', form);
+    list.textContent = ''; none(list, 'None yet.');
+    [['Every day', 'Every weekday', 'Every week', 'Every month', 'Once'], ['Signal', 'E-mail', 'Library']].forEach(function (words, i) {
+      var menu = q('.menu', downs[i]), li = q('.option', menu).cloneNode(true); menu.textContent = '';
+      words.forEach(function (w) { var o = li.cloneNode(true); o.textContent = w; menu.appendChild(o); }); window.selectPulldownSet(downs[i], menu.firstChild);
+    });
+    qa('button, input, textarea', form).forEach(function (n) { n.disabled = true; });
+    function pane(name) { show(list, name === 'orders'); show(form, name !== 'orders'); }
+    sw.addEventListener('switch-change', function (e) { pane(e.detail.value); }); pane('new order');
+  })();
+
+  function slug(text) { return fold(text).replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64); }
+  saver.addEventListener('click', function () {
+    var isNew = !draft.id, id = draft.id || slug(draft.manifest.label || '');
+    if (id.length < 2) { note('It needs a name first.', false, true); title.focus(); return; }
+    if (isNew && agentOf(id)) { note('There is already an agent called ' + id + '.', false, true); title.focus(); return; }
+    var data = { manifest: draft.manifest, files: {} };
+    if (draft.soul_shared_with) data.soul_shared_with = draft.soul_shared_with; else data.soul = draft.soul;
+    Object.keys(FILES).slice(1).forEach(function (n) { var t = draft.files[n]; if (t && t.trim()) data.files[n] = t; else if (draft.had.indexOf(n) >= 0) data.files[n] = ''; });
+    saver.disabled = true; var mine = draft;
+    send('/sr/agents/' + encodeURIComponent(id), 'PUT', data).then(function () {
+      return readAgents().then(function () {
+        if (drift) drift.push('agent/' + id + ': saved here'); else drift = ['agent/' + id + ': saved here'];
+        talk.roster(true); drawAgents(); if (draft !== mine) return;
+        draft.id = id; draft.had = Object.keys(data.files).filter(function (n) { return data.files[n]; }); clean = print(); who = id;
+        note('Saved. The agent works with it after the rollout.', true); changed();
+        if (isNew) { set(head('builder'), ':scope > .title > .meta', id); show(q(':scope > .switch', head('builder')), true); show(remove, true); history.replaceState({ steps: steps }, '', at('#build=' + id)); }
+      });
+    }).catch(function (err) { note('Not saved: ' + err.message, false, true); saver.disabled = false; });
+  });
+  rollout.addEventListener('click', function () {   // all that is pending goes at once: the gateway is brought to what is saved here
+    rollout.disabled = true; stateNote.textContent = 'Rolling out …'; state.classList.remove('is-bad');
+    json('/sr/agents/deploy', { method: 'POST' }).then(function (d) { drift = d.in_sync === false && !d.applied ? d.drift || [] : []; note('Rolled out. The next conversation is with this version.'); drawAgents(); },
+      function (err) { note('Not rolled out: ' + err.message, true, true); }).then(function () { rollout.disabled = false; });
+  });
+  var sure = 0;
+  function disarm() { sure = 0; remove.textContent = 'Delete agent'; }
+  remove.addEventListener('click', function () {   // asked twice; the folder goes to the trash, not away
+    if (!sure) { sure = 1; remove.textContent = 'Delete for good? Press again'; setTimeout(function () { if (sure === 1) disarm(); }, 5000); return; }
+    sure = 2; var id = draft.id;
+    json('/sr/agents/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () { draft = null; return Promise.all([readAgents(), readDrift()]); })
+      .then(function () { talk.roster(true); drawAgents(); swap(''); }, function (err) { disarm(); note('Not deleted: ' + err.message, false, true); });
+  });
+  window.addEventListener('beforeunload', function (e) { if (dirty() || skillDirty() || Object.keys(waiting.build).length || Object.keys(waiting.skill).length) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---- a skill: its files, to be read and written ---- */
+  var K = view.skill, kEditor = q('.editor', K), kChips = q('.select-chip-row', K), kChip = q('.select-chip', kChips).cloneNode(true), kText = q('textarea', K), kSave = button(K, 'save'), kNew = button(K, 'new file'), kLink = q('.aside .nav-text', K).cloneNode(true);
+  var skill = null, page = '', kNote = document.createElement('p'); kNote.className = 'none typo-small'; kNote.setAttribute('role', 'status'); q('.actions', K).appendChild(kNote);
+  var kName = document.createElement('input'); kName.className = 'file-name typo-small'; kName.setAttribute('aria-label', 'Name of the new file'); kName.placeholder = 'NOTES.md'; kNew.parentNode.insertBefore(kName, kNew.nextSibling); show(kName, false);
+  function skillDirty() { return !!skill && skill.files.some(function (f) { return f.content !== f.was; }); }
+  function usedBy(v, list) {
+    var box = q('.aside', v), label = q('.label.typo-label', box); qa('.nav-text, .none', box).forEach(function (n) { n.remove(); }); var after = label;
+    (list.length ? list : [null]).forEach(function (a) {
+      var el; if (a) { el = kLink.cloneNode(true); set(el, '.label', a.label); el.setAttribute('href', at('#build=' + a.id)); } else { el = document.createElement('p'); el.className = 'none typo-small'; el.textContent = 'No agent.'; }
+      after.parentNode.insertBefore(el, after.nextSibling); after = el;
+    });
+    var n = q('.note', box); if (n) show(n, list.length > 0);
+  }
+  function taken(name) {   // puts the skill one leaves aside when it was changed; true when this one was waiting
+    if (skillDirty()) waiting.skill[skill.name] = skill; var kept = waiting.skill[name]; delete waiting.skill[name]; if (!kept) return false;
+    skill = kept; page = 'SKILL.md'; kNote.textContent = ''; drawSkill(); view_('skill'); return true;
+  }
+  function openSkill(name) {
+    if (skill && skill.name === name) { view_('skill'); return; }
+    if (taken(name)) return;
+    json('/sr/agents/skills/' + encodeURIComponent(name)).then(function (d) {
+      if (place('skill') !== name) return;
+      d.files.forEach(function (f) { f.was = f.content; }); d.files.sort(function (a, b) { return (b.path === 'SKILL.md') - (a.path === 'SKILL.md') || a.path.localeCompare(b.path); });
+      skill = d; page = 'SKILL.md'; kNote.textContent = ''; drawSkill(); view_('skill');
+    }, function (err) { if (err.status === 404) swap('#skills'); else { failed = err.message; drawSkills(); swap('#skills'); } });
+  }
+  function newSkill() { if (skill && skill.isNew) { view_('skill'); return; } if (taken('')) return; skill = { name: '', isNew: true, files: [{ path: 'SKILL.md', was: '', content: '---\nname: \ndescription: When to use it, in one sentence. This line is what the agent knows of the skill.\n---\n\n' }] }; page = 'SKILL.md'; kNote.textContent = 'The name in the second line becomes the name of the skill.'; drawSkill(); view_('skill'); kText.focus(); }
+  function drawSkill() {
+    set(kEditor, ':scope > .title', skill.name || 'New skill'); set(K, '.top > .meta', count(skill.files.length, 'file') + (skill.root === 'platform' ? ' · part of mora02' : ' · yours'));
+    kChips.textContent = '';
+    skill.files.forEach(function (f) { var c = kChip.cloneNode(true), t = [].filter.call(c.childNodes, function (n) { return n.nodeType === 3; })[0]; if (t) t.nodeValue = f.path; else c.insertBefore(document.createTextNode(f.path), c.firstChild); c.dataset.path = f.path; c.setAttribute('aria-pressed', String(f.path === page)); kChips.appendChild(c); });
+    var f = now(); set(kEditor, '.cell-label > .label', f.path); kText.readOnly = f.content == null; kText.value = f.content == null ? 'This file is no text or too long to be edited here.' : f.content; grow(kText); show(kEditor.querySelector('.row-textarea-full'), true);
+    usedBy(K, users('skills', skill.name)); kSave.disabled = !skillDirty();
+  }
+  function now() { return skill.files.filter(function (f) { return f.path === page; })[0] || skill.files[0]; }
+  kChips.addEventListener('click', function (e) { var c = e.target.closest('.select-chip'); if (!c) return; e.stopPropagation(); page = c.dataset.path; drawSkill(); });
+  kText.addEventListener('input', function () { if (!skill || kText.readOnly) return; now().content = kText.value; kText.style.height = 'auto'; kText.style.height = kText.scrollHeight + 'px'; kSave.disabled = !skillDirty(); });
+  kNew.addEventListener('click', function () { show(kName, true); kName.value = ''; kName.focus(); });
+  kName.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { show(kName, false); return; } if (e.key !== 'Enter') return; e.preventDefault();
+    var n = kName.value.trim(); if (n && !/\.[a-z]+$/i.test(n)) n += '.md'; if (!n) return;
+    if (!skill.files.some(function (f) { return f.path === n; })) skill.files.push({ path: n, content: '', was: null });
+    page = n; show(kName, false); drawSkill(); kText.focus();
+  });
+  kSave.addEventListener('click', function () {
+    var data = {}, name = skill.name, isNew = skill.isNew; skill.files.forEach(function (f) { if (f.content !== f.was) data[f.path] = f.content; });
+    if (isNew) { name = slug((/^name:[ \t]*(.*)$/m.exec(data['SKILL.md'] || '') || [])[1] || ''); if (name.length < 2) { kNote.textContent = 'It needs a name: in the line that starts with "name:".'; return; }
+      if (skills.some(function (s) { return s.name === name; })) { kNote.textContent = 'There is already a skill called ' + name + '.'; return; } }
+    kSave.disabled = true;
+    send('/sr/agents/skills/' + encodeURIComponent(name), 'PUT', { files: data }).then(function (d) {
+      var kept = page; d.files.forEach(function (f) { f.was = f.content; }); d.files.sort(function (a, b) { return (b.path === 'SKILL.md') - (a.path === 'SKILL.md') || a.path.localeCompare(b.path); }); skill = d; page = kept; drawSkill();
+      var u = users('skills', name); kNote.textContent = 'Saved.' + (u.length ? ' It reaches ' + u.map(function (a) { return a.label; }).join(', ') + ' with the next rollout.' : ' No agent uses it yet.');
+      if (!drift) drift = []; u.forEach(function (a) { drift.push('agent/' + a.id + ': skill ' + name + ' changed'); });
+      if (isNew) history.replaceState({ steps: steps }, '', at('#skill=' + name)); return readSkills().then(function () { drawSkills(); drawAgents(); });
+    }).catch(function (err) { kNote.textContent = 'Not saved: ' + err.message; kSave.disabled = false; });
+  });
+
+  /* ---- a tool: what it is, to be read ---- */
+  var W = view.tool, wArt = q('.article', W), taker = q('.take', wArt).cloneNode(true); qa('.take', wArt).forEach(function (n) { n.remove(); });
+  function openTool(id) {
+    var t = toolOf(id); if (!t) { if (ready) swap('#tools'); return; }
+    set(wArt, '.title', plain(id)); set(wArt, '.description', t.description || t.what); set(W, '.top > .meta', t.source === 'mcp' ? 'Part of the house' : 'Part of the gateway');
+    tone(q('.aside > .static-badge', W), RISK[t.risk][0], RISK[t.risk][1]); qa('.take', wArt).forEach(function (n) { n.remove(); });
+    (t.inputs || []).forEach(function (i) { var el = taker.cloneNode(true); set(el, '.name', i.name); set(el, '.kind', [[].concat(i.type).join(' or '), i.required ? 'required' : ''].filter(Boolean).join(', ')); set(el, '.what', i.what); wArt.appendChild(el); });
+    show(q('.h3', wArt), !!(t.inputs || []).length); usedBy(W, users('tools', id)); view_('tool');
+  }
+
+  /* ---- which view, and the address ---- */
+  function at(hash) { return location.pathname + location.search + hash; }   // <base href="../"> would send a bare # elsewhere
+  function place(key) { var m = new RegExp('^#' + key + '=([^&]*)').exec(location.hash); return m ? decodeURIComponent(m[1]) : ''; }
+  function view_(v) {
+    var was = body.dataset.view; body.dataset.view = v;
+    qa('.header > .switch .select-switch-option').forEach(function (k) { if (k.dataset.value === v && window.selectSwitchChoose) window.selectSwitchChoose(k); });
+    qa('.view-tab', view[v]).forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.value === v)); });
+    if (window.viewTabsPlace) window.viewTabsPlace(false);
+    if (v !== was && v !== 'chat') view[v].scrollTop = 0;
+    if (v === 'builder') level(); else if (v === 'skill') grow(kText);   // a hidden field has no height to measure
+  }
+  var steps = 0;   // how many of the browser's steps back are ours
+  function go(hash) { if ((location.hash || '') === hash) { route(); return; } steps++; history.pushState({ steps: steps }, '', at(hash)); route(); }
+  function swap(hash) { history.replaceState({ steps: steps }, '', at(hash)); route(); }
+  function route() {
+    var h = location.hash || '', s = /&session=([\w-]+)/.exec(h);
+    if (place('agent')) openTalk(place('agent'), s && s[1]); else { turn++; sid = ''; busy = false; }
+    if (place('agent')) return;
+    if (!ready && h && h !== '#skills' && h !== '#tools') return;   // read first; the address is looked at again then
+    if (place('build')) openBuilder(place('build')); else if (h === '#new') openBuilder(''); else if (place('skill')) openSkill(place('skill')); else if (h === '#newskill') newSkill();
+    else if (place('tool')) openTool(place('tool')); else if (h === '#skills') { drawSkills(); view_('skills'); } else if (h === '#tools') { drawTools(); view_('tools'); } else { drawAgents(); view_('agents'); }
+  }
+  function back(home) { if (steps > 0) history.back(); else swap(home); }
+  window.addEventListener('popstate', function (e) { steps = (e.state && e.state.steps) || 0; route(); });
+  document.addEventListener('tab-change', function (e) { var v = e.detail.value; go(v === 'agents' ? '' : '#' + v); });
+  qa('.header > .switch .select-switch').forEach(function (sw) { sw.addEventListener('switch-change', function (e) { go((e.detail.value === 'builder' ? '#build=' : '#agent=') + who); }); });
+  button(q('.headline', view.agents), 'new agent').addEventListener('click', function () { go('#new'); });
+  button(q('.headline', view.skills), 'new skill').addEventListener('click', function () { go('#newskill'); });
+  button(q('.top', K), 'back').addEventListener('click', function () { back('#skills'); }); button(q('.top', W), 'back').addEventListener('click', function () { back('#tools'); });
+  document.addEventListener('click', function (e) {   // links of our own stay in the page
+    var a = e.target.closest && e.target.closest('.aside a[href*="#"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); go('#' + a.getAttribute('href').split('#')[1]);
+  });
+
+  route();
+  var firm = function (p, take_) { return p.then(take_, function (err) { console.warn('agents page:', err); }); };
+  Promise.all([readAgents(), readSkills(), json('/sr/agents/tools').then(function (d) { tools = d.tools || []; }), readTalks(), firm(json('/sr/agents/limits'), function (d) { limits = d.limits || []; })])
+    .then(function () { ready = true; }, function (err) { ready = true; failed = 'The agents could not be read (' + err.message + ').'; })
+    .then(function () { drawSkills(); drawTools(); drawAgents(); route(); });
+  firm(json('/sr/agents/models'), function (d) { models = d.models || []; if (draft) drawModels(); if (place('agent')) headAgent('chat', agentOf(who)); });
+  readDrift().then(function () { if (ready) drawAgents(); if (draft && draft.id && !dirty() && pending(draft.id)) note('Saved, but not rolled out: the agent does not work with this version yet.', true); });
+})();

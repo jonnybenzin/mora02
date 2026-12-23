@@ -14,74 +14,25 @@
   var composer = q('.chat-composer'), sw = q('.llm-switcher .select-switch'), costEl = q('.llm-switcher .cost');
   if (!thread || !composer) return;
 
-  /* the drawn samples are the templates */
-  var tplUser = q('.chat-user', thread), tplAnswer = q('.chat-answer', thread);
-  if (!tplUser || !tplAnswer) return;
-  tplUser = tplUser.cloneNode(true); tplAnswer = tplAnswer.cloneNode(true);
-  var textNode = q(':scope > .body > .text', tplAnswer);
-  if (textNode && textNode.tagName !== 'DIV') {   // a plain sample: give it the prose box the Markdown blocks go into
-    var box = document.createElement('div'); box.className = 'text'; textNode.replaceWith(box);
-  } else if (textNode) { textNode.innerHTML = ''; }
-  while (thread.firstChild) thread.removeChild(thread.firstChild);
+  // the drawn samples are the templates (js/thread.js). An answer's name is written in the tone
+  // of the model's key in the switch (drawn there: green the local model, pink Claude's), on the
+  // step the answer's own green is drawn at. Stand-in until an answer is drawn per tone
+  // (user 2026-12-21: HAIKU stood in green).
+  var T = window.chatThread(thread, { scroller: content, tone: function (who) {
+    var key = sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) {
+      var l = k.querySelector('.label'); return l && l.textContent.trim() === who; });
+    return key && (/(?:^|\s)tone-([a-z]+)/.exec(key.className) || [])[1];
+  } });
+  if (!T) return;
 
   var sid = null, streaming = false;
-  /* When a message was said: the time, and the day before it when that is not today (a
-   * chat taken up again after a week reads "12 Dec 10:46", one from another year names it). */
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  function now(ts) {
-    var d = ts ? new Date(ts * 1000) : new Date(), today = new Date();
-    var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    if (d.toDateString() === today.toDateString()) return time;
-    return d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== today.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + time;
-  }
   // a session's cost: cents as usual, and a sum below one cent with the digits that show it
   // (one short answer from haiku is some 0.0005$ and stood there as 0.00$, user 2026-12-21)
   function money(v) { v = Number(v) || 0; return (v > 0 && v < 0.01 ? v.toFixed(4) : v.toFixed(2)) + '$'; }
   function modelLabel() { var lit = sw && sw.querySelector('.select-switch-option[aria-checked=true] .label'); return lit ? lit.textContent.trim() : 'Model'; }
   function modelKey(value) { return String(value || '').trim().toLowerCase().split(/\s+/)[0]; }
-  function nearBottom() { return content.scrollHeight - content.scrollTop - content.clientHeight < 120; }
-  function scrollDown(force) { if (force || nearBottom()) content.scrollTop = content.scrollHeight; }
-  function md(text) {
-    if (typeof marked === 'undefined') { var p = document.createElement('p'); p.textContent = text; return p.outerHTML; }
-    return marked.parse(text);
-  }
-  /* the drawn prose blocks carry typo classes (span.body.typo-prose-body); rendered
-   * Markdown tags get the same ones, so both read alike (the role map of the compiler) */
-  var DRESS = {'typo-prose-body': 'p, ul, ol, blockquote', 'typo-prose-h': 'h1, h2, h3, h4, h5, h6', 'typo-prose-code': 'pre', 'typo-prose-table': 'table'};
-  function dress(box) {
-    Object.keys(DRESS).forEach(function (cls) { box.querySelectorAll(':scope > ' + DRESS[cls].split(', ').join(', :scope > ')).forEach(function (n) { n.classList.add(cls); }); });
-  }
-  function highlight(el) {
-    if (typeof hljs === 'undefined') return;
-    el.querySelectorAll('pre code').forEach(function (c) { if (!c.dataset.highlighted) { try { hljs.highlightElement(c); } catch (e) {} } });
-  }
-
-  function addUser(text, ts) {
-    var el = tplUser.cloneNode(true);
-    q('.author', el).textContent = 'User'; q('.time', el).textContent = now(ts);
-    q('.content > .text', el).textContent = text; el.dataset.raw = text;
-    thread.appendChild(el); scrollDown(true); return el;
-  }
-  function addAnswer(label, ts) {
-    var el = tplAnswer.cloneNode(true);
-    el.setAttribute('aria-busy', 'true');
-    var who = label || modelLabel(), author = q('.author', el);
-    author.textContent = who; q('.time', el).textContent = now(ts);
-    // The name is written in the tone of the model's key in the switch (drawn there:
-    // green the local model, pink Claude's), on the step the answer's own green is drawn
-    // at. Stand-in until an answer is drawn per tone (user 2026-12-21: HAIKU stood in green).
-    var key = sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) {
-      var l = k.querySelector('.label'); return l && l.textContent.trim() === who; });
-    var tone = key && (/(?:^|\s)tone-([a-z]+)/.exec(key.className) || [])[1];
-    if (tone && tone !== 'green') author.style.color = 'var(--color-' + tone + '-60)';
-    thread.appendChild(el); scrollDown(true); return el;
-  }
-  function setAnswer(el, text, done) {
-    var box = q(':scope > .body > .text', el); if (!box) return;
-    box.innerHTML = md(text); dress(box); el.dataset.raw = text;
-    if (done) { el.removeAttribute('aria-busy'); highlight(box); }
-    scrollDown(false);
-  }
+  var addUser = T.user, setAnswer = T.set, scrollDown = T.down;
+  function addAnswer(label, ts) { return T.answer(label || modelLabel(), ts); }
 
   async function ensureSession() {
     if (sid) return sid;
@@ -107,11 +58,12 @@
     return label ? label.textContent.trim() : 'Pilot';
   }
   function showThread(d) {
-    while (thread.firstChild) thread.removeChild(thread.firstChild);
+    T.clear();
     (d.messages || []).forEach(function (m) {
       if (m.kind === 'run') { restoreRun(m.data || {}, m.timestamp); return; }   // a command's run: its card again, where it stood
       if ((m.kind || 'text') !== 'text') return;
       if (m.role === 'user') addUser(m.content, m.timestamp);
+      else if (m.data && m.data.agent) agentTalk.say(T, addAnswer(agentName(m.data.agent), m.timestamp), m);
       else setAnswer(addAnswer(labelOf(m.model), m.timestamp), m.content || '', true);
     });
     var key = keyOf(d.model);
@@ -120,13 +72,16 @@
     scrollDown(true);
   }
   async function openSession(id) {   // true when the session is there and now shown
-    if (streaming || !id) return false;
+    if ((streaming && !agent) || !id) return false;   // an agent's turn goes on without this page; it can be left
     try {
       var r = await fetch(API_BASE + '/session/' + encodeURIComponent(id) + '/messages');
       if (!r.ok) return false;
       var d = await r.json();
-      sid = id; try { sessionStorage.setItem('pilot_next_sid', sid); } catch (e) {}
+      sid = id; streaming = false; try { sessionStorage.setItem('pilot_next_sid', sid); } catch (e) {}
+      talkingTo(d.agent || '');
       showThread(d);
+      if (d.busy) attend(sid, d.agent);   // the agent is still at it: the turn goes on without the page
+      else if (d.agent && d.messages.length && d.messages[d.messages.length - 1].role === 'user') agentTalk.gone(T, addAnswer(agentName(d.agent)));
       window.pageFade(thread.closest('.content'));   // another chat in the same page
       return true;
     } catch (e) { return false; }
@@ -136,9 +91,9 @@
    * the pilot hands out a new session. The one left is not lost - what was said in it is
    * kept and stands in the list of sessions; a chat nobody wrote in leaves no trace. */
   async function newChat() {   // true when the new chat stands
-    if (streaming) return false;
-    sid = null; try { sessionStorage.removeItem('pilot_next_sid'); } catch (e) {}
-    while (thread.firstChild) thread.removeChild(thread.firstChild);
+    if (streaming && !agent) return false;
+    streaming = false; sid = null; try { sessionStorage.removeItem('pilot_next_sid'); } catch (e) {}
+    talkingTo(''); T.clear();
     if (costEl) costEl.textContent = '0.00$';
     window.pageFade(thread.closest('.content'));
     try { await ensureSession(); } catch (e) { return false; }
@@ -147,6 +102,46 @@
     return true;
   }
   window.chatNew = newChat;
+
+  /* ── talking to an agent ─────────────────────────────────────────────────
+   * "/recherche <question>" starts a conversation with that agent: always a new one, a
+   * session of its own (user 2026-12-23), and every further message goes there until "/end",
+   * "New Chat" or another session. The agent's session is listed and opened like any other;
+   * it also stands on the agent's own page (next/agents.html). */
+  var agent = '', agents = [];
+  var rosterLoaded = agentTalk.roster().then(function (list) { agents = list; }, function (err) { console.warn('the agents could not be read', err); });
+  var field = q('.field textarea', composer), said = field && (field.getAttribute('placeholder') || '');
+  function agentName(id) { var a = agents.filter(function (x) { return x.id === id; })[0]; return a ? a.label : id; }
+  function talkingTo(id) {
+    agent = id; if (sw) sw.classList.toggle('is-hidden', !!id);   // which model answers is the agent's own setting
+    if (field) field.setAttribute('placeholder', id ? 'Message ' + agentName(id) + ' ... "/end" leaves' : said);
+  }
+  function agentCall(text) {   // {agent, text} when the line calls one
+    var m = /^\/([a-z0-9][a-z0-9-]*)(?:\s+([\s\S]*))?$/i.exec(text.trim()); if (!m) return null;
+    var a = agents.filter(function (x) { return x.id === m[1].toLowerCase(); })[0];
+    return a ? { agent: a, text: (m[2] || '').trim() } : null;
+  }
+  function attend(id, who, el) {   // the answer that is on its way, in the thread
+    streaming = true; el = el || addAnswer(agentName(who));
+    agentTalk.follow(T, el, id, function () { return sid === id && document.contains(el); }).then(function (stood) {
+      if (!stood) return;
+      streaming = false; refreshCost(); if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();
+    });
+  }
+  async function tell(text) {   // one message to the agent this session is with
+    if (streaming || !text.trim()) return;
+    var id = await ensureSession(), who = agent; streaming = true;
+    addUser(text); var el = addAnswer(agentName(who));
+    try { await agentTalk.ask(id, who, text); } catch (err) { setAnswer(el, '**Error:** ' + err.message, true); streaming = false; return; }
+    if (sid === id) attend(id, who, el);
+  }
+  async function call(hit) {
+    if (streaming && !agent) return;
+    if (thread.firstChild || agent) { if (!await newChat()) return; }
+    talkingTo(hit.agent.id);
+    var words = hit.text || hit.agent.opening;
+    if (words) tell(words); else if (field) field.focus();   // nothing to ask yet: the next line is for the agent
+  }
 
   async function refreshCost() {
     if (!sid || !costEl) return;
@@ -268,10 +263,11 @@
     var box = q(':scope > .suggestions', composer), sample = box && q('.select-chip', box);
     if (!sample) return;
     Array.prototype.slice.call(box.querySelectorAll('.select-chip')).forEach(function (chip) { if (chip !== sample) chip.remove(); });
-    Object.keys(FAMILY_COMMANDS).concat(Object.keys(COMMANDS), Object.keys(PLAIN)).forEach(function (cmd, i) {
+    var CALLS = {}; agents.forEach(function (a) { CALLS['/' + a.id] = a.label + ': ' + a.description; });
+    Object.keys(FAMILY_COMMANDS).concat(Object.keys(COMMANDS), Object.keys(PLAIN), Object.keys(CALLS)).forEach(function (cmd, i) {
       var fam = FAMILIES[FAMILY_COMMANDS[cmd]];
       var chip = i ? sample.cloneNode(true) : sample, op = fam ? { plain: fam.label + ': ' + fam.ops.map(function (n) { return (OPS[n] || {}).label || n; }).join(', ') }
-                                                           : OPS[COMMANDS[cmd]] || { plain: PLAIN[cmd] };
+                                                           : OPS[COMMANDS[cmd]] || { plain: PLAIN[cmd] || CALLS[cmd] };
       var words = [].filter.call(chip.childNodes, function (n) { return n.nodeType === 3; })[0];
       if (words) words.nodeValue = cmd; else chip.insertBefore(document.createTextNode(cmd), chip.firstChild);
       chip.setAttribute('aria-pressed', 'false');
@@ -279,7 +275,7 @@
       if (i) box.appendChild(chip);
     });
   }
-  opsLoaded.then(fillSuggestions);
+  Promise.all([opsLoaded, rosterLoaded]).then(fillSuggestions);
   function complete(f) { return !!(f && f.default && f.edit && f.busy && f.done); }
   // the faces of an op: its family's where they are drawn (one form for all its modes), else its own
   function facesOf(op) { var fam = OPS[op] && OPS[op].family; return fam && FAMILIES[fam] && complete(faces[fam]) ? faces[fam] : faces[op]; }
@@ -871,6 +867,11 @@
     var text = (e.detail && e.detail.text) || '', cmd = e.detail && e.detail.command;
     var clear = function () { var ta = q('.field textarea', composer); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } };
     var op = cmd && commandOp(cmd.trim());
+    var line = (cmd ? cmd + ' ' : '') + text, disarm = function () { var armed = q(':scope > .field > .select-chip', composer); if (armed) armed.click(); };
+    if (!op && /^\/(end|ende|exit)\s*$/i.test(line)) { clear(); disarm(); if (agent) newChat(); return; }
+    var hit = !op && agentCall(line);
+    if (hit) { clear(); disarm(); call(hit); return; }
+    if (!op && agent) { if (streaming) return; clear(); disarm(); tell(line); return; }   // what was typed stays while the agent is at it
     if (op) {   // a command with drawn faces opens as a run, with or without text
       Promise.all([facesLoaded, opsLoaded]).then(function () {
         if (hasFaces(op)) {
@@ -903,17 +904,12 @@
     } catch (err) { console.warn('model switch failed', err); }
   });
 
-  /* copy: the action of a message copies its raw text */
-  thread.addEventListener('click', function (e) {
-    var t = e.target.closest('.actions .trigger[aria-label=copy]'); if (!t) return;
-    var msg = t.closest('.chat-user, .chat-answer'); if (!msg || !navigator.clipboard) return;
-    navigator.clipboard.writeText(msg.dataset.raw || msg.textContent.trim());
-  });
-
   if (typeof marked !== 'undefined' && marked.setOptions) marked.setOptions({ breaks: true, gfm: true });
   /* at start: the chat this tab was in comes back; one the pilot no longer knows (nothing
    * was ever said in it and the pilot was restarted) gives way to a new one */
   (async function () {
+    // a conversation with an agent is written with its name; a roster that is slow to come does not hold the chat up
+    await Promise.race([rosterLoaded, new Promise(function (go) { setTimeout(go, 1500); })]);
     var held = null; try { held = sessionStorage.getItem('pilot_next_sid') || null; } catch (e) {}
     if (held && await openSession(held)) return;
     if (held) { try { sessionStorage.removeItem('pilot_next_sid'); } catch (e) {} }

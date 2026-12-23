@@ -1016,7 +1016,7 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
     if (e.key === 'Enter' && !e.shiftKey) {
       if (open) {
         var hit = marked(c) || visible(c)[0];
-        if (hit) arm(c, hit, '');
+        if (hit) arm(c, hit, ''); else { setOpen(c, false); submit(c); }   // no command of that name: the line goes as it is
       } else {
         submit(c);
       }
@@ -1751,11 +1751,11 @@ document.addEventListener('click', function (e) {
  *                           always shows one chat: a new one from here, a kept one from
  *                           the list of sessions below. On the chat screen it starts in
  *                           place; from another screen it goes there with no session held.
- *   "Flows", "Library"      its screen; the entry of the screen one is on is the current page.
+ *   "Flows", "Agents", "Library"  its screen; the entry of the screen one is on is the current page.
  * An entry whose screen is not built yet is disabled: it looks it and goes nowhere (a bare
  * "#" would leave the screen, the screens read their links from the UI's root). */
 (function () {
-  var SCREENS = { 'flows': 'next/flows.html', 'library': 'next/library.html' };
+  var SCREENS = { 'flows': 'next/flows.html', 'library': 'next/library.html', 'agents': 'next/agents.html' };
   var NEW_CHAT = { 'new chat': true, 'chat': true };
   var screen = document.body.dataset.screen || '';
   document.querySelectorAll('.sidebar > .menu .nav-menu').forEach(function (entry) {

@@ -1,0 +1,106 @@
+/* The mechanics of the agents' page (js/screen-agents.js). The look is compiled from Penpot
+   (next/agents.css). Hand-written. `:not(#_)` carries the weight of an id, as in screen-library.css. */
+
+body[data-screen="agents"]:not(#_) .is-hidden { display: none; }
+body[data-screen="agents"]:not(#_) .none { margin: 0; color: var(--ink-muted); }
+body[data-screen="agents"]:not(#_) :is(.card-teaser, .list-row, .card-mini, .take-out) { cursor: pointer; }
+body[data-screen="agents"]:not(#_) :is(.card-teaser, .list-row, .card-mini, .card-mini > .header > .title, .take-out):focus-visible { outline: 1px solid var(--ink-muted); outline-offset: 2px; }
+
+/* as many cards in a line as there is room for, not as many as were drawn */
+body[data-screen="agents"]:not(#_) .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(223px, 1fr)); gap: var(--space-016); }
+body[data-screen="agents"]:not(#_) .card-teaser { width: auto; min-width: 0; }
+body[data-screen="agents"]:not(#_) .card-teaser > .media { background-size: cover; background-position: center; image-rendering: pixelated; }
+body[data-screen="agents"]:not(#_) .card-teaser .text.last { opacity: .7; white-space: nowrap; }
+
+body[data-screen="agents"]:not(#_) .card-teaser .text { height: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+
+/* rows: the name keeps its column, what it does one line, who uses it beside it */
+body[data-screen="agents"]:not(#_) .list-row { min-height: 44px; }
+body[data-screen="agents"]:not(#_) .list-row > .title { flex: 0 0 150px; min-width: 0; }
+body[data-screen="agents"]:not(#_) .list-row > .text { flex: 1 1 0; min-width: 0; -webkit-line-clamp: 1; }
+body[data-screen="agents"]:not(#_) .list-row > .meta { flex: 0 0 60px; }
+body[data-screen="agents"]:not(#_) .list-row > .badge { flex: 0 0 auto; width: 300px; display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: center; gap: 4px; height: auto; padding-block: 6px; }
+
+/* the conversation: the thread moves, what one writes in and the list beside it stay */
+body[data-screen="agents"]:not(#_) .content[data-view="chat"] { padding-bottom: 0; }
+body[data-screen="agents"]:not(#_) .content[data-view="chat"] .talk { min-width: 0; max-width: 760px; margin-inline: auto; min-height: calc(100dvh - var(--shell-header-h, 80px)); }
+body[data-screen="agents"]:not(#_) .content[data-view="chat"] .chat-thread { flex: 1 0 auto; height: auto; }
+body[data-screen="agents"]:not(#_) .content[data-view="chat"] .chat-composer { position: sticky; bottom: 0; z-index: 2; background: color-mix(in srgb, #000 40%, var(--surface-page)); margin-bottom: var(--space-016); }
+body[data-screen="agents"][data-view="chat"]:not(#_) .body > .footer, body[data-screen="agents"][data-view="builder"]:not(#_) .body > .footer { display: none; }
+body[data-screen="agents"]:not(#_) .chat-thread > .lead { margin: 0; color: var(--ink-muted); }
+body[data-screen="agents"]:not(#_) .content[data-view="chat"] .aside, body[data-screen="agents"]:not(#_) .content[data-view="builder"] .sidebar-vocab {
+  flex: none; position: sticky; top: 0; /* counted from the padding, which is the header's height */
+  align-self: flex-start; max-height: calc(100dvh - var(--shell-header-h, 80px) - 16px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent;
+}
+body[data-screen="agents"]:not(#_) .aside .nav-text { max-width: 100%; }
+body[data-screen="agents"]:not(#_) .aside .nav-text > .label { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+body[data-screen="agents"]:not(#_) .aside .nav-text[aria-current] > .label { color: var(--ink-primary); }
+
+/* the builder */
+body[data-screen="agents"]:not(#_) .blocks { min-width: 0; }
+body[data-screen="agents"]:not(#_) .block { height: auto; }
+body[data-screen="agents"]:not(#_) .block [class^="row-"], body[data-screen="agents"]:not(#_) .editor > [class^="row-"] { margin-inline: 0; }   /* in a form a row brings its margin; the block has one */
+body[data-screen="agents"]:not(#_) .block .note { white-space: normal; }
+body[data-screen="agents"]:not(#_) .block .note.is-cloud { color: var(--color-orange-60); }
+body[data-screen="agents"]:not(#_) .state.is-bad .note { color: var(--color-red-60); }
+body[data-screen="agents"]:not(#_) .state .note { white-space: normal; }
+body[data-screen="agents"]:not(#_) textarea.input-field { overflow: hidden; resize: none; max-height: none; }
+body[data-screen="agents"]:not(#_) .pair textarea.input-field { height: 340px; overflow: auto; resize: vertical; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }   /* a prompt runs long: it moves in its field, the page stays short */
+body[data-screen="agents"]:not(#_) .order-form textarea.input-field { height: 72px; }
+
+/* side by side while there is room (two texts from about 500 px on), under one another below that */
+body[data-screen="agents"]:not(#_) :is(.fields, .facts, .pair, .mixers) { flex-wrap: wrap; }
+body[data-screen="agents"]:not(#_) .fields { row-gap: 0; }
+body[data-screen="agents"]:not(#_) .fields > .row-textarea-full { flex: 1 1 240px; min-width: 0; }
+body[data-screen="agents"]:not(#_) .facts { row-gap: 0; }
+body[data-screen="agents"]:not(#_) .facts > .row-pulldown-third { flex: 1 1 260px; min-width: 0; }
+body[data-screen="agents"]:not(#_) .facts > * { flex-wrap: nowrap; }
+body[data-screen="agents"]:not(#_) .facts .cell-label { width: auto; flex: none; }   /* as wide as its word, the field takes the rest */
+body[data-screen="agents"]:not(#_) .facts .cell-label > .label { white-space: nowrap; width: auto; min-width: 0; }
+body[data-screen="agents"]:not(#_) .facts .cell-field { min-width: 0; }
+body[data-screen="agents"]:not(#_) .facts > .row-toggle-half { width: auto; flex: none; }
+body[data-screen="agents"]:not(#_) .facts > .row-toggle-half > .cell-field { flex: none; width: auto; }
+body[data-screen="agents"]:not(#_) .pair { align-items: stretch; row-gap: var(--space-016); }
+body[data-screen="agents"]:not(#_) .pair > .block { flex: 1 1 340px; min-width: 0; }
+body[data-screen="agents"]:not(#_) .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-012); padding: 2px; }   /* the edge of a card stands outside it */
+body[data-screen="agents"]:not(#_) .sidebar-vocab .content-inner { padding: 2px; }
+body[data-screen="agents"]:not(#_) :is(.minis, .order-cards) > .card-mini { width: auto; min-width: 0; }
+body[data-screen="agents"]:not(#_) .minis > :is(.card-mini--large, .none) { grid-column: 1 / -1; }
+body[data-screen="agents"]:not(#_) .card-mini > .text { white-space: normal; }
+body[data-screen="agents"]:not(#_) .take-out { opacity: .5; }
+body[data-screen="agents"]:not(#_) .take-out:is(:hover, :focus-visible) { opacity: 1; }
+body[data-screen="agents"]:not(#_) .order-form > [class^="row-"]:not(.row-textarea-full) { flex-wrap: nowrap; }
+body[data-screen="agents"]:not(#_) .order-form .cell-field { min-width: 0; }
+body[data-screen="agents"]:not(#_) .order-form { opacity: .5; }   /* drawn, not built */
+
+/* the limits: the sliders share the line, a name may take two lines */
+body[data-screen="agents"]:not(#_) .mixers { row-gap: var(--space-016); }
+body[data-screen="agents"]:not(#_) .mixers > .input-mixer-labeled { flex: 1 1 72px; width: auto; min-width: 0; }
+body[data-screen="agents"]:not(#_) .mixers > .input-mixer-labeled > .label { width: auto; max-width: 84px; min-height: 2lh; text-align: center; white-space: normal; overflow: visible; }
+body[data-screen="agents"]:not(#_) .mixers > .input-mixer-labeled.is-default > .value { opacity: .5; }   /* nobody set it: what counts then */
+body[data-screen="agents"]:not(#_) .mixers > .input-mixer-labeled.is-disabled { opacity: .4; cursor: default; }
+body[data-screen="agents"]:not(#_) .input--textarea { height: auto; }
+body[data-screen="agents"]:not(#_) .select-chip.is-blank { opacity: .55; }   /* a file the agent does not have */
+body[data-screen="agents"]:not(#_) .content[data-view="builder"].is-taking .blocks { outline: 1px dashed var(--ink-muted); outline-offset: 6px; }
+body[data-screen="agents"]:not(#_) .sidebar-vocab { height: auto; }
+body[data-screen="agents"]:not(#_) .sidebar-vocab .content-inner { display: flex; flex-wrap: wrap; gap: var(--space-008); }
+
+body[data-screen="agents"]:not(#_) .content[data-view="builder"] { padding-bottom: var(--space-032); }
+body[data-screen="agents"]:not(#_) .input--textarea:has(> textarea:not(:placeholder-shown)) > .label { display: none; }   /* "Your input" says nothing over what stands there */
+
+/* a skill, a tool */
+body[data-screen="agents"]:not(#_) :is(.editor, .article) { min-width: 0; }
+body[data-screen="agents"]:not(#_) :is(.editor, .article) > .title { white-space: normal; overflow-wrap: anywhere; }
+body[data-screen="agents"]:not(#_) .article .description, body[data-screen="agents"]:not(#_) .take .what { white-space: pre-line; display: block; overflow: visible; }
+body[data-screen="agents"]:not(#_) .content[data-view="skill"] .select-chip-row { flex-wrap: wrap; width: 100%; max-width: none; }
+body[data-screen="agents"]:not(#_) .content[data-view="skill"] textarea { font-family: var(--font-family-brand), monospace; line-height: 1.5; }
+body[data-screen="agents"]:not(#_) .file-name { height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: var(--color-gray-00); color: var(--ink-primary); }
+body[data-screen="agents"]:not(#_) .actions > .none { align-self: center; }
+
+@media (max-width: 1100px) {   /* no room beside: what stood there stands under */
+  body[data-screen="agents"]:not(#_) .cols { flex-direction: column; }
+  body[data-screen="agents"]:not(#_) .cols > * { width: 100%; flex: none; }
+  body[data-screen="agents"]:not(#_) .content .aside, body[data-screen="agents"]:not(#_) .content[data-view="builder"] .sidebar-vocab { position: static; max-height: none; width: 100%; }
+  body[data-screen="agents"]:not(#_) .content[data-view="builder"] .sidebar-vocab { order: -1; }
+  body[data-screen="agents"]:not(#_) .list-row > .badge { width: 160px; }
+}
