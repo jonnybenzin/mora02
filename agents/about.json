@@ -1,0 +1,353 @@
+{
+  "_comment": [
+    "What a PERSON reads about each tool and skill, on the cards and on the page of a tool.",
+    "Not what the model reads: that is the description in mcp_tools.py or in SKILL.md, and changing it changes what an agent does. Changing a text here changes nothing but the text.",
+    "Key: the bare name of a tool of the house, or the id of a gateway tool; `gateway:` in front where both have one of the same name.",
+    "`code` is where it is done, `touches` what it reaches. tests/agents/test_tool_about.py holds that every tool has an entry and that every file named here exists."
+  ],
+  "tools": {
+    "web_search": {
+      "does": "Searches the web with several wordings at once and returns titles, addresses and short excerpts.",
+      "good_for": "Finding out which pages exist on a subject. The agent then opens the good ones with web_read.",
+      "careful": "The search words leave the house: our own SearXNG passes them on to search engines.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _web_search",
+        "lib/mora02_core/src/mora02_core/web/client.py · search_many"
+      ],
+      "touches": [
+        "SearXNG (on this machine)",
+        "search engines on the web"
+      ]
+    },
+    "web_read": {
+      "does": "Downloads web pages and hands the agent their plain text.",
+      "good_for": "Reading what a page really says instead of guessing from the excerpt.",
+      "careful": "No browser: a page that builds itself with JavaScript comes back empty. Long pages are cut at the limit \"Characters per page\". The site sees the visit.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _web_read",
+        "lib/mora02_core/src/mora02_core/web/client.py · fetch"
+      ],
+      "touches": [
+        "the web pages themselves"
+      ]
+    },
+    "note": {
+      "does": "Writes down what the agent just read: the finding, its source and any restriction.",
+      "good_for": "Keeping facts straight in a long research, so that the answer is built on notes and not on memory.",
+      "careful": "The notes are kept in memory only, the last 300. They are gone when script-runner restarts.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _call, note"
+      ],
+      "touches": [
+        "memory of script-runner"
+      ]
+    },
+    "notes_review": {
+      "does": "Hands the agent all its notes again and works out which points are still open or rest on one source.",
+      "good_for": "The last look before the answer is written.",
+      "careful": "It only knows what was noted. A page that was read and not noted does not appear.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _call, notes_review"
+      ],
+      "touches": [
+        "memory of script-runner"
+      ]
+    },
+    "verify": {
+      "does": "Records that a fact was checked at its source: confirmed, contradicted or not found.",
+      "good_for": "Prices, versions, sizes and dates that a decision hangs on.",
+      "careful": "It does not check by itself, it books the check. It refuses when the page was not really read in this turn.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _record_check"
+      ],
+      "touches": [
+        "memory of script-runner"
+      ]
+    },
+    "flows_list": {
+      "does": "Lists all saved flows with name, description and number of steps.",
+      "good_for": "Finding the right flow before one is started or built.",
+      "careful": "Harmless, it only reads.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _flows_list_sync",
+        "lib/mora02_core/src/mora02_core/pipeline/spec.py · list_specs"
+      ],
+      "touches": [
+        "the flow library"
+      ]
+    },
+    "flow_run": {
+      "does": "Really starts a saved flow.",
+      "good_for": "Having something made: a picture, a clip, a post.",
+      "careful": "The widest tool of the house: a flow may post, send messages or call a cloud model. It stops only where the flow has a gate. The gate's question goes to your inbox and the agent cannot answer it.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _flow_run",
+        "lib/mora02_core/src/mora02_core/pipeline/lobster.py"
+      ],
+      "touches": [
+        "everything the flow uses",
+        "your inbox"
+      ]
+    },
+    "run_status": {
+      "does": "Looks up how far a started flow is, step by step.",
+      "good_for": "Answering \"is it done yet\" and naming the step that failed.",
+      "careful": "Harmless, it only reads.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _run_status",
+        "lib/mora02_core/src/mora02_core/pipeline/runlog.py · read_events"
+      ],
+      "touches": [
+        "the run logs"
+      ]
+    },
+    "flow_ops": {
+      "does": "Lists the steps a flow can be made of, and what can follow which.",
+      "good_for": "Building a flow: the agent sees what exists instead of inventing steps.",
+      "careful": "Harmless, it only reads.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _flow_ops",
+        "lib/mora02_core/src/mora02_core/pipeline/vocab.py · slim"
+      ],
+      "touches": [
+        "the vocabulary in the code"
+      ]
+    },
+    "flow_check": {
+      "does": "Checks a draft of a flow for mistakes: unknown steps, missing values, wrong connections.",
+      "good_for": "Every draft, before you see it.",
+      "careful": "Harmless. It checks the form, not whether the result is what you want.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _flow_check",
+        "lib/mora02_core/src/mora02_core/pipeline/spec.py · check_flow"
+      ],
+      "touches": [
+        "nothing"
+      ]
+    },
+    "flow_save": {
+      "does": "Saves a flow in the library. It does not start it.",
+      "good_for": "Keeping a flow you agreed to. It then stands in the flow builder.",
+      "careful": "An existing flow is replaced only when the agent says so explicitly.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _flow_save",
+        "lib/mora02_core/src/mora02_core/pipeline/spec.py · save_flow"
+      ],
+      "touches": [
+        "the flow library"
+      ]
+    },
+    "read": {
+      "does": "Reads files in the agent's own folder.",
+      "good_for": "How an agent gets at its skills. Without it a skill is only a title.",
+      "careful": "Harmless, it only reads.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the agent's folder"
+      ]
+    },
+    "memory_get": {
+      "does": "Fetches one note from OpenClaw's own memory.",
+      "good_for": "Nothing here at the moment: our agents do not use that memory.",
+      "careful": "Harmless, it only reads.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "OpenClaw's memory"
+      ]
+    },
+    "memory_search": {
+      "does": "Searches OpenClaw's own memory.",
+      "good_for": "Nothing here at the moment: our agents do not use that memory.",
+      "careful": "Harmless, it only reads.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "OpenClaw's memory"
+      ]
+    },
+    "session_status": {
+      "does": "Tells the agent which model it runs on and how full its context is.",
+      "good_for": "Looking into problems.",
+      "careful": "Harmless.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "its own conversation"
+      ]
+    },
+    "write": {
+      "does": "Creates files in the agent's folder or overwrites them.",
+      "good_for": "An agent that is to leave files behind. None of ours needs it.",
+      "careful": "The agent's rules are files too: with this it can rewrite them.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the agent's folder"
+      ]
+    },
+    "edit": {
+      "does": "Changes parts of a file in the agent's folder.",
+      "good_for": "An agent that maintains files. None of ours needs it.",
+      "careful": "In our test a model used it to rewrite the rule that forbade it something.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the agent's folder"
+      ]
+    },
+    "apply_patch": {
+      "does": "Changes several places in files at once.",
+      "good_for": "Programming work. None of our agents does any.",
+      "careful": "Like edit: the agent can get at its own rules.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the agent's folder"
+      ]
+    },
+    "skill_workshop": {
+      "does": "Lets the agent write and change skills by itself.",
+      "good_for": "Agents that are to teach themselves. We write skills by hand, under Skills.",
+      "careful": "In our test a model used it to change its own rules.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the agent's skills"
+      ]
+    },
+    "browser": {
+      "does": "Operates a real browser: opens pages, clicks, types.",
+      "good_for": "Pages that web_read cannot read. Not in use here.",
+      "careful": "It can fill in and send forms. What it does is not recorded by us.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "any web page"
+      ]
+    },
+    "cron": {
+      "does": "Lets the agent put itself on a timer.",
+      "good_for": "Regular work. We want to solve that with standing orders, where you see and stop it.",
+      "careful": "The agent goes on working when nobody is watching.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "OpenClaw's timer"
+      ]
+    },
+    "exec": {
+      "does": "Runs any command in OpenClaw's container.",
+      "good_for": "Technical agents. None of ours needs it.",
+      "careful": "The most powerful of all: with this every other lock can be got around. Do not grant it.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the whole OpenClaw container"
+      ]
+    },
+    "process": {
+      "does": "Watches and stops commands that were started with exec.",
+      "good_for": "Only together with exec.",
+      "careful": "Belongs to exec: do not grant it.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the whole OpenClaw container"
+      ]
+    },
+    "message": {
+      "does": "Sends messages, for example by Signal.",
+      "good_for": "An agent that is to report by itself. Today flows do that, with a gate.",
+      "careful": "The message goes out at once, nobody is asked.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "Signal"
+      ]
+    },
+    "sessions_send": {
+      "does": "Writes a message into the conversation of another agent.",
+      "good_for": "Agents that work together. Not in use here.",
+      "careful": "An agent can have another one do what it may not do itself.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the other agents"
+      ]
+    },
+    "sessions_spawn": {
+      "does": "Starts a second agent that works for the first one.",
+      "good_for": "Splitting up large tasks. Not in use here.",
+      "careful": "In our test the helper had tools that were forbidden to the first agent. Do not grant it.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the other agents"
+      ]
+    },
+    "lobster": {
+      "does": "Starts flows directly in OpenClaw, past our own way.",
+      "good_for": "Nothing. Our way is flow_run.",
+      "careful": "It ignores the gates: things would go out without your yes. Never grant it.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "everything a flow uses"
+      ]
+    },
+    "web_fetch": {
+      "does": "Downloads a web page through OpenClaw.",
+      "good_for": "Nothing we do not have: web_read does the same.",
+      "careful": "We do not see what was read, so sources cannot be checked.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "the web pages themselves"
+      ]
+    },
+    "gateway:web_search": {
+      "does": "Searches the web through OpenClaw and an outside provider.",
+      "good_for": "Nothing we do not have: the house's web_search does the same.",
+      "careful": "The questions go to an outside provider, and we do not see what was found.",
+      "code": [
+        "OpenClaw"
+      ],
+      "touches": [
+        "an outside search provider"
+      ]
+    }
+  },
+  "skills": {
+    "recherche": {
+      "does": "How to research: search broadly, read, take notes, check what matters, then answer."
+    },
+    "briefing": {
+      "does": "How to interview you for a job: one question after the other, then a check for gaps. For research and for creative work."
+    },
+    "flow-author": {
+      "does": "How to turn a wish into a flow: ask, draft, check, show it to you, save."
+    },
+    "pipeline-run": {
+      "does": "How to run a flow: find the right one, ask you for what it needs, start it, report."
+    }
+  }
+}

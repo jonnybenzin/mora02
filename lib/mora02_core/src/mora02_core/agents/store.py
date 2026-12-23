@@ -575,6 +575,21 @@ def _front_matter(text: str) -> dict:
     return meta
 
 
+def about_texts(rt: Roots | None = None) -> dict:
+    """What a person reads about tools and skills (<platform>/about.json).
+
+    Apart from what a model reads on purpose: a model acts on its text, so making
+    that one clearer for people would change what agents do. Missing or broken, the
+    pages fall back on the model's text.
+    """
+    try:
+        data = json.loads((_r(rt).platform / "about.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    return {k: data[k] if isinstance(data.get(k), dict) else {} for k in ("tools", "skills")}
+
+
 def builtin_tools(rt: Roots | None = None) -> list[dict]:
     """The gateway's own tools, as curated in <platform>/tools.json.
 

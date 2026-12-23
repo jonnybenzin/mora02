@@ -55,6 +55,7 @@ if python3 -c "import fastapi" 2>/dev/null; then
     run python3 tests/agents/test_source_check.py
     run python3 tests/agents/test_mcp_input.py
     run python3 tests/agents/test_flow_author_tools.py
+    run python3 tests/agents/test_tool_about.py
 else
     echo
     echo "=== test_source_check.py + test_mcp_input.py: SKIPPED ==="

@@ -27,11 +27,11 @@ from mcp_tools import (TOOLS, TurnBusy, begin_turn, checks_earlier, checks_since
                        notes_since, open_notes, reviewed_this_turn,
                        single_source_notes, turn_progress, urls_since)
 from mora02_core import auth, pricing
-from mora02_core.agents import AgentError, ask, listing, session_key
+from mora02_core.agents import AgentError, ask, calls, listing, session_key
 from mora02_core.agents import models as gateway_models
 from mora02_core.agents import deploy as deploy_mod
 from mora02_core.agents.store import (LIMITS, NoRoot, NotFound, StoreError,
-                                      builtin_tools, effective_limits,
+                                      about_texts, builtin_tools, effective_limits,
                                       instance_detail, is_local_model, iter_instances,
                                       load_manifest, mcp_tool_risk,
                                       roots, save_instance, save_skill, skill_detail,
@@ -251,7 +251,10 @@ def get_limits():
 @router.get("/agents/skills")
 def get_skills():
     try:
-        return {"skills": skills_catalog(ROOTS)}
+        about = about_texts(ROOTS)["skills"]
+        # `does` is for people; `description` stays what the agent reads.
+        return {"skills": [{**s, "does": (about.get(s.get("name")) or {}).get("does", "")}
+                           for s in skills_catalog(ROOTS)]}
     except StoreError as e:
         raise _store_error(e)
 
@@ -279,6 +282,18 @@ def put_skill(name: str, req: SkillSave):
         raise _store_error(e)
 
 
+def _for_people(entry: dict | None) -> dict:
+    """The words a person reads: they stand on the card in place of the model's."""
+    return {"what": entry["does"], "about": entry} if entry and entry.get("does") else {}
+
+
+@router.get("/agents/tools/{tool_id}/calls")
+def get_tool_calls(tool_id: str, limit: int = 12):
+    """The newest calls of one tool: when, by which agent, with what, what came back."""
+    name = tool_id.split("__", 1)[1] if "__" in tool_id else f"gateway:{tool_id}"
+    return calls.recent(name, min(max(limit, 1), 100))
+
+
 @router.get("/agents/tools")
 def get_tools():
     """Every tool an allow list may name, with what each one does.
@@ -297,6 +312,7 @@ def get_tools():
             server = names[0]
     except (OSError, ValueError):
         pass
+    about = about_texts(ROOTS)["tools"]
     mcp = [{
         "id": f"{server}__{t['name']}",
         "risk": mcp_tool_risk(t["name"], ROOTS),
@@ -308,8 +324,11 @@ def get_tools():
                     "required": k in (t.get("inputSchema", {}).get("required") or [])}
                    for k, v in (t.get("inputSchema", {}).get("properties") or {}).items()],
         "source": "mcp",
+        **_for_people(about.get(t["name"])),
     } for t in TOOLS]
-    builtin = [{**t, "source": "gateway"} for t in builtin_tools(ROOTS)]
+    builtin = [{**t, "source": "gateway",
+                **_for_people(about.get(f"gateway:{t['id']}") or about.get(t["id"]))}
+               for t in builtin_tools(ROOTS)]
     return {"tools": mcp + builtin}
 
 
@@ -475,7 +494,7 @@ async def post_agent_message(agent_id: str, req: AgentMessage):
                    f"for it. Try again when it has finished.",
         )
     try:
-        started = begin_turn(limits if isinstance(limits, dict) else None, session=sess)
+        started = begin_turn(limits if isinstance(limits, dict) else None, session=sess, agent=agent_id)
     except TurnBusy as e:
         # The lock says otherwise, so this is a turn nobody is waiting for any
         # more -- an abandoned one whose registers were never released.
@@ -504,6 +523,11 @@ async def post_agent_message(agent_id: str, req: AgentMessage):
         # Every exit, so a failed turn stops reporting itself as running.
         end_turn()
         _TURN_LOCK.release()
+
+    # The house's own tools record each call themselves (mcp_tools). Of the gateway's we
+    # learn only that they were used, not with what.
+    for used in sorted({str(u) for u in result.get("tools_used") or [] if "__" not in str(u)}):
+        await asyncio.to_thread(calls.record, f"gateway:{used}", agent=agent_id)
 
     # What the web tools really touched during this turn. Not decoration: a
     # citation that is not in `sources.read` was not read, and that is a fact

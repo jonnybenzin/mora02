@@ -81,6 +81,7 @@ import httpx
 from fastapi import APIRouter, Request, Response
 
 from mora02_core import web
+from mora02_core.agents import calls
 from mora02_core.agents.store import LIMIT_DEFAULTS
 from mora02_core._common import get_logger
 from mora02_core.pipeline import spec as pipeline_spec
@@ -232,6 +233,8 @@ _TURN_T0: float = 0.0
 # thread. Acceptable and named -- notes are working material for a chain of
 # questions, not a record. Persisting them is a separate decision.
 _SESSION: str = ""
+# Whose turn it is, for the record of calls. Empty for a call no turn was opened for.
+_AGENT: str = ""
 # When the route stopped waiting. Without it `turn_progress` would report a turn
 # as running forever after it ended -- true of the registers, false of the
 # world, and the kind of stale "yes" that is worse than no answer.
@@ -257,7 +260,7 @@ def turn_running() -> bool:
             and time.time() - _TURN_T0 < _TURN_CEILING_S)
 
 
-def begin_turn(limits: dict | None = None, session: str = "") -> float:
+def begin_turn(limits: dict | None = None, session: str = "", agent: str = "") -> float:
     """Called by the agent route when a turn starts.
 
     Carries the acting agent's payload limits, because the MCP surface has no
@@ -273,7 +276,7 @@ def begin_turn(limits: dict | None = None, session: str = "") -> float:
     turn ended first reported both as finished (review 2, finding 1). The
     agent route serialises turns; this is the guard under it.
     """
-    global _TURN_T0, _LIMITS, _SPENT, _SESSION, _TURN_END
+    global _TURN_T0, _LIMITS, _SPENT, _SESSION, _TURN_END, _AGENT
     if turn_running():
         raise TurnBusy(
             f"a turn is already running (session {_SESSION or 'unknown'}, "
@@ -284,6 +287,7 @@ def begin_turn(limits: dict | None = None, session: str = "") -> float:
     _LIMITS = {**_DEFAULTS, **(limits or {})}
     _SPENT = {"pages": 0, "searches": 0}
     _SESSION = session or ""
+    _AGENT = agent or ""
     return _TURN_T0
 
 
@@ -1441,6 +1445,18 @@ async def _call(name: str, arguments: dict) -> dict:
 # The protocol
 # ---------------------------------------------------------------------------
 
+async def _record(name: str, args: dict, result: dict, began: float) -> None:
+    """Keep the call for the page of the tool. A call that cannot be described
+    is still a call that worked, so nothing here may fail it."""
+    try:
+        ms = int((time.monotonic() - began) * 1000)
+        await asyncio.to_thread(
+            calls.record, str(name), agent=_AGENT, what=calls.asked(name, args),
+            result=calls.got(name, result), ok=not result.get("error"), ms=ms)
+    except Exception as e:
+        log.warning("call of %s not recorded: %s: %s", name, type(e).__name__, e)
+
+
 async def _dispatch(msg: dict) -> dict | None:
     """One JSON-RPC message in, one response out. None means "notification"."""
     method = msg.get("method")
@@ -1473,7 +1489,14 @@ async def _dispatch(msg: dict) -> dict | None:
         params = msg.get("params") or {}
         name = params.get("name")
         args = params.get("arguments")
-        result = await _call(name, args if isinstance(args, dict) else {})
+        args = args if isinstance(args, dict) else {}
+        began = time.monotonic()
+        try:
+            result = await _call(name, args)
+        except Exception as e:
+            await _record(name, args, {"error": f"{type(e).__name__}: {e}"}, began)
+            raise
+        await _record(name, args, result, began)
         # An MCP tool error belongs in isError, not in a JSON-RPC error: the
         # latter reads to the model as "the tool is broken" rather than "the
         # thing you asked for is not there", and the difference decides whether
