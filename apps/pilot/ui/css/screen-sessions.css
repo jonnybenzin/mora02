@@ -1,0 +1,21 @@
+/* The sessions page's own mechanics (js/screen-sessions.js). The look is compiled from Penpot
+   (next/sessions.css). Hand-written. `:not(#_)` carries the weight of an id, as in screen-pixel.css. */
+
+/* the drawn intro text says what is up when there is no row: loading, nothing found, an error */
+body[data-screen="sessions"]:not(#_) .copy:not(.is-hidden) { display: flex; margin-bottom: 0; }
+
+/* a list of many: the columns stand under one another, one line each, high enough for a finger */
+body[data-screen="sessions"]:not(#_) .rows .list-row { min-height: 44px; cursor: pointer; }
+body[data-screen="sessions"]:not(#_) .rows .list-row > .title { flex: 0 0 34%; min-width: 0; }
+body[data-screen="sessions"]:not(#_) .rows .list-row > .text { -webkit-line-clamp: 1; }
+body[data-screen="sessions"]:not(#_) .rows .list-row > .title { -webkit-line-clamp: 2; }
+/* one badge per model that took part, far enough apart for their glow; the column is as wide
+   as the widest row needs (--badges, measured in js/screen-sessions.js), the drawn width at least */
+body[data-screen="sessions"]:not(#_) .rows .list-row > .badge { gap: var(--space-012); width: max(125px, var(--badges, 0px)); flex: none; }
+body[data-screen="sessions"]:not(#_) .rows .list-row > .badge > .static-badge { flex: none; }
+body[data-screen="sessions"]:not(#_) .rows .list-row:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: -1px; }
+.headline .input-field[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
+@media (max-width: 1000px) {   /* a tablet held upright: the middle column would show two letters */
+  body[data-screen="sessions"]:not(#_) .rows .list-row > .text { display: none; }
+  body[data-screen="sessions"]:not(#_) .rows .list-row > .title { flex: 1 1 0; }
+}
