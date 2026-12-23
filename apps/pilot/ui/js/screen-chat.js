@@ -127,6 +127,7 @@
       var d = await r.json();
       sid = id; try { sessionStorage.setItem('pilot_next_sid', sid); } catch (e) {}
       showThread(d);
+      window.pageFade(thread.closest('.content'));   // another chat in the same page
       return true;
     } catch (e) { return false; }
   }
@@ -139,6 +140,7 @@
     sid = null; try { sessionStorage.removeItem('pilot_next_sid'); } catch (e) {}
     while (thread.firstChild) thread.removeChild(thread.firstChild);
     if (costEl) costEl.textContent = '0.00$';
+    window.pageFade(thread.closest('.content'));
     try { await ensureSession(); } catch (e) { return false; }
     refreshCost();
     if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();   // no session is the current one of the list now

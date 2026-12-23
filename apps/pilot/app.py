@@ -29,6 +29,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from asset_routes import router as asset_router
 from chat import router as chat_router
 from config import MODELS, settings
 from content import router as content_router
@@ -110,7 +111,7 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS,
 # Route registration order is match order; only /bucket/list against
 # /bucket/{row_id} depends on it, and both sit in content.py in that order.
 for _r in (sessions_router, chat_router, content_router, styles_router,
-           generation_router, costs_router, pipeline_router, pixel_router,
+           generation_router, costs_router, pipeline_router, pixel_router, asset_router,
            proxy_router):
     app.include_router(_r)
 

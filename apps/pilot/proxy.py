@@ -11,6 +11,8 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
+import title_store
+
 router = APIRouter()
 
 
@@ -63,6 +65,10 @@ async def delete_file(request: Request):
 
     try:
         resolved.unlink()
+        try:   # its title goes with it; the file is gone either way
+            title_store.put(url_path, "")
+        except (OSError, ValueError):
+            pass
         return JSONResponse(content={"success": True})
     except Exception as e:
         return JSONResponse(status_code=500, content={"success": False, "error": str(e)})

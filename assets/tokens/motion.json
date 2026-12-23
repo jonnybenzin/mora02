@@ -278,6 +278,13 @@
         "$description": "static-dot: one half-cycle of the pulse (1 -> alpha.static-dot.pulse)"
       }
     },
+    "page": {
+      "fade": {
+        "$value": "180",
+        "$type": "number",
+        "$description": "every change of page or view: what comes in fades in, in milliseconds (0 = no fade)"
+      }
+    },
     "trigger": {
       "scale": {
         "$value": "{motion.fast}",

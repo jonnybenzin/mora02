@@ -51,6 +51,16 @@ body.screen .page > .main > .row > .body > .content { padding-right: calc(var(--
    measured height back into --shell-footer-h for the content's padding */
 body.screen .page > .main > .row > .body > [class*="gradient"] { pointer-events: none; z-index: 1; }
 
+/* Every change of page or view fades in what comes (user 2026-12-23): how long is the token
+   motion.page.fade, a number in Penpot (tok / motion). A page that loads fades beside the
+   sidebar, which stays; a view fades by itself because it comes out of display: none. What
+   changes inside a view asks for it: window.pageFade(el), base.js. */
+@keyframes page-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  body.screen .page > .main > .row > .body, body.screen .page > .main > .row > .body > .content,
+  body.screen > .overlay-asset, body.screen .asset-detail .media > * { animation: page-fade var(--motion-page-fade, 0ms) ease-out; }
+}
+
 /* the scrollbar sits at the page's edge, right of the floating icons (user rule 2026-11-07):
    the body spans the whole row and the icon column floats over it, kept clear of the bar.
    --scrollbar-w is the bar's measured width (base.js), 0 while nothing scrolls: the icons

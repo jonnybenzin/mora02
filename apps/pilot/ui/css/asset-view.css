@@ -1,0 +1,34 @@
+/* What Penpot cannot draw of asset-detail and overlay-asset (js/asset-view.js). Hand-written.
+   `:not(#_)` carries the weight of an id, as in screen-pixel.css. */
+body:not(#_) > .overlay-asset { position: fixed; inset: 0; z-index: 2000; box-sizing: border-box; outline: 0; }
+body:not(#_) > .overlay-asset > .asset-detail { min-height: 0; }
+body:not(#_) .asset-detail .is-hidden { display: none; }
+
+/* the asset as large as its place allows, never larger than it is */
+body:not(#_) .asset-detail > .viewer { min-width: 0; min-height: 0; }
+body:not(#_) .asset-detail > .viewer > .trigger { flex: none; }
+body:not(#_) .asset-detail > .viewer > .media { background: none; padding: 0; height: 100%; min-height: 0; aspect-ratio: auto; align-items: center; justify-content: center; }
+body:not(#_) .asset-detail .media > :is(img, video) { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+body:not(#_) .asset-detail .media > audio { width: min(100%, 520px); }
+body:not(#_) .asset-detail .media > iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+
+/* a text stands in the stage in a line one can read, and scrolls */
+body:not(#_) .asset-detail > .viewer[data-kind="txt"] > .media { display: block; overflow-y: auto; outline: 0; padding: var(--space-032) 0; box-sizing: border-box; scrollbar-width: thin; }
+body:not(#_) .asset-detail .media > .chat-answer { width: min(100%, 644px); margin: 0 auto; }
+body:not(#_) .asset-detail .media .text { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+body:not(#_) .asset-detail .media .text.asset-plain { white-space: pre-wrap; }
+body:not(#_) .asset-detail .asset-empty { margin: 0; text-align: center; color: var(--ink-muted); }
+
+body:not(#_) .asset-detail > .aside { flex: none; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+body:not(#_) .asset-detail .asset-note { margin: 0; color: var(--ink-secondary); overflow-wrap: anywhere; }
+body:not(#_) .asset-detail .fact > .key { flex: 0 0 72px; }
+
+/* what opens on a click says so */
+body[data-screen]:not([data-screen="pixel"]):not(#_) :is(.stage .media, .thumbs .static-thumb, .sidebar-bucket[data-bucket="open"] .static-thumb):is([style*="/comfyui"], [style*="/tool-assets"], [style*="/script-bot-assets"], [style*="blob:"], :has(> video)) { cursor: zoom-in; }
+
+@media (max-width: 1100px) {   /* no room beside: what stood there stands under */
+  body:not(#_) .asset-detail { flex-direction: column; }
+  body:not(#_) .asset-detail > * { width: 100%; }
+  body:not(#_) .asset-detail > .viewer { flex: 0 0 auto; height: 60dvh; }
+  body:not(#_) > .overlay-asset { overflow-y: auto; }
+}
