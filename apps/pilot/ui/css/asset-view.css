@@ -20,6 +20,7 @@ body:not(#_) .asset-detail .media .text.asset-plain { white-space: pre-wrap; }
 body:not(#_) .asset-detail .asset-empty { margin: 0; text-align: center; color: var(--ink-muted); }
 
 body:not(#_) .asset-detail > .aside { flex: none; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+@media (min-width: 1101px) { body:not(#_) .asset-detail > .aside { width: 320px; } }   /* an ID in one line, with room for the pencil; drawn 240, goes when Penpot says 320 */
 body:not(#_) .asset-detail .asset-note { margin: 0; color: var(--ink-secondary); overflow-wrap: anywhere; }
 body:not(#_) .asset-detail .fact > .key { flex: 0 0 72px; }
 body:not(#_) .asset-detail .fact[data-fact="Model"] > .value { white-space: normal; overflow-wrap: anywhere; }
