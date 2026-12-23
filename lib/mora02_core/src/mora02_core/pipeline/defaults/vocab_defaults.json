@@ -3,13 +3,7 @@
   "animation": "none"
  },
  "image.generate": {
-  "batch_size": 1,
-  "cfg": "7",
-  "steps": 25
- },
- "image.render": {
-  "cfg": "7",
-  "steps": 25
+  "batch_size": 1
  },
  "music.generate": {
   "bpm": 120,

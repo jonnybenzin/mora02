@@ -337,8 +337,8 @@ Makes a brand-new picture from a text description.
 | `batch_size` | int | no | `1` | number of images to generate |
 | `testrun` | bool | no |  | set '1' for a fast low-quality test run |
 | `seed` | int | no |  | same seed + same settings = the same picture again; empty = random |
-| `steps` | int | no | `25` | sampler steps; empty = the flow's own |
-| `cfg` | string | no | `7` | how strictly the picture follows the prompt; empty = the flow's own |
+| `steps` | int | no |  | sampler steps; empty = the flow's own |
+| `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own |
 | `negative` | string | no |  | what must NOT be in the picture; added behind the flow's own negative text |
 | `style` | string | no |  | a style pack name (volumes/styles/<name>): up to four reference images set the look |
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
@@ -841,8 +841,8 @@ Takes a drawing as the skeleton and paints a finished picture over it. What it l
 | `style_weight` | string | no | `0.7` | how strongly the reference images pull, 0-1 |
 | `ratio` | enum | no |  | the proportions of the canvas; empty = the sketch's own (one of: square, portrait, landscape) |
 | `seed` | int | no |  | fixed seed for a repeatable result |
-| `steps` | int | no | `25` | sampler steps (flow default when omitted) |
-| `cfg` | string | no | `7` | how strictly the picture follows the prompt; empty = the flow's own |
+| `steps` | int | no |  | sampler steps; empty = the flow's own |
+| `cfg` | string | no |  | how strictly the picture follows the prompt; empty = the flow's own |
 
 ### Analyze
 

@@ -634,7 +634,7 @@ async def _step_image_generate(inputs: List[str], params: dict) -> dict:
         batch_size=int(params["batch_size"]) if params.get("batch_size") else None,
         testrun=params.get("testrun") == "1",
         seed=_num("seed", int),
-        steps=_num("steps", int, 10, 50),
+        steps=_num("steps", int, 1, 50),
         cfg=_num("cfg", float, 1, 15),
         negative=params.get("negative") or None,
         style_images=await _style_pack("image.generate", params.get("style")),

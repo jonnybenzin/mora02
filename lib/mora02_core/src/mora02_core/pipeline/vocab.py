@@ -123,6 +123,16 @@ def _for_models(setting: str) -> dict[str, tuple[str, ...]] | None:
     return None if len(models) == len(_IMAGE_MODELS) else {"model": models}
 
 
+def _model_shown(setting: str, models: tuple[str, ...] | None = None) -> tuple[tuple[dict[str, tuple[str, ...]], Any], ...]:
+    """Param.shown for a setting each picture model is tuned to: FLUX Schnell makes its
+    picture in 4 steps at cfg 1, Juggernaut in 30 at 6. One start for all of them blurs
+    the one and weakens the other (user 2026-12-23), so none is sent and the model's own
+    is shown. A paid model is left out: without a value its builder draws one at random."""
+    own = {name: flow_own(name).get(setting) for name in models or _IMAGE_MODELS
+           if _IMAGE_MODELS[name].get("type") != "api"}
+    return tuple(({"model": (name,)}, value) for name, value in own.items() if value is not None)
+
+
 IMAGE_PRESETS = tuple(dict.fromkeys(tier for flow in _IMAGE_MODELS.values() for tier in flow.get("sizes") or ()))
 
 
@@ -665,9 +675,9 @@ _OPS: tuple[Op, ...] = (
             # API flows cfg is their temperature, capped by the flow (cfg_max in the registry).
             Param("seed", type="int", advanced=True, only_when=_for_models("seed"),
                   desc="same seed + same settings = the same picture again; empty = random"),
-            Param("steps", type="int", advanced=True, min=10, max=50, step=1, only_when=_for_models("steps"),
+            Param("steps", type="int", advanced=True, min=1, max=50, step=1, only_when=_for_models("steps"), shown=_model_shown("steps"),
                   desc="sampler steps; empty = the flow's own"),
-            Param("cfg", advanced=True, min=1, max=15, step=0.5, only_when=_for_models("cfg"),
+            Param("cfg", advanced=True, min=1, max=15, step=0.5, only_when=_for_models("cfg"), shown=_model_shown("cfg"),
                   desc="how strictly the picture follows the prompt; empty = the flow's own"),
             Param("negative", advanced=True, long=True, only_when=_for_models("negative"),
                   desc="what must NOT be in the picture; added behind the flow's own negative text"),
@@ -1833,8 +1843,10 @@ _OPS: tuple[Op, ...] = (
             Param("ratio", type="enum", choices=("square", "portrait", "landscape"), shapes=IMAGE_SHAPES, was=("format",),
                   desc="the proportions of the canvas; empty = the sketch's own"),   # with the other ratios, not under advanced (user 2026-12-14)
             Param("seed", type="int", desc="fixed seed for a repeatable result", advanced=True),
-            Param("steps", type="int", desc="sampler steps (flow default when omitted)", advanced=True),
-            Param("cfg", advanced=True, min=1, max=15, step=0.5, desc="how strictly the picture follows the prompt; empty = the flow's own"),
+            Param("steps", type="int", desc="sampler steps; empty = the flow's own", advanced=True,
+                  shown=_model_shown("steps", ("photo", "epic", "concept"))),
+            Param("cfg", advanced=True, min=1, max=15, step=0.5, desc="how strictly the picture follows the prompt; empty = the flow's own",
+                  shown=_model_shown("cfg", ("photo", "epic", "concept"))),
         ),
         consumes="one",
         input_type="image",
@@ -1933,6 +1945,9 @@ def _with_defaults(ops: tuple[Op, ...], table: Any) -> tuple[tuple[Op, ...], lis
         for name, value in entries.items():
             if name not in params:
                 skipped.append(f"{op_name}.{name}: no such param")
+            elif params[name].shown:
+                # it hangs on the model or mode; one value for all would overrule each one's own
+                skipped.append(f"{op_name}.{name}: every flow brings its own")
             elif not _fits(params[name], value):
                 skipped.append(f"{op_name}.{name}: {value!r} is no value of it")
             else:

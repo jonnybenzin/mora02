@@ -179,6 +179,19 @@ def test_a_changed_file_holds_from_the_next_call_on(tmp_path=None):
         vocab._DEFAULTS_FILE = keep
 
 
+def test_every_picture_model_keeps_its_own_steps_and_cfg():
+    # One drawn start (25 steps, cfg 7) ran on every model for two weeks and blurred FLUX Schnell.
+    for name, models in (("image.generate", ("sd15", "photo", "concept", "epic", "flux")),
+                         ("image.render", ("photo", "epic", "concept"))):
+        op = next(o for o in vocab._DECLARED if o.name == name)
+        for setting in ("steps", "cfg"):
+            assert setting not in vocab.defaults_for(name), (name, setting)
+            shown = {when["model"][0]: value for when, value in op.param(setting).shown}
+            assert shown == {m: vocab.flow_own(m)[setting] for m in models}, (name, setting)
+        ops, skipped = _with_defaults((op,), {name: {"steps": 25}})
+        assert ops[0].param("steps").default is None and len(skipped) == 1
+
+
 if __name__ == "__main__":   # the host has no pytest; the container suite runs it properly
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

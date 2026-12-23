@@ -620,6 +620,10 @@ body > .row > .ground { position: absolute; right: var(--space-008); top: var(--
 <li>form (clip.generate): &#x27;row-source-fourth.default (input)&#x27; names no parameter of clip.generate (it has: name, ratio, size_preset, size, durations, animation, soundtrack)</li>
 <li>form (image.edit): parameter &#x27;steps&#x27; is named by 2 parts (cell-right, cell-middle); one sets it</li>
 <li>form (image.edit): parameter &#x27;seed&#x27; is named by 2 parts (cell-left, cell-left); one sets it</li>
+<li>form (image.generate): &#x27;cell-right (cfg=7)&#x27;: every model brings its own cfg; the start is not taken</li>
+<li>form (image.generate): &#x27;cell-middle (steps=25)&#x27;: every model brings its own steps; the start is not taken</li>
+<li>form (image.render): &#x27;cell-right (cfg=7)&#x27;: every model brings its own cfg; the start is not taken</li>
+<li>form (image.render): &#x27;cell-middle (steps=25)&#x27;: every model brings its own steps; the start is not taken</li>
 <li>command.default.large (pixeltext.render)/panel/cols/col/row-trigger-full/trigger.default.compact: styled on a copy (columnGap space.000 (main: no token)) - not compiled; a copy is placed, not styled: colour = a tone of the main, anything else = a variant, rhythm = the container&#x27;s gap or padding</li>
 <li>command.done.large (image.generate)/panel/output/body/stage: part is named like the type &#x27;stage&#x27; and takes that type&#x27;s rules; name it by its role (panel, stage, ...)</li>
 <li>command.done.large (image.expand)/panel/output/body/stage: part is named like the type &#x27;stage&#x27; and takes that type&#x27;s rules; name it by its role (panel, stage, ...)</li>

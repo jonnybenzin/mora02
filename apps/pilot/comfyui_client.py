@@ -56,7 +56,7 @@ def parse_img_command(raw: str) -> dict:
             except ValueError: pass
             i += 2
         elif tok == "--steps" and i + 1 < len(tokens):
-            try: steps = max(10, min(50, int(tokens[i + 1])))
+            try: steps = max(1, min(50, int(tokens[i + 1])))
             except ValueError: pass
             i += 2
         elif tok == "--cfg" and i + 1 < len(tokens):

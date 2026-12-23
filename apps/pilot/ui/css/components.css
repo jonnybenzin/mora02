@@ -331,6 +331,7 @@
   align-self: stretch;
 }
 .sidebar-vocab > .header {
+  outline: 0 solid transparent;
   display: flex;
   column-gap: var(--space-008);
   align-items: center;

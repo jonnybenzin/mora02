@@ -380,6 +380,11 @@ def form_params(rd: "Reader", frame: dict, label: str) -> None:
     for param, text in starts.items():
         if param not in known:
             continue   # said below
+        holder = next((p for p in params if p.name == param), None)
+        if getattr(holder, "shown", ()):
+            # steps and cfg belong to the chosen model; one start for all overrules each one's own
+            rd.findings.append(f"form ({label}): '{named[param][0]} ({param}={text})': every model brings its own {param}; the start is not taken")
+            continue
         try:
             mine[param] = start_value(next(p for p in params if p.name == param), text)
         except ValueError as exc:
