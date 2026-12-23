@@ -3102,8 +3102,10 @@ def emit_select_switch(ptype: str, variants: dict, rd: Reader, lookup: dict, sib
 
     def switch(keys, variant="", disabled=False):
         size, tone = size_tone(variant)
+        # the switch's tone goes to every key without one of its own: the drawing can say it on
+        # the lit key only, and the next key lit would be blue (Cards / List, user 2026-12-23)
         cls = ptype + (f" {ptype}--{size}" if size else "") + (f" tone-{tone}" if tone else "")
-        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, tone, size, disabled or bool(off and off[0])) for label, lit, tone, *off in keys) + "</div>")
+        return (f"<div class=\"{cls}\" role=\"radiogroup\">" + "".join(key(label, lit, own or tone, size, disabled or bool(off and off[0])) for label, lit, own, *off in keys) + "</div>")
 
     for variant, st in states.items():
         keys = keys_of(st["default"])
@@ -3785,12 +3787,12 @@ def sample_picture(api, frame: dict) -> str | None:
 
 def image_slot(css: dict, frame: dict) -> bool:
     """A frame with an image fill is a media slot: the picture is content, not design,
-    so the gallery shows a panel-coloured area with the drawn aspect ratio and the
+    so the gallery shows a black area (as every stage has, user 2026-12-23) with the drawn aspect ratio and the
     application drops its <img> in (object-fit: cover). Children are laid over it."""
     if not any(x.get("fillImage") for x in (frame.get("fills") or [])):
         return False
     ratio = f"{round(frame['width'])} / {round(frame['height'])}"
-    css.update({"background": var("surface.panel"), "aspect-ratio": ratio, "overflow": "hidden", "position": "relative"})
+    css.update({"background": var("color.gray.00"), "aspect-ratio": ratio, "overflow": "hidden", "position": "relative"})
     fit = slot_fit(frame)
     if fit == "ratio":
         # the slot takes the shape of what it shows (user 2026-11-18: generated media is
@@ -5280,6 +5282,237 @@ def emit_select_color(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     return "\n".join([css] + own), stills
 
 
+# --- the small controls of the pixel studio -------------------------------------
+# A colour that is picked from the design's own colours, the size of a preview, a slider
+# that stands upright. Their markup is not the drawing's layer tree (a field with a menu, a
+# track that is turned), so they are built here and read their look off the drawn frames.
+
+def worn(shape: dict | None, key: str, prop: str, unit: str = "") -> dict:
+    """{prop: value} a layer wears: the token applied to `key`, else nothing."""
+    token = ((shape or {}).get("appliedTokens") or {}).get(key)
+    return {prop: var(token) + unit} if token else {}
+
+
+def worn_text(shape: dict | None) -> str:
+    typo = ((shape or {}).get("appliedTokens") or {}).get("typography")
+    return f" {typo.replace('.', '-')}" if typo else ""
+
+
+def layer(objs: Reader, frame: dict, name: str) -> dict | None:
+    return objs.find(frame, lambda c: c.get("name") == name) if frame else None
+
+
+def name_picked_texts(file: dict) -> None:
+    """Two names of the colour controls that say something else than the compiler reads,
+    set right in memory before any page is read.
+
+    The one text of a colour field is its hex. Penpot renames a text layer after its words
+    when it is typed into, so `value` became `000000` - and the field lost its picker, in
+    every form that uses it (2026-12-23). A field with one text needs no name to be told.
+    And the swatch for "no colour" is drawn as `color-swatch.none`: a kind, not a state."""
+    for page in file["data"]["pagesIndex"].values():
+        objs = page["objects"]
+        for o in objs.values():
+            if o["type"] != "frame":
+                continue
+            name = typename(o.get("name", ""))
+            if name.startswith(("select-color.", "select-brand-color.")):
+                texts = [objs[c] for c in o.get("shapes") or [] if objs[c]["type"] == "text"]
+                if len(texts) == 1:
+                    texts[0]["name"] = "value"
+            elif name == "color-swatch.none":
+                o["name"] = "color-swatch.default.none"
+
+
+def emit_color_swatch(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/static, color-swatch: one colour to pick. Its fill is the placed swatch's own (a
+    colour token), the states are a line around it; the kind `none` is the empty swatch
+    with a stroke across: no colour."""
+    default = variants.get("", {}).get("default")
+    if not default:
+        rd.findings.append(f"{ptype}: needs a {ptype}.default frame")
+        return "", []
+
+    def line(frame):
+        stroke = next(iter(frame.get("strokes") or []), None)
+        if not stroke:
+            return {}
+        inside = stroke.get("strokeAlignment") == "inner"
+        width = f"{round(stroke.get('strokeWidth') or 1)}px"
+        return {"outline": f"{width} solid {worn(frame, 'strokeColor', 'c').get('c') or stroke.get('strokeColor')}",
+                "outline-offset": f"-{width}" if inside else "0px"}
+    css = [block(f".{ptype}", {"display": "block", "width": f"{round(default['width'])}px", "height": f"{round(default['height'])}px",
+                               **worn(default, "fill", "background"), **worn(default, "r1", "border-radius"), "cursor": "pointer"})]
+    none = variants.get("none", {}).get("default")
+    if none:
+        bar = next((c for c in rd.children(none) if c["type"] == "rect"), None)
+        half = f"{round((bar or {}).get('height') or 3) / 2:g}px"
+        ink = worn(bar, "fill", "c").get("c") or "currentColor"
+        css.append(block(f".{ptype}--none", {**line(none), "background": f"linear-gradient(to bottom right, transparent calc(50% - {half}), {ink} calc(50% - {half}), "
+                                                                         f"{ink} calc(50% + {half}), transparent calc(50% + {half}))"}))
+    for state, sel in (("hover", f".{ptype}:hover, .{ptype}:focus-visible, .{ptype}.is-hover"), ("selected", f'.{ptype}[aria-selected="true"], .{ptype}.is-selected')):
+        frame = variants.get("", {}).get(state)
+        if frame:
+            css.append(block(sel, line(frame)))
+        else:
+            rd.findings.append(f"{ptype}: no {ptype}.{state} frame; the swatch does not say it")
+    cells = "".join(f'<div class="cell"><span class="{ptype}{cls}"></span><span class="cap typo-meta">{cap}</span></div>'
+                    for cls, cap in (("", "default"), (" is-hover", "hover"), (" is-selected", "selected"), (f" {ptype}--none", "none")))
+    return "\n".join(css), [("", cells)]
+
+
+def emit_select_brand_color(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/select, select-brand-color: a colour of the design, picked and never typed.
+    `default` is the field: the hex and, below it, the colour. `open` is the same box, grown
+    over what stands around it: the hex and the rows of swatches, one a drawn copy of
+    color-swatch with a colour token of its own - which colours can be picked is what is
+    drawn there. base.js opens and closes it and fires `color-change` ({value: the custom
+    property, "" for none})."""
+    default, opened = (variants.get("", {}).get(s) for s in ("default", "open"))
+    if not (default and opened):
+        rd.findings.append(f"{ptype}: needs {ptype}.default and {ptype}.open")
+        return "", []
+    text = layer(rd, default, "value")
+    colour = next((c for c in rd.children(default) if c["type"] == "rect"), None)
+    if not (text and colour):
+        rd.findings.append(f"{ptype}: needs a text (the hex) and a rectangle (the colour)")
+        return "", []
+    rows = [r for r in rd.children(opened) if r["type"] == "frame" and r.get("name") == "row"]
+    rows.sort(key=lambda r: r["y"])
+    drawn = []   # rows of (token, hex, words)
+    for row in rows:
+        line = []
+        for sw in sorted((c for c in rd.children(row) if c["type"] == "frame"), key=lambda c: c["x"]):
+            if typename(sw.get("name", "")).endswith(".none"):
+                line.append(("", "", "none"))
+                continue
+            token, hex_ = (sw.get("appliedTokens") or {}).get("fill"), color_of(sw.get("fills") or [])
+            if not token:
+                rd.findings.append(f"{ptype}.open: a swatch ({hex_}) without a colour token is left out")
+                continue
+            line.append((token, hex_, token.replace("color.", "", 1).replace(".", " ")))
+        drawn.append(line)
+    box, open_box = f".{ptype} > .box", f".{ptype}.is-open > .box"
+    margin = {f"margin-{side}": (worn(colour, f"m{i}", "m").get("m") or "0") for i, side in enumerate(("top", "right", "bottom", "left"), 1)}
+    none = "linear-gradient(to bottom right, transparent calc(50% - 1px), var(--ink-muted) calc(50% - 1px), var(--ink-muted) calc(50% + 1px), transparent calc(50% + 1px))"
+    head = round(text["height"])
+    css = [block(f".{ptype}", {"position": "relative", "display": "inline-flex", **(worn(default, "width", "width") or {"width": f"{round(default['width'])}px"}),
+                               **(worn(default, "height", "height") or {"height": f"{round(default['height'])}px"})}),
+           block(box, {"position": "absolute", "left": "0", "top": "0", "width": "100%", "height": "100%", "display": "flex", "flex-direction": "column",
+                       "align-items": "center", **worn(opened, "rowGap", "row-gap"), **worn(default, "fill", "background"), **worn(default, "r1", "border-radius"),
+                       "overflow": "hidden", "transition": "width var(--motion-base), height var(--motion-base)"}),
+           block(open_box, {"width": f"{round(opened['width'])}px", "height": f"{round(opened['height'])}px", "z-index": "20"}),
+           block(f"{box} > .field", {"display": "flex", "flex-direction": "column", "align-items": "center", "flex": "1 1 auto", "align-self": "stretch", "cursor": "pointer"}),
+           block(f"{open_box} > .field", {"flex": "0 0 auto", "height": f"{head}px"}),
+           block(f"{box} > .field > .value", {**worn(text, "fill", "color")}),
+           block(f"{box} > .field > .colour", {"flex": "1 1 auto", "align-self": "stretch", **margin, **worn(colour, "r1", "border-radius"),
+                                               "background": f"var(--picked, {none})"}),
+           block(f"{open_box} > .field > .colour", {"display": "none"}),
+           block(f"{box} > .menu", {"display": "none", "flex-direction": "column", **worn(opened, "rowGap", "row-gap")}),
+           block(f"{open_box} > .menu", {"display": "flex"}),
+           block(f"{box} > .menu > .row", {"display": "flex", **(worn(rows[0], "columnGap", "column-gap") if rows else {})})]
+
+    def markup(open_=False):
+        lines = "".join('<div class="row">' + "".join(
+            f'<button type="button" class="prim-reset color-swatch{"" if token else " color-swatch--none"}" role="option" aria-selected="false" '
+            f'data-value="{"--" + css_class(token.replace(".", "-")) if token else ""}" data-hex="{hex_ or ""}" aria-label="{html.escape(words)}"'
+            + (f' style="background:{var(token)}"' if token else "") + "></button>" for token, hex_, words in line) + "</div>" for line in drawn)
+        return (f'<div class="{ptype}{" is-open" if open_ else ""}"><div class="box"><button type="button" class="prim-reset field" aria-haspopup="listbox" '
+                f'aria-expanded="{"true" if open_ else "false"}"><span class="value{worn_text(text)}">none</span><span class="colour"></span></button>'
+                f'<div class="menu" role="listbox">{lines}</div></div></div>')
+    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup()
+    return "\n".join(c for c in css if c), [("", f'<div class="cell">{markup()}<span class="cap typo-meta">click, Esc</span></div>')]
+
+
+def emit_select_pulldown_icon(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/select, select-pulldown-icon: the pulldown for a narrow place - a mark, below it
+    the value. `open` is the same box, grown by the list that takes the value's place. The
+    options drawn there are samples (a page brings its own); their looks are the
+    select-pulldown-icon-option.<state> frames. Behaviour is the pulldown's (base.js)."""
+    default, opened = (variants.get("", {}).get(s) for s in ("default", "open"))
+    options = (siblings or {}).get(f"{ptype}-option", {}).get("", {})
+    if not (default and opened and options.get("default")):
+        rd.findings.append(f"{ptype}: needs {ptype}.default, {ptype}.open and {ptype}-option.default")
+        return "", []
+
+    def words(frame):
+        return next((c for c in rd.children(frame) if c["type"] == "text"), None)
+    plain, picked = words(options["default"]), words(options.get("selected") or options["default"])
+    pad = [worn(default, f"p{i}", "p").get("p") or "0" for i in (1, 2, 3, 4)]
+    gap = worn(default, "rowGap", "row-gap")
+    option = f".{ptype} > .menu > .option"
+    css = [block(f".{ptype}", {"position": "relative", "display": "flex", "flex-direction": "column",
+                               **(worn(default, "width", "width") or {"width": f"{round(default['width'])}px"}),
+                               **worn(default, "fill", "background"), **worn(default, "r1", "border-radius")}),
+           block(f".{ptype} > .field", {"display": "flex", "flex-direction": "column", "align-items": "center", **gap, "padding": " ".join(pad), "width": "100%", "cursor": "pointer"}),
+           block(f".{ptype} > .field > .chevron", {"width": "16px", "height": "16px", "color": "var(--ink-primary)", "transition": "transform var(--motion-select-pulldown-chevron)"}),
+           block(f".{ptype}.is-open > .field > .chevron", {"transform": "rotate(90deg)"}),
+           block(f".{ptype} > .field > .value", {**worn(picked, "fill", "color")}),
+           block(f".{ptype}.is-open > .field > .value", {"display": "none"}),
+           block(f".{ptype} > .menu", {"display": "none", "flex-direction": "column", **gap, "margin": "0", "padding": f"0 0 {pad[2]}", "list-style": "none"}),
+           block(f".{ptype}.is-open > .menu", {"display": "flex"}),
+           block(option, {**worn(plain, "fill", "color"), "text-align": "center", "cursor": "pointer"}),
+           block(f"{option}:hover, {option}.is-focus, {option}.is-selected", {**worn(picked, "fill", "color")}),
+           block(f"{option}.is-disabled", {"opacity": "var(--alpha-disabled)", "cursor": "not-allowed"})]
+    samples = [text_of(t.get("content")) for c in sorted(rd.children(opened), key=lambda c: c["y"]) for t in [words(c)]
+               if t and not t.get("hidden") and not c.get("hidden")]
+
+    def markup():
+        opts = "".join(f'<li class="option{worn_text(plain)}" role="option" aria-selected="false">{html.escape(s)}</li>' for s in samples)
+        return (f'<div class="{ptype}"><button type="button" class="prim-reset field" aria-haspopup="listbox" aria-expanded="false">'
+                f'<svg class="chevron ico" aria-hidden="true"><use href="icons/icons.svg#chevron-right"/></svg>'
+                f'<span class="value{worn_text(plain)}">{html.escape(samples[0]) if samples else ""}</span></button>'
+                f'<ul class="menu" role="listbox">{opts}</ul></div>')
+    INSTANCE_MARKUP[ptype] = lambda variant, state="default", shape=None, rd_=None: markup()
+    return "\n".join(c for c in css if c), [("", f'<div class="cell">{markup()}<span class="cap typo-meta">click, arrows, Enter, Esc</span></div>')]
+
+
+def emit_input_mixer(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/input, input-mixer-labeled: the slider that stands upright, one channel of a
+    mixer - its number above, its name below. In Penpot the track is the lying one, turned
+    by 270 degrees: its width is the way the knob goes, its height how wide it is. Here it
+    is a column filled from below. Range, step and event are the slider's (base.js,
+    data-axis="y"). No hover is drawn; it takes the labelled slider's, the same control."""
+    default = variants.get("", {}).get("default")
+    track, fill, knob = (layer(rd, default, n) for n in ("track", "fill", "knob"))
+    if not (track and fill and knob):
+        rd.findings.append(f"{ptype}: needs {ptype}.default with the parts track > fill + knob")
+        return "", []
+    texts = sorted((c for c in rd.children(default) if c["type"] == "text"), key=lambda c: c["y"])
+    if len(texts) != 2:
+        rd.findings.append(f"{ptype}: needs two texts, the number above the track and the name below it")
+        return "", []
+    root, thick, long_ = f".{ptype}", round(track["height"]), round(knob["width"])
+    css = [block(root, {"display": "flex", "flex-direction": "column", "align-items": "center", **worn(default, "rowGap", "row-gap"),
+                        **(worn(default, "width", "width") or {"width": f"{round(default['width'])}px"}), "height": f"{round(default['height'])}px",
+                        "user-select": "none", "-webkit-user-select": "none"}),
+           block(f"{root} > .value", worn(texts[0], "fill", "color")),
+           block(f"{root} > .label", {**worn(texts[1], "fill", "color"), "white-space": "nowrap"}),
+           block(f"{root} > .track", {"display": "flex", "flex-direction": "column-reverse", "align-items": "center", "flex": "1 1 auto", "min-height": "0",
+                                      "width": f"{thick}px", **worn(track, "fill", "background"), **worn(track, "r1", "border-radius"),
+                                      "overflow": "hidden", "cursor": "pointer", "touch-action": "none"}),
+           block(f"{root} > .track > .fill", {"width": f"{round(fill['height'])}px", "height": f"calc((100% - {long_}px) * var(--slider-at, 0))",
+                                              **worn(fill, "fill", "background")}),
+           block(f"{root} > .track > .knob", {"width": "100%", "height": f"{long_}px", **worn(knob, "fill", "background"), **worn(knob, "r1", "border-radius")}),
+           block(f"{root}:focus-visible > .value, {root}.is-hover > .value", {"color": "var(--ink-primary)"}),
+           block(f"{root}:focus-visible > .track > .knob, {root}.is-hover > .track > .knob", {"background": "var(--ink-primary)"}),
+           hover_media(block(f"{root}:hover > .value", {"color": "var(--ink-primary)"})),
+           hover_media(block(f"{root}:hover > .track > .knob", {"background": "var(--ink-primary)"}))]
+
+    def markup(number="50", name="label"):
+        return (f'<div class="{ptype}" tabindex="0" role="slider" aria-orientation="vertical" data-axis="y"><span class="value{worn_text(texts[0])}">'
+                f'<span class="number">{html.escape(number)}</span></span><div class="track"><div class="fill"></div><div class="knob"></div></div>'
+                f'<span class="label{worn_text(texts[1])}">{html.escape(name)}</span></div>')
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        own = sorted((c for c in rd_.children(shape) if c["type"] == "text"), key=lambda c: c["y"]) if shape and rd_ else []
+        if len(own) != 2:
+            return markup()
+        return markup(re.match(r"[-+]?[\d.,]*", text_of(own[0].get("content"))).group(0) or "0", text_of(own[1].get("content")))
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(c for c in css if c), [("", f'<div class="cell">{markup()}<span class="cap typo-meta">drag, arrows</span></div>')]
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -5299,7 +5532,9 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "input-final-expand": emit_consumed, "input-final-reduce": emit_consumed,
             "view-tab": emit_view_tab, "view-tabs": emit_view_tabs,
             "select-switch": emit_select_switch, "select-switch-option": emit_select_switch_option,
-            "select-color": emit_select_color,
+            "select-color": emit_select_color, "select-brand-color": emit_select_brand_color, "color-swatch": emit_color_swatch,
+            "select-pulldown-icon": emit_select_pulldown_icon, "select-pulldown-icon-option": emit_consumed,
+            "input-mixer-labeled": emit_input_mixer,
             "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "nav-text": emit_nav,
             "view-tooltip": emit_view_tooltip}
 
@@ -5412,6 +5647,11 @@ def uses_vocab_form(name):
         return "window.vocabForm" in f.read()
 
 
+# the cuts every screen shows at once (css/fonts.css has them all): loaded with the page, not
+# after the first text asked for them - the words stood in the browser's serif for a moment
+SCREEN_FONTS = ("Geist-Regular.ttf", "Geist-SemiBold.ttf", "Geist-Bold.ttf", "JetBrainsMono-Regular.woff2", "JetBrainsMono-Bold.woff2")
+
+
 def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, own_css: str = "", view: str = "") -> str:
     """One compiled screen: the shell copy as the whole page. The stylesheets are the
     gallery's; screen.css holds what Penpot cannot draw (the viewport, the scrolling
@@ -5422,21 +5662,26 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         "<!doctype html>", "<html lang=\"en\" data-theme=\"dark\">", "<head>", "<meta charset=\"utf-8\">",
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
         f"<title>{html.escape(title)}</title>",
+        "<!-- the fonts early and the scripts before the first paint: the browser keeps the page one leaves on show until this one is filled -->",
         "<base href=\"../\">",   # the markup is the gallery's: icons/, css/, js/ relative to the ui folder
+        *(f"<link rel=\"preload\" as=\"font\" href=\"fonts/{f}\" crossorigin>" for f in SCREEN_FONTS),
         "<link rel=\"stylesheet\" href=\"css/fonts.css\">", "<link rel=\"stylesheet\" href=\"css/base.css\">",
         "<link rel=\"stylesheet\" href=\"css/tokens.css\">", "<link rel=\"stylesheet\" href=\"css/primitives.css\">",
         "<link rel=\"stylesheet\" href=\"css/components.css\">",
         *([f"<link rel=\"stylesheet\" href=\"next/{own_css}\">"] if own_css else []),   # the screen's own placements
         "<link rel=\"stylesheet\" href=\"css/screen.css\">",   # mechanics last: the viewport and the scroll win
-        "<script src=\"js/auth.js\" defer></script>",   # API_BASE and the token wrapper, before any script that calls the API
-        "<script src=\"js/vendor/highlight.min.js\" defer></script>", "<script src=\"js/marked.min.js\" defer></script>",
-        "<script src=\"js/base.js\" defer></script>",
+        "<link rel=\"stylesheet\" href=\"css/asset-view.css\">",   # one asset large, on every screen (js/asset-view.js)
+        # the screen's own mechanics, when it has any (css/screen-<name>.css, by hand like screen.css)
+        *([f"<link rel=\"stylesheet\" href=\"css/screen-{name}.css\">"] if os.path.exists(os.path.join(UI, "css", f"screen-{name}.css")) else []),
+        "<script src=\"js/auth.js\" defer blocking=\"render\"></script>",   # API_BASE and the token wrapper, before any script that calls the API
+        "<script src=\"js/vendor/highlight.min.js\" defer blocking=\"render\"></script>", "<script src=\"js/marked.min.js\" defer blocking=\"render\"></script>",
+        "<script src=\"js/base.js\" defer blocking=\"render\"></script>", "<script src=\"js/asset-view.js\" defer blocking=\"render\"></script>",
         # A screen whose script fills forms from the vocabulary needs the shared form logic
         # before it. The page is written anew on every run, so a tag put in by hand is gone
         # with the next one (2026-12-16: the chat's command forms were the bare drawing).
-        *(["<script src=\"js/vocab-form.js\" defer></script>"] if uses_vocab_form(name) else []),
+        *(["<script src=\"js/vocab-form.js\" defer blocking=\"render\"></script>"] if uses_vocab_form(name) else []),
         # the screen's own behaviour, when the code has one (js/screen-<name>.js: data in and out of the markup)
-        *([f"<script src=\"js/screen-{name}.js\" defer></script>"] if os.path.exists(os.path.join(UI, "js", f"screen-{name}.js")) else []),
+        *([f"<script src=\"js/screen-{name}.js\" defer blocking=\"render\"></script>"] if os.path.exists(os.path.join(UI, "js", f"screen-{name}.js")) else []),
         "</head>", f"<body class=\"screen typo-body\" data-screen=\"{html.escape(name)}\" data-state=\"{html.escape(state)}\""
         + (f" data-view=\"{html.escape(view)}\"" if view else "") + f" style=\"{style}\">",
         inner, "</body>", "</html>", ""])
@@ -6018,7 +6263,9 @@ def parse_states(board: dict, rd: Reader) -> dict:
             continue
         for ch in rd.children(o):
             seg = typename(ch.get("name", "")).split(".")
-            if (ch["type"] == "frame" and len(seg) >= 2 and seg[0] in out and seg[0] != typename(o["name"]).split(".")[0]
+            # `select-pulldown.title` is a part that carries its family's name, no state of the
+            # pulldown: it took the pulldown's own cards from the gallery (2026-12-23)
+            if (ch["type"] == "frame" and len(seg) >= 2 and seg[1] in STATES and seg[0] in out and seg[0] != typename(o["name"]).split(".")[0]
                     and not ch.get("layoutItemAbsolute")):
                 rd.staged.add(seg[0])
     return out
@@ -6043,6 +6290,7 @@ def main():
     stale = drop_stale_spacing_tokens(file, lookup)   # before anything reads a layer
     name_icon_copies(file)
     name_expander_kinds(file)
+    name_picked_texts(file)
     findings, pages, outs = stale, [], {"prim/": args.out_css, "comp/": args.out_components_css}
     described = []   # (board, its page's reader): style-guide boards, their copy is checked at the end
     pages_css = {}   # prefix -> the rules of that page, as they are written
