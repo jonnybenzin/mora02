@@ -24,6 +24,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from mora02_core import assets as asset_refs
+from mora02_core.pipeline import origin as pipeline_origin
 from mora02_core.pipeline import runstate as pipeline_runstate
 from mora02_core.pipeline import (
     PipelineError,
@@ -484,6 +485,21 @@ def _read_run_events(run_id: str):
     if not pipeline_runlog.has_log(run_id):
         return None
     return pipeline_runlog.read_events(run_id)
+
+
+@router.get("/assets/origin")
+async def asset_origin(path: str):
+    """What is known about how a file was made: run, flow, model, cost. {} when nothing is.
+
+    ``path`` is the file's path on the asset server, e.g. /comfyui/wip/img_1.png.
+    """
+    try:
+        ref = asset_refs.ref_for_url_path(path)
+        if ref is None or not asset_refs.resolve_ref(ref).is_file():
+            return {}
+        return await asyncio.to_thread(pipeline_origin.origin, ref)
+    except asset_refs.AssetRefError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/pipeline/runs")

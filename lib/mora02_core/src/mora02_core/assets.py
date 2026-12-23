@@ -301,6 +301,18 @@ def path_for_ref(ref: str) -> str | None:
     return f"{base.rstrip('/')}/{rel}" if base else None
 
 
+def ref_for_url_path(path: str) -> str | None:
+    """The ref behind a host-less nginx path, the way back from ``path_for_ref``.
+
+    None for a path no store serves. The path is the plain one, not percent-encoded.
+    """
+    for store in stores():
+        base = os.environ.get(f"MORA02_ASSET_URLPATH_{store.upper()}") or _DEFAULT_STORE_URL_PATHS.get(store)
+        if base and path.startswith(base.rstrip("/") + "/") and path[len(base.rstrip("/")) + 1:]:
+            return make_ref(store, path[len(base.rstrip("/")) + 1:])
+    return None
+
+
 def url_for_ref(ref: str) -> str:
     """Public nginx URL for an asset ref, resolved via the store's serving path.
 

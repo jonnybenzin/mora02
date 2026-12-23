@@ -78,6 +78,7 @@ run_suite "rerun - is a partial re-run trustworthy"        tests/pipeline/test_r
 run_suite "library - does the flow library refuse the broken" tests/pipeline/test_library.py
 run_suite "edgecases - the combinations nobody would build" tests/pipeline/test_edgecases.py
 run_suite "truncation - does every cut announce itself"    tests/pipeline/test_truncation.py
+run_suite "origin - does a file know where it comes from"  tests/pipeline/test_origin.py
 
 # The agent layer's free half. The handshake suite talks only to our own /mcp
 # endpoint: no model, no gateway, nothing spent - and it is the tripwire under a

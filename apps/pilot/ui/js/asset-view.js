@@ -99,6 +99,20 @@
     field.maxLength = 200; field.spellcheck = false; field.setAttribute('aria-label', 'Title');
     function say(text) { note.textContent = text; show(note, !!text); }
     function tell(name, value) { if (!value) return; var f = fact.cloneNode(true); f.dataset.fact = name; set(f, '.key', name); set(f, '.value', value).title = value; var old = q('[data-fact="' + name + '"]', facts); if (old) facts.replaceChild(f, old); else facts.appendChild(f); }
+    /* How it was made, asked aside: the run and the flow lead there, the model says where it ran
+     * (green on this machine, pink an API that costs money). What nobody knows is not shown. */
+    function made(a) {
+      if (!a.path || a.text != null) return;
+      var plain; try { plain = decodeURIComponent(a.path); } catch (e) { return; }
+      (a.origin ? Promise.resolve(a.origin) : fetch(API_BASE + '/sr/assets/origin?path=' + encodeURIComponent(plain)).then(function (r) { return r.ok ? r.json() : null; })).then(function (d) {
+        if (!d) return; a.origin = d; if (now !== a) return;
+        var lead = function (name, href) { var v = q('[data-fact="' + name + '"] .value', facts), l = document.createElement('a'); l.href = href; l.textContent = v.textContent; v.textContent = ''; v.appendChild(l); };
+        if (d.model) { tell('Model', d.model); tell('Ran', d.where); var v = q('[data-fact="Ran"] .value', facts), b = document.createElement('span'); b.className = 'static-badge static-badge--' + (d.where === 'api' ? 'pink' : 'green'); b.innerHTML = '<span class="label typo-badge"></span>'; q('.label', b).textContent = d.where === 'api' ? 'API' : 'Local'; v.title = d.where === 'api' ? 'By an outside service' : 'On this machine'; v.textContent = ''; v.appendChild(b); }
+        if (d.cost_usd) { tell('Cost', (d.cost_listed ? 'about ' : '') + '$' + d.cost_usd.toFixed(d.cost_usd < 0.01 ? 4 : 2)); if (d.cost_listed) q('[data-fact="Cost"] .value', facts).title = 'List price of today, the charge was not written down'; }
+        if (d.pipeline) { tell('Flow', d.chat ? 'None, from the chat' : d.pipeline); if (d.saved) lead('Flow', 'next/flows.html#flow=' + encodeURIComponent(d.pipeline)); }
+        if (d.run_id) { tell('Run', d.run_id); lead('Run', 'next/flows.html#run=' + encodeURIComponent(d.run_id)); }
+      }).catch(function () { /* the facts stay few */ });
+    }
     function quiet() { qa('video, audio', media).forEach(function (m) { m.pause(); }); }
     function calm() { var b = q('.trigger[data-sure]', actions); clearTimeout(sure); if (b) { delete b.dataset.sure; b.textContent = 'Delete'; } }
     function bucketWord() {
@@ -138,7 +152,7 @@
         quiet(); calm(); say(''); now = a; way = way || {};
         arrows[0].style.visibility = way.prev ? '' : 'hidden'; arrows[1].style.visibility = way.next ? '' : 'hidden';
         wear(badge, a.kind); show(box, !!a.path); field.value = title(a); readTitles();
-        facts_(a); put(a); bucketWord();
+        facts_(a); made(a); put(a); bucketWord();
         show(button(actions, 'download'), a.text == null); show(button(actions, 'copy link') || button(actions, 'copy text'), true);
         var c = button(actions, 'copy link') || button(actions, 'copy text'); if (c) { c.textContent = a.text != null ? 'Copy text' : 'Copy link'; show(c, a.text != null || !!a.path); }
         show(button(actions, 'delete'), !!(o.erase && o.erase.can(a)));
@@ -204,6 +218,7 @@
     detail.leave(); detail.media.textContent = ''; held.forEach(function (n) { n.inert = false; }); over.remove();
     if (before && before.isConnected) before.focus({ preventScroll: true });
   }
+  window.addEventListener('hashchange', close);   // a link among the facts led somewhere else on this page
   window.addEventListener('keydown', function (e) {   // before the screen's own keys
     if (!over || !over.isConnected || e.ctrlKey || e.metaKey || e.altKey) return;
     var typing = e.target.closest && e.target.closest('input, textarea, video, audio');
