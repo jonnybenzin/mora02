@@ -1,0 +1,54 @@
+/* The library's own mechanics (js/screen-library.js). The look is compiled from Penpot
+   (next/library.css). Hand-written. `:not(#_)` carries the weight of an id, as in screen-pixel.css. */
+
+body[data-screen="library"]:not(#_) .board > .note { margin: 0; color: var(--ink-secondary); }
+body[data-screen="library"]:not(#_) .is-hidden { display: none; }
+body[data-screen="library"]:not(#_) .bar > .spacer { min-width: 0; }
+
+/* cards and rows are pressed; the film's first frame fills the place a picture has */
+body[data-screen="library"]:not(#_) :is(.card-media, .card-tile, .list-row) { cursor: pointer; }
+body[data-screen="library"]:not(#_) :is(.card-media, .card-tile, .list-row):focus-visible { outline: 1px solid var(--ink-muted); }
+body[data-screen="library"]:not(#_) .card-media > .media, body[data-screen="library"]:not(#_) .list-row > .static-thumb { position: relative; overflow: hidden; }
+body[data-screen="library"]:not(#_) :is(.media, .static-thumb) > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+body[data-screen="library"]:not(#_) .card-media .static-badge-icon { position: relative; z-index: 1; }
+body[data-screen="library"]:not(#_) .kind { position: absolute; inset: 0; margin: auto; width: 102px; height: 30px; color: var(--ink-muted); fill: currentColor; }
+body[data-screen="library"]:not(#_) .static-thumb > .kind { width: 34px; height: 10px; }
+body[data-screen="library"]:not(#_) .content[data-view="wiki"] .list-row { min-height: 44px; }   /* drawn so; the row itself is as high as its thumb, and there is none here */
+body[data-screen="library"]:not(#_) .list-row > .title { flex: 0 0 34%; min-width: 0; }
+body[data-screen="library"]:not(#_) .list-row > .text { -webkit-line-clamp: 1; }
+
+body[data-screen="library"]:not(#_) .card-tile > .header { align-items: flex-start; }
+body[data-screen="library"]:not(#_) .card-tile > .header > .title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }   /* a name may take two lines */
+
+/* one file: the stage is as high as the window leaves room (what is in it: css/asset-view.css) */
+body[data-screen="library"]:not(#_) .content[data-view="file"] .asset-detail { height: calc(100dvh - 204px); min-height: 240px; }
+body[data-screen="library"]:not(#_) .content[data-view="file"] .asset-detail:has(> .viewer[data-kind="aud"]) { height: auto; }
+body[data-screen="library"]:not(#_) .content[data-view="file"] .viewer[data-kind="aud"] { min-height: 200px; }
+
+/* an article: headings are real headings, long words and code stay in the column */
+body[data-screen="library"]:not(#_) .article { min-width: 0; position: relative; }
+body[data-screen="library"]:not(#_) .article > :is(h1, h2, h3) { margin-left: 0; margin-right: 0; margin-bottom: 0; outline: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; display: block; scroll-margin-top: var(--space-016); }
+body[data-screen="library"]:not(#_) .article > h1 { margin-top: 0; }
+body[data-screen="library"]:not(#_) .article > .chat-answer { width: 100%; min-width: 0; }
+body[data-screen="library"]:not(#_) .article .text { min-width: 0; max-width: 100%; }
+body[data-screen="library"]:not(#_) .article .text > * { max-width: 100%; box-sizing: border-box; overflow-wrap: break-word; }
+body[data-screen="library"]:not(#_) .article .text > :is(table, pre) { display: block; overflow-x: auto; }
+body[data-screen="library"]:not(#_) .article .text a[href] { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-muted); text-underline-offset: 3px; }
+body[data-screen="library"]:not(#_) .article .text a[href]:hover { text-decoration-color: currentColor; }
+body[data-screen="library"]:not(#_) .aside > .nav-text { max-width: 100%; }
+body[data-screen="library"]:not(#_) .aside > .nav-text > .label { white-space: normal; overflow: visible; }
+body[data-screen="library"]:not(#_) .aside > .label:first-child { margin-top: 0; }
+body[data-screen="library"]:not(#_) .article > .figure > .picture { height: auto; }
+body[data-screen="library"]:not(#_) .article > .figure img { width: 100%; height: auto; display: block; cursor: zoom-in; }
+body[data-screen="library"]:not(#_) .article > .figure.is-beside { position: absolute; }
+
+/* what stands beside the text stays there while the text moves: at the line under the header */
+body[data-screen="library"]:not(#_) .content[data-view="article"] .aside { flex: none; position: sticky; top: 0 /* counted from the padding, which is the header's height */; max-height: calc(100dvh - var(--shell-header-h) - var(--space-032)); overflow-y: auto; scrollbar-width: none; }
+
+@media (max-width: 1100px) {   /* no room beside: what stood there stands under */
+  body[data-screen="library"]:not(#_) .cols { flex-direction: column; }
+  body[data-screen="library"]:not(#_) .cols > * { width: 100%; flex: none; }
+  body[data-screen="library"]:not(#_) .content[data-view="article"] .aside { position: static; max-height: none; }
+  body[data-screen="library"]:not(#_) .bar { flex-wrap: wrap; }
+  body[data-screen="library"]:not(#_) .content[data-view="file"] .asset-detail { height: auto; }
+}
