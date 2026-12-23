@@ -107,9 +107,9 @@
       (a.origin ? Promise.resolve(a.origin) : fetch(API_BASE + '/sr/assets/origin?path=' + encodeURIComponent(plain)).then(function (r) { return r.ok ? r.json() : null; })).then(function (d) {
         if (!d) return; a.origin = d; if (now !== a) return;
         var lead = function (name, href) { var v = q('[data-fact="' + name + '"] .value', facts), l = document.createElement('a'); l.href = href; l.textContent = v.textContent; v.textContent = ''; v.appendChild(l); };
-        if (d.model) { tell('Model', d.model); tell('Ran', d.where); var v = q('[data-fact="Ran"] .value', facts), b = document.createElement('span'); b.className = 'static-badge static-badge--' + (d.where === 'api' ? 'pink' : 'green'); b.innerHTML = '<span class="label typo-badge"></span>'; q('.label', b).textContent = d.where === 'api' ? 'API' : 'Local'; v.title = d.where === 'api' ? 'By an outside service' : 'On this machine'; v.textContent = ''; v.appendChild(b); }
+        if (d.model) { tell('Model', d.model); tell('Where', d.where); var v = q('[data-fact="Where"] .value', facts), b = document.createElement('span'); b.className = 'static-badge static-badge--' + (d.where === 'api' ? 'pink' : 'green'); b.innerHTML = '<span class="label typo-badge"></span>'; q('.label', b).textContent = d.where === 'api' ? 'API' : 'Local'; v.title = d.where === 'api' ? 'By an outside service' : 'On this machine'; v.textContent = ''; v.appendChild(b); }
         if (d.cost_usd) { tell('Cost', (d.cost_listed ? 'about ' : '') + '$' + d.cost_usd.toFixed(d.cost_usd < 0.01 ? 4 : 2)); if (d.cost_listed) q('[data-fact="Cost"] .value', facts).title = 'List price of today, the charge was not written down'; }
-        if (d.pipeline) { tell('Flow', d.chat ? 'None, from the chat' : d.pipeline); if (d.saved) lead('Flow', 'next/flows.html#flow=' + encodeURIComponent(d.pipeline)); }
+        if (d.pipeline && !d.chat) { tell('Flow', d.pipeline); if (d.saved) lead('Flow', 'next/flows.html#flow=' + encodeURIComponent(d.pipeline)); }
         if (d.run_id) { tell('Run', d.run_id); lead('Run', 'next/flows.html#run=' + encodeURIComponent(d.run_id)); }
       }).catch(function () { /* the facts stay few */ });
     }
