@@ -32,6 +32,8 @@ class Session:
     # what the session is called once a model has named it; until then the
     # list shows how its first message begins (chat_archive.title_of)
     title: str = ""
+    # the agent this session is a conversation with; empty for a chat with a model (agent_turns.py)
+    agent: str = ""
     # the row of this session in bot_sessions, once it has one (chat_archive.py)
     row_id: Optional[int] = None
 

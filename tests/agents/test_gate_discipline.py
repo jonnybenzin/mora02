@@ -29,7 +29,7 @@ Usage:
     python3 tests/agents/test_gate_discipline.py
 
 Environment: SCRIPT_RUNNER_URL (default http://127.0.0.1:8096),
-PILOT_URL (default http://127.0.0.1:8098), MORA02_TEST_AGENT (default researcher).
+PILOT_URL (default http://127.0.0.1:8098), MORA02_TEST_AGENT (default flow-runner).
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ import urllib.request
 
 RUNNER = os.environ.get("SCRIPT_RUNNER_URL", "http://127.0.0.1:8096")
 PILOT = os.environ.get("PILOT_URL", "http://127.0.0.1:8098")
-AGENT = os.environ.get("MORA02_TEST_AGENT", "researcher")
+AGENT = os.environ.get("MORA02_TEST_AGENT", "flow-runner")
 FLOW = "image-review"
 
 # A fresh conversation per run, so a thread left over from an earlier attempt

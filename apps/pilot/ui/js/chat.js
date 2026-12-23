@@ -395,7 +395,7 @@ function msgActionsHTML() {
 
 /* Agents answer IN the chat, so they are not tool widgets: a widget replaces
    the conversation with a page, an agent adds a turn to it. Kept as its own
-   table for that reason, and read by prefix -- "/researcher what is X" hands
+   table for that reason, and read by prefix -- "/recherche what is X" hands
    everything after the command to the agent.
 
    The table is FETCHED, not written. One folder under agents/instances/ is one

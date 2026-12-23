@@ -34,7 +34,7 @@ from mora02_core.agents.store import (LIMITS, NoRoot, NotFound, StoreError,
                                       builtin_tools, effective_limits,
                                       instance_detail, is_local_model, iter_instances,
                                       load_manifest, mcp_tool_risk,
-                                      roots, save_instance, skill_detail,
+                                      roots, save_instance, save_skill, skill_detail,
                                       skills_catalog, trash_instance)
 from mora02_core._common import get_logger
 
@@ -157,6 +157,10 @@ def get_roster(include_inactive: bool = False):
             "colour": data.get("colour", ""),
             "description": data.get("description", ""),
             "skills": data.get("skills", []),
+            # What it may use, so a list of tools can say who uses each. The
+            # word "unrestricted" stands for every tool there is.
+            "tools": (data["tools"].get("allow", []) if isinstance(data.get("tools"), dict)
+                      else data.get("tools", [])),
             "sort_order": data.get("sort_order", 100),
             # What a bare "/<agent>" should send. Empty for an agent that needs
             # a question; set for one whose first move is to ask one.
@@ -235,13 +239,13 @@ def get_roots():
 
 @router.get("/agents/limits")
 def get_limits():
-    """The payload limits an agent may set: key, default and what it means.
+    """The payload limits an agent may set: key, default, what it means, and the
+    label and range of its slider in the builder.
 
     Served rather than repeated in the builder's JavaScript, which used to
     carry its own copy of the keys and its own help texts.
     """
-    return {"limits": [{"key": k, "default": v["default"], "help": v["help"]}
-                       for k, v in LIMITS.items()]}
+    return {"limits": [{"key": k, **v} for k, v in LIMITS.items()]}
 
 
 @router.get("/agents/skills")
@@ -257,6 +261,20 @@ def get_skill(name: str):
     """One skill with its files, readable. What the agent reads, a person can."""
     try:
         return skill_detail(name, ROOTS)
+    except StoreError as e:
+        raise _store_error(e)
+
+
+class SkillSave(BaseModel):
+    # path inside the skill -> its text; a file not named is left alone
+    files: Dict[str, str]
+
+
+@router.put("/agents/skills/{name}")
+def put_skill(name: str, req: SkillSave):
+    """Write files of a skill. As with an agent, saving does not roll out."""
+    try:
+        return save_skill(name, req.files, ROOTS)
     except StoreError as e:
         raise _store_error(e)
 
@@ -283,6 +301,12 @@ def get_tools():
         "id": f"{server}__{t['name']}",
         "risk": mcp_tool_risk(t["name"], ROOTS),
         "what": t.get("description", "")[:220],
+        # In full for the page of one tool: what the agent is told about it,
+        # and what it may hand in.
+        "description": t.get("description", ""),
+        "inputs": [{"name": k, "type": v.get("type", ""), "what": v.get("description", ""),
+                    "required": k in (t.get("inputSchema", {}).get("required") or [])}
+                   for k, v in (t.get("inputSchema", {}).get("properties") or {}).items()],
         "source": "mcp",
     } for t in TOOLS]
     builtin = [{**t, "source": "gateway"} for t in builtin_tools(ROOTS)]

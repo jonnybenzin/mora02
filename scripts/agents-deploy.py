@@ -8,7 +8,7 @@ exit code.
 
     python3 scripts/agents-deploy.py --check     what would change (exit 1 if any)
     python3 scripts/agents-deploy.py             apply it
-    python3 scripts/agents-deploy.py --agent researcher
+    python3 scripts/agents-deploy.py --agent flow-runner
 
 Exit codes: 0 in sync (or brought in sync), 1 drift found / still left,
 2 the roster or the gateway refused.

@@ -638,6 +638,28 @@ def main() -> int:
         shutil.rmtree(L / "instances/zz-broken")
         shutil.rmtree(L / "instances/zz-gw")
 
+        # --- a skill is written where it lives, and nowhere else ---------------------
+        FM = "---\nname: x\ndescription: when to use it\n---\nText\n"
+        made = store.save_skill("zz-skill", {"SKILL.md": FM, "extra/NOTES.md": "one"}, RT)
+        record(made["root"] == "local" and len(made["files"]) == 2, "a new skill lands in the installation root", str(made["root"]))
+        (P / "skills/zz-house").mkdir(parents=True)
+        (P / "skills/zz-house/SKILL.md").write_text(FM)
+        store.save_skill("zz-house", {"MORE.md": "two"}, RT)
+        record((P / "skills/zz-house/MORE.md").read_text() == "two\n" and not (L / "skills/zz-house").exists(),
+               "a platform skill is edited in place, not copied")
+        before = (L / "skills/zz-skill/SKILL.md").read_text()
+        refuses(lambda: store.save_skill("zz-skill", {"extra/NOTES.md": "changed", "SKILL.md": "no front matter"}, RT),
+                "SKILL.md without a description refused", "description")
+        record((L / "skills/zz-skill/SKILL.md").read_text() == before
+               and (L / "skills/zz-skill/extra/NOTES.md").read_text() == "one\n", "a refused save writes nothing at all")
+        for bad in ("../out.md", "/etc/x.md", ".hidden.md", "a/../../b.md", "run.sh", "a//b.md"):
+            refuses(lambda bad=bad: store.save_skill("zz-skill", {bad: "x"}, RT), f"path {bad!r} refused", "")
+        (L / "skills/zz-skill/link").symlink_to(tmp)
+        refuses(lambda: store.save_skill("zz-skill", {"link/x.md": "x"}, RT), "a link out of the skill refused", "leads out")
+        refuses(lambda: store.save_skill("zz-new", {"NOTES.md": "x"}, RT), "a new skill without SKILL.md refused", "skill.md")
+        shutil.rmtree(L / "skills/zz-skill")
+        shutil.rmtree(P / "skills/zz-house")
+
         # --- a root that is not there is no root (review A4) ------------------------
         env_before = os.environ.get("MORA02_AGENTS_LOCAL_DIR")
         os.environ["MORA02_AGENTS_LOCAL_DIR"] = str(tmp / "never-mounted")

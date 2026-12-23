@@ -47,6 +47,9 @@ TITLE_MODEL = "qwen"
 TITLE_PROMPT = ("Give this conversation a title: at most six words, in the language the user writes in, "
                 "naming its subject. Answer with the title alone - no quotes, no full stop, nothing else.")
 # models that answer a command and are no model a chat was held with
+# how a row of bot_sessions says that it is a conversation with an agent; the column was the
+# persona's, which agents replaced, and rows from that time carry a name without this mark
+AGENT_MARK = "agent:"
 NOT_A_MODEL = ("runner", "script-runner", "searxng", "system", "context", "comfyui", "blender-worker")
 
 _locks: dict[str, asyncio.Lock] = {}
@@ -99,6 +102,7 @@ def as_dict(session: Session) -> dict:
         "started_at": session.started_at,
         "updated_at": session.updated_at,
         "current_model": session.current_model,
+        "agent": session.agent,
         "row_id": session.row_id,
         "tokens": {"in": session.total_tokens_in, "out": session.total_tokens_out},
         "cost_usd": session.get_total_cost(),
@@ -117,6 +121,7 @@ def from_dict(d: dict) -> Session:
     model = d.get("current_model")
     session.current_model = model if model in MODELS else session.current_model
     session.row_id = d.get("row_id")
+    session.agent = str(d.get("agent") or "")
     session.title = (d.get("title") or "") if d.get("named") else ""
     for m in d.get("messages") or []:
         session.messages.append(Message(
@@ -167,6 +172,11 @@ def find(sid: str) -> Session | None:
     return session
 
 
+def find_quietly(sid: str) -> Session | None:
+    """As find, without keeping what was read: a list looks at many sessions and opens none."""
+    return store.get(sid) or read(sid)
+
+
 def open_session(sid: str) -> Session:
     """The session to write to: the one in memory, the one on disk, or a new one."""
     return find(sid) or store.create(sid)
@@ -174,6 +184,8 @@ def open_session(sid: str) -> Session:
 
 def row_of(session: Session) -> dict:
     counts = models_of(session)
+    # a turn of an agent that never reached a model leaves nothing to name
+    none = "" if session.agent else session.current_model
     last = _iso(session.updated_at)
     return {
         "Name": title_of(session)[:255],
@@ -184,11 +196,12 @@ def row_of(session: Session) -> dict:
         "ended_at": last,
         "updated_at": last,
         "messages": len(session.messages),
-        "model_used": max(counts, key=counts.get) if counts else session.current_model,
-        "models_used": ", ".join(sorted(counts)) or session.current_model,
+        "model_used": max(counts, key=counts.get) if counts else none,
+        "models_used": ", ".join(sorted(counts)) or none,
         "tokens_in": session.total_tokens_in,
         "tokens_out": session.total_tokens_out,
         "cost_usd": str(session.get_total_cost()),
+        **({"persona_name": AGENT_MARK + session.agent} if session.agent else {}),
     }
 
 
@@ -287,6 +300,7 @@ def entry(row: dict) -> dict:
             return float(v or 0)
         except (TypeError, ValueError):
             return 0.0
+    whose = str(row.get("persona_name") or "")
     return {
         "session_id": row.get("session_id") or "",
         "title": row.get("Name") or "New chat",
@@ -297,16 +311,46 @@ def entry(row: dict) -> dict:
         "messages": int(number(row.get("messages"))),
         "cost_usd": round(number(row.get("cost_usd")), 4),
         "summary": row.get("summary") or "",
+        "agent": whose[len(AGENT_MARK):] if whose.startswith(AGENT_MARK) else "",
     }
 
 
-async def listing(search: str = "", limit: int = 50) -> list[dict]:
+def turns_of(session: Session) -> dict:
+    """How the turns of a conversation with an agent went: the log of that agent."""
+    answers = [m.data for m in session.messages if m.role == "assistant" and isinstance(m.data, dict) and m.data.get("agent")]
+    tools: dict[str, int] = {}
+    for d in answers:
+        used = d.get("tools_used") or []
+        for t in (used if isinstance(used, list) else [used]):
+            tools[str(t)] = tools.get(str(t), 0) + 1
+    return {"turns": len(answers), "failed": sum(1 for d in answers if d.get("error")),
+            "last_failed": bool(answers and answers[-1].get("error")),
+            "seconds": round(sum(float(d.get("duration_ms") or 0) for d in answers) / 1000),
+            "tools": sorted(tools, key=lambda t: -tools[t])}
+
+
+async def listing(search: str = "", limit: int = 50, agent: str = "") -> list[dict]:
     """The sessions that can be opened again, the one last written to first.
+
+    `agent` keeps the conversations with that agent ("any": with any), each with how its
+    turns went.
 
     Only rows that name their session: the rows from before chats were saved as
     they go carry a summary and nothing to reopen. Raises db_api.DbError when
     Baserow refuses (a table without `session_id` and `updated_at` does).
     """
-    rows = await db_api.query(TABLE, filter={"session_id__not_empty": "1"}, order_by="-updated_at",
+    wanted = {"session_id__not_empty": "1"}
+    if agent:
+        wanted["persona_name__contains"] = AGENT_MARK + ("" if agent == "any" else agent)
+    rows = await db_api.query(TABLE, filter=wanted, order_by="-updated_at",
                               size=max(1, min(int(limit), 200)), search=search)
-    return [entry(r) for r in rows]
+    out = [entry(r) for r in rows]
+    if not agent:
+        return out
+    # "contains" also finds recherche-plus when recherche is asked for
+    out = [e for e in out if e["agent"] and agent in ("any", e["agent"])]
+    for e in out:
+        session = find_quietly(e["session_id"])
+        if session is not None:
+            e.update(turns_of(session))
+    return out

@@ -17,6 +17,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from config import DEFAULT_SYSTEM_PROMPT, MODELS, get_local_profile_label
+import agent_turns
 import chat_archive
 from mora02_core.db import api as db_api
 from mora02_core.db import write_session
@@ -90,10 +91,15 @@ async def switch_model(sid: str, request: Request):
 
 
 @router.get("/sessions")
-async def list_sessions(q: str = "", limit: int = 50):
-    """The saved sessions, the one last written to first; `q` searches them."""
+async def list_sessions(q: str = "", limit: int = 50, agent: str = ""):
+    """The saved sessions, the one last written to first; `q` searches them, `agent` keeps
+    those with one agent ("any": with any), with the record of their turns."""
     try:
-        return {"sessions": await chat_archive.listing(q, limit)}
+        rows = await chat_archive.listing(q, limit, agent)
+        for row in rows:
+            if row["agent"]:
+                row["busy"] = agent_turns.busy(row["session_id"])
+        return {"sessions": rows}
     except Exception as e:
         log.warning(f"[pilot] sessions not listed: {e}")
         return JSONResponse(status_code=502, content={"error": f"The sessions could not be read ({e})."})
@@ -106,6 +112,7 @@ async def session_messages(sid: str):
     if not session:
         return JSONResponse(status_code=404, content={"error": "Session not found"})
     return {"session_id": sid, "title": chat_archive.title_of(session), "model": session.current_model,
+            "agent": session.agent, "busy": agent_turns.busy(sid),
             "started_at": session.started_at, "updated_at": session.updated_at,
             "cost_usd": session.get_total_cost(),
             "messages": chat_archive.as_dict(session)["messages"]}

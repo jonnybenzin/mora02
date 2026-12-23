@@ -251,14 +251,25 @@ def local_reasons(manifest: dict, rt: Roots | None = None) -> list[str]:
 #
 # The DEFAULTS are sized for a 32k local window; the reasoning, and the
 # measurements behind it, are with the code that spends them (mcp_tools).
+#
+# `label` is what stands under the builder's slider; min, max and step are the slider's
+# range: what is sensible to choose, not what is allowed. validate accepts any positive
+# number, so a value written by hand outside the range keeps working.
 LIMITS: dict[str, dict] = {
-    "page_chars": {"default": 2500, "help": "characters per page read"},
-    "max_urls": {"default": 3, "help": "pages per web_read call"},
-    "max_queries": {"default": 5, "help": "queries per web_search call"},
-    "snippet_chars": {"default": 160, "help": "characters per result snippet"},
-    "results_per_query": {"default": 5, "help": "results per query"},
-    "max_pages_total": {"default": 12, "help": "pages per turn in total"},
-    "max_searches_total": {"default": 6, "help": "searches per turn in total"},
+    "page_chars": {"default": 2500, "help": "characters per page read",
+                   "label": "Characters per page", "min": 500, "max": 12000, "step": 500},
+    "max_urls": {"default": 3, "help": "pages per web_read call",
+                 "label": "Pages per read", "min": 1, "max": 12, "step": 1},
+    "max_queries": {"default": 5, "help": "queries per web_search call",
+                    "label": "Queries per search", "min": 1, "max": 12, "step": 1},
+    "snippet_chars": {"default": 160, "help": "characters per result snippet",
+                      "label": "Characters per snippet", "min": 100, "max": 800, "step": 20},
+    "results_per_query": {"default": 5, "help": "results per query",
+                          "label": "Results per query", "min": 1, "max": 20, "step": 1},
+    "max_pages_total": {"default": 12, "help": "pages per turn in total",
+                        "label": "Pages per turn", "min": 1, "max": 60, "step": 1},
+    "max_searches_total": {"default": 6, "help": "searches per turn in total",
+                           "label": "Searches per turn", "min": 1, "max": 30, "step": 1},
 }
 
 LIMIT_KEYS = frozenset(LIMITS)
@@ -616,9 +627,8 @@ def skill_detail(name: str, rt: Roots | None = None) -> dict:
     agent and to nobody else. A skill's files are the part of an agent that is
     most worth reading and were the only part that could not be.
 
-    Read-only on purpose. Writing skill files is a different decision: skills
-    are shared between agents and come in three tiers with three homes
-    (ADR-029).
+    Writing is save_skill below, and who uses the skill stands beside it for
+    that reason: a skill is shared, and an edit reaches every agent named.
     """
     hit = find_skill(name, rt)
     if hit is None:
@@ -855,6 +865,62 @@ def save_instance(agent_id: str, manifest: dict, *, soul: str | None = None,
         _inherit_owner(fp)
 
     return {"created": created, "path": str(folder)}
+
+
+# A path inside a skill: folders and names of plain characters, nothing hidden,
+# nothing that climbs.
+_SKILL_PATH = re.compile(r"^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/){0,4}[A-Za-z0-9_][A-Za-z0-9_.-]*$")
+
+
+def save_skill(name: str, files: dict[str, str], rt: Roots | None = None) -> dict:
+    """Write text files of a skill, where the skill lives. Returns the skill as saved.
+
+    Only the files named are touched; a new path makes a new file; none is ever
+    removed here. A skill that does not exist yet is made under the installation
+    root, never in the platform: what a person writes in the browser is theirs
+    until they decide it belongs to everyone (ADR-029).
+
+    Everything that can be refused is refused before the first file is written.
+    """
+    rt = _r(rt)
+    if not ID_RE.match(name):
+        raise Invalid("name: 2–64 characters, lowercase letters, digits and hyphens, starting with a letter or digit")
+    if not isinstance(files, dict) or not files:
+        raise Invalid("no file given")
+    hit = find_skill(name, rt)
+    if hit is not None:
+        folder = hit[1]
+    elif rt.local is None:
+        raise NoRoot("no installation root configured (MORA02_AGENTS_LOCAL_DIR) — nowhere to put a skill")
+    else:
+        folder = rt.local / "skills" / name
+        if "SKILL.md" not in files:
+            raise Invalid("a new skill starts with its SKILL.md")
+    for path, body in files.items():
+        if not isinstance(path, str) or not _SKILL_PATH.match(path):
+            raise Invalid(f"{path!r} is not a file name a skill can have")
+        if Path(path).suffix.lower() not in _TEXT_SUFFIXES:
+            raise Invalid(f"{path}: only text files are edited here ({', '.join(sorted(_TEXT_SUFFIXES))})")
+        if not isinstance(body, str) or len(body.encode("utf-8")) > _PREVIEW_MAX:
+            raise Invalid(f"{path}: text of at most {_PREVIEW_MAX // 1000} kB")
+        # through a link the write would land outside the skill
+        if not (folder / path).resolve().is_relative_to(folder.resolve()):
+            raise Invalid(f"{path}: leads out of the skill's folder")
+    if "SKILL.md" in files and not _front_matter(files["SKILL.md"]).get("description"):
+        # The description is the only part of a skill that reaches the prompt:
+        # without it the agent has the skill and never learns when to use it.
+        raise Invalid("SKILL.md needs a front matter with a description: the agent reads it to know when to use the skill")
+    for path, body in files.items():
+        target = folder / path
+        missing = [p for p in [target.parent, *target.parent.parents] if not p.exists()]
+        for p in reversed(missing):
+            p.mkdir()
+            _inherit_owner(p)
+        tmp = target.with_name(f".{target.name}.tmp")
+        tmp.write_text(body if body.endswith("\n") else body + "\n", encoding="utf-8")
+        _inherit_owner(tmp)
+        os.replace(tmp, target)
+    return skill_detail(name, rt)
 
 
 def trash_instance(agent_id: str, rt: Roots | None = None) -> dict:
