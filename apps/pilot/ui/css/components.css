@@ -4715,65 +4715,6 @@
   min-width: 0;
   flex: 0 0 auto;
 }
-.vocab--large.is-busy.vocab--command[data-command="image.generate"][data-face="busy"] > .panel > .output > .body > .stage,
-.vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .output > .body > .stage,
-.vocab--large.is-busy.vocab--command[data-command="image.upscale"][data-face="busy"] > .panel > .output > .body > .stage,
-.vocab--large.is-busy.vocab--command[data-command="gif.create"][data-face="busy"] > .panel > .output > .body > .stage,
-.vocab--large.is-busy.vocab--command[data-command="clip.generate"][data-face="busy"] > .panel > .output > .body > .stage,
-.vocab--large.is-busy.vocab--command[data-command="video.generate"][data-face="busy"] > .panel > .output > .body > .stage {
-  background: var(--color-black-40);
-  padding: var(--space-000) 0 0;
-  border-radius: var(--radius-sm);
-  box-shadow: none;
-  outline: var(--stroke-medium) solid var(--color-gray-20);
-  outline-offset: 0;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  width: auto;
-  box-sizing: border-box;
-  overflow: hidden;
-  height: auto;
-}
-.vocab--large.is-busy.vocab--command[data-command="image.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media,
-.vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .output > .body > .stage > .media,
-.vocab--large.is-busy.vocab--command[data-command="image.upscale"][data-face="busy"] > .panel > .output > .body > .stage > .media,
-.vocab--large.is-busy.vocab--command[data-command="gif.create"][data-face="busy"] > .panel > .output > .body > .stage > .media,
-.vocab--large.is-busy.vocab--command[data-command="clip.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media,
-.vocab--large.is-busy.vocab--command[data-command="video.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media {
-  background: var(--color-gray-15);
-  padding: var(--space-008);
-  border-radius: 0;
-  box-shadow: none;
-  outline: 0 solid transparent;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  flex: 1 1 0;
-  min-height: auto;
-  width: auto;
-  height: 560px;
-  align-self: auto;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-.vocab--large.is-busy.vocab--command[data-command="image.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader,
-.vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader,
-.vocab--large.is-busy.vocab--command[data-command="image.upscale"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader,
-.vocab--large.is-busy.vocab--command[data-command="gif.create"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader,
-.vocab--large.is-busy.vocab--command[data-command="clip.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader,
-.vocab--large.is-busy.vocab--command[data-command="video.generate"][data-face="busy"] > .panel > .output > .body > .stage > .media > .static-loader {
-  min-width: 0;
-  flex: 0 0 auto;
-  min-height: auto;
-  width: var(--icon-xxxl);
-  height: var(--icon-xxxl);
-  align-self: auto;
-}
 
 /* from command.busy.large (image.expand) */
 .vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .static-divider {
@@ -6176,6 +6117,7 @@
 
 /* from stage.default.loader */
 .stage--loader > .body {
+  background: var(--color-gray-00);
   padding: var(--space-000) 0 0;
   border-radius: var(--radius-sm);
   box-shadow: none;
@@ -6189,12 +6131,13 @@
   flex: 1 1 0;
   min-height: auto;
   width: auto;
+  height: 560px;
+  align-self: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
 .stage--loader > .body > .media {
-  background: var(--color-gray-00);
-  padding: var(--space-008);
+  padding: var(--space-000);
   border-radius: 0;
   box-shadow: none;
   outline: 0 solid transparent;
@@ -6203,21 +6146,21 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   min-height: auto;
-  width: auto;
-  height: 560px;
+  width: var(--icon-xxxl);
+  height: var(--icon-xxxl);
   align-self: auto;
   box-sizing: border-box;
   overflow: hidden;
 }
 .stage--loader > .body > .media > .static-loader {
   min-width: 0;
-  flex: 0 0 auto;
+  flex: 1 1 0;
   min-height: auto;
-  width: 200px;
-  height: var(--icon-xxxl);
-  align-self: auto;
+  width: auto;
+  align-self: stretch;
+  height: auto;
 }
 
 /* from stage.default.text */
