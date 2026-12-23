@@ -1,0 +1,20 @@
+# mora02 pixel series - one new issue of the series machine-poems: the local LLM writes a
+# short poem and directs how its pixels move (scripts/pixel-series.js says what is kept
+# where). The timer next to this file decides when. No user, address or secret is named
+# here, so it passes the clone test and lives in the public repository (ADR-025).
+#
+# Install (the host repository's manifest lists it with the app: prefix, ADR-032):
+#   cd /opt/mora02-host && sudo ./install.sh install mora02-pixel-series
+#   sudo systemctl enable --now mora02-pixel-series.timer
+#
+# Exit 0 also when no local LLM answers: the hour is left out and the last issue stays.
+# "failed" means it answered and nothing usable came of it.
+[Unit]
+Description=mora02 Pixel Series (local LLM -> poem -> pixel animation)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/mora02/scripts/pixel-series.js machine-poems
+TimeoutStartSec=15min

@@ -155,3 +155,7 @@ agents/instances/.trash/
 
 # gallery sample pictures pulled from Penpot (content, not design)
 apps/pilot/ui/gallery-media/
+
+# The newest issue of a pixel series, written anew every hour (scripts/pixel-series.js);
+# the recipe in apps/pilot/ui/series/ is the source, the issues are kept in output/
+apps/pilot/ui/pixel/machine-poems.json

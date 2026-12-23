@@ -1,0 +1,10 @@
+[Unit]
+Description=mora02 Pixel Series - a new machine poem every hour
+
+[Timer]
+OnCalendar=hourly
+# No Persistent=true: an hour the machine was off has no poem, and one replayed seconds
+# after boot would only find an LLM that is still loading.
+
+[Install]
+WantedBy=timers.target
