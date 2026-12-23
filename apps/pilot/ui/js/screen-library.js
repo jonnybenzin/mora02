@@ -229,12 +229,14 @@
   });
 
   /* ---- wiki ---- */
-  // key: how a link names it ([[atlas/baserow]]) and what stands in the address; tab, word: what is drawn
+  /* key: how a link names it ([[atlas/baserow]]) and what stands in the address; tab, word: what is drawn.
+   * mark: what its numbers begin with. A number stands in the page itself and never moves: in an ADR's title,
+   * as `number:` in an atlas page's head, as <!-- number: 012 --> under the name of a glossary or command entry. */
   var SHELVES = [
-    { key: 'atlas', tab: 'atlas', word: 'Atlas', dir: 'atlas/', skip: /^(readme|coverage)\.md$/i },
+    { key: 'atlas', tab: 'atlas', word: 'Atlas', mark: 'ATLAS', dir: 'atlas/', skip: /^(readme|coverage)\.md$/i },
     { key: 'adr', tab: 'decisions', word: 'Decision', dir: 'adrs/' },
-    { key: 'glossar', tab: 'glossary', word: 'Glossary', file: 'glossar.md' },
-    { key: 'bash', tab: 'commands', word: 'Command', file: 'bash.md' },
+    { key: 'glossar', tab: 'glossary', word: 'Glossary', mark: 'GLOSSARY', file: 'glossar.md' },
+    { key: 'bash', tab: 'commands', word: 'Command', mark: 'COMMAND', file: 'bash.md' },
     { key: 'owasp', tab: 'security', word: 'Security', dir: 'owasp-top10-2025/', skip: /^readme\.md$/i }
   ];
   var pages = [], wikiAsked = null, wikiReady = false, tab = 'all', wikiOrder = 'name';
@@ -248,16 +250,17 @@
   }
   function page(shelf_, id, title, md, d) {
     var num = /^(ADR-\d+|A\d+:\d+)[:\s]+(?=\S)/i.exec(title);   // the number is no part of the name; on a card it would take the name's room
-    return { code: num ? num[1] : '', name: '', shelf: shelf_, id: shelf_.key + '/' + id, title: title.replace(/!\[[^\]]*\]\([^)]*\)(\{[^}]*\})?/g, '').replace(/`/g, '').trim(), md: md, time: Date.parse(d.last_updated || d.date || '') || 0, text: lead(md), hay: fold(title + ' ' + id), full: fold(bare(md)) };
+    var code = num ? num[1] : shelf_.mark && /^\d+$/.test(d.number || '') ? shelf_.mark + '-' + d.number.padStart(3, '0') : '';
+    return { code: code, name: '', shelf: shelf_, id: shelf_.key + '/' + id, title: title.replace(/!\[[^\]]*\]\([^)]*\)(\{[^}]*\})?/g, '').replace(/`/g, '').trim(), md: md, time: Date.parse(d.last_updated || d.date || '') || 0, text: lead(md), hay: fold([title, id, code].join(' ')), full: fold(bare(md)) };
   }
-  function named(p) { p.name = p.code ? p.title.slice(p.code.length).replace(/^[:\s]+/, '') : p.title; }
+  function named(p) { p.name = p.title.indexOf(p.code) === 0 && p.code ? p.title.slice(p.code.length).replace(/^[:\s]+/, '') : p.title; }
   function sections(text) {   // glossary and commands: one file, an entry is a block between two `---` lines, its first "## " the name
-    return text.split(/^---\s*$/m).map(function (block) { var m = /^##\s+(.+?)\s*$/m.exec(block); return m && { name: m[1], md: block.slice(m.index + m[0].length).trim() }; }).filter(Boolean);
+    return text.split(/^---\s*$/m).map(function (block) { var m = /^##\s+(.+?)\s*$/m.exec(block); var no = /<!--\s*number:\s*(\d+)/.exec(block); return m && { name: m[1], number: no ? no[1] : '', md: block.slice(m.index + m[0].length).replace(/<!--[\s\S]*?-->/g, '').trim() }; }).filter(Boolean);
   }
   function readWiki() {
     if (wikiAsked) return wikiAsked;
     wikiAsked = Promise.all(SHELVES.map(function (s) {
-      if (s.file) return quiet(getText(WEB + '/wiki/' + s.file).then(function (t) { return sections(front(t).text).map(function (e) { return page(s, e.name, e.name, e.md, {}); }); }));
+      if (s.file) return quiet(getText(WEB + '/wiki/' + s.file).then(function (t) { return sections(front(t).text).map(function (e) { return page(s, e.name, e.name, e.md, { number: e.number }); }); }));
       return quiet(getJson(WEB + '/wiki/' + s.dir).then(function (rows) {
         return Promise.all(rows.filter(function (f) { return /\.md$/i.test(f.name) && !(s.skip && s.skip.test(f.name)); }).map(function (f) {
           return quiet(getText(WEB + '/wiki/' + s.dir + encodeURIComponent(f.name)).then(function (t) {
@@ -269,10 +272,10 @@
     })).then(function (all) { pages = flat(all); pages.forEach(named); wikiReady = true; });
     return wikiAsked;
   }
-  function tag(el, p) { set(el, '.static-badge .label', p.shelf.word); }
+  function tag(el, p) { set(el, '.static-badge .label', p.code || p.shelf.word); }   // which one it is says more than which kind
   var wikiShelf = shelf(view.wiki, {
     name: 'wiki',
-    card: function (el, p) { set(el, ':scope > .header > .title', p.name); tag(el, p); set(el, ':scope > .text', p.text); var sub = [p.code, p.time ? 'Updated ' + day(p.time) : ''].filter(Boolean).join(' · '), m = set(el, ':scope > .meta', sub); show(m, !!sub); return el; },
+    card: function (el, p) { set(el, ':scope > .header > .title', p.name); tag(el, p); set(el, ':scope > .text', p.text); var sub = p.time ? 'Updated ' + day(p.time) : '', m = set(el, ':scope > .meta', sub); show(m, !!sub); return el; },
     row: function (el, p) { set(el, ':scope > .title', p.name); tag(el, p); set(el, ':scope > .text', p.text); set(el, ':scope > .meta', day(p.time)); return el; },
     open: function (p) { go('#wiki=' + encodeURIComponent(p.id)); },
     items: function (ws) {
@@ -302,7 +305,7 @@
     if (!wikiReady) return;
     var p = pages.filter(function (x) { return x.id === id; })[0];
     [art, aside].forEach(function (b) { b.textContent = ''; });
-    var title = document.createElement('h1'); title.className = 'title typo-h1'; title.textContent = p ? p.title : 'This page does not exist'; art.appendChild(title);
+    var title = document.createElement('h1'); title.className = 'title typo-h1'; title.textContent = p ? p.name : 'This page does not exist'; art.appendChild(title);
     var top = q('.top', view.article); show(q('.static-badge', top), !!p);
     if (!p) { set(top, '.meta', id); view_('article'); return; }
     tag(top, p); set(top, '.meta', [p.time ? 'Updated ' + day(p.time) : '', Math.max(1, Math.round(p.md.split(/\s+/).length / 200)) + ' min to read'].filter(Boolean).join(' · '));
