@@ -4221,6 +4221,11 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 main_kid = rd.all.get(kid.get("shapeRef")) if kid.get("hidden") else None
                 if kid.get("hidden") and not (main_kid and main_kid.get("hidden")) and not norm(kid.get("name", "")).startswith("ico/"):
                     krole = roles[index]
+                    if inst[0] == "select-switch":
+                        # a switch writes only the keys that show (keys_of), so a hidden key has no
+                        # place in the markup: a rule by position hit a shown one - with five keys on
+                        # the main and three switched off, `Settings` was gone from every command
+                        continue
                     if inst[0] == "view-expander" and roles.count(krole) > 1:
                         # an expander's markup is its own (divider, header, one content): a second
                         # layer of a part has no place in it, and a rule by position would hit the
