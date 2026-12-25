@@ -1,7 +1,7 @@
 {
   "1": {
     "inputs": {
-      "model_name": "gemini-2.5-flash-image",
+      "model_name": "gemini-3.1-flash-image-preview",
       "prompt": "",
       "image_count": 1,
       "use_search": false,

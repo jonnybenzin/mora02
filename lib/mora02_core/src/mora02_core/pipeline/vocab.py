@@ -634,14 +634,12 @@ _OPS: tuple[Op, ...] = (
         service='ComfyUI',
         cost='mixed',
         cost_note='sd15/photo/concept/epic/flux run locally and cost nothing. Paid, '
-                  'per image, at the rate below: nanban (Nano Banana 2, Google) ~0,058 € '
-                  'at 1K and 0,039-0,130 € depending on resolution; nanban-pro (Nano '
-                  'Banana, Google) ~0,034 €; flux-ultra (FLUX 1.1 Pro Ultra via fal.ai) '
-                  '~0,052 €. List prices looked up 2026-08-29.',
+                  'per image: nanban (Nano Banana 2, Google) ~0,063 € at 1K and ~0,094 € '
+                  'at 2K; nanban-pro (Nano Banana Pro, Google) ~0,125 € at 1K and 2K, '
+                  '~0,224 € at 4K; flux-ultra (FLUX 1.1 Pro Ultra via fal.ai) '
+                  '~0,056 €. List prices of 2026-12-25.',
         caveats=(
             'Which flow you pick decides both the look and whether it costs money.',
-            'The labels are the wrong way round: nanban runs Nano Banana 2, while '
-            'nanban-pro runs the older Nano Banana.',
         ),
         requires=(
             'ComfyUI running',
@@ -1688,8 +1686,8 @@ _OPS: tuple[Op, ...] = (
         service='ComfyUI → Gemini image models',
         cost='paid',
         cost_note='Per image, by the flow it uses. The default nanban (Nano Banana 2) '
-                  'is ~0,058 € at 1K, 0,039-0,130 € depending on resolution; nanban-pro '
-                  '~0,034 €. List prices looked up 2026-08-29.',
+                  'is ~0,063 € at 1K and ~0,094 € at 2K; nanban-pro ~0,125 € at 1K and '
+                  '2K, ~0,224 € at 4K. List prices of 2026-12-25.',
         requires=(
             'ComfyUI running',
             'GOOGLE_API_KEY',

@@ -217,8 +217,8 @@
       ],
       "prompt_suffix": "",
       "negative": "",
-      "api": {"provider": "google", "model": "gemini-2.5-flash-image"},
-      "cost_per_image": 0.04,
+      "api": {"provider": "google", "model": "gemini-3.1-flash-image-preview"},
+      "cost_per_image": 0.101,
       "cfg_max": 2.0,
       "image_size_full": "2K",
       "format_to_aspect": {
@@ -811,8 +811,8 @@
       "aliases": [],
       "prompt_suffix": "",
       "negative": "",
-      "api": {"provider": "google", "model": "gemini-2.5-flash-image"},
-      "cost_per_image": 0.04,
+      "api": {"provider": "google", "model": "gemini-3.1-flash-image-preview"},
+      "cost_per_image": 0.101,
       "cfg_max": 2.0,
       "image_size_full": "2K",
       "format_to_aspect": {
