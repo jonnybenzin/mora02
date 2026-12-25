@@ -66,6 +66,9 @@ PAGES = [("01 primitives", "prim/", "Primitives"), ("02 components", "comp/", "C
 SAMPLE = re.compile(r"^(.*?)\s*\(([\w .-]+)\)\s*$")   # `card-tile.default (long)`, `(no media)` -> name, sample tag
 
 
+SAY_FONTS = False   # a text without a typography token states its font: on screens, where a figure is drawn large once
+
+
 def drop_stale_spacing_tokens(file: dict, lookup: dict) -> list[str]:
     """Take a margin or padding token off every layer that no longer holds its value.
 
@@ -1063,6 +1066,12 @@ class Reader:
                 self.findings.append(f"{label}: text colour {lit} without a token")
         if tok.get("typography"):
             css["@typo"] = tok["typography"]
+        elif SAY_FONTS:
+            font = leaf(shape)
+            family = font.get("fontFamily") or "Geist"
+            css.update({"font-family": f"'{family}', {'monospace' if 'Mono' in family else 'sans-serif'}", "font-size": f"{font.get('fontSize')}px",
+                        "font-weight": str(font.get("fontWeight") or 400), "line-height": str(font.get("lineHeight") or 1.3)})
+            self.findings.append(f"{label}: {family} {font.get('fontSize')}px {font.get('fontWeight')} without a typo.* token")
         deco = leaf(shape).get("textDecoration")
         if tok.get("textDecoration"):
             css["text-decoration"] = var(tok["textDecoration"])
@@ -5287,6 +5296,94 @@ def emit_select_color(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     return "\n".join([css] + own), stills
 
 
+def name_copied_texts(file: dict) -> None:
+    """A text in a placed copy that is called like what is written in it gets the name it has
+    in its main, in memory, before any page is read. Penpot renames a text layer after its
+    words when it is typed into, so the `title` of a card became `Pilot Bot` and came out
+    without its colour. What it is stands in the main; the copy only says what it reads."""
+    everything = {oid: o for page in file["data"]["pagesIndex"].values() for oid, o in page["objects"].items()}
+    for o in everything.values():
+        main = everything.get(o.get("shapeRef")) if o["type"] == "text" else None
+        if (main and o.get("name") != main.get("name") and (o.get("name") or "").strip() == text_of(o.get("content")).strip()
+                and (main.get("name") or "").strip() != text_of(main.get("content")).strip()):
+            o["name"] = main["name"]
+
+
+def name_screen_parts(file: dict) -> None:
+    """Give the parts a screen draws for itself names that tell them apart, in memory.
+
+    Inside a component a role is the address of a rule and the designer names it. A screen
+    is composed: a dozen frames called `row` and `Board`, texts called `53%`. Two rows that
+    are built differently then share one address and the later one's rules land on the
+    former, and `.53` is no class at all. So here, among the children of one frame:
+      a text called like its words    gets its place among the texts: `text-1`, `text-2`
+      parts of one name that differ   get a letter each: `row.a`, `row.b`; the class `row`
+                                      stays beside it, so a script finds the row as before
+      one of a repeat switched off    is left out: the row is in the page already, and its
+                                      `display: none` would hold for all of them
+    Frames built alike (the rows of a table) stay one role: they are a repeat. Only the
+    content of a screen that has no views is read; the others are named by hand already."""
+    page = page_by_name(file, SCREENS_PAGE)
+    if page is None:
+        return
+    objs = page["objects"]
+
+    def kids(o):
+        return [objs[k] for k in o.get("shapes") or [] if k in objs]
+
+    def alone(o):   # drawn here, not a copy of something: a copy's parts are its main's
+        return not o.get("shapeRef") and not o.get("componentId") and instance_of(o) is None
+
+    def build(o):
+        """What makes two frames the same row again: the layout, not the words or the widths."""
+        inst = instance_of(o)
+        if inst:
+            return inst[0]
+        if o["type"] == "text":
+            return ("text", (o.get("appliedTokens") or {}).get("fill"), (o.get("appliedTokens") or {}).get("typography"))
+        keys = ("layoutFlexDir", "layoutGap", "layoutPadding", "layoutAlignItems", "layoutJustifyContent", "layoutWrapType",
+                "layoutItemHSizing", "layoutItemVSizing", "layoutItemMargin")
+        return (typename(o.get("name")), json.dumps([o.get(k) for k in keys], sort_keys=True), tuple(build(k) for k in kids(o)))
+
+    def walk(o):
+        own = [k for k in reversed(kids(o)) if k["type"] in ("frame", "text") and alone(k)]
+        texts = [k for k in own if k["type"] == "text"]
+        for n, t in enumerate(texts, 1):
+            if (t.get("name") or "").strip() == text_of(t.get("content")).strip() or not re.match(r"[A-Za-z][\w -]*$", t.get("name") or ""):
+                t["name"] = f"text-{n}"
+        groups = {}
+        for f in own:
+            groups.setdefault(typename(f.get("name")), {}).setdefault(build(f), []).append(f)
+        spare = {f["id"] for builds in groups.values() for same in builds.values() for f in same
+                 if f.get("hidden") and any(not g.get("hidden") for g in same)}
+        if spare:
+            o["shapes"] = [k for k in o["shapes"] if k not in spare]
+        for f in own:
+            if f["type"] == "frame":
+                walk(f)
+        for name, builds in groups.items():
+            if len(builds) > 1 and "." not in name:
+                for letter, frames in zip("abcdefghijklmnopqrstuvwxyz", builds.values()):
+                    for f in frames:
+                        f["name"] = f"{name}.{letter}"
+
+    for board in kids(objs["00000000-0000-0000-0000-000000000000"]):
+        if board["type"] != "frame" or not norm(board["name"]).startswith("screen/"):
+            continue
+        shells = [c for c in kids(board) if c["type"] == "frame" and typename(c.get("name")).startswith("page.")]
+        if len(shells) != 1:
+            continue
+        todo = [shells[0]]
+        while todo:
+            o = todo.pop()
+            if o.get("name") == "content":
+                for k in kids(o):
+                    if k["type"] == "frame" and alone(k):
+                        walk(k)
+            else:
+                todo += [k for k in kids(o) if k["type"] == "frame"]
+
+
 # --- the small controls of the pixel studio -------------------------------------
 # A colour that is picked from the design's own colours, the size of a preview, a slider
 # that stands upright. Their markup is not the drawing's layer tree (a field with a menu, a
@@ -5518,6 +5615,52 @@ def emit_input_mixer(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
     return "\n".join(c for c in css if c), [("", f'<div class="cell">{markup()}<span class="cap typo-meta">drag, arrows</span></div>')]
 
 
+def emit_value_meter(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None):
+    """prim/static, value-meter and value-meter-multi: a bar that shows a share of a whole.
+    The drawn length is a picture of a value, so it is one here: `--value` (0 to 1) says how
+    much of the track a fill takes. The page sets it; until then it is the drawn share. With
+    several fills each wears the tone its colour token names (`color.green.60`: tone-green),
+    the names the dots beside the figures go by."""
+    default = variants.get("", {}).get("default")
+    track = layer(rd, default, "track")
+    fills = [c for c in sorted_children(rd, track) if c.get("name") == "fill"] if track else []
+    if not fills:
+        rd.findings.append(f"{ptype}: needs {ptype}.default with the parts track > fill")
+        return "", []
+    multi = len(fills) > 1
+    root = f".{ptype}"
+
+    def tone(shape):
+        token = ((shape.get("appliedTokens") or {}).get("fill") or "").split(".")
+        return token[1] if len(token) > 2 else ""
+
+    paint = {**worn(fills[0], "fill", "background"), **worn(fills[0], "shadow", "box-shadow")}
+    css = [block(root, {"display": "flex", "min-width": "0"}),
+           block(f"{root} > .track", {"display": "flex", "align-items": "center", "flex": "1 1 auto", "min-width": "0", "height": f"{round(track['height'])}px",
+                                      **worn(track, "columnGap", "column-gap"), **worn(track, "fill", "background"), **worn(track, "r1", "border-radius")}),
+           block(f"{root} > .track > .fill", {"height": f"{round(fills[0]['height'])}px", **worn(fills[0], "r1", "border-radius"), **({} if multi else paint),
+                                              **({"flex": "var(--value, 0) 1 0", "min-width": "0"} if multi else
+                                                 {"width": "calc(clamp(0, var(--value, 0), 1) * 100%)", "transition": "width var(--motion-base)"})})]
+    seen = set()
+    for f in fills if multi else []:
+        if not tone(f):
+            rd.findings.append(f"{ptype}: a fill without a colour token; its tone has no name")
+        elif tone(f) not in seen:
+            seen.add(tone(f))
+            css.append(block(f"{root} > .track > .fill.tone-{tone(f)}", {**worn(f, "fill", "background"), **worn(f, "shadow", "box-shadow")}))
+
+    def markup(shapes, room):
+        bars = "".join(f'<div class="fill{" tone-" + tone(f) if multi and tone(f) else ""}" style="--value:{round(f["width"] / room, 3):g}"></div>' for f in shapes)
+        return f'<div class="{ptype}"><div class="track">{bars}</div></div>'
+
+    def as_instance(variant, state="default", shape=None, rd_=None):
+        own_track = layer(rd_, shape, "track") if shape and rd_ else None
+        own = [c for c in sorted_children(rd_, own_track) if c.get("name") == "fill"] if own_track else []
+        return markup(own, own_track["width"]) if own else markup(fills, track["width"])
+    INSTANCE_MARKUP[ptype] = as_instance
+    return "\n".join(c for c in css if c), [("", f'<div class="cell"><div style="width:{round(default["width"])}px">{markup(fills, track["width"])}</div></div>')]
+
+
 EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown": emit_select_pulldown, "select-pulldown-option": emit_consumed,
             "select-check": emit_select_mark, "select-radio": emit_select_mark, "select-chip": emit_select_chip,
@@ -5541,7 +5684,8 @@ EMITTERS = {"trigger": emit_trigger, "toggle": emit_toggle,
             "select-pulldown-icon": emit_select_pulldown_icon, "select-pulldown-icon-option": emit_consumed,
             "input-mixer-labeled": emit_input_mixer,
             "nav-link": emit_nav, "nav-menu": emit_nav, "nav-breadcrumb": emit_nav, "nav-text": emit_nav,
-            "view-tooltip": emit_view_tooltip}
+            "view-tooltip": emit_view_tooltip,
+            "value-meter": emit_value_meter, "value-meter-multi": emit_value_meter}
 
 
 # --- screens --------------------------------------------------------------------
@@ -6096,41 +6240,6 @@ def collapsed_command_rules(file: dict) -> list[str]:
     return []
 
 
-def renamed_text_findings(file: dict) -> list[str]:
-    """Text layers inside a copy that carry their text as their name.
-
-    Why: Penpot names a text layer after what is written in it for as long as nobody
-    named it. Type "New Chat" into the label of a placed menu entry and the layer `label`
-    is called `New Chat`. A part is found by its role name, so the compiled entry comes
-    out with an empty label - and a page that knows its entries by their word no longer
-    knows this one (2026-12-20: the entry went grey and dead, the drawing looked right).
-    The component rule for this (a text layer named after its content) only looks at a
-    component's own parts; this one looks into the copies placed in them."""
-    everything = {oid: o for page in file["data"]["pagesIndex"].values() for oid, o in page["objects"].items()}
-    out = []
-    for page in file["data"]["pagesIndex"].values():
-        if not any(page.get("name") == name for name, _, _ in PAGES) and not str(page.get("name", "")).startswith("03"):
-            continue
-        objs = page["objects"]
-        for o in objs.values():
-            main = everything.get(o.get("shapeRef")) if o.get("type") == "text" else None
-            if not main or o.get("name") == main.get("name") or (o.get("name") or "").strip() != text_of(o.get("content")).strip():
-                continue
-            if (main.get("name") or "").strip() == text_of(main.get("content")).strip():
-                continue   # the main's layer is called like its own text too: no role name is lost (a trigger's one text)
-            if str((objs.get(o.get("parentId")) or {}).get("name", "")).startswith("trigger."):
-                continue   # a trigger has one text and is compiled from it whatever the layer is called
-            path, up = [o.get("name")], objs.get(o.get("parentId"))
-            while up and up.get("parentId") != up.get("id"):
-                path.append(up.get("name"))
-                up = objs.get(up.get("parentId"))
-            if any("playground" in str(name).replace(" ", "").lower() for name in path):
-                continue
-            out.append(f"{' / '.join(str(n) for n in reversed(path))}: the text layer is called like its text; in its main it is "
-                       f"`{main.get('name')}` - rename it to `{main.get('name')}`, or the compiled part comes out empty")
-    return out
-
-
 def _watcher(name: str):
     import importlib.util
     spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, f"{name}.py"))
@@ -6306,6 +6415,7 @@ def main():
     name_icon_copies(file)
     name_expander_kinds(file)
     name_picked_texts(file)
+    name_copied_texts(file)
     findings, pages, outs = stale, [], {"prim/": args.out_css, "comp/": args.out_components_css}
     described = []   # (board, its page's reader): style-guide boards, their copy is checked at the end
     pages_css = {}   # prefix -> the rules of that page, as they are written
@@ -6389,6 +6499,9 @@ def main():
         pages.append((title, sections))
     # a screen places its layers into copies of components: their rules reach in as well
     reach_scan("\n".join(pages_css.get("comp/", [])))
+    name_screen_parts(file)
+    global SAY_FONTS
+    SAY_FONTS = True
     compile_screens(file, lookup, findings, args.out_screens)
     # after every page: a board's copy may point at a section of the other page, and the
     # files it names are the ones written just above
@@ -6400,7 +6513,6 @@ def main():
     findings.extend(sizing_findings(file, args.file, watched))
     findings.extend(component_findings(file, args.file))
     findings.extend(guard_findings(args.file, lookup))
-    findings.extend(renamed_text_findings(file))
     # read by scripts/penpot-motion-board.py; generated, so it lives with the other output
     slots = os.path.join(HERE, "..", "output", "_default", "gallery", "motion-slots.json")
     try:

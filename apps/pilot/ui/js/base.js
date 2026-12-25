@@ -1837,15 +1837,19 @@ window.edgeDrawer = function (el, how) {
  * An entry whose screen is not built yet is disabled: it looks it and goes nowhere (a bare
  * "#" would leave the screen, the screens read their links from the UI's root). */
 (function () {
-  var SCREENS = { 'flows': 'next/flows.html', 'library': 'next/library.html', 'agents': 'next/agents.html' };
+  var SCREENS = { 'flows': 'next/flows.html', 'library': 'next/library.html', 'agents': 'next/agents.html', 'settings': 'next/dashboard.html' };
   var NEW_CHAT = { 'new chat': true, 'chat': true };
   var screen = document.body.dataset.screen || '';
   document.querySelectorAll('.sidebar > .menu .nav-menu').forEach(function (entry) {
     var label = entry.querySelector('.label'), word = (label ? label.textContent : '').trim().toLowerCase();
+    if (!word) {   // drawn folded, an entry has only its icon: it is called like the entry
+      var use = entry.querySelector('.icon use'); word = use ? (use.getAttribute('href') || '').split('#').pop() : '';
+      if (word) entry.setAttribute('aria-label', word.charAt(0).toUpperCase() + word.slice(1));
+    }
     if (NEW_CHAT[word]) { entry.setAttribute('href', 'next/chat.html'); entry.dataset.action = 'new-chat'; }
     else if (SCREENS[word]) {
       entry.setAttribute('href', SCREENS[word]);
-      if (word === screen) entry.setAttribute('aria-current', 'page');
+      if (word === screen || (word === 'settings' && screen === 'dashboard')) entry.setAttribute('aria-current', 'page');
     } else entry.setAttribute('aria-disabled', 'true');
   });
   // "All Sessions" above the list of the last ones: its own page

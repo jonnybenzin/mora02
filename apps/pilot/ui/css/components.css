@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab),
-:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab) * {
+:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .overlay-list, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab),
+:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .overlay-list, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-preview-half, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-group, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -2906,6 +2906,94 @@
   background: none;
 }
 
+/* from asset-detail.default.text */
+.asset-detail--text > .viewer {
+  background: var(--surface-page);
+}
+.asset-detail--text > .viewer > .media {
+  padding-top: var(--space-032);
+  padding-bottom: var(--space-032);
+  justify-content: center;
+  background: none;
+}
+.asset-detail--text > .viewer > .media > .text {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: 0 solid transparent;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  width: 644px;
+  box-sizing: border-box;
+}
+.asset-detail--text > .viewer > .media > .text > .title {
+  color: var(--text-h1-color);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.asset-detail--text > .viewer > .media > .text > .prose {
+  color: var(--text-prose-body-color);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.asset-detail--text > .viewer > .media > .text > .h2 {
+  color: var(--ink-primary);
+  margin-top: var(--space-024);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.asset-detail--text > .viewer > .media > .text > .h3 {
+  color: var(--ink-primary);
+  margin-top: var(--space-012);
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: auto;
+  align-self: stretch;
+  width: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: none;
+}
+.asset-detail--text > .aside > .static-badge-icon > .ico {
+  color: var(--color-blue-90);
+}
+
 /* overlay-asset */
 /* from overlay-asset.default */
 .overlay-asset {
@@ -2935,6 +3023,105 @@
   align-self: stretch;
   width: auto;
   --mark-size: var(--icon-sm);
+}
+
+/* overlay-list */
+/* from overlay-list.default */
+.overlay-list {
+  background: var(--color-black-80);
+  padding: var(--space-032);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: center;
+  align-self: stretch;
+}
+.overlay-list > .bar {
+  padding: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+.overlay-list > .bar > .trigger {
+  min-height: auto;
+  width: 40px;
+  height: 40px;
+}
+.overlay-list > .panel {
+  background: var(--surface-page);
+  padding: var(--space-032);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 1020px;
+}
+.overlay-list > .panel > .headline {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+.overlay-list > .panel > .headline > .title {
+  color: var(--ink-primary);
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+.overlay-list > .panel > .headline > .total {
+  color: var(--ink-accent);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+.overlay-list > .panel > .filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+}
+.overlay-list > .panel > .filters > .select-chip-row {
+  width: 322px;
+  height: 26px;
+}
+.overlay-list > .panel > .rows {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  overflow: hidden;
+  overflow-y: auto;
+}
+.overlay-list > .panel > .rows > .list {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+  --mark-size: var(--icon-lg);
+}
+.overlay-list > .panel > .footer {
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+.overlay-list > .panel > .footer > .trigger {
+  min-height: auto;
+  height: 30px;
 }
 
 /* vocab */

@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.color-swatch, .input, .input-drop, .input-final-expand, .input-final-reduce, .input-mixer-labeled, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-brand-color, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-color, .select-pulldown, .select-pulldown-icon, .select-pulldown-icon-option, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-badge-icon, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip),
-:where(.color-swatch, .input, .input-drop, .input-final-expand, .input-final-reduce, .input-mixer-labeled, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-brand-color, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-color, .select-pulldown, .select-pulldown-icon, .select-pulldown-icon-option, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-badge-icon, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
+:where(.color-swatch, .input, .input-drop, .input-final-expand, .input-final-reduce, .input-mixer-labeled, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-brand-color, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-color, .select-pulldown, .select-pulldown-icon, .select-pulldown-icon-option, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-badge-icon, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .value-meter, .value-meter-multi, .value-meter-multi-vertical, .view-expander, .view-tab, .view-tabs, .view-tooltip),
+:where(.color-swatch, .input, .input-drop, .input-final-expand, .input-final-reduce, .input-mixer-labeled, .input-slider, .input-slider-labeled, .input-source, .input-title, .input-value, .nav-breadcrumb, .nav-link, .nav-menu, .nav-text, .select-brand-color, .select-check, .select-check-option, .select-chip, .select-chip-row, .select-chip-step, .select-color, .select-pulldown, .select-pulldown-icon, .select-pulldown-icon-option, .select-pulldown-option, .select-radio, .select-radio-option, .select-switch, .select-switch-option, .static-avatar, .static-badge, .static-badge-icon, .static-divider, .static-dot, .static-error, .static-gradient, .static-kbd, .static-loader, .static-port-in, .static-port-out, .static-preview, .static-thumb, .toggle, .trigger, .value-meter, .value-meter-multi, .value-meter-multi-vertical, .view-expander, .view-tab, .view-tabs, .view-tooltip) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -1958,6 +1958,29 @@
   outline-offset: 0px;
 }
 
+/* value-meter */
+.value-meter {
+  display: flex;
+  min-width: 0;
+}
+.value-meter > .track {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 16px;
+  background: var(--color-black-60);
+  border-radius: var(--radius-full);
+}
+.value-meter > .track > .fill {
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-blue-90);
+  box-shadow: var(--glow-blue);
+  width: calc(clamp(0, var(--value, 0), 1) * 100%);
+  transition: width var(--motion-base);
+}
+
 /* static-badge-icon */
 /* from static-badge-icon.default */
 .static-badge-icon {
@@ -1984,6 +2007,48 @@
   width: 34px;
   height: 10px;
   color: var(--color-blue-90);
+}
+
+/* value-meter-multi */
+.value-meter-multi {
+  display: flex;
+  min-width: 0;
+}
+.value-meter-multi > .track {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 16px;
+  column-gap: var(--space-004);
+  background: var(--color-black-60);
+  border-radius: var(--radius-full);
+}
+.value-meter-multi > .track > .fill {
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex: var(--value, 0) 1 0;
+  min-width: 0;
+}
+.value-meter-multi > .track > .fill.tone-green {
+  background: var(--color-green-60);
+  box-shadow: var(--glow-green);
+}
+.value-meter-multi > .track > .fill.tone-orange {
+  background: var(--color-orange-60);
+  box-shadow: var(--glow-orange);
+}
+.value-meter-multi > .track > .fill.tone-pink {
+  background: var(--color-pink-60);
+  box-shadow: var(--glow-pink);
+}
+.value-meter-multi > .track > .fill.tone-purple {
+  background: var(--color-purple-60);
+  box-shadow: var(--glow-purple);
+}
+.value-meter-multi > .track > .fill.tone-blue {
+  background: var(--color-blue-60);
+  box-shadow: var(--glow-blue);
 }
 
 /* toggle */

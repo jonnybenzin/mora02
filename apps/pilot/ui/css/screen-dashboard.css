@@ -1,0 +1,55 @@
+/* The dashboard's own mechanics (js/screen-dashboard.js). The look is compiled from Penpot
+   (next/dashboard.css). Hand-written. `:not(#_)` carries the weight of an id, as in screen-pixel.css. */
+
+/* The rows are drawn 956 wide, the board's width in the drawing; here they are as wide as the page
+   gives them, and what is drawn 296 wide is as wide as its column. */
+body[data-screen="dashboard"]:not(#_) .board > .rows > :is(.row, .board) { width: auto; align-self: stretch; }
+body[data-screen="dashboard"]:not(#_) .rows .col { min-width: 0; }
+body[data-screen="dashboard"]:not(#_) .rows .col > :is(.board, .row, .table, .header), body[data-screen="dashboard"]:not(#_) .rows .col .table,
+body[data-screen="dashboard"]:not(#_) .rows .col :is(.value-meter, .value-meter-multi) { width: auto; align-self: stretch; }
+body[data-screen="dashboard"]:not(#_) .rows .col .static-divider:not(.row > .static-divider) { width: auto; align-self: stretch; }
+body[data-screen="dashboard"]:not(#_) .rows .col .board > .text-1 { font-variant-numeric: tabular-nums; }
+
+/* a table fills what is left of its column; what does not fit is reached by scrolling, its head stays */
+body[data-screen="dashboard"]:not(#_) .rows .table > :is(.row, .header) { width: auto; align-self: stretch; }
+body[data-screen="dashboard"]:not(#_) .is-long { gap: var(--space-012); }
+body[data-screen="dashboard"]:not(#_) .is-long > :not(.table) { flex: none; }
+body[data-screen="dashboard"]:not(#_) .is-long > .table { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+body[data-screen="dashboard"]:not(#_) .is-long > .table > .header { position: sticky; top: 0; z-index: 1; background: var(--surface-page); box-shadow: 0 var(--space-012) 0 var(--surface-page); }
+body[data-screen="dashboard"]:not(#_) .is-long > .table > .static-divider { position: sticky; top: 24px; z-index: 2; flex: none; }
+body[data-screen="dashboard"]:not(#_) .table > .header > :last-child { margin-left: auto; }
+body[data-screen="dashboard"]:not(#_) .table:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: 2px; }
+body[data-screen="dashboard"]:not(#_) .table > .row { flex: none; }
+body[data-screen="dashboard"]:not(#_) .table > .row > .name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(#_) [data-link="1"] { cursor: pointer; }
+body[data-screen="dashboard"]:not(#_) .table > [data-link="1"]:is(:hover, :focus-visible) > * { color: var(--ink-primary); }
+body[data-screen="dashboard"]:not(#_) [data-link="1"]:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: -1px; }
+
+body[data-screen="dashboard"]:not(#_) .dash-empty { margin: 0; padding: var(--space-016) 0; color: var(--ink-muted); }
+body[data-screen="dashboard"]:not(#_) .is-hidden { display: none; }
+body[data-screen="dashboard"]:not(#_) .rows .switching:not(.is-hidden), body[data-screen="dashboard"]:not(#_) .rows .error:not(.is-hidden) { display: flex; }
+body[data-screen="dashboard"]:not(#_) .rows .error { flex: 1 1 200px; min-width: 0; margin: 0 var(--space-016); }
+body[data-screen="dashboard"]:not(#_) .rows .error > .static-error { max-width: 100%; }
+body[data-screen="dashboard"]:not(#_) .rows .error > .static-error > .label { flex: 0 1 auto; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; }
+body[data-screen="dashboard"]:not(#_) .rows .row > .select-switch { flex: none; }
+
+/* a card is as wide as its words, as drawn */
+body[data-screen="dashboard"]:not(#_) .rows .card-mini { width: auto; }
+
+/* the list over the page */
+body:not(#_) > .overlay-list { position: fixed; inset: 0; z-index: 2000; box-sizing: border-box; outline: 0; }
+body:not(#_) > .overlay-list > .panel { min-height: 0; width: min(100%, 960px); }
+body:not(#_) > .overlay-list .rows { scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+body:not(#_) > .overlay-list .select-chip-row { width: auto; }
+body:not(#_) > .overlay-list .list-row > .title { flex: 0 0 90px; }
+
+@media (max-width: 1100px) {   /* no room for three columns: they stand under one another */
+  body[data-screen="dashboard"]:not(#_) .rows > .row > .row:not(.is-hidden) { flex-direction: column; height: auto; gap: var(--space-032); }
+  body[data-screen="dashboard"]:not(#_) .rows > .row > .row > .static-divider { display: none; }
+  body[data-screen="dashboard"]:not(#_) .rows > .row > .row > .col { flex: none; align-self: stretch; width: auto; gap: var(--space-012); }
+  body[data-screen="dashboard"]:not(#_) .is-long > .table { flex: none; max-height: 220px; }
+  body[data-screen="dashboard"]:not(#_) .rows .row > .select-switch:not(.select-switch--compact) { flex: 0 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  body[data-screen="dashboard"]:not(#_) .rows > .row:first-of-type { flex-wrap: wrap; height: auto; gap: var(--space-012); }
+  body:not(#_) > .overlay-list { padding: var(--space-012); }
+  body:not(#_) > .overlay-list .filters { flex-wrap: wrap; gap: var(--space-012); }
+}
