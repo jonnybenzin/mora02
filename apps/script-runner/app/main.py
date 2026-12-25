@@ -29,6 +29,7 @@ from media import router as media_router
 from pipelines import router as pipelines_router
 from speech import router as speech_router
 from steps import router as steps_router
+from system_routes import router as system_router
 from runtime import DATA_DIR, SERVICE_VERSION, WIP_DIR, create_timestamp
 from mora02_core.llm import (
     LLMSwitchError,
@@ -56,6 +57,7 @@ app.include_router(agents_router)
 app.include_router(mcp_router)
 app.include_router(speech_router)
 app.include_router(costs_router)
+app.include_router(system_router)
 
 app.add_middleware(
     CORSMiddleware,

@@ -12,6 +12,8 @@ from datetime import datetime
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 
+import gpu
+
 app = Flask(__name__)
 # Allow cross-origin requests from the pilot UI (served by nginx-images on :8092)
 # and any other Mora02 host. Worker is local-only, so wildcard is acceptable.
@@ -98,6 +100,15 @@ def health():
         "vram": vram,
         "vram_required_mb": VRAM_REQUIRED_MB,
     })
+
+
+@app.route("/gpu", methods=["GET"])
+def gpu_state():
+    """Utilization, memory and processes of the card, for the dashboard."""
+    try:
+        return jsonify(gpu.read())
+    except Exception as e:
+        return jsonify({"error": f"{type(e).__name__}: {e}"}), 503
 
 
 @app.route("/templates", methods=["GET"])
