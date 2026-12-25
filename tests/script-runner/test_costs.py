@@ -172,6 +172,27 @@ async def sending() -> None:
             sys.modules["mora02_core.db"] = real
 
 
+async def reading_while_booking() -> None:
+    """Baserow counts first and fetches that many then: a row may arrive in between."""
+    table = [{"booking_id": str(i), "time": f"2026-12-25T1{i}:00:00Z", "cost_usd": "0.10000000"} for i in range(4)]
+
+    async def query(_, filter=None, order_by="", **kw):
+        counted = len(table) - 1   # the newest came after the count
+        return sorted(table, key=lambda r: r["time"], reverse=order_by.startswith("-"))[:counted]
+
+    real = sys.modules.get("mora02_core.db")
+    fake = types.ModuleType("mora02_core.db")
+    fake.api = types.SimpleNamespace(query=query)
+    sys.modules["mora02_core.db"] = fake
+    try:
+        got = [r["booking_id"] for r in await costs.rows()]
+        check("a booking arriving meanwhile hides no older one, newest first", got == ["2", "1", "0"], got)
+    finally:
+        sys.modules.pop("mora02_core.db")
+        if real:
+            sys.modules["mora02_core.db"] = real
+
+
 def sums() -> None:
     rows = [{"provider": "google", "kind": "image", "cost_usd": 0.3, "cost_eur": 0.27, "status": "calculated"},
             {"provider": "fal", "kind": "image", "cost_usd": 0.5, "cost_eur": 0.45, "status": "partial"},
@@ -217,6 +238,7 @@ prices = sources()
 history()
 booking(prices)
 asyncio.run(sending())
+asyncio.run(reading_while_booking())
 sums()
 asyncio.run(broken_off())
 print(f"\n{passed} passed, {failed} failed")

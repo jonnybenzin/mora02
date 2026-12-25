@@ -262,7 +262,11 @@ async def rows(since: datetime | None = None, *, user_id: str = "default") -> li
         stamp = since.astimezone(timezone.utc)
         where["time__date_is_on_or_after"] = f"UTC?{stamp.date().isoformat()}?exact_date"
     out = []
-    for raw in await db.query(TABLE, filter=where, order_by="-time", size=200, all_pages=True, user_id=user_id):
+    # Asked for oldest first. Baserow counts the rows and then fetches that many: a booking
+    # that arrives between the two pushes the last row out. This way that is the new
+    # booking itself, which the next look has, and not an old one missing from a sum.
+    found = await db.query(TABLE, filter=where, order_by="time", size=200, all_pages=True, user_id=user_id)
+    for raw in reversed(found):
         row = {k: _cell(v) for k, v in raw.items()}
         for field in ("cost_usd", "cost_eur", "usd_eur"):
             row[field] = float(row[field]) if row.get(field) not in (None, "") else None
