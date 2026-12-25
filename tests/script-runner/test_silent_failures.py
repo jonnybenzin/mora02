@@ -178,7 +178,7 @@ def main_() -> int:
     expected = (1 / 1e6) * 3.0 + (50000 / 1e6) * 3.0 * pricing.CACHE_READ_SHARE + (3031 / 1e6) * 15.0
     record(abs(cached - expected) < 1e-9, "and at the documented share of the input rate")
     src = (ROOT / "lib/mora02_core/src/mora02_core/llm/claude_api.py").read_text()
-    record("usd_last_call" in src and "cost_input_per_1m" not in src,
+    record("costs.book(" in src and "cost_input_per_1m" not in src,
            "the cloud client no longer carries its own copy of the formula")
 
     # --- the stats window applies to every number --------------------------

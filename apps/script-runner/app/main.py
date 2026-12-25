@@ -11,6 +11,7 @@ memory release. Everything else is a router this module includes:
     pipelines.py  run / re-run / resume a flow, the flow library, the runs view
     agents.py     the agent layer
     mcp_tools.py  the MCP surface (a protocol, not an endpoint)
+    cost_routes.py  the daily price fetch
     speech.py     TTS and the Chatterbox container
     runtime.py    constants and the path rules every router shares
 """
@@ -22,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from agents import router as agents_router
+from cost_routes import router as costs_router
 from mcp_tools import router as mcp_router
 from media import router as media_router
 from pipelines import router as pipelines_router
@@ -53,6 +55,7 @@ app.include_router(pipelines_router)
 app.include_router(agents_router)
 app.include_router(mcp_router)
 app.include_router(speech_router)
+app.include_router(costs_router)
 
 app.add_middleware(
     CORSMiddleware,

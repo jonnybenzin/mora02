@@ -129,7 +129,8 @@ class PipelineRunSpecRequest(BaseModel):
     spec: Optional[dict] = None   # an inline spec dict (e.g. from an authoring front-end)
     args: Optional[dict] = None   # variable inputs for the run
     runner: Optional[str] = None
-    trigger: str = "manual"       # recorded in the run log: manual | scheduled | agent
+    trigger: str = "manual"       # recorded in the run log: manual | scheduled | agent | command
+    session_id: Optional[str] = None   # the chat a command was given in
     # The id the caller gives this run, where it has to reach it while it is under way
     # (to cancel it): the call only answers when the run is over. Must be new.
     run_id: Optional[str] = None
@@ -303,7 +304,7 @@ async def pipeline_run_spec(req: PipelineRunSpecRequest):
     target = _spec_target(req)
     try:
         res = await run_pipeline_spec(target, args=req.args, runner=req.runner,
-                                      trigger=req.trigger,
+                                      trigger=req.trigger, session_id=req.session_id,
                                       run_id=_checked_run_id(req.run_id) if req.run_id else None)
     except PipelineError as e:
         # Covers compile errors (bad spec / unknown or planned op) and runner transport.

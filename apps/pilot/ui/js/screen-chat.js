@@ -651,8 +651,9 @@
     return '' + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '_' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + '_' + hex;
   }
   async function runFlow(spec, runId) {
+    try { await ensureSession(); } catch (e) {}   // what it costs is booked on this chat; without one it runs all the same
     var r = await fetch(API_BASE + '/pipeline/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                                     body: JSON.stringify({ spec: spec, title: spec.name, run_id: runId }) });
+                                                     body: JSON.stringify({ spec: spec, title: spec.name, run_id: runId, session_id: sid }) });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || d.detail || ('HTTP ' + r.status));
     var res = d.result || {};

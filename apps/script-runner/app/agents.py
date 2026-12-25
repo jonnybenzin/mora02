@@ -26,7 +26,7 @@ from mcp_tools import (TOOLS, TurnBusy, begin_turn, checks_earlier, checks_since
                        notes_earlier,
                        notes_since, open_notes, reviewed_this_turn,
                        single_source_notes, turn_progress, urls_since)
-from mora02_core import auth, pricing
+from mora02_core import auth, costs, pricing
 from mora02_core.agents import AgentError, ask, calls, listing, session_key
 from mora02_core.agents import models as gateway_models
 from mora02_core.agents import deploy as deploy_mod
@@ -624,6 +624,13 @@ async def post_agent_message(agent_id: str, req: AgentMessage):
         tokens_out=result.get("usage_out"),
         tokens_cache_read=result.get("usage_cache_read"),
     )
+    if declared.startswith("anthropic/"):
+        # The gateway counts out the last model call of the turn only: the least it cost.
+        costs.book("anthropic", reported or declared, {
+            "token_in": result.get("usage_in"), "token_out": result.get("usage_out"),
+            "token_cache_read": result.get("usage_cache_read"),
+        }, kind="text", partial=True, who={"origin": "agent", "agent_id": agent_id,
+                                           "session_id": req.conversation, "op": "agent.message"})
     if usd is not None:
         result["cost_usd_last_call"] = round(usd, 4)
         result["cost_eur_last_call"] = round(pricing.to_eur(usd) or 0, 4)

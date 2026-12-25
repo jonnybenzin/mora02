@@ -1,0 +1,11 @@
+[Unit]
+Description=mora02 Prices - every morning
+
+[Timer]
+OnCalendar=*-*-* 07:30
+# Persistent, unlike the other timers: the machine is often off at that hour, and a day
+# without a fetch is a day booked at yesterday's prices.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,18 @@
+# mora02 prices - what the paid APIs cost today, and the euro rate (ADR-034). The work is
+# done by the script-runner; this only asks for it once a day. News (a changed price, a
+# source that could not be read) goes out over Signal. No user, address or secret is
+# named here, so it passes the clone test and lives in the public repository (ADR-025).
+#
+# Install (the host repository's manifest lists it with the app: prefix, ADR-032):
+#   cd /opt/mora02-host && sudo ./install.sh install mora02-prices
+#   sudo systemctl enable --now mora02-prices.timer
+[Unit]
+Description=mora02 Prices (API price pages, ECB rate -> Baserow api_prices)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+# Retries: after boot the timer may be ahead of the containers.
+ExecStart=/usr/bin/curl -fsS --retry 10 --retry-delay 30 --retry-all-errors --max-time 300 -X POST "http://127.0.0.1:8096/costs/refresh?notify_user=true"
+TimeoutStartSec=20min

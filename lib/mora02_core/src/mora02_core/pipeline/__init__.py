@@ -407,6 +407,7 @@ async def run_pipeline_spec(
     trigger: str = "manual",
     batch: dict[str, Any] | None = None,
     run_id: str | None = None,
+    session_id: str | None = None,
 ) -> PipelineResult:
     """Compile a mora02 pipeline spec to ``.lobster``, write it, and run it.
 
@@ -470,6 +471,8 @@ async def run_pipeline_spec(
         lobster_path=path,
         **_provenance(trigger),
         **({"batch": batch} if batch else {}),
+        # the chat a command was given in: its costs belong to that chat as well
+        **({"session_id": session_id} if session_id else {}),
     )
     res = await run_pipeline(path, args=args, runner=runner)
     res.run_id = run_id  # so a pause can be carried to the inbox and back

@@ -90,6 +90,9 @@ async def pipeline_run(request: Request):
     # while this call is still waiting); only a spec or a named flow starts a new run.
     if body.get("run_id") and endpoint == "/pipeline/run-spec":
         payload["run_id"] = body["run_id"]
+    # A command given in a chat is a run as well; its costs name the chat.
+    if body.get("session_id") and endpoint == "/pipeline/run-spec":
+        payload.update(trigger="command", session_id=body["session_id"])
     try:
         result = await _script_runner_pipeline(endpoint, payload)
     except Exception as e:

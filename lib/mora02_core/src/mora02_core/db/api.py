@@ -189,6 +189,23 @@ async def update(
         raise DbError(f"update({table}, {row_id}) failed: HTTP {resp.status_code} {resp.text[:200]}")
 
 
+async def write_many(table: str, rows: list[dict], *, user_id: str = "default") -> None:
+    """Insert or patch many rows with few requests: a row that carries an ``id`` is
+    patched, one without is new. Raises DbError at the first batch refused; the
+    batches before it are written."""
+    tid = _table_id(table)
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for method, some in (("PATCH", [r for r in rows if "id" in r]),
+                             ("POST", [r for r in rows if "id" not in r])):
+            for i in range(0, len(some), 200):   # Baserow takes 200 at a time
+                resp = await client.request(
+                    method, f"{_url()}/api/database/rows/table/{tid}/batch/?user_field_names=true",
+                    headers=_headers(), json={"items": some[i:i + 200]},
+                )
+                if resp.status_code not in (200, 204):
+                    raise DbError(f"write_many({table}) failed: HTTP {resp.status_code} {resp.text[:200]}")
+
+
 async def delete(
     table: str, row_id: int, *, user_id: str = "default"
 ) -> bool:

@@ -71,7 +71,7 @@ None of these are in the repo (weights are huge, license-bound, or both). They l
 
 **Cloud (only when selected):**
 - Claude Haiku 4.5 — cheap default for the Pilot
-- Claude Sonnet 4.5 — vision, longer chains
+- Claude Sonnet 5.6 — vision, longer chains
 - Claude Opus 4.6 — the heavy stuff
 - Gemini 2.5 Flash Image / Gemini 3 Pro Image — image editing with reference images ("nano banana")
 

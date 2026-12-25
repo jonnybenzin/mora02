@@ -1,8 +1,8 @@
-"""What every Pilot router shares: the logger, the two boot-time drift
-checks, the upload ceiling and the raw Baserow header helper.
+"""What every Pilot router shares: the logger, the boot-time drift
+check, the upload ceiling and the raw Baserow header helper.
 
 Split out of app.py in September 2026 (ADR-031). Nothing in here is a
-route: app.py runs the checks from its lifespan, the routers import the
+route: app.py runs the check from its lifespan, the routers import the
 helpers. This module imports no router, so it can never close a cycle.
 """
 
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from fastapi import UploadFile
 from fastapi.responses import JSONResponse
 
-from config import settings, MODELS
+from config import settings
 from mora02_core._common import get_logger
 from mora02_core.db import api as db_api
 from mora02_core.db import headers as _baserow_headers
@@ -26,76 +26,6 @@ log = get_logger("pilot")
 # starting (review 5, A8; auth.require says the same).
 def _bh() -> dict:
     return _baserow_headers()
-
-
-async def _check_schema_drift() -> None:
-    """Boot-check: every MODELS entry needs a `cost_<key>` column in bot_costs.
-
-    Missing columns get reported as `bot_feedback` rows the user sees via
-    `/feedback`, with step-by-step instructions. Existing reminders for
-    columns that have since been added are auto-resolved.
-    """
-    try:
-        live_fields = await db_api.list_fields("bot_costs")
-    except Exception as e:
-        log.warning(f"[schema-drift] skipped (Baserow unreachable): {e}")
-        return
-    live_names = {f["name"] for f in live_fields}
-
-    expected = {f"cost_{k}": k for k in MODELS.keys()}
-    missing = {col: k for col, k in expected.items() if col not in live_names}
-
-    try:
-        existing = await db_api.query(
-            "bot_feedback",
-            filter={"Type": "missing-schema-column", "Status": "new"},
-            all_pages=True,
-        )
-    except Exception as e:
-        log.warning(f"[schema-drift] couldn't list existing feedback: {e}")
-        existing = []
-
-    existing_by_col: dict[str, int] = {}
-    for row in existing:
-        desc = row.get("Description") or ""
-        for col in expected.keys():
-            if col in desc:
-                existing_by_col[col] = row["id"]
-                break
-
-    for col, model_key in missing.items():
-        if col in existing_by_col:
-            continue
-        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
-        desc = (
-            f"Baserow table 574 (bot_costs) lacks column {col}.\n"
-            f"The model '{model_key}' was added to lib/.../llm/models.py, "
-            f"but the cost column does not exist in Baserow.\n"
-            f"\n"
-            f"→ What to do:\n"
-            f"  1. Open http://mora02.local:8085/database/113/table/574\n"
-            f"  2. '+' at the right edge of the table → create a 'Number' field\n"
-            f"  3. Name: {col}\n"
-            f"  4. Decimal places: 6\n"
-            f"  5. Save\n"
-            f"\n"
-            f"Once the column exists, this reminder disappears automatically\n"
-            f"at the next Pilot boot."
-        )
-        await db_api.insert("bot_feedback", {
-            "Name": f"[schema] {col} missing — {ts}",
-            "Type": "missing-schema-column",
-            "Severity": "medium",
-            "Description": desc,
-            "Page": "boot-check",
-            "Status": "new",
-        })
-        log.info(f"[schema-drift] reminder created: {col}")
-
-    for col, row_id in existing_by_col.items():
-        if col not in missing:
-            await db_api.update("bot_feedback", row_id, {"Status": "resolved"})
-            log.info(f"[schema-drift] auto-resolved: {col}")
 
 
 async def _check_profile_label_drift() -> None:

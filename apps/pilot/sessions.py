@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from config import DEFAULT_SYSTEM_PROMPT, MODELS, get_local_profile_label
 import agent_turns
 import chat_archive
+from mora02_core import costs as ledger
 from mora02_core.db import api as db_api
 from mora02_core.db import write_session
 from mora02_core.llm import stream_llm
@@ -250,6 +251,7 @@ async def end_session(sid: str, request: Request):
     history.append({"role": "user", "content": END_SESSION_PROMPT})
 
     full_response = ""
+    ledger.set_context(origin="chat", session_id=session.id)
     try:
         async for chunk in stream_llm(history, "You are a conversation summarizer. Respond only with valid JSON.",
                                        model_key):

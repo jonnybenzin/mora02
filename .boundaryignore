@@ -31,3 +31,5 @@ scripts/system/mora02-pixel-series.timer    # portable source of a unit: in-repo
 apps/blender-worker/Dockerfile	# clone test passed: the one marker is /usr/local/bin/blender, the link the image creates for the Blender it downloads - it exists only inside the container
 apps/blender-worker/server.py	# clone test passed: the one marker is BLENDER_BIN = /usr/local/bin/blender, the path inside the worker's own image (see its Dockerfile)
 scripts/system/mora02-penpot-doctor.service	# clone test passed (ADR-025): a user unit that names no user, host or address; paths under /opt/mora02 only, the service it starts listens on loopback
+scripts/system/mora02-prices.service	# portable source of a unit: loopback address only, no user, no host path; deployed by the host repo (ADR-032)
+scripts/system/mora02-prices.timer	# portable source of a unit: loopback address only, no user, no host path; deployed by the host repo (ADR-032)

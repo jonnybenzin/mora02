@@ -53,7 +53,7 @@ REQUEST_TIMEOUT = 600  # seconds — Magistral can be slow
 # Cloud model identifiers (must match Anthropic API exactly)
 CLAUDE_MODEL_IDS = {
     "haiku": "claude-haiku-4-5-20251001",
-    "sonnet": "claude-sonnet-4-5-20250929",
+    "sonnet": "claude-sonnet-5-6",
     "opus": "claude-opus-4-6",
 }
 
@@ -392,6 +392,11 @@ def _call_anthropic(
         "system": system_prompt,
         "messages": [{"role": "user", "content": user_content}],
     }
+    if model_key == "sonnet":
+        # refuses a temperature, and thinks out of the same max_tokens before it answers
+        del payload["temperature"]
+        payload["max_tokens"] += 4096
+        payload["output_config"] = {"effort": "low"}
     headers = {
         "x-api-key": api_key,
         "anthropic-version": ANTHROPIC_VERSION,

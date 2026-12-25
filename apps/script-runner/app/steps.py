@@ -31,7 +31,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from mora02_core import assets as asset_refs
-from mora02_core import pricing
+from mora02_core import costs, pricing
 from mora02_core.llm import models as llm_models
 from mora02_core.db import api as db_api
 from mora02_core.comfyui import (
@@ -1948,7 +1948,7 @@ async def pipeline_vocab_stats(window_days: int = 30):
     payload = {
         "window_days": window_days,
         "scanned_runs": scanned,
-        "rate": {"usd_eur": pricing.usd_eur(), "date": pricing.RATE_DATE,
+        "rate": {"usd_eur": pricing.usd_eur(), "date": pricing.rate_date(),
                  "note": pricing.rate_note()},
         "models": [
             {"key": key,
@@ -2115,6 +2115,16 @@ def _fail_wiring(run_id, step_id: str, op: str, params: dict, detail: str):
     raise HTTPException(status_code=400, detail=detail)
 
 
+async def _payer(run_id: str | None) -> dict:
+    """Whose costs a step's are: the run, and what started it."""
+    if not run_id:
+        return {"origin": "other"}
+    start = pipeline_runlog.start_of(await asyncio.to_thread(pipeline_runlog.read_events, run_id)) or {}
+    trigger = start.get("trigger")
+    return {"run_id": run_id, "origin": trigger if trigger in ("command", "agent") else "flow",
+            "session_id": start.get("session_id")}
+
+
 @router.post("/pipeline/step/{op}")
 async def pipeline_step(op: str, request: Request):
     """Execute one pipeline step. See the section header for the contract."""
@@ -2203,8 +2213,9 @@ async def pipeline_step(op: str, request: Request):
     # The handler runs as a task of its own, named to pipeline.cancel: that is the handle
     # a cancel of the run takes hold of. The scope is entered inside the task, so it is
     # the task's context that carries it.
+    # Whatever pays inside books itself, and learns here for whom (mora02_core.costs).
     async def _work() -> dict:
-        with step_scope:
+        with step_scope, costs.context(op=op, step_id=step_id, project=project, **await _payer(run_id)):
             return await handler(inputs, params)
 
     work = asyncio.ensure_future(_work())

@@ -11,6 +11,7 @@ from typing import Optional
 
 import httpx
 
+from mora02_core import costs
 from mora02_core._common import get_logger, segment_problem
 from mora02_core.assets import Asset
 from mora02_core.comfyui._config import COMFYUI_URL
@@ -20,7 +21,7 @@ from mora02_core.comfyui.client import (
     queue_prompt,
 )
 from mora02_core.comfyui.builders import stamp_output_prefix
-from mora02_core.comfyui.registry import load_registry, load_workflow, resolve_flow
+from mora02_core.comfyui.registry import book_images, load_registry, load_workflow, resolve_flow
 # ceiling for an image fetched from the asset server on the way into ComfyUI
 MAX_SOURCE_IMAGE_BYTES = 50 * 1024 * 1024
 
@@ -368,7 +369,7 @@ async def edit_image(
         "flow": edit_flow,
         "flow_name": flow_config.get("name"),
         "prompt": prompt,
-        "cost_usd": flow_config.get("cost_per_image"),
+        "cost_usd": costs.usd_of(book_images(flow_config, wf, len(assets))),
         "assets": assets,
     }
 

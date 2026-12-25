@@ -445,6 +445,8 @@ services:
       - /opt/mora02/volumes/styles:/data/styles:ro
       # defaults the drawn forms decide: read live by pipeline/vocab.py
       - /opt/mora02/lib/mora02_core/src/mora02_core/pipeline/defaults:/data/vocab-defaults:ro
+      # cost ledger: bookings and prices of the day
+      - /opt/mora02/data/costs:/data/costs
 
     environment:
       - PEXELS_API_KEY=${PEXELS_API_KEY}
@@ -464,6 +466,7 @@ services:
       - MORA02_ASSET_URLPATH_LIBRARY=/library-assets
       - MORA02_AGENTS_LOCAL_DIR=/data/agents-local
       - MORA02_VOCAB_DEFAULTS_DIR=/data/vocab-defaults
+      - FAL_KEY=${FAL_KEY}
     networks:
       - mora02-net
     healthcheck:
@@ -483,6 +486,8 @@ services:
     image: blender-worker:latest
     container_name: blender-worker
     restart: unless-stopped
+    # see host PIDs, for the dashboard's GPU process list
+    pid: host
     ports:
       - "127.0.0.1:8097:8097"
     volumes:
@@ -610,6 +615,8 @@ services:
       - /opt/mora02/output/_default/uploads:/uploads
       # pixel lab: SAVE writes the animations here
       - /opt/mora02/apps/pilot/ui/pixel:/pixel
+      # cost ledger: bookings and prices of the day
+      - /opt/mora02/data/costs:/data/costs
 
       
     environment:

@@ -49,9 +49,15 @@ MODELS = {
         "tier": "€",
     },
     "sonnet": {
-        "name": "claude-sonnet-4-5-20250929",
+        "name": "claude-sonnet-5-6",
         "type": "anthropic",
         "supports_vision": True,
+        # This model refuses a temperature and always thinks before it answers.
+        # Thinking is billed as output and counts toward max_tokens, so it runs at
+        # the lowest effort and gets room of its own (see claude_api._request_options).
+        "sampling": False,
+        "effort": "low",
+        "thinking_room": 4096,
         "icon": "\U0001f3af",
         "label": "SONNET",
         "color": "m-sonnet",

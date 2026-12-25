@@ -8,6 +8,7 @@ import random
 from pathlib import Path
 from typing import Optional
 
+from mora02_core import costs
 from mora02_core._common import get_logger
 from mora02_core.assets import Asset
 from mora02_core.comfyui.builders import (
@@ -23,7 +24,7 @@ from mora02_core.comfyui.client import (
     poll_completion,
     queue_prompt,
 )
-from mora02_core.comfyui.registry import get_flow_info, load_registry, resolve_flow
+from mora02_core.comfyui.registry import book_images, get_flow_info, load_registry, resolve_flow
 
 _log = get_logger("mora02_core.comfyui.api")
 
@@ -163,7 +164,7 @@ async def generate_images(
     # Paid API flows carry a per-image price in the registry; local flows don't
     # (cost 0.0). Charge only for images actually produced (count), so a failed
     # API call billed nothing.
-    cost_per_image = flow_config.get("cost_per_image", 0.0)
+    booked = book_images(flow_config, workflow, len(assets))
     result = {
         "subtype": "image_variants",
         "prompt": prompt,
@@ -173,7 +174,7 @@ async def generate_images(
         "prompt_id": prompt_id,
         "assets": assets,
         "count": len(assets),
-        "cost_usd": round(cost_per_image * len(assets), 6),
+        "cost_usd": round(costs.usd_of(booked), 6),
     }
     if not assets:
         result["error"] = extract_error(history) or (

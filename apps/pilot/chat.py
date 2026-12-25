@@ -1,15 +1,13 @@
 """The chat route: one endpoint, a classifier, and a branch per backend
 (script-runner, SearXNG, ComfyUI, Blender, context, and the streamed LLM
-answer with its cost booking). Also the /ctx handler and the cost summary
-it renders.
+answer). Also the /ctx handler.
 
 Split out of app.py in September 2026 (ADR-031). Session state comes from
-session_manager.py, settings and the system prompt from sessions.py, the
-ledger writes from costs.py.
+session_manager.py, settings and the system prompt from sessions.py. A paid
+call books itself (mora02_core.costs); the routes only say for which chat.
 """
 
 import json
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -17,11 +15,11 @@ from sse_starlette.sse import EventSourceResponse
 
 from bot_bridge import call_comfyui, call_pixeltext, call_script_runner, call_search
 from config import MODELS
-from costs import persist_cost_to_baserow, persist_image_cost_to_baserow
-from mora02_core.db import api as db_api
+from costs import cost_summary
+from mora02_core import costs as ledger
 from mora02_core.db import (
     format_known_issues,
-    read_all_sessions, read_context, read_known_issues,
+    read_context, read_known_issues,
 )
 from mora02_core.llm import stream_llm
 from classifier import classify_input
@@ -29,67 +27,6 @@ import chat_archive
 from sessions import get_session_settings, get_system_prompt
 
 router = APIRouter()
-
-
-async def get_cost_summary() -> str:
-    """Read costs from bot_costs table + calculate current week from bot_sessions."""
-    from datetime import timedelta
-
-    months = await db_api.query("bot_costs", size=100)
-
-    # Current week from bot_sessions (Monday 00:00)
-    now = datetime.now(timezone.utc)
-    monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-    current_month = now.strftime("%Y-%m")
-
-    sessions = await read_all_sessions()
-    week_cost = 0.0
-    week_sessions = 0
-    week_models: dict[str, float] = {}
-    for s in sessions:
-        ended = s.get("ended_at") or ""
-        if not ended:
-            continue
-        try:
-            ts = datetime.fromisoformat(ended.replace("Z", "+00:00"))
-            if ts >= monday:
-                cost = float(s.get("cost_usd") or 0)
-                model = s.get("model_used") or "qwen"
-                week_cost += cost
-                week_sessions += 1
-                week_models[model] = week_models.get(model, 0) + cost
-        except (ValueError, TypeError):
-            pass
-
-    # Build output
-    out = "## API Costs\n\n"
-
-    # This week
-    out += f"### This Week (since Monday {monday.strftime('%Y-%m-%d')})\n"
-    out += f"Sessions: {week_sessions} · Cost: **${week_cost:.4f}**\n"
-    if week_models:
-        for m, c in sorted(week_models.items(), key=lambda x: -x[1]):
-            out += f"  - {m}: ${c:.4f}\n"
-    out += "\n"
-
-    # Monthly breakdown
-    out += "### Monthly\n| Month | Sessions | Qwen | Haiku | Sonnet | Opus | NanBan | Total |\n"
-    out += "|-------|----------|------|-------|--------|------|--------|-------|\n"
-    for row in sorted([r for r in months if r.get("month")], key=lambda r: r.get("month", ""), reverse=True)[:6]:
-        m = row.get("month", "?")
-        s = int(float(row.get("sessions_total") or 0))
-        q = float(row.get("cost_qwen") or 0)
-        h = float(row.get("cost_haiku") or 0)
-        sn = float(row.get("cost_sonnet") or 0)
-        o = float(row.get("cost_opus") or 0)
-        nb = float(row.get("cost_nanban") or 0)
-        t = float(row.get("cost_total") or 0)
-        bold = "**" if m == current_month else ""
-        out += f"| {bold}{m}{bold} | {s} | ${q:.2f} | ${h:.2f} | ${sn:.2f} | ${o:.2f} | ${nb:.2f} | {bold}${t:.2f}{bold} |\n"
-
-    total_all = sum(float(r.get("cost_total") or 0) for r in months if r.get("month"))
-    out += f"\n**All time total: ${total_all:.2f}**"
-    return out
 
 
 async def handle_ctx(session, subcommand: str) -> str:
@@ -119,7 +56,7 @@ Run `pilot-sync.sh` on host to refresh system data."""
         parts.append(format_known_issues(issues))
 
     if sub in ("costs", ):
-        costs = await get_cost_summary()
+        costs = await cost_summary()
         parts.append(costs)
 
     if not parts:
@@ -228,7 +165,8 @@ async def answer(sid: str, request: Request):
 
     if classification["type"] == "comfyui":
         session.add_user_message(user_message)
-        result_data = await call_comfyui(classification["raw"])
+        with ledger.context(origin="command", session_id=sid, op="image.generate"):   # only pictures cost here
+            result_data = await call_comfyui(classification["raw"])
         if result_data.get("subtype") == "image_variants":
             if result_data.get("count", 0) == 0:
                 session.add_assistant_message(
@@ -236,7 +174,6 @@ async def answer(sid: str, request: Request):
             else:
                 session.add_assistant_message(
                     f"Generated {result_data['count']} variants for: {result_data['prompt']}", model="comfyui")
-            await persist_image_cost_to_baserow(result_data.get("flow", ""), result_data.get("count", 0))
             return JSONResponse(content={"type": "image_variants", **result_data})
         if result_data.get("subtype") == "video_result":
             msg = f"Generated video for: {result_data.get('prompt', '')}" if result_data.get("video_url") else "Video generation failed"
@@ -270,6 +207,7 @@ async def answer(sid: str, request: Request):
     s = get_session_settings(sid)
 
     async def event_generator():
+        ledger.set_context(origin="chat", session_id=sid)   # the model call books itself
         full_response = ""
         usage = {"input_tokens": 0, "output_tokens": 0}
         try:
@@ -286,14 +224,12 @@ async def answer(sid: str, request: Request):
                     # a failed model call used to end the stream silently (review 5, B5)
                     yield {"event": "error", "data": json.dumps({"error": chunk.get("error", "model call failed")})}
         finally:
-            # STOP in the browser closes the generator at a yield; the tokens
-            # were still billed, so the turn and its cost are booked with
-            # whatever arrived (review 5, B6)
+            # STOP in the browser closes the generator at a yield: the turn is kept
+            # with whatever arrived (review 5, B6)
             if full_response or usage.get("output_tokens"):
                 session.add_assistant_message(full_response, model=model_key,
                                                tokens_in=usage.get("input_tokens", 0),
                                                tokens_out=usage.get("output_tokens", 0))
-                await persist_cost_to_baserow(model_key, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
             # also when nothing came back: what the user wrote belongs to the chat
             chat_archive.save_soon(sid)
 

@@ -9,7 +9,7 @@ the lifespan, and the two routes that belong to the service as a whole
     content.py          posts, feedback, buckets (CRUD against Baserow)
     styles.py           /api/styles* - style packs
     generation.py       /vid/*, /music/*, ComfyUI uploads
-    costs.py            /costs/monthly and the ledger writers
+    costs.py            /costs/monthly for the pages that show costs
     pipeline_routes.py  /pipeline/run, /inbox* - the HITL inbox
     pixel_routes.py     PUT /pixel/{name} - the pixel lab's SAVE
     proxy.py            /sr/{path} passthrough, /api/files/delete
@@ -39,7 +39,7 @@ from generation import router as generation_router
 from pipeline_routes import router as pipeline_router
 from pixel_routes import router as pixel_router
 from proxy import router as proxy_router
-from runtime import _check_profile_label_drift, _check_schema_drift, log
+from runtime import _check_profile_label_drift, log
 from sessions import router as sessions_router
 from styles import router as styles_router
 
@@ -49,7 +49,7 @@ async def _lifespan(app: FastAPI):
     # The checks write reminders into Baserow; a 400 from there (a missing
     # field, a rotated token) must not stop Pilot from serving chat
     # (review 5, B7). Reads inside them were guarded, the writes were not.
-    for check in (_check_schema_drift, _check_profile_label_drift):
+    for check in (_check_profile_label_drift,):
         try:
             await check()
         except Exception as e:

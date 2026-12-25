@@ -9,6 +9,7 @@ variable still lets a consumer point at a different directory if needed.
 
 import json
 
+from mora02_core import costs
 from mora02_core._common import get_logger
 from mora02_core.comfyui._config import COMFYUI_WORKFLOWS_DIR
 
@@ -91,3 +92,18 @@ def reload_flows() -> None:
     _registry_cache = None
     _workflow_cache = {}
     load_registry(force=True)
+
+
+def book_images(flow_config: dict, workflow: dict, count: int) -> dict | None:
+    """Book the pictures a paid flow made; None for a flow that runs on this machine.
+
+    Which model and which size were asked for is read from the workflow that ran,
+    not from the flow's name: a price belongs to those two.
+    """
+    api = flow_config.get("api")
+    if not api or not count:
+        return None
+    asked = [n.get("inputs", {}) for n in workflow.values() if isinstance(n, dict)]
+    model = next((i["model_name"] for i in asked if isinstance(i.get("model_name"), str)), api["model"])
+    size = next((i["image_size"] for i in asked if isinstance(i.get("image_size"), str)), "")
+    return costs.book(api["provider"], model, {"image": count}, kind="image", condition=size)

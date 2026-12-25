@@ -11,6 +11,8 @@ DATABASE_IDS: list[int] = [109, 110, 111, 112, 113]
 TABLE_IDS: dict[str, int] = {
     "_assets_old": 552,  # db=109
     "_review_asset_old": 550,  # db=109
+    "api_costs": 944,  # db=113
+    "api_prices": 943,  # db=113
     "assets_final": 553,  # db=109
     "assets_wip": 548,  # db=109
     "bot_buckets": 577,  # db=113
@@ -62,6 +64,41 @@ FIELDS: dict[str, list[dict]] = {
         {"name": "Next step", "type": "single_select", "primary": False},
         {"name": "TImestamp", "type": "created_on", "primary": False},
         {"name": "Assets 2", "type": "link_row", "primary": False},
+    ],
+    "api_costs": [
+        {"name": "booking_id", "type": "text", "primary": True},
+        {"name": "time", "type": "date", "primary": False},
+        {"name": "provider", "type": "text", "primary": False},
+        {"name": "model", "type": "text", "primary": False},
+        {"name": "kind", "type": "single_select", "primary": False},
+        {"name": "op", "type": "text", "primary": False},
+        {"name": "origin", "type": "single_select", "primary": False},
+        {"name": "run_id", "type": "text", "primary": False},
+        {"name": "step_id", "type": "text", "primary": False},
+        {"name": "session_id", "type": "text", "primary": False},
+        {"name": "agent_id", "type": "text", "primary": False},
+        {"name": "project", "type": "text", "primary": False},
+        {"name": "items", "type": "long_text", "primary": False},
+        {"name": "cost_usd", "type": "number", "primary": False},
+        {"name": "usd_eur", "type": "number", "primary": False},
+        {"name": "cost_eur", "type": "number", "primary": False},
+        {"name": "status", "type": "single_select", "primary": False},
+        {"name": "failed", "type": "boolean", "primary": False},
+        {"name": "request_id", "type": "text", "primary": False},
+    ],
+    "api_prices": [
+        {"name": "price_id", "type": "text", "primary": True},
+        {"name": "provider", "type": "text", "primary": False},
+        {"name": "model", "type": "text", "primary": False},
+        {"name": "kind", "type": "single_select", "primary": False},
+        {"name": "unit", "type": "text", "primary": False},
+        {"name": "per", "type": "number", "primary": False},
+        {"name": "condition", "type": "text", "primary": False},
+        {"name": "price_usd", "type": "number", "primary": False},
+        {"name": "valid_from", "type": "date", "primary": False},
+        {"name": "checked_at", "type": "date", "primary": False},
+        {"name": "source", "type": "text", "primary": False},
+        {"name": "note", "type": "long_text", "primary": False},
     ],
     "assets_final": [
         {"name": "Name", "type": "text", "primary": True},
