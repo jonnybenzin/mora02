@@ -191,7 +191,7 @@
 
   /* ---- costs ---- */
   var NAMES = { anthropic: 'Anthropic', google: 'Google', fal: 'fal.ai', openai: 'OpenAI', perplexity: 'Perplexity' };
-  var TONES = { anthropic: 'orange', google: 'blue', fal: 'pink' }, SPARE = ['purple', 'green'];
+  var TONES = { anthropic: 'pink', google: 'green', fal: 'orange' }, SPARE = ['purple', 'orange', 'green', 'pink'];   // blue is the system's own colour: only Other has it
   var overall = block('cost overall'), perApi = block('cost per api'), perRun = block('cost per run'), fillApi = table(perApi), fillRuns = table(perRun);
   perRun.classList.add('is-long');
   var ranges = q('.select-switch', overall), sum = ranges.parentNode.firstElementChild, update = trigger(overall, 'update'), updated = update.parentNode.querySelector('.typo-meta');
@@ -202,9 +202,10 @@
   ranges.setAttribute('aria-label', 'Time span'); set(headline('cost per run'), 'Cost per run/chat'); set(q('.table > .header > :first-child', perRun), 'Run/Chat ID');
   function sayPrices() { set(updated, note || (pricesAt ? 'last updated: ' + when(pricesAt) : 'prices never fetched')); updated.title = updated.textContent; }
   function apis(list) {   // the four dearest, the rest in one
-    var out = list.slice(0, list.length > 5 ? 4 : 5), rest = list.slice(out.length), spare = SPARE.slice();
-    out = out.map(function (p) { return { name: NAMES[p.provider] || p.provider, eur: p.eur, open: p.open, tone: TONES[p.provider] || spare.shift() || 'gray' }; });
-    if (rest.length) out.push({ name: 'Other', eur: rest.reduce(function (n, p) { return n + p.eur; }, 0), open: rest.reduce(function (n, p) { return n + p.open; }, 0), tone: 'gray' });
+    var out = list.slice(0, list.length > 5 ? 4 : 5), rest = list.slice(out.length);
+    var taken = out.map(function (p) { return TONES[p.provider]; }), spare = SPARE.filter(function (t) { return taken.indexOf(t) < 0; });
+    out = out.map(function (p) { return { name: NAMES[p.provider] || p.provider, eur: p.eur, open: p.open, tone: TONES[p.provider] || spare.shift() || 'blue' }; });
+    if (rest.length) out.push({ name: 'Other', eur: rest.reduce(function (n, p) { return n + p.eur; }, 0), open: rest.reduce(function (n, p) { return n + p.open; }, 0), tone: 'blue' });
     return out;
   }
   var chats = {}, asked = {};
