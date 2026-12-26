@@ -34,6 +34,7 @@
   function plain(path) { try { return decodeURIComponent(path); } catch (e) { return path; } }
   function kindOf(name) { for (var k in KIND) if (KIND[k].test(name)) return k; return ''; }
   function storeOf(path) { return STORES.filter(function (s) { return path.indexOf(s[0]) === 0; })[0] || null; }
+  function onPhone() { return !!(window.phone && window.phone.on()); }
   function button(box, word) { return qa('.trigger', box).filter(function (t) { return t.textContent.trim().toLowerCase() === word; })[0]; }
   function id(a) { return a.name.replace(/\.[^.]+$/, '').replace(/_+$/, ''); }
   function wear(badge, k) { var use = badge && q('use', badge); if (use) use.setAttribute('href', 'icons/icons.svg#type-' + k); if (badge) badge.setAttribute('aria-label', WORD[k] || ''); }
@@ -138,7 +139,8 @@
       else if (a.kind === 'txt') { media.tabIndex = 0; fetch(a.url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { if (now === a) text(a, t); }, function (e) { if (now === a) { media.textContent = ''; say('The text could not be read (' + e.message + ').'); } }); return; }
       else { m = document.createElement('iframe'); m.title = a.name; m.setAttribute('sandbox', ''); }
       m.onerror = here(function () { say('This file could not be loaded.'); });
-      m.src = a.url; media.appendChild(m);
+      // an iPhone shows a film black until it plays, unless a moment in it is asked for
+      m.src = a.url + (a.kind === 'vid' && onPhone() && !/^blob:/.test(a.url) ? '#t=0.001' : ''); media.appendChild(m);
     }
     function facts_(a) {
       facts.textContent = ''; tell('ID', a.name ? id(a) : ''); tell('Source', a.store); tell('Date', when(a.time)); tell('Size', size(a.size)); if (a.name) tell('Format', a.name.split('.').pop().toUpperCase());
@@ -149,7 +151,7 @@
     var me = {
       show: function (a, way) {
         if (document.activeElement === field) field.blur();   // a title half typed belongs to the asset that leaves
-        quiet(); calm(); say(''); now = a; way = way || {};
+        quiet(); calm(); say(''); now = a; way = went = way || {};
         arrows[0].style.visibility = way.prev ? '' : 'hidden'; arrows[1].style.visibility = way.next ? '' : 'hidden';
         wear(badge, a.kind); show(box, !!a.path); field.value = title(a); readTitles();
         facts_(a); made(a); put(a); bucketWord();
@@ -160,6 +162,38 @@
       now: function () { return now; }, quiet: quiet, say: say, viewer: viewer, media: media,
       leave: function () { if (document.activeElement === field) field.blur(); quiet(); calm(); }
     };
+    /* On a phone the arrows give way to the finger (css/phone.css): the asset goes along with
+     * it, and let go far or fast enough it leaves and its neighbour comes in from the other
+     * side. Up and down scrolls the page as ever, two fingers zoom, the lowest strip of a
+     * film is its own slider's. At either end it only gives a little. */
+    var from = null, went = {};
+    function slide(a, b, ms) { return media.animate([{ translate: a + 'px 0' }, { translate: b + 'px 0' }], { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms, easing: 'ease-out' }); }
+    viewer.addEventListener('touchstart', function (e) {
+      from = null; var t = e.touches[0], v = e.target.nodeName === 'VIDEO' && e.target.getBoundingClientRect();
+      if (!onPhone() || e.touches.length > 1 || (window.visualViewport && window.visualViewport.scale > 1.02) || (v && v.bottom - t.clientY < 64)) return;
+      from = { x: t.clientX, y: t.clientY, at: Date.now(), dx: 0, on: false };
+    }, { capture: true, passive: true });
+    viewer.addEventListener('touchmove', function (e) {
+      if (!from) return;
+      var dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+      if (e.touches.length > 1 || (!from.on && Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx))) { from = null; media.style.translate = ''; return; }
+      if (!from.on && Math.abs(dx) < 10) return;
+      from.on = true; from.dx = dx; if (e.cancelable) e.preventDefault();
+      media.style.translate = (went[dx < 0 ? 'next' : 'prev'] ? dx : dx / 4) + 'px 0';
+    }, { capture: true, passive: false });
+    function lift(e) {
+      var f = from; from = null; if (!f || !f.on) return;
+      var by = f.dx < 0 ? 1 : -1, wide = viewer.offsetWidth, far = Math.abs(f.dx) > wide / 4 || (Math.abs(f.dx) > 30 && Date.now() - f.at < 300);
+      if (e.type === 'touchcancel' || !far || !went[by > 0 ? 'next' : 'prev']) { var was = parseFloat(media.style.translate) || 0; media.style.translate = ''; slide(was, 0, 160); return; }
+      quiet(); var out = slide(f.dx, -by * wide, 120); media.style.translate = -by * wide + 'px 0';
+      out.onfinish = function () {
+        viewer.style.minHeight = viewer.offsetHeight + 'px';   // the page below stays where it is until the next one has its size
+        o.step(by); media.style.translate = ''; slide(by * wide, 0, 180);
+        var m = q('img, video', media), free = function () { viewer.style.minHeight = ''; };
+        if (m) ['load', 'loadedmetadata', 'error'].forEach(function (n) { m.addEventListener(n, free, { once: true }); }); else free();
+      };
+    }
+    viewer.addEventListener('touchend', lift, true); viewer.addEventListener('touchcancel', lift, true);
     arrows.forEach(function (b, i) { b.addEventListener('click', function () { o.step(i ? 1 : -1); }); });
     field.addEventListener('change', function () {
       var a = now; if (!a || !a.path || field.value.trim() === title(a)) { heading(); return; }

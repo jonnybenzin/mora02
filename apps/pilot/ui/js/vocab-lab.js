@@ -839,6 +839,8 @@
   /* The pointer is over the chain's ground when it is over the canvas and not over the
      sidebar (open or folded to its rail) lying on top of it. */
   function overCanvas(x, y) {
+    // on a phone the page is all chain: only the place that says so removes a step (js/phone.js)
+    if (touching()) return !window.phone.over(x, y);
     if (!inside(canvas.getBoundingClientRect(), x, y)) return false;
     return !inside(sidebarBox.getBoundingClientRect(), x, y);
   }
@@ -1639,27 +1641,62 @@
     if (e.target.closest('.lab-head, .lab-switch')) setMode(e.detail.value);
   });
 
+  /* On a phone (js/phone.js) a finger that moves scrolls. In the list of steps a tap adds
+     the step at the end of the chain; in the chain a tap opens a step, and a finger that
+     rests on one for a moment takes it, to put it elsewhere or on the place that removes it. */
+  var HOLD = 380;
+  function touching() { return !!(window.phone && window.phone.on()); }
+  function addStep(pill) {
+    var el = makeStep(OPS[pill.dataset.op]);
+    if (OPS[pill.dataset.op].gate && !steps().length) return;   // a gate checks what the step above made
+    chain.appendChild(el);
+    evenWidth(el);
+    settle();
+    window.phone.step(el);
+  }
+  // once a step is carried the page must not scroll under it; the browser asks here, not at the pointer
+  document.addEventListener('touchmove', function (e) { if (drag && drag.started && e.cancelable) e.preventDefault(); }, { passive: false });
+  // a tap that opened or added a step is spent: the click the browser sends after it would
+  // land on what stands there now (the open step's name) and bring up the keyboard. Heard on
+  // the pressed part itself: it may have left the page by then, and the document hears nothing.
+  var spent = false;
+  function spend(target) {
+    target.addEventListener('touchend', function (e) { if (spent && e.cancelable) e.preventDefault(); spent = false; }, { passive: false, once: true });
+  }
+  document.addEventListener('contextmenu', function (e) { if (touching() && e.target.closest('.lab-chain > .vocab--medium, .lab-chain > .gate--medium, .lab-vocabs')) e.preventDefault(); });
+
   document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 || drag) return;
     // an open step is a form: its controls keep their pointer, it is not carried
     var pill = e.target.closest('.lab-vocabs .content-inner > .vocab, .lab-vocabs .sections > .gate'), step = e.target.closest(MEDIUM);
     if (e.target.closest('.fan-ins > .vocab, .fan-outs > .vocab')) return;   // a mini step is clicked, not carried
     if (!pill && !step) return;
-    e.preventDefault();
+    if (touching()) { spent = false; spend(e.target); } else e.preventDefault();
     drag = { src: pill || step, fromChain: !!step, x0: e.clientX, y0: e.clientY, started: false, slot: null };
+    if (touching() && step && lab.dataset.run !== 'on') drag.hold = setTimeout(function () {
+      if (!drag || drag.started) return;
+      if (navigator.vibrate) navigator.vibrate(15);
+      window.phone.carrying(true);
+      start(e); move(e);
+    }, HOLD);
   });
   document.addEventListener('pointermove', function (e) {
     if (!drag) return;
     if (!drag.started) {
       if (lab.dataset.run === 'on') return;   // the Runner shows the chain, it does not rebuild it: a press stays a click
-      if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < START) return;
+      if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < (touching() ? 10 : START)) return;
+      if (touching()) { clearTimeout(drag.hold); drag = null; return; }   // the finger scrolls
       start(e);
     }
     move(e);
   });
-  function end() {
+  function end(e) {
     if (!drag) return;
-    if (drag.started) drop();
+    clearTimeout(drag.hold);
+    spent = touching() && !!e && e.type === 'pointerup';
+    if (drag.started) { drop(); if (window.phone) window.phone.carrying(false); }
+    else if (touching() && e && e.type === 'pointercancel') { /* the browser took the finger to scroll */ }
+    else if (touching() && !drag.fromChain) addStep(drag.src);
     else if (drag.fromChain && opens(OPS[drag.src.dataset.op])) swapFace(drag.src, true);   // a press that went nowhere is a click: open the step
     drag = null;
   }

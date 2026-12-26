@@ -456,9 +456,13 @@
     if (!m.clientWidth) return;   // hidden (a view out of sight) measures 0: keep the columns it had
     var cs = getComputedStyle(m), inner = m.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
     var gap = px(cs.columnGap) || px(cs.gap) || 0;
+    // on a phone one column, as wide as the page: what it measures there is not the drawn
+    // width, and remembered it made four slivers of the page (user 2026-12-26)
+    var phone = document.documentElement.classList.contains('is-phone');
     var colW = px(m.dataset.columnWidth) || cols[0].getBoundingClientRect().width || 1;
-    m.dataset.columnWidth = colW;   // the drawn width, remembered before any column is cloned or removed
+    if (!phone) m.dataset.columnWidth = colW;   // the drawn width, remembered before any column is cloned or removed
     var n = Math.max(1, Math.floor((inner + gap) / (colW + gap)));
+    if (phone) n = 1;
     var items = cards(m);
     var rowGap = px(getComputedStyle(cols[0]).rowGap) || 0, heights = [];
     for (var h = 0; h < n; h++) heights.push(0);
@@ -1008,16 +1012,19 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
     c.classList.add('chat-composer--command'); c.dataset.command = label(chip);
     ta.value = rest || ''; setOpen(c, false); show(c, ''); ta.focus();
   }
+  // on a phone the field in focus holds the keyboard over half the page: what was sent lets it go
+  function onPhone() { return document.documentElement.classList.contains('is-phone'); }
   function sendTrigger(c) { return c.querySelector(':scope > .actions .trigger[aria-label="send"]'); }
   function submit(c) {
     var ta = field(c);
     pressTrigger(sendTrigger(c));   // Enter is the send trigger's click, so it looks like one
+    if (onPhone() && ta && (ta.value.trim() || c.dataset.command)) ta.blur();
     c.dispatchEvent(new CustomEvent('composer-submit', { bubbles: true, detail: { command: c.dataset.command || null, text: ta ? ta.value : '' } }));
   }
   function disarm(c) {
     var mark_ = c.querySelector(':scope > .field > .select-chip'); if (mark_) mark_.remove();
     c.classList.remove('chat-composer--command'); delete c.dataset.command;
-    var ta = field(c); if (ta) ta.focus();
+    var ta = field(c); if (ta && !onPhone()) ta.focus();
   }
   document.addEventListener('input', function (e) {
     var ta = e.target; if (!ta.matches || !ta.matches('.chat-composer > .field textarea')) return;
@@ -1059,7 +1066,7 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
   });
   document.addEventListener('click', function (e) {
     var send = e.target.closest && e.target.closest('.chat-composer > .actions .trigger[aria-label="send"]');
-    if (send) { var sc = comp(send), sf = field(sc); submit(sc); if (sf) sf.focus(); e.preventDefault(); return; }   // typing goes on in the field
+    if (send) { var sc = comp(send), sf = field(sc); submit(sc); if (sf && !onPhone()) sf.focus(); e.preventDefault(); return; }   // typing goes on in the field
     var chip = e.target.closest('.chat-composer .select-chip'); if (!chip) return;
     var c = comp(chip);
     if (chip.parentNode.classList.contains('field')) { disarm(c); e.preventDefault(); e.stopPropagation(); return; }
@@ -1404,6 +1411,12 @@ window.edgeDrawer = function (el, how) {
 (function () {
   var KEY = 'pilot_bucket', view = 'closed', forms = null, loading = null, panel = window.iconPanel('bucket', { close: function () { go('closed'); } }), host = panel.host;
   function items() { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+  // A bucket saved under one name of this machine (mora02.local) and opened under another
+  // (its address, as a phone does through the tunnel): the same file, asked for here.
+  function here(url) {
+    try { var u = new URL(url); return location.port && u.port === location.port ? location.origin + u.pathname + u.search : url; }
+    catch (e) { return url || ''; }
+  }
   function keep(list) {
     try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* storage full or off: the bucket is the page's for now */ }
     render();
@@ -1477,7 +1490,7 @@ window.edgeDrawer = function (el, how) {
           var thumb = row.querySelector('.static-thumb'), title = row.querySelector('.title');
           row.dataset.index = i;
           row.draggable = true;   // carried onto a drop zone of a command (input-drop takes it)
-          if (thumb) thumb.style.backgroundImage = entry.thumb || (entry.type !== 'video' && entry.url) ? 'url("' + String(entry.thumb || entry.url).replace(/"/g, '%22') + '")' : 'none';
+          if (thumb) thumb.style.backgroundImage = entry.thumb || (entry.type !== 'video' && entry.url) ? 'url("' + here(entry.thumb || entry.url).replace(/"/g, '%22') + '")' : 'none';
           if (title) { title.textContent = entry.label || entry.url.split('/').pop(); title.title = entry.url; }
         });
         // nothing to save or to clear in an empty bucket
@@ -1545,7 +1558,7 @@ window.edgeDrawer = function (el, how) {
           function (err) { say(el, 'Not deleted (' + err.message + ').'); });
       } else {   // the saved bucket takes the place of what is in the bucket now
         api('/bucket/' + encodeURIComponent(id)).then(function (d) {
-          keep((d.items || []).map(function (it) { return { type: it.type || 'image', url: it.url || '', thumb: it.thumb || '', label: it.label || '', ref: it.ref || '', source: it.source || 'unknown', added_at: it.added_at || new Date().toISOString() }; }));
+          keep((d.items || []).map(function (it) { return { type: it.type || 'image', url: here(it.url), thumb: here(it.thumb), label: it.label || '', ref: it.ref || '', source: it.source || 'unknown', added_at: it.added_at || new Date().toISOString() }; }));
           go('open');
         }, function (err) { say(el, 'Not loaded (' + err.message + ').'); });
       }
@@ -1687,8 +1700,9 @@ window.edgeDrawer = function (el, how) {
     say('');
     Promise.all([html2canvasLib(), iconSprite()]).then(function (got) {
       at.style.visibility = 'hidden';   // the page as it is without the form and the icons over it
-      return got[0](document.body, { scale: 1, useCORS: true, logging: false, backgroundColor: '#000',
-        onclone: function (doc) { drawIcons(doc, got[1]); } });
+      var phone = window.phone && window.phone.on();   // what is pushed out at the sides is not part of the picture
+      return got[0](document.body, { width: phone ? window.innerWidth : undefined, height: phone ? window.innerHeight : undefined, scale: 1, useCORS: true, logging: false, backgroundColor: '#000',
+        onclone: function (doc) { if (window.phone) window.phone.still(doc); drawIcons(doc, got[1]); } });
     }).then(function (canvas) {
       at.style.visibility = '';
       shot = canvas.toDataURL('image/jpeg', 0.85);

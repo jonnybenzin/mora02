@@ -326,7 +326,7 @@
     // A vocabulary that must be handed something (the files of a clip, the image to upscale)
     // cannot run on words alone: its form opens and waits for them.
     var v = OPS[op], needs = v && (v.consumes === 'one' || v.consumes === 'many') && !v.consumes_optional;
-    if (text && prompt && !needs) start(run); else if (prompt) prompt.focus();
+    if (text && prompt && !needs) start(run); else if (prompt && !(window.phone && window.phone.on())) prompt.focus();   // on a phone the form is seen first, not the keyboard
     scrollDown(true);
     return run;
   }

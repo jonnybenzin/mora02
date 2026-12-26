@@ -5824,6 +5824,7 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         "<link rel=\"stylesheet\" href=\"css/asset-view.css\">",   # one asset large, on every screen (js/asset-view.js)
         # the screen's own mechanics, when it has any (css/screen-<name>.css, by hand like screen.css)
         *([f"<link rel=\"stylesheet\" href=\"css/screen-{name}.css\">"] if os.path.exists(os.path.join(UI, "css", f"screen-{name}.css")) else []),
+        "<link rel=\"stylesheet\" href=\"css/phone.css\">",   # every screen on a phone, by hand; it speaks only under html.is-phone (js/phone.js)
         "<script src=\"js/auth.js\" defer blocking=\"render\"></script>",   # API_BASE and the token wrapper, before any script that calls the API
         "<script src=\"js/vendor/highlight.min.js\" defer blocking=\"render\"></script>", "<script src=\"js/marked.min.js\" defer blocking=\"render\"></script>",
         "<script src=\"js/base.js\" defer blocking=\"render\"></script>", "<script src=\"js/asset-view.js\" defer blocking=\"render\"></script>",
@@ -5834,6 +5835,7 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         *(["<script src=\"js/vocab-form.js\" defer blocking=\"render\"></script>"] if uses_vocab_form(name) else []),
         # the screen's own behaviour, when the code has one (js/screen-<name>.js: data in and out of the markup)
         *([f"<script src=\"js/screen-{name}.js\" defer blocking=\"render\"></script>"] if os.path.exists(os.path.join(UI, "js", f"screen-{name}.js")) else []),
+        "<script src=\"js/phone.js\" defer blocking=\"render\"></script>",   # the bar and the two sides of a phone, over what the screen built
         "</head>", f"<body class=\"screen typo-body\" data-screen=\"{html.escape(name)}\" data-state=\"{html.escape(state)}\""
         + (f" data-view=\"{html.escape(view)}\"" if view else "") + f" style=\"{style}\">",
         inner, "</body>", "</html>", ""])

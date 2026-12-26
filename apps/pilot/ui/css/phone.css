@@ -1,0 +1,247 @@
+/* The screens on a phone (Penpot: page "06 mobile"; js/phone.js). Everything here hangs on
+   html.is-phone, which js/phone.js sets from the width, so the desktop is not touched.
+   `:not(#_)` lifts a rule above the compiled ones, which name whole paths, and above the
+   sheets a screen loads later (css/vocab-lab.css). Sizes are the drawn tokens; what is a
+   number of its own is a phone's: the 48 px of the bar, 40 px for a finger. */
+
+.phone-bar, .phone-add, .phone-remove { display: none; }
+
+html.is-phone { --phone-bar-h: calc(48px + env(safe-area-inset-top, 0px)); --phone-gap: var(--space-016); --phone-move: 220ms; }
+html.is-phone, .is-phone body.screen { overflow: clip; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* ── the bar ── */
+.is-phone:not(#_) .phone-bar { display: flex; position: fixed; inset: 0 0 auto 0; z-index: 20; height: var(--phone-bar-h); box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) var(--space-004) 0; align-items: center; background: var(--color-gray-00, #000); }
+.is-phone:not(#_) .phone-bar .trigger { width: 44px; height: 44px; position: relative; }
+.is-phone:not(#_) .phone-bar .trigger[hidden] { display: none; }
+.phone-icons { display: flex; margin-left: auto; }
+/* m and 2 side by side, five by eleven of the logo's own squares */
+.phone-logo { display: block; width: 44px; height: 20px; margin-left: var(--space-004); background: var(--ink-primary); -webkit-mask: url(../icons/logo-m2-horizontal.svg) center / contain no-repeat; mask: url(../icons/logo-m2-horizontal.svg) center / contain no-repeat; }
+.phone-bucket.has-news::after { content: ""; position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--tone-blue-line, #1ca0ff); }
+.phone-bucket[aria-expanded="true"].has-news::after { display: none; }
+
+/* ── one page, two sides: all three move as one ── */
+.is-phone:not(#_) body.screen > .page { position: relative; display: block; width: 100%; height: 100dvh; box-sizing: border-box; padding-top: var(--phone-bar-h);
+  overflow: visible; transition: translate var(--phone-move) ease-out; }
+.is-phone[data-side="left"]:not(#_) body.screen > .page { translate: 100vw 0; }
+.is-phone[data-side="right"]:not(#_) body.screen > .page { translate: -100vw 0; }
+.is-phone:not(#_) body.screen > .page > .main { width: 100%; height: 100%; min-width: 0; overflow: visible; }
+.is-phone:not(#_) body.screen > .page > .main > .row { width: 100%; height: 100%; overflow: visible; }
+.is-phone:not(#_) body.screen > .page > .main > .row > .body { width: 100%; max-width: none; height: 100%; overflow: visible; }
+/* out of sight, out of reach: a side that is closed takes no focus */
+.is-phone:not(#_) .page > .sidebar, .is-phone:not(#_) .page > .main > .row > .iconsright, .is-phone:not(#_) .edge-drawer, .is-phone:not(#_) .lab-vocabs {
+  visibility: hidden; transition: visibility 0s var(--phone-move); }
+.is-phone[data-side="left"]:not(#_) .page > .sidebar, .is-phone[data-side="right"]:not(#_) .page > .main > .row > .iconsright,
+.is-phone[data-side="right"]:not(#_) .edge-drawer, .is-phone[data-side="right"]:not(#_) .lab-vocabs { visibility: visible; transition: visibility 0s; }
+@media (prefers-reduced-motion: reduce) { html.is-phone { --phone-move: 0ms; } }
+
+/* ── left: the menu ── */
+.is-phone:not(#_) body.screen > .page > .sidebar { position: absolute; left: -100vw; top: var(--phone-bar-h); bottom: 0; width: 100vw; max-width: none; height: auto; }
+.is-phone:not(#_) .page > .sidebar > .menu { flex: 1 1 auto; width: auto; padding: var(--space-008) var(--phone-gap) calc(var(--space-016) + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+.is-phone:not(#_) .page > .sidebar > .collapse, .is-phone:not(#_) .page > .sidebar > .static-divider, .is-phone:not(#_) .page > .sidebar > .menu > .static-gradient,
+.is-phone:not(#_) .page > .sidebar > .menu > .header, .is-phone:not(#_) .page > .sidebar > .menu > .header + .static-divider { display: none; }
+.is-phone:not(#_) .page > .sidebar > .menu > .list { width: 100%; margin-inline: 0; box-sizing: border-box; padding-inline: 0; }
+.is-phone:not(#_) .page > .sidebar > .menu > .list--menutext { row-gap: 0; }
+.is-phone:not(#_) .sidebar .nav-menu { width: 100%; min-height: 48px; height: auto; align-items: center; }
+.is-phone:not(#_) .sidebar .menu > .list :is(.nav-menu, .nav-text, .header) { padding-inline: 0; }   /* flush with the line above and below */
+.is-phone:not(#_) .sidebar .list--sessions .view-expander, .is-phone:not(#_) .sidebar .list--sessions .view-expander > .content,
+.is-phone:not(#_) .sidebar .list--sessions .content-inner, .is-phone:not(#_) .sidebar .list--sessions .list--nav-text { width: 100%; max-width: none; }
+.is-phone:not(#_) .sidebar .list--sessions .view-expander > .header { min-height: 44px; }
+.is-phone:not(#_) .sidebar .list--sessions .nav-text { width: 100%; min-height: 44px; height: auto; align-items: center; }
+.is-phone:not(#_) .sidebar .list--sessions .nav-text > .label { width: auto; height: auto; max-height: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── right: what the bar's icon stands for, alone and over the whole width ── */
+.is-phone:not(#_) .page > .main > .row > .iconsright { left: 100vw; right: auto; top: 0; width: 100vw; height: 100%; max-height: none; box-sizing: border-box; padding: var(--phone-gap) var(--phone-gap) calc(var(--phone-gap) + env(safe-area-inset-bottom, 0px));
+  align-items: stretch; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
+.is-phone:not(#_) .page > .main > .row > .iconsright > :not(.panel-holder) { display: none; }   /* the icons stand in the bar */
+.is-phone:not(#_) .iconsright > .panel-holder { width: 100% !important; flex: none; transition: height var(--motion-base); }
+.is-phone:not(#_) .iconsright > .panel-holder > * { position: absolute; left: 0; right: 0; width: 100% !important; max-width: none; border-radius: var(--radius-lg, 10px); }
+.is-phone[data-what="steps"]:not(#_) .page > .main > .row > .iconsright, .is-phone:not([data-what="steps"]):not(#_) .edge-drawer, .is-phone:not([data-what="steps"]):not(#_) .lab-vocabs { display: none; }
+/* the steps (flows) and what an agent can take (agents): down to the edge */
+.is-phone:not(#_) .page .body > .edge-drawer, .is-phone:not(#_) .page .body.lab--hosted > .lab-vocabs { left: calc(100vw + var(--phone-gap)); right: auto; width: calc(100vw - 2 * var(--phone-gap));
+  top: var(--phone-gap); bottom: calc(var(--phone-gap) + env(safe-area-inset-bottom, 0px)); min-height: 0; }
+.is-phone:not(#_) .edge-grip, .is-phone:not(#_) .lab-grip { display: none; }
+.is-phone:not(#_) .edge-drawer > .sidebar-vocab, .is-phone:not(#_) .lab-vocabs > .sidebar-vocab { border-radius: var(--radius-lg, 10px); }
+
+/* ── a screen's own header: in one or two lines, as high as it needs ── */
+.is-phone:not(#_) .page > .main > .row > .body > .header { right: 0; height: auto; min-height: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-008) var(--space-012); padding: var(--space-012) var(--phone-gap); box-sizing: border-box; background: var(--surface-page); }
+.is-phone:not(#_) .page > .main > .row > .body > .header.is-empty { visibility: hidden; padding-block: 0; }
+.is-phone:not(#_) .page > .main > .row > .body > .header::before { display: none; }
+.is-phone:not(#_) .body > .header > .title { flex: 1 1 0; min-width: 0; width: auto; height: auto; order: 1; align-items: flex-start; }
+.is-phone:not(#_) .body > .header > .action { flex: 0 0 auto; width: auto; height: auto; order: 2; }
+.is-phone:not(#_) .body > .header > .switch { flex: 1 1 100%; width: 100%; height: auto; order: 3; justify-content: flex-start; }
+.is-phone:not(#_) .body > .header > .title > * { max-width: 100%; }
+
+/* the large switch is the small one here: badge letters, a finger's 32 px */
+.is-phone:not(#_) :is(.body > .header, .row--a) .select-switch:not(.select-switch--compact) { gap: var(--space-004); }
+.is-phone:not(#_) :is(.body > .header, .row--a) .select-switch:not(.select-switch--compact) > .select-switch-option { min-height: 32px; padding: var(--space-002) var(--space-016); font-size: var(--font-size-10); font-weight: var(--font-weight-semibold); line-height: 13px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* ── what is read: one column, from edge to edge ── */
+.is-phone:not(#_) .page > .main > .row > .body > .content { padding: calc(var(--phone-header-h, 0px) + var(--space-016)) var(--phone-gap) calc(var(--phone-footer-h, 0px) + var(--space-032) + env(safe-area-inset-bottom, 0px)) !important;
+  scroll-padding-top: calc(var(--phone-header-h, 0px) + var(--space-016)); scroll-padding-bottom: var(--space-032); scrollbar-gutter: auto; scrollbar-width: none; overscroll-behavior: contain; align-items: stretch; -webkit-overflow-scrolling: touch; }
+.is-phone:not(#_) .body > .content > .board, .is-phone:not(#_) .body > .content > .board > * { width: 100%; max-width: 100%; min-width: 0; }
+.is-phone:not(#_) .body > .content .headline { height: auto; flex-wrap: wrap; gap: var(--space-008) var(--space-012); align-items: center; justify-content: space-between; }
+.is-phone:not(#_) .body > .content .headline > :first-child { flex: 1 1 auto; width: auto; min-width: 0; }
+
+/* no zoom into a field on an iPhone: it zooms when the letters are smaller than 16 px */
+.is-phone:not(#_) :is(input, textarea, select, [contenteditable]) { font-size: 16px; }
+
+/* ── the builder ── */
+.is-phone:not(#_) .phone-add { position: absolute; left: 50%; bottom: calc(var(--space-016) + env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 3; }
+.is-phone:not(#_) body[data-view="builder"] .lab--hosted > .phone-add { display: flex; }
+.is-phone:not(#_) .phone-remove { position: absolute; left: var(--phone-gap); right: var(--phone-gap); bottom: calc(var(--space-016) + env(safe-area-inset-bottom, 0px)); height: 64px; z-index: 3;
+  align-items: center; justify-content: center; gap: var(--space-008); color: var(--ink-secondary); background: var(--surface-panel); outline: 2px dashed var(--ink-muted); outline-offset: -2px; border-radius: var(--radius-sm); }
+.phone-remove > .ico { width: 24px; height: 24px; }
+.is-phone.is-carrying:not(#_) .phone-remove { display: flex; }
+.is-phone.is-carrying:not(#_) body[data-view="builder"] .lab--hosted > .phone-add { display: none; }
+.is-phone:not(#_) .phone-remove.is-over { color: var(--tone-red-ink, #ff5a5a); outline-color: currentColor; }
+.is-phone:not(#_) .lab-chain { min-width: 0; width: 100%; padding-bottom: 80px; }
+.is-phone:not(#_) .lab-chain > .vocab--large, .is-phone:not(#_) .lab-chain > .gate--large { width: 100%; max-width: 100%; }
+/* a finger that moves scrolls; one that rests on a step takes it (js/vocab-lab.js) */
+.is-phone:not(#_) .lab-chain > .vocab--medium, .is-phone:not(#_) .lab-chain > .gate--medium,
+.is-phone:not(#_) .lab-vocabs .content-inner > .vocab, .is-phone:not(#_) .lab-vocabs .sections > .gate { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.phone-new > .body { animation: phone-new 1.6s ease-out; }
+@keyframes phone-new { from { box-shadow: 0 0 0 3px var(--tone-blue-line, #1ca0ff); } }
+.is-phone:not(#_) .body > .content > .board { padding: 0; }
+.is-phone:not(#_) .body > .content > * { margin-inline: 0; }
+.is-phone:not(#_) .page .body .content .typo-h1 { font-size: 28px; line-height: 1.2; }
+.is-phone:not(#_) .page .body .content > .board > .cols .typo-h1 { white-space: normal; overflow: visible; height: auto; display: block; -webkit-line-clamp: none; overflow-wrap: anywhere; hyphens: auto; }
+.is-phone:not(#_) .body .content .copy, .is-phone:not(#_) .body .content .intro { width: 100%; padding-inline: 0; }
+/* what stands in a line and may be longer than the page is pushed with the finger */
+.is-phone:not(#_) .body .content :is(.select-chip-row, .view-tabs > .header) { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.is-phone:not(#_) .body .content .select-chip-row { flex: none; margin: 0 calc(-1 * var(--phone-gap)); padding: 0 var(--phone-gap); width: 100vw; max-width: 100vw; box-sizing: border-box; }
+.is-phone:not(#_) .body .content :is(.select-chip-row > *, .view-tabs > .header > *) { flex: none; }
+/* in a form there is room below: the chips take a second line instead of running out of sight */
+.is-phone:not(#_) body[data-screen="agents"] .content .block .select-chip-row { flex-wrap: wrap; row-gap: var(--space-008); margin: 0; padding: 0; width: 100%; max-width: 100%; overflow: visible; }
+.is-phone:not(#_) .body .content .filters { overflow: visible; width: 100%; }
+/* a finger's height, without another look: the room around is the part's as well */
+.is-phone:not(#_) :is(.select-chip, .trigger--compact, .trigger--icon) { position: relative; }
+.is-phone:not(#_) :is(.select-chip, .trigger--compact, .trigger--icon)::before { content: ""; position: absolute; inset: -8px -4px; }
+/* a hint that hovers has no place under a finger */
+.is-phone:not(#_) .view-tooltip { display: none !important; }
+
+/* cards: one column; pictures two */
+.is-phone:not(#_) .body .content .masonry, .is-phone:not(#_) .body .content .cards { width: 100%; column-gap: var(--space-012); }
+.is-phone:not(#_) .body .content .masonry > .column { flex: 1 1 0; width: 100%; min-width: 0; }
+.is-phone:not(#_) .body .content .masonry > .column > * { width: 100%; max-width: none; }
+.is-phone:not(#_) .content[data-view="files"] .masonry > .column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-012); align-content: start; }
+.is-phone:not(#_) .content .card-teaser { width: 100%; }
+
+/* a row of a list: the name and its state, below it what else is known, small */
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-rows: auto; column-gap: var(--space-012); row-gap: 2px; align-items: center; width: 100%; height: auto; min-height: 56px; padding: var(--space-008) 0; box-sizing: border-box; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .static-thumb { grid-column: 1; grid-row: 1 / span 3; width: 48px; height: 48px; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > :is(.title, .text, .meta) { grid-column: 2; width: auto; height: auto; margin: 0; min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: center; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .title { grid-row: 1; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .text { grid-row: 2; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .meta { grid-row: 3; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .badge { grid-column: 3; grid-row: 1 / span 3; width: auto; height: auto; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .is-hidden, .is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .ico { display: none; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row:not(:has(> .static-thumb:not(.is-hidden))) { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+.is-phone:not(#_) :is(.content, .overlay-list) .list > .list-row > .badge { padding-left: var(--space-012); }
+
+/* the line with search, order and view */
+.is-phone:not(#_) .content .bar { flex-wrap: wrap; gap: var(--space-012); width: 100%; align-items: center; }
+.is-phone:not(#_) .content .bar > .input { flex: 1 1 100%; width: 100%; }
+.is-phone:not(#_) .content .bar > .input > .input-field { width: 100%; }
+.is-phone:not(#_) .content .bar > .select-pulldown { flex: 1 1 100px; width: auto; min-width: 0; }
+.is-phone:not(#_) .content .bar > .spacer { display: none; }
+.is-phone:not(#_) .content .headline > .input { flex: 1 1 100%; width: 100%; }
+.is-phone:not(#_) .content .headline > .input > .input-field { width: 100%; }
+
+/* ── chat: who answers over the whole width, the field at the bottom from edge to edge ── */
+.is-phone:not(#_) body[data-screen="chat"] .body > .header > .trigger { display: none; }   /* the way back is the phone's own */
+.is-phone:not(#_) .body > .header > .llm-switcher { flex: 1 1 100%; width: 100%; justify-content: space-between; }
+.is-phone:not(#_) .body > .header > .llm-switcher > .select-switch { flex: 1 1 auto; justify-content: space-between; column-gap: 0; border-radius: var(--radius-full); }
+.is-phone:not(#_) .body > .header > .llm-switcher .select-switch-option { height: 32px; padding-inline: var(--space-008); flex: 1 1 auto; justify-content: center; }
+.is-phone:not(#_) body[data-screen="chat"] .body > .content > * { padding: 0; width: 100%; max-width: 100%; }
+.is-phone:not(#_) .body > .footer { right: 0; padding: 0; }
+.is-phone:not(#_) .body > .footer > .plate { padding: 0; }
+.is-phone:not(#_) .chat-composer { width: 100%; max-width: none; padding: var(--space-012) var(--phone-gap) calc(var(--space-012) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+.is-phone:not(#_) .content .chat-composer { width: calc(100% + 2 * var(--phone-gap)); margin-inline: calc(-1 * var(--phone-gap)); bottom: 0; }
+.is-phone:not(#_) .chat-thread { width: 100%; max-width: 100%; min-width: 0; }
+.is-phone:not(#_) .chat-thread :is(pre, table) { max-width: 100%; overflow-x: auto; }
+.is-phone:not(#_) .chat-thread table { display: block; }
+
+.is-phone:not(#_) .body > .header > .title > .title { font-size: 20px; }
+.is-phone:not(#_) .body > .header > .action > .trigger { padding-inline: var(--space-016); }
+.is-phone:not(#_) .body > .header .title .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* builder: the description */
+.is-phone:not(#_) .lab--hosted .board > .cards.lab-above, .is-phone:not(#_) .lab--hosted .board > .cards.lab-above > .column, .is-phone:not(#_) .lab--hosted .board :is(.description, .decription) { width: 100%; max-width: 100%; box-sizing: border-box; }
+
+/* menu */
+.is-phone:not(#_) .sidebar .list--sessions .view-expander > * { box-sizing: border-box; padding-inline: 0; }
+.is-phone:not(#_) .sidebar .list--sessions, .is-phone:not(#_) .sidebar .list--sessions * { min-width: 0; }
+.is-phone:not(#_) .sidebar .list--sessions .list--nav-text { row-gap: 0; }
+
+/* dashboard */
+.is-phone:not(#_) .row--a > .select-switch { flex-wrap: wrap; border-radius: 20px; width: 100%; }
+.is-phone:not(#_) .row--a > .select-switch > .select-switch-option { flex: 1 1 45%; justify-content: center; }
+.is-phone:not(#_) .body > .header > .llm-switcher, .is-phone:not(#_) .body > .header > .llm-switcher > .select-switch { height: auto; align-items: center; }
+.is-phone:not(#_) .body .content .copy { display: none; }   /* the words of welcome give way to what one came for */
+/* a conversation: from edge to edge, the user's words still stand back a little */
+.is-phone:not(#_) .chat-thread { padding: 0; }
+.is-phone:not(#_) .chat-thread > .chat-user { width: 100%; box-sizing: border-box; padding: 0 0 0 var(--space-032); }
+.is-phone:not(#_) .chat-thread > .chat-answer { width: 100%; box-sizing: border-box; padding: 0; }
+.is-phone:not(#_) .chat-thread > .chat-answer > .body { flex: 1 1 0; min-width: 0; width: 100%; padding-inline: 0; }
+.is-phone:not(#_) .chat-thread .text { min-width: 0; max-width: 100%; }
+.is-phone:not(#_) .body > .content:has(> .board > .cols .chat-composer) { padding-bottom: 0 !important; }
+/* all sessions: what it cost stands under the model */
+.is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .meta { grid-row: 2; }
+.is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .badge { grid-row: 1; }
+.is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .text { grid-column: 3; grid-row: 2; text-align: right; font-size: 11px; color: var(--ink-muted); }
+
+/* pixel studio: the list of animations, then the picture, then what sets it */
+.is-phone:not(#_) body[data-screen="pixel"] .content > .studio, .is-phone:not(#_) body[data-screen="pixel"] .studio > .board { width: 100%; padding: 0; }
+.is-phone:not(#_) body[data-screen="pixel"] .studio .rows > .row { flex-direction: column; width: 100%; row-gap: var(--space-024); }
+.is-phone:not(#_) body[data-screen="pixel"] .studio .rows > .row > .static-divider { display: none; }
+.is-phone:not(#_) body[data-screen="pixel"] .studio .rows > .row > * { width: 100%; max-width: 100%; min-width: 0; }
+.is-phone:not(#_) body[data-screen="pixel"] .workspace > * { width: 100%; max-width: 100%; min-width: 0; flex: 1 1 100%; }
+.is-phone:not(#_) body[data-screen="pixel"] .animation > *, .is-phone:not(#_) body[data-screen="pixel"] .picture > * { width: 100%; max-width: 100%; min-width: 0; }
+.is-phone:not(#_) body[data-screen="pixel"] .library { width: 100%; max-height: 260px; overflow-y: auto; }
+.is-phone:not(#_) body[data-screen="pixel"] .mixers > * { flex: 1 1 0; width: auto; min-width: 0; }
+.is-phone:not(#_) body[data-screen="pixel"] .film .select-switch { column-gap: 0; }
+.is-phone:not(#_) body[data-screen="dashboard"] .rows :is(.board, .board > .row, .board > .row > .col, .cards) { height: auto !important; }
+.is-phone:not(#_) .chat-thread > .chat-answer:not(.chat-answer--busy) > .static-loader { display: none; }
+
+.is-phone:not(#_) .lab--hosted[data-run="on"] > .phone-add { display: none !important; }
+.is-phone:not(#_) .lab-carried { z-index: 30; }
+.is-phone:not(#_) .overlay-list :is(.typo-h2, .title.typo-h2) { font-size: 20px; }
+/* a form: the label stands above its field, the field takes the width */
+.is-phone:not(#_) :is(.row-source-fourth, .row-source-half, .row-radio-fourth, .row-select-switch-fourth, .row-check-fourth, .row-pulldown-half, .row-pulldown-third, .row-slider-third, .row-slider-many, .row-mixer-many, .row-text-half, .row-text-third, .row-text-fourth, .row-textarea-fourth, .row-pair-fourth, .row-drop-fourth, .row-selectchip-fourth, .row-trigger-fourth) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; row-gap: var(--space-008); height: auto; }
+.is-phone:not(#_) :is(.row-source-fourth, .row-source-half, .row-radio-fourth, .row-select-switch-fourth, .row-check-fourth, .row-pulldown-half, .row-pulldown-third, .row-slider-third, .row-slider-many, .row-mixer-many, .row-text-half, .row-text-third, .row-text-fourth, .row-textarea-fourth, .row-pair-fourth, .row-drop-fourth, .row-selectchip-fourth, .row-trigger-fourth) > .cell-label { flex: none; width: 100%; height: auto; min-height: 0; }
+.is-phone:not(#_) :is(.row-source-fourth, .row-source-half, .row-radio-fourth, .row-select-switch-fourth, .row-check-fourth, .row-pulldown-half, .row-pulldown-third, .row-slider-third, .row-slider-many, .row-mixer-many, .row-text-half, .row-text-third, .row-text-fourth, .row-textarea-fourth, .row-pair-fourth, .row-drop-fourth, .row-selectchip-fourth, .row-trigger-fourth) > .cell-field { flex: none; width: 100%; min-width: 0; height: auto; align-self: stretch; justify-content: flex-start; row-gap: var(--space-008); }
+.is-phone:not(#_) :is(.row-source-fourth, .row-source-half, .row-radio-fourth, .row-select-switch-fourth, .row-check-fourth, .row-pulldown-half, .row-pulldown-third, .row-slider-third, .row-slider-many, .row-mixer-many, .row-text-half, .row-text-third, .row-text-fourth, .row-textarea-fourth, .row-pair-fourth, .row-drop-fourth, .row-selectchip-fourth, .row-trigger-fourth) > .cell-field > :is(.input-source, .input, .input-drop, .input-slider, .input-slider-labeled, .select-pulldown) { flex: 1 1 0; width: auto; max-width: none; min-width: 0; }
+/* two or three values that share a line: one under the other, each a line of its own */
+.is-phone:not(#_) :is(.row-value-double, .row-value-tripple, .row-toggle-double, .row-toggle-tripple, .row-color-double) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; row-gap: var(--space-012); height: auto; }
+.is-phone:not(#_) :is(.row-value-double, .row-value-tripple, .row-toggle-double, .row-toggle-tripple, .row-color-double) > .static-divider { display: none; }
+.is-phone:not(#_) :is(.row-value-double, .row-value-tripple, .row-toggle-double, .row-toggle-tripple, .row-color-double) > :is(.cell-left, .cell-middle, .cell-right) { flex: none; width: 100%; }
+.is-phone:not(#_) .input-value > .value { min-width: 64px; }
+.is-phone:not(#_) .input-value > .value > .number { font-size: 16px; }   /* it measures the field that lies on it */
+.is-phone:not(#_) :is(.row-value-half, .row-toggle-half) { flex-wrap: nowrap; }   /* one small thing: beside its label */
+.is-phone:not(#_) :is(.row-value-half, .row-toggle-half) > .cell-label { flex: 1 1 0; width: auto; min-width: 0; }
+.is-phone:not(#_) :is(.row-value-half, .row-toggle-half) > .cell-field { flex: none; min-width: 0; }
+.is-phone:not(#_) :is(.vocab, .gate) .cols { row-gap: var(--space-016); }
+/* what one can do with it: the triggers share the width and go on below when it is short */
+.is-phone:not(#_) :is(.row-trigger-full, .row-trigger-full_compact) > .cell-field { flex-wrap: wrap; gap: var(--space-008); min-width: 0; height: auto; min-height: 50px; }
+.is-phone:not(#_) .vocab--command .stage, .is-phone:not(#_) .vocab--command .stage > .body { width: 100%; min-width: 0; max-width: 100%; }
+.is-phone:not(#_) .vocab--command .stage--loader { height: auto; min-height: 0; }
+.is-phone:not(#_) .vocab--command .stage--loader > .body { flex: 1 1 auto; height: auto; aspect-ratio: 1; }
+.is-phone:not(#_) :is(.vocab, .gate) .static-divider { max-width: 100%; }
+.is-phone:not(#_) :is(.vocab, .gate) .col { max-width: 100%; min-width: min(320px, 100%); box-sizing: border-box; }   /* below 320 px of room it gives way, it does not stand beside another */
+.is-phone:not(#_) :is(.vocab, .gate) .cell-field > .select-switch--compact { flex-wrap: wrap; max-width: 100%; row-gap: var(--space-004); border-radius: var(--radius-md); justify-content: flex-end; }
+
+/* one file: from edge to edge, the finger leads to the next (js/asset-view.js); the library's own header gives its place */
+.is-phone:not(#_) body[data-screen="library"][data-view="file"] .body > .header { display: none; }
+.is-phone:not(#_) .asset-detail { row-gap: var(--space-016); }
+.is-phone:not(#_) .asset-detail > .viewer { width: 100vw; height: auto; margin-inline: calc(-1 * var(--phone-gap)); border-radius: 0; touch-action: pan-y pinch-zoom; }
+.is-phone:not(#_) .asset-detail > .viewer > .trigger { display: none; }
+.is-phone:not(#_) .asset-detail > .viewer > .media { height: auto; flex: 1 1 auto; }
+.is-phone:not(#_) .asset-detail .media > :is(img, video) { width: 100%; max-height: calc(100dvh - var(--phone-bar-h) - 96px); -webkit-touch-callout: default; }
+.is-phone:not(#_) .asset-detail > .viewer:is([data-kind="aud"], [data-kind="txt"]) > .media { padding: var(--space-032) var(--phone-gap); }
+.is-phone:not(#_) .asset-detail > .viewer:is([data-kind="txt"], [data-kind="doc"]) > .media { height: 60dvh; }
+.is-phone:not(#_) .asset-detail > .aside { max-height: none; overflow: visible; }
+/* over the page: nothing shines through, the cross stands where the bar has its icons */
+.is-phone:not(#_) body > .overlay-asset { background: var(--surface-page); row-gap: 0; padding: 0 var(--phone-gap) calc(var(--space-032) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
+.is-phone:not(#_) body > .overlay-asset > .bar { position: sticky; top: 0; z-index: 1; flex: none; height: var(--phone-bar-h); box-sizing: border-box; align-items: flex-end; margin-right: calc(var(--space-004) - var(--phone-gap)); padding-bottom: 4px; }
+.is-phone:not(#_) body > .overlay-asset > .asset-detail { flex: none; }
