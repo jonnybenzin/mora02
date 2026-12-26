@@ -106,7 +106,7 @@ body[data-screen="agents"]:not(#_) :is(.editor, .article) { min-width: 0; }
 body[data-screen="agents"]:not(#_) :is(.editor, .article) > .title { white-space: normal; overflow-wrap: anywhere; }
 body[data-screen="agents"]:not(#_) .article .description, body[data-screen="agents"]:not(#_) .take .what { white-space: pre-line; display: block; overflow: visible; }
 body[data-screen="agents"]:not(#_) .content[data-view="skill"] .select-chip-row { flex-wrap: wrap; width: 100%; max-width: none; }
-body[data-screen="agents"]:not(#_) .content[data-view="skill"] textarea { font-family: var(--font-family-brand), monospace; line-height: 1.5; }
+body[data-screen="agents"]:not(#_) .content[data-view="skill"] textarea { font-family: var(--font-family-ui); font-size: var(--font-size-16); font-weight: var(--font-weight-regular); line-height: 24px; letter-spacing: 0; }   /* typo.body: a skill is read, not run */
 body[data-screen="agents"]:not(#_) .file-name { height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: var(--color-gray-00); color: var(--ink-primary); }
 body[data-screen="agents"]:not(#_) .actions > .none { align-self: center; }
 

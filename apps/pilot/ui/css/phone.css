@@ -37,7 +37,7 @@ html.is-phone, .is-phone body.screen { overflow: clip; overscroll-behavior: none
 
 /* ── left: the menu ── */
 .is-phone:not(#_) body.screen > .page > .sidebar { position: absolute; left: -100vw; top: var(--phone-bar-h); bottom: 0; width: 100vw; max-width: none; height: auto; }
-.is-phone:not(#_) .page > .sidebar > .menu { flex: 1 1 auto; width: auto; padding: var(--space-008) var(--phone-gap) calc(var(--space-016) + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+.is-phone:not(#_) .page > .sidebar > .menu { flex: 1 1 auto; width: auto; padding: var(--space-008) var(--phone-gap) 0; overflow-y: auto; }
 .is-phone:not(#_) .page > .sidebar > .collapse, .is-phone:not(#_) .page > .sidebar > .static-divider, .is-phone:not(#_) .page > .sidebar > .menu > .static-gradient,
 .is-phone:not(#_) .page > .sidebar > .menu > .header, .is-phone:not(#_) .page > .sidebar > .menu > .header + .static-divider { display: none; }
 .is-phone:not(#_) .page > .sidebar > .menu > .list { width: 100%; margin-inline: 0; box-sizing: border-box; padding-inline: 0; }
@@ -49,6 +49,14 @@ html.is-phone, .is-phone body.screen { overflow: clip; overscroll-behavior: none
 .is-phone:not(#_) .sidebar .list--sessions .view-expander > .header { min-height: 44px; }
 .is-phone:not(#_) .sidebar .list--sessions .nav-text { width: 100%; min-height: 44px; height: auto; align-items: center; }
 .is-phone:not(#_) .sidebar .list--sessions .nav-text > .label { width: auto; height: auto; max-height: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Settings: from edge to edge and down to the very end; a long list of sessions passes behind it */
+.is-phone:not(#_) .page > .sidebar > .menu > .footer { position: sticky; bottom: 0; z-index: 1; flex: none; align-self: stretch; width: auto; max-width: none; height: calc(56px + env(safe-area-inset-bottom, 0px)); margin: 0 calc(-1 * var(--phone-gap)); box-sizing: border-box;
+  padding: 0 var(--phone-gap) env(safe-area-inset-bottom, 0px); align-items: center; }
+.is-phone:not(#_) .page > .sidebar > .menu > .footer .ico { width: 24px; height: 24px; }
+.is-phone:not(#_) .page > .sidebar > .menu > .static-divider:has(+ .spacer) { display: none; }
+/* Safari's own bar floats below the page and shows the ground of the document: black here, as the end of the menu */
+html.is-phone[data-side="left"], .is-phone[data-side="left"]:not(#_) body.screen { background: var(--color-gray-00, #000); }
+.is-phone[data-side="left"]:not(#_) body.screen > .page, .is-phone[data-side="left"]:not(#_) body.screen > .page > .sidebar { background: var(--surface-page); }
 
 /* ── right: what the bar's icon stands for, alone and over the whole width ── */
 .is-phone:not(#_) .page > .main > .row > .iconsright { left: 100vw; right: auto; top: 0; width: 100vw; height: 100%; max-height: none; box-sizing: border-box; padding: var(--phone-gap) var(--phone-gap) calc(var(--phone-gap) + env(safe-area-inset-bottom, 0px));
@@ -108,11 +116,12 @@ html.is-phone, .is-phone body.screen { overflow: clip; overscroll-behavior: none
 .is-phone:not(#_) .page .body .content > .board > .cols .typo-h1 { white-space: normal; overflow: visible; height: auto; display: block; -webkit-line-clamp: none; overflow-wrap: anywhere; hyphens: auto; }
 .is-phone:not(#_) .body .content .copy, .is-phone:not(#_) .body .content .intro { width: 100%; padding-inline: 0; }
 /* what stands in a line and may be longer than the page is pushed with the finger */
-.is-phone:not(#_) .body .content :is(.select-chip-row, .view-tabs > .header) { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
-.is-phone:not(#_) .body .content .select-chip-row { flex: none; margin: 0 calc(-1 * var(--phone-gap)); padding: 0 var(--phone-gap); width: 100vw; max-width: 100vw; box-sizing: border-box; }
+.is-phone:not(#_) .body .content :is(.select-chip-row, .view-tabs > .header) { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-wrap: nowrap; }
+/* 8px above and below: the finger's room around a chip (::before, further down) stays inside, or the row could be pushed up and down as well */
+.is-phone:not(#_) .page .body .content .select-chip-row { flex: none; height: auto; min-height: 42px; margin: -8px calc(-1 * var(--phone-gap)); padding: 8px var(--phone-gap); width: 100vw; max-width: 100vw; box-sizing: border-box; }
 .is-phone:not(#_) .body .content :is(.select-chip-row > *, .view-tabs > .header > *) { flex: none; }
 /* in a form there is room below: the chips take a second line instead of running out of sight */
-.is-phone:not(#_) body[data-screen="agents"] .content .block .select-chip-row { flex-wrap: wrap; row-gap: var(--space-008); margin: 0; padding: 0; width: 100%; max-width: 100%; overflow: visible; }
+.is-phone:not(#_) body[data-screen="agents"] .content .block .select-chip-row { min-height: 0; flex-wrap: wrap; row-gap: var(--space-008); margin: 0; padding: 0; width: 100%; max-width: 100%; overflow: visible; }
 .is-phone:not(#_) .body .content .filters { overflow: visible; width: 100%; }
 /* a finger's height, without another look: the room around is the part's as well */
 .is-phone:not(#_) :is(.select-chip, .trigger--compact, .trigger--icon) { position: relative; }
