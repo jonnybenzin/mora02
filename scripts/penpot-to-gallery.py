@@ -2354,8 +2354,10 @@ def emit_input_source(ptype: str, variants: dict, rd: Reader, lookup: dict, sibl
     # of words IN the body's lines, and a body in another type (a bigger font at the same line
     # height) spreads those lines by a pixel each - the text would shift on opening.
     body_decl = {**typo, **({"margin-bottom": gap} if gap != "0px" else {})}
-    if lines:   # a cut body must not shave the chip's outline, which lies half outside its top edge
-        body_decl["overflow-clip-margin"] = "1px"
+    if lines:   # a cut body must not shave the chip's outline, which lies outside its top and right edge:
+        # it reaches 3px further on those sides (Safari knows no overflow-clip-margin)
+        body_decl.update({"box-sizing": "content-box", "margin": f"-3px -3px {gap} 0".replace("0px", "0"), "padding": "3px 3px 0 0"})
+        body_decl.pop("margin-bottom", None)
     t = transition(ptype, lookup, ["cut"])   # motion.input-source.cut; base.js names the two heights while it runs
     if t and lines:
         body_decl["transition"] = t

@@ -107,3 +107,6 @@ body.is-pulling .edge-drawer, body.is-pulling .content, body.is-pulling .header 
 /* how an answer came about, and what the agent is doing right now (js/thread.js) */
 body:not(#_) .chat-answer .turn { margin: var(--space-008) 0 0; color: var(--ink-muted); }
 body:not(#_) .chat-answer .turn-now { margin: 0; color: var(--ink-muted); }
+
+/* the commands behind "/": as many lines as they need, none is cut at the edge */
+.chat-composer:not(#_) > .suggestions { flex-wrap: wrap; row-gap: var(--space-008); }

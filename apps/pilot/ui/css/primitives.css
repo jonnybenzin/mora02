@@ -2505,8 +2505,9 @@
   font-weight: var(--font-weight-regular);
   line-height: 20px;
   text-transform: none;
-  margin-bottom: var(--space-008);
-  overflow-clip-margin: 1px;
+  box-sizing: content-box;
+  margin: -3px -3px var(--space-008) 0;
+  padding: 3px 3px 0 0;
   transition: max-height var(--motion-input-source-cut);
 }
 .input-source:not(.is-all, .is-media) > .body:not(:has(> .input-source-field:focus)) {
