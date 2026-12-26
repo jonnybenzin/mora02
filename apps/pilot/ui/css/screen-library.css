@@ -5,11 +5,12 @@ body[data-screen="library"]:not(#_) .board > .note { margin: 0; color: var(--ink
 body[data-screen="library"]:not(#_) .is-hidden { display: none; }
 body[data-screen="library"]:not(#_) .bar > .spacer { min-width: 0; }
 
-/* cards and rows are pressed; the film's first frame fills the place a picture has */
+/* cards and rows are pressed; the film's first frame fills the place a picture has (there only:
+   the film of an open file is played, it has to take the pointer) */
 body[data-screen="library"]:not(#_) :is(.card-media, .card-tile, .list-row) { cursor: pointer; }
 body[data-screen="library"]:not(#_) :is(.card-media, .card-tile, .list-row):focus-visible { outline: 1px solid var(--ink-muted); }
 body[data-screen="library"]:not(#_) .card-media > .media, body[data-screen="library"]:not(#_) .list-row > .static-thumb { position: relative; overflow: hidden; }
-body[data-screen="library"]:not(#_) :is(.media, .static-thumb) > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+body[data-screen="library"]:not(#_) :is(.card-media > .media, .list-row > .static-thumb) > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 body[data-screen="library"]:not(#_) .card-media .static-badge-icon { position: relative; z-index: 1; }
 body[data-screen="library"]:not(#_) .kind { position: absolute; inset: 0; margin: auto; width: 102px; height: 30px; color: var(--ink-muted); fill: currentColor; }
 body[data-screen="library"]:not(#_) .static-thumb > .kind { width: 34px; height: 10px; }
