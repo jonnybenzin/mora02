@@ -1352,8 +1352,9 @@ _OPS: tuple[Op, ...] = (
     ),
     Op(
         name="stock.search",
-        summary="Search stock photos (Pexels / Pixabay).",
-        plain="Searches stock-photo sites (Pexels/Pixabay) for pictures matching a query.",
+        summary="Search stock photos (Pexels / Pixabay) and download the hits into "
+                "the stock store: one image ref per line.",
+        plain="Searches stock-photo sites (Pexels/Pixabay) and brings the matching pictures into your library.",
         bucket="web",
         group="read",
         label="Search Stock Photos",
@@ -1362,17 +1363,20 @@ _OPS: tuple[Op, ...] = (
         requires=(
             'PEXELS_API_KEY / PIXABAY_API_KEY',
         ),
+        caveats=(
+            'A step that combines pictures (GIF, clip) takes all of them, a step that works on one picture takes the first.',
+        ),
         params=(
             Param("query", takes="text", desc="search term; falls back to stdin"),
             Param("source", type="enum", default="pexels", choices=("pexels", "pixabay")),
-            Param("count", type="int", default="5", desc="how many results", min=1, step=1),
+            Param("count", type="int", default="5", desc="how many photos", min=1, max=20, step=1),
             Param("orientation", type="enum", default="landscape",
                   choices=("landscape", "portrait", "square")),
         ),
         consumes="one",
         consumes_optional=True,
         input_type="text",
-        output_type="text",  # JSON results
+        output_type="image",  # one ref per hit
     ),
     Op(
         name="data.pick",
@@ -1405,16 +1409,16 @@ _OPS: tuple[Op, ...] = (
     Op(
         name="stock.download",
         summary="Download a stock photo into a store as an image ref. Takes no "
-                "stdin: source and image_url are picked out of a stock.search "
-                "result by a field-pick step, not by this op.",
-        plain="Downloads a chosen stock photo into your library so later steps can use it.",
+                "stdin: image_url is the address of one photo. To search and "
+                "download in one go there is stock.search.",
+        plain="Downloads one stock photo whose address you have into your library so later steps can use it.",
         bucket="web",
         group="read",
         label="Download Stock Photo",
         runs_on='cloud',
         service='Pexels / Pixabay',
         caveats=(
-            'Takes no stdin: chain stock.search → data.pick → this op.',
+            'Takes no stdin: the address stands in image_url, or comes from a data.pick step.',
         ),
         requires=(
             'PEXELS_API_KEY / PIXABAY_API_KEY',
@@ -1425,8 +1429,8 @@ _OPS: tuple[Op, ...] = (
             Param("image_id", desc="stock API image id"),
         ),
         # Declares no stdin because the handler reads none. It previously claimed
-        # one text input, which no wiring could satisfy: stock.search emits a
-        # RESULT LIST as JSON, and this op needs two single values out of it.
+        # one text input, which no wiring could satisfy: this op needs two single
+        # values, and a search result is a LIST.
         # Pulling one field out of a JSON is a general need (the scheduled-publish
         # layer has the same one), so it belongs in its own field-pick op rather
         # than hidden inside this one - where nobody would look for it.

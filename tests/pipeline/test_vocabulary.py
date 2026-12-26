@@ -213,18 +213,17 @@ def tier1() -> None:
     check("web.search", t, [TEXT_SEED, {"web.search": {
         "id": "probe", "in": "none", "query": "leuchtturm"}}], "text")
     check("stock.search", t, [TEXT_SEED, {"stock.search": {
-        "id": "probe", "in": "none", "query": "lighthouse", "count": 2}}], "text")
+        "id": "probe", "in": "none", "query": "lighthouse", "count": 2}}], "image")
     # The seed is the health JSON, so scripts.0 is a known value: "gifer".
     check("data.pick", t, [TEXT_SEED, {"data.pick": {
         "id": "probe", "in": "seed", "path": "scripts.0"}}], "text")
-    # The chain that was impossible until data.pick existed: a search emits a list
-    # of hits, the download wants one url out of it. Three steps, no hand-copying.
+    # What the search found goes on as pictures: a GIF takes all of them.
+    check("gif.create", t, [
+        {"stock.search": {"id": "hits", "in": "none", "query": "lighthouse", "count": 2}},
+        {"gif.create": {"id": "probe", "in": "hits"}}], "video")
     check("stock.download", t, [
-        {"stock.search": {"id": "hits", "in": "none", "source": "pexels",
-                          "query": "lighthouse", "count": 3}},
-        {"data.pick": {"id": "url", "in": "hits", "path": "results.0.url"}},
-        {"stock.download": {"id": "probe", "in": "none", "source": "pexels",
-                            "image_url": {"from": "url"}}}], "image")
+        {"stock.download": {"id": "probe", "in": "none", "source": "pexels", "image_url":
+                            "https://images.pexels.com/photos/6910147/pexels-photo-6910147.jpeg"}}], "image")
     if not TABLE:
         record("n/a", "[1] db.* (alle)",
                "set MORA02_TEST_TABLE to a scratch table id to include them")

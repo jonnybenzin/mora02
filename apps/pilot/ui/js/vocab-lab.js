@@ -354,6 +354,7 @@
       // Back in the Builder a step is at rest: what the last run made, or asked a person to
       // approve, is that run's (user 2026-12-21: the old text stood in the open gate).
       qa(':scope > .lab-made', media).forEach(function (n) { n.remove(); });
+      media.classList.remove('lab-many');
       media.style.removeProperty('--media-ratio');
       var hint = q(':scope > .hint', media);
       if (hint) hint.classList.remove('lab-out');
@@ -363,6 +364,7 @@
     // the drawn sample (a picture set on the element itself, a line of text) is nobody's result
     media.style.backgroundImage = 'none';
     qa(':scope > .lab-made', media).forEach(function (n) { n.remove(); });
+    media.classList.remove('lab-many');
     var wait = q(':scope > .hint', media);
     if (wait) wait.classList.add('lab-out');   // a stop's "please wait" gives way to what is to be approved
     if (kind === 'text') {
@@ -387,6 +389,14 @@
         a.textContent = decodeURIComponent(made.url.split(/[?#]/)[0].split('/').pop() || made.url);
         link.parentNode.replaceChild(a, link);
       }
+    } else if (made.urls) {   // several pictures (a stock search): side by side, each opens large
+      media.classList.add('lab-many');
+      made.urls.forEach(function (url) {
+        var one = document.createElement('div');
+        one.className = 'picture lab-made';
+        one.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+        media.appendChild(one);
+      });
     } else {
       media.style.backgroundImage = 'url("' + made.url.replace(/"/g, '%22') + '")';
       var probe = new Image();

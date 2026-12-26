@@ -148,6 +148,12 @@ body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-v
    text) - against the step's rule for the stage it was drawn with, which names the whole path */
 .lab-chain .stage[data-kind]:not([data-kind="video"]) { height: auto !important; min-height: 0 !important; flex: none !important; }
 .lab-chain .stage[data-kind="text"] > .media, .lab-chain .stage[data-kind="audio"] > .media { aspect-ratio: auto !important; height: auto !important; }   /* no picture's ratio where no picture is */
+/* a step that made several pictures: side by side, the stage as high as they need */
+.lab-chain :is(.output, .output > .body):has(.media.lab-many) { height: auto; }
+.lab-chain .stage:has(.media.lab-many) { height: auto !important; min-height: 0 !important; flex: none !important; }
+.lab-chain .stage .media.lab-many { display: grid !important; grid-template-columns: 1fr 1fr; gap: var(--space-008); aspect-ratio: auto !important; height: auto !important; min-height: 0 !important; }
+.lab-chain .media.lab-many > .hint { display: none; }
+.lab-chain .media.lab-many > .picture { aspect-ratio: 1; min-width: 0; width: auto; height: auto; background-size: cover; background-position: center; cursor: pointer; }
 .lab-chain .stage--audio > .media { flex-direction: column; row-gap: var(--space-016); }
 .lab-chain .stage--audio > .media > audio { display: block; width: 100%; }
 /* the chain scrolls under the header and fades out there, so the switch stands on a

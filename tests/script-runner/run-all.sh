@@ -35,6 +35,7 @@ run python3 tests/script-runner/test_costs_overview.py
 run python3 tests/script-runner/test_system.py
 run python3 tests/script-runner/test_loop_free.py
 run python3 tests/script-runner/test_execution_log.py
+run python3 tests/script-runner/test_stock.py
 run python3 tests/script-runner/test_notify_email.py
 run python3 tests/script-runner/test_failure_notify.py
 run python3 tests/script-runner/test_batch.py

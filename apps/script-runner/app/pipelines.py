@@ -570,15 +570,14 @@ async def pipeline_run_detail(run_id: str):
         if e.get("kind") != "step":
             continue
         out = e.get("out")
-        url = None
-        if isinstance(out, str) and out.startswith("asset://"):
-            try:
-                url = asset_refs.url_for_ref(out)
-            except Exception:
-                url = None
+        # one address per file: a step may have made several (one ref per line)
+        try:
+            urls = [asset_refs.url_for_ref(ref) for ref in asset_refs.split_refs(out)]
+        except Exception:
+            urls = []
         entry = {
             "step_id": e.get("step_id"), "op": e.get("op"), "status": e.get("status"),
-            "out": out, "out_type": e.get("out_type"), "url": url, "error": e.get("error"),
+            "out": out, "out_type": e.get("out_type"), "url": urls[0] if urls else None, "urls": urls, "error": e.get("error"),
         }
         # Pass the handler's own "log" fields through - token counts, model name,
         # the truncation flag and its hint. The view renders them (runs.js reads
@@ -635,19 +634,21 @@ def _archive_run(run_id: str) -> dict:
     entries: list = []
     for step_id, value in pipeline_runbucket.items(run_id).items():
         safe_id = step_id.replace("/", "_")
-        if isinstance(value, str) and value.startswith("asset://"):
-            try:
-                src = asset_refs.resolve_ref(value)
-            except asset_refs.AssetRefError as e:
-                entries.append({"step_id": step_id, "ref": value, "missing": str(e)})
-                continue
-            if not src.is_file():
-                entries.append({"step_id": step_id, "ref": value, "missing": "file not found"})
-                continue
-            target = dest / f"{safe_id}__{src.name}"
-            shutil.copy2(src, target)
-            entries.append({"step_id": step_id, "ref": value, "file": target.name,
-                            "bytes": target.stat().st_size})
+        refs = asset_refs.split_refs(value)
+        if refs:
+            for ref in refs:
+                try:
+                    src = asset_refs.resolve_ref(ref)
+                except asset_refs.AssetRefError as e:
+                    entries.append({"step_id": step_id, "ref": ref, "missing": str(e)})
+                    continue
+                if not src.is_file():
+                    entries.append({"step_id": step_id, "ref": ref, "missing": "file not found"})
+                    continue
+                target = dest / f"{safe_id}__{src.name}"
+                shutil.copy2(src, target)
+                entries.append({"step_id": step_id, "ref": ref, "file": target.name,
+                                "bytes": target.stat().st_size})
         elif isinstance(value, str):
             target = dest / f"{safe_id}.txt"
             target.write_text(value, encoding="utf-8")

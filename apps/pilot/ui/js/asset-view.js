@@ -286,7 +286,7 @@
     e.preventDefault(); e.stopPropagation();
     // the arrows lead through what stands in the same place: the thumbs of one field, or all results of the screen
     var FIELD = '.thumbs, .input-drop, .list', field = place.closest(FIELD), box = field || place.closest('.content') || document.body, list = [], i = 0;
-    qa(PLACE, box).forEach(function (p) { if (!p.getClientRects().length || (!field && p.closest(FIELD)) || (p !== place && p.parentNode.closest(PLACE))) return; var x = p === place ? a : assetIn(p); if (!x) return; if (p === place) i = list.length; list.push(x); });
+    qa(PLACE, box).forEach(function (p) { if (!p.getClientRects().length || (!field && p.closest(FIELD)) || (p !== place && p.parentNode.closest(PLACE) && !p.parentNode.closest('.lab-many'))) return; var x = p === place ? a : assetIn(p); if (!x) return; if (p === place) i = list.length; list.push(x); });
     if (list[i] !== a) { list = [a]; i = 0; }
     open(list, i).catch(function (err) { console.warn('asset view:', err.message); });
   }, true);

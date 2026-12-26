@@ -1098,16 +1098,19 @@ async def _step_notify(inputs: List[str], params: dict) -> dict:
     # is a single line, so inputs[0] identifies it — but a text value must be
     # rejoined, or only its first paragraph would travel on.
     incoming = inputs[0] if inputs else ""
-    media = None
+    media, more = None, []
     wire = "text"
     if incoming.startswith("asset://"):
-        path = asset_refs.resolve_ref(incoming)
-        if not path.is_file():
-            raise ValueError(f"file not found for ref {incoming!r} ({path})")
-        media = str(path)
-        wire = asset_refs.wire_type(path.suffix)
+        files = []
+        for ref in [x for x in inputs if x.startswith("asset://")]:   # a step before may have made several
+            path = asset_refs.resolve_ref(ref)
+            if not path.is_file():
+                raise ValueError(f"file not found for ref {ref!r} ({path})")
+            files.append(path)
+        media, *more = [str(p) for p in files]
+        wire = asset_refs.wire_type(files[0].suffix)
         message = params.get("message", "")
-        passthrough = incoming
+        passthrough = "\n".join(inputs).strip()
     else:
         # A text value (or nothing) on stdin: send as the message body, optionally
         # prefixed by ?message=.
@@ -1125,6 +1128,8 @@ async def _step_notify(inputs: List[str], params: dict) -> dict:
             link=params.get("link"),
             media=media,
         )
+        for extra in more:   # the words went with the first
+            await notify(params.get("channel", "signal"), target, "", title=params.get("title"), media=extra)
     except NotifyError as e:
         raise ValueError(f"notify send failed: {e}")
     # Passthrough: emit exactly what came in so the chain continues.
@@ -1494,7 +1499,7 @@ async def _stock_search(source: str, query: str, count: int, orientation: str) -
                 raise ValueError("stock.search pixabay: PIXABAY_API_KEY not set")
             omap = {"landscape": "horizontal", "portrait": "vertical", "square": "all"}
             o = omap.get(orientation, "horizontal")
-            url = (f"https://pixabay.com/api/?key={PIXABAY_API_KEY}&q={q}&per_page={count}"
+            url = (f"https://pixabay.com/api/?key={PIXABAY_API_KEY}&q={q}&per_page={max(3, count)}"   # fewer than 3 is refused
                    f"&orientation={o}&image_type=photo&safesearch=true")
             resp = await client.get(url)
             resp.raise_for_status()
@@ -1504,24 +1509,57 @@ async def _stock_search(source: str, query: str, count: int, orientation: str) -
                  "url": h.get("fullHDURL") or h.get("largeImageURL") or h.get("webformatURL"),
                  "photographer": h.get("user", "Unknown"),
                  "width": h.get("imageWidth"), "height": h.get("imageHeight")}
-                for h in resp.json().get("hits", [])
+                for h in resp.json().get("hits", [])[:count]
             ]
     raise ValueError(f"unknown stock source {source!r}")
 
 
+async def _save_stock(client: httpx.AsyncClient, source: str, image_url: str, image_id: str) -> tuple[str, int]:
+    """Fetch one stock photo into the 'stock' store; returns (ref, bytes)."""
+    resp = await client.get(image_url, headers={"User-Agent": "Mozilla/5.0 (mora02 pipeline)"})
+    resp.raise_for_status()
+    ctype = resp.headers.get("content-type", "")
+    ext = ".png" if "png" in ctype else (".webp" if "webp" in ctype else ".jpg")
+    out_name = f"stock_{step_segment(source, 'source')}_{step_segment(image_id, 'image_id')}{ext}"
+    out_path = step_out_path("stock", out_name, out_name)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(out_path.write_bytes, resp.content)
+    return asset_refs.make_ref("stock", out_name), len(resp.content)
+
+
 async def _step_stock_search(inputs: List[str], params: dict) -> dict:
-    """stock.search — search Pexels/Pixabay; returns candidates (id+url) as JSON."""
+    """stock.search — search Pexels/Pixabay and bring the photos: one image ref per line.
+
+    It used to hand on the list of hits as JSON, so a flow that searched for
+    pictures ended with their addresses. Who took them and where they came from
+    stands in the step's log (`photos`).
+    """
     query = params.get("query") or "\n".join(inputs).strip()
     if not query:
         raise ValueError("stock.search needs a query (?query= or on stdin)")
     source = params.get("source", "pexels")
-    results = await _stock_search(
-        source, query, int(params.get("count", 5)),
-        params.get("orientation", "landscape"),
-    )
-    return {"ok": True, "op": "stock.search", "type": "text",
-            "out": json.dumps({"source": source, "query": query, "results": results}, ensure_ascii=False),
-            "log": {"source": source, "results": len(results)}}
+    count = int(params.get("count") or 5)
+    if not 1 <= count <= 20:
+        raise ValueError(f"stock.search: count={count} is outside 1..20")
+    hits = await _stock_search(source, query, count, params.get("orientation", "landscape"))
+    if not hits:
+        raise ValueError(f"stock.search: {source} has no photo for {query!r}")
+    async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+        got = await asyncio.gather(*(_save_stock(client, source, h["url"], h["id"]) for h in hits),
+                                   return_exceptions=True)
+    # One photo that does not come is no reason to lose the others; it is named in the log.
+    kept = [(h, g) for h, g in zip(hits, got) if not isinstance(g, BaseException)]
+    missed = [f"{h['id']}: {type(g).__name__}" for h, g in zip(hits, got) if isinstance(g, BaseException)]
+    if not kept:
+        raise ValueError(f"stock.search: none of {len(hits)} photos could be downloaded ({missed[0]})")
+    refs = [ref for _, (ref, _) in kept]
+    log = {"source": source, "results": len(refs), "bytes": sum(n for _, (_, n) in kept),
+           "photos": [{"ref": ref, "id": h["id"], "url": h["url"], "photographer": h["photographer"]}
+                      for h, (ref, _) in kept]}
+    if missed:
+        log["missed"] = missed
+    return {"ok": True, "op": "stock.search", "out": "\n".join(refs), "type": "image",
+            "url": asset_refs.url_for_ref(refs[0]), "log": log}
 
 
 async def _step_stock_download(inputs: List[str], params: dict) -> dict:
@@ -1530,21 +1568,10 @@ async def _step_stock_download(inputs: List[str], params: dict) -> dict:
     image_url = params.get("image_url")
     if not source or not image_url:
         raise ValueError("stock.download needs ?source= and ?image_url=")
-    image_id = step_segment(params.get("image_id"), "image_id") if params.get("image_id") else uuid.uuid4().hex[:8]
-    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-        resp = await client.get(image_url, headers={"User-Agent": "Mozilla/5.0 (mora02 pipeline)"})
-        resp.raise_for_status()
-        ctype = resp.headers.get("content-type", "")
-        data = resp.content
-    ext = ".png" if "png" in ctype else (".webp" if "webp" in ctype else ".jpg")
-    out_store = "stock"
-    out_name = f"stock_{step_segment(source, 'source')}_{image_id}{ext}"
-    out_path = step_out_path(out_store, out_name, out_name)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(data)
-    out_ref = asset_refs.make_ref(out_store, out_name)
+    async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+        out_ref, size = await _save_stock(client, source, image_url, params.get("image_id") or uuid.uuid4().hex[:8])
     return {"ok": True, "op": "stock.download", "out": out_ref, "type": "image",
-            "url": asset_refs.url_for_ref(out_ref), "log": {"source": source, "bytes": len(data)}}
+            "url": asset_refs.url_for_ref(out_ref), "log": {"source": source, "bytes": size}}
 
 
 # Step registry. Every handler is async (see section header). New ops land here.
@@ -2010,8 +2037,9 @@ async def pipeline_choices(source: str, table: str = ""):
 
 def _ref_name(value):
     """Filename tail of an asset ref (asset://store/name) — None for non-refs."""
-    if isinstance(value, str) and value.startswith("asset://"):
-        return value.rsplit("/", 1)[-1]
+    refs = asset_refs.split_refs(value)
+    if refs:
+        return refs[0].rsplit("/", 1)[-1]
     return None
 
 
@@ -2034,6 +2062,7 @@ def _file_facts(ref) -> dict | None:
     """
     if not _ref_name(ref):
         return None
+    ref = asset_refs.split_refs(ref)[0]   # of several files the first is described
     try:
         path = asset_refs.resolve_ref(ref)
         st = path.stat()
@@ -2171,6 +2200,8 @@ async def pipeline_step(op: str, request: Request):
         pname = key[len("__ref_"):]
         try:
             params[pname] = pipeline_runbucket.get(run_id, source_id)
+            # a parameter names one file: of a step that made several, the first
+            params[pname] = (asset_refs.split_refs(params[pname]) or [params[pname]])[0]
         except KeyError:
             _fail_wiring(
                 run_id, step_id, op, params,
@@ -2182,7 +2213,9 @@ async def pipeline_step(op: str, request: Request):
     collect = params.pop("__collect", None)
     if collect:
         try:
-            inputs = [pipeline_runbucket.get(run_id, cid) for cid in collect.split(",") if cid]
+            values = [pipeline_runbucket.get(run_id, cid) for cid in collect.split(",") if cid]
+            # a step that made several files counts as that many inputs
+            inputs = [x for v in values for x in (asset_refs.split_refs(v) or [v])]
         except KeyError as e:
             _fail_wiring(
                 run_id, step_id, op, params,

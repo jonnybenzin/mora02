@@ -258,6 +258,15 @@ def parse_ref(ref: str) -> tuple[str, str]:
     return store, rel
 
 
+def split_refs(value) -> list[str]:
+    """The refs a step's output holds: a step that makes several files emits one
+    ref per line. Empty for anything that is not refs and nothing else."""
+    if not isinstance(value, str):
+        return []
+    lines = [ln.strip() for ln in value.splitlines() if ln.strip()]
+    return lines if lines and all(ln.startswith(_REF_SCHEME) for ln in lines) else []
+
+
 def resolve_ref(ref: str) -> Path:
     """Resolve a ref to a concrete container path, guarding against traversal."""
     store, rel = parse_ref(ref)

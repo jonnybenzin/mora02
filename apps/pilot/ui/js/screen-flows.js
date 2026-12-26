@@ -323,7 +323,7 @@
     (run.steps || []).forEach(function (s) {
       if (!s.step_id) return;
       made[s.step_id] = { error: s.error || '',
-        made: s.url ? { url: sameOrigin(s.url), type: s.out_type || '' } : (typeof s.out === 'string' && s.out && s.out.indexOf('asset://') !== 0) ? { text: s.out } : null };
+        made: s.url ? { url: sameOrigin(s.url), type: s.out_type || '', urls: s.urls && s.urls.length > 1 ? s.urls.map(sameOrigin) : undefined } : (typeof s.out === 'string' && s.out && s.out.indexOf('asset://') !== 0) ? { text: s.out } : null };
     });
     return steps.map(function (step) {
       var p = step.gate ? gates.shift() : byId[step.id], did = (!step.gate && made[step.id]) || {};

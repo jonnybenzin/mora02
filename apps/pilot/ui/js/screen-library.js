@@ -109,7 +109,7 @@
   // folder: what stands in it; deep: one folder per piece, of which its finished file counts
   var STORES = [
     { name: 'ComfyUI', at: ['/comfyui/wip/', '/comfyui/wip/video/', '/comfyui/wip/audio/', '/comfyui/wip/music/'] },
-    { name: 'Uploads', at: ['/tool-assets/uploads/'] }, { name: 'Speech', at: ['/tool-assets/tts/'] }, { name: 'Music', at: ['/tool-assets/music/'] },
+    { name: 'Uploads', at: ['/tool-assets/uploads/'] }, { name: 'Speech', at: ['/tool-assets/tts/'] }, { name: 'Music', at: ['/tool-assets/music/'] }, { name: 'Stock', at: ['/script-bot-assets/stock/'] },
     { name: 'Gifer', deep: '/tool-assets/gifer/', takes: /\.gif$/i }, { name: 'Clipper', deep: '/tool-assets/clipper/', takes: /\.mp4$/i }, { name: 'Typer', deep: '/tool-assets/typer/', takes: /\.png$/i }
   ];
   var DELETABLE = /^\/(comfyui\/wip|tool-assets\/(gifer|clipper|typer|tts|uploads))\//;   // what the pilot lets go (proxy.py)

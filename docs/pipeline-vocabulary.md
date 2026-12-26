@@ -23,8 +23,8 @@ The step *ops* a mora02 pipeline is built from, grouped by what a step does for 
 | List Table Fields | [`db.list_fields`](#dblist_fields) | Lists the columns (fields) a table has. | 🟢 |
 | Search Web | [`web.search`](#websearch) | Searches the web (via your local SearXNG) and returns the hits. | 🟢 |
 | Fetch Web Page | [`web.fetch`](#webfetch) | Downloads a web page and strips it down to plain readable text. | 🟢 |
-| Search Stock Photos | [`stock.search`](#stocksearch) | Searches stock-photo sites (Pexels/Pixabay) for pictures matching a query. | 🟢 |
-| Download Stock Photo | [`stock.download`](#stockdownload) | Downloads a chosen stock photo into your library so later steps can use it. | 🟢 |
+| Search Stock Photos | [`stock.search`](#stocksearch) | Searches stock-photo sites (Pexels/Pixabay) and brings the matching pictures into your library. | 🟢 |
+| Download Stock Photo | [`stock.download`](#stockdownload) | Downloads one stock photo whose address you have into your library so later steps can use it. | 🟢 |
 | Find File | [`source.find`](#sourcefind) | Fetches exactly the file you asked for - the product photo for SKU 4711 - instead of whatever happened to be made last. | 🟢 |
 
 ### Generate
@@ -234,32 +234,35 @@ Downloads a web page and strips it down to plain readable text.
 
 **Search Stock Photos**
 
-Searches stock-photo sites (Pexels/Pixabay) for pictures matching a query.
+Searches stock-photo sites (Pexels/Pixabay) and brings the matching pictures into your library.
 
-*Technical:* Search stock photos (Pexels / Pixabay).
+*Technical:* Search stock photos (Pexels / Pixabay) and download the hits into the stock store: one image ref per line.
 
 - **Default step id:** `stock`  
 - **Service family (bucket):** web  
 - **Consumes (stdin):** one (optional) (text)  
-- **Emits (stdout):** text
+- **Emits (stdout):** image
 - **Runs on:** cloud — Pexels / Pixabay  
 - **Money:** free  
 - **Needs:** PEXELS_API_KEY / PIXABAY_API_KEY
+
+**Worth knowing:**
+- A step that combines pictures (GIF, clip) takes all of them, a step that works on one picture takes the first.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | no |  | search term; falls back to stdin |
 | `source` | enum | no | `pexels` | which stock site (one of: pexels, pixabay) |
-| `count` | int | no | `5` | how many results |
+| `count` | int | no | `5` | how many photos |
 | `orientation` | enum | no | `landscape` | upright, wide or square pictures (one of: landscape, portrait, square) |
 
 #### `stock.download` 🟢
 
 **Download Stock Photo**
 
-Downloads a chosen stock photo into your library so later steps can use it.
+Downloads one stock photo whose address you have into your library so later steps can use it.
 
-*Technical:* Download a stock photo into a store as an image ref. Takes no stdin: source and image_url are picked out of a stock.search result by a field-pick step, not by this op.
+*Technical:* Download a stock photo into a store as an image ref. Takes no stdin: image_url is the address of one photo. To search and download in one go there is stock.search.
 
 - **Default step id:** `stock`  
 - **Service family (bucket):** web  
@@ -270,7 +273,7 @@ Downloads a chosen stock photo into your library so later steps can use it.
 - **Needs:** PEXELS_API_KEY / PIXABAY_API_KEY
 
 **Worth knowing:**
-- Takes no stdin: chain stock.search → data.pick → this op.
+- Takes no stdin: the address stands in image_url, or comes from a data.pick step.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
