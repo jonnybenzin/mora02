@@ -488,7 +488,11 @@
   function rowOf(part) { return isCell(part) ? part.parentNode : part; }
   function oneSetter(el) {
     var by = {};
-    qa('[data-param]', el).forEach(function (part) { (by[part.dataset.param] = by[part.dataset.param] || []).push(part); });
+    qa('[data-param]', el).forEach(function (part) {
+      var name = part.dataset.param;
+      if (part.parentNode.closest('[data-param="' + name + '"]')) return;   // the field inside its own row (input-source): one setter, not two
+      (by[name] = by[name] || []).push(part);
+    });
     Object.keys(by).forEach(function (name) {
       var parts = by[name];
       if (parts.length < 2 || !paramOf(el, name)) return;
