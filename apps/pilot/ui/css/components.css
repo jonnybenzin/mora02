@@ -113,9 +113,6 @@
   height: 24px;
   --mark-size: var(--icon-esm);
 }
-.page > .main > .row > .body > .header > .breadcrumb > .nav-breadcrumb > .ico {
-  color: var(--ink-secondary);
-}
 .page > .main > .row > .body > .footer {
   display: flex;
   flex-direction: column;
