@@ -6366,7 +6366,10 @@ def parse_states(board: dict, rd: Reader) -> dict:
         MAIN_TOKENS.setdefault((ptype, state, variant), o.get("appliedTokens") or {})
         MAIN_SIZE.setdefault((ptype, state, variant), (o.get("width"), o.get("height")))
 
-    tops = board_frames(board, rd)
+    # `<type>.<state>.phone` is that type on a phone, the main the layouts of page "06 mobile"
+    # are built from. The browser gets a phone's look from css/phone.css, written by hand on
+    # the same markup, so nothing is compiled from it (2026-12-26)
+    tops = [o for o in board_frames(board, rd) if "phone" not in typename(o["name"]).split(".")[2:]]
     for o in tops:
         register(o)
     # The states of one type may be drawn inside a container of the family (the rows
