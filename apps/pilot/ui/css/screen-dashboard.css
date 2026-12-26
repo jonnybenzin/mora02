@@ -48,7 +48,7 @@ body:not(#_) > .overlay-list .list-row > .title { flex: 0 0 90px; }
   body[data-screen="dashboard"]:not(#_) .rows > .row > .row > .static-divider { display: none; }
   body[data-screen="dashboard"]:not(#_) .rows > .row > .row > .col { flex: none; align-self: stretch; width: auto; gap: var(--space-012); }
   body[data-screen="dashboard"]:not(#_) .is-long > .table { flex: none; max-height: 220px; }
-  body[data-screen="dashboard"]:not(#_) .rows .row > .select-switch:not(.select-switch--compact) { flex: 0 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  body[data-screen="dashboard"]:not(#_) .rows .row > .select-switch:not(.select-switch--compact) { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; border-radius: 20px; }   /* wraps, never scrolls: what scrolls cuts the glow of the lit key */
   body[data-screen="dashboard"]:not(#_) .rows > .row:first-of-type { flex-wrap: wrap; height: auto; gap: var(--space-012); }
   body:not(#_) > .overlay-list { padding: var(--space-012); }
   body:not(#_) > .overlay-list .filters { flex-wrap: wrap; gap: var(--space-012); }
