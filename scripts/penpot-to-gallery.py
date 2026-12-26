@@ -5841,6 +5841,9 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         inner, "</body>", "</html>", ""])
 
 
+DRAWER_BY_SCRIPT = ("flows",)   # screens whose script puts the drawn sidebar in place itself
+
+
 def compile_screens(file: dict, lookup: dict, findings: list, out_dir: str) -> None:
     """Page `03 screens`: every board `screen/<name>.<state>` holds one copy of the shell
     (page.default) with the screen's own content, footer and header. The copy's markup
@@ -5899,10 +5902,11 @@ def compile_screens(file: dict, lookup: dict, findings: list, out_dir: str) -> N
             # A drawer that lies over the page's right edge is drawn absolute in the row, beside
             # the body (it stands under the icon column and does not scroll). It belongs to this
             # view alone, so it goes out with the view's content; the page's script puts it at
-            # the edge (base.js: edgeDrawer). Known by its name, `sidebar-...`.
+            # the edge (base.js: edgeDrawer). Known by its name, `sidebar-...`. The flow builder
+            # clones its own from the gallery (js/vocab-lab.js), so there it is only drawn.
             row = next((x for x in rd.children(rd.find(c, lambda x: x["type"] == "frame" and x.get("name") == "main") or c)
                         if x["type"] == "frame" and x.get("name") == "row"), None)
-            for x in rd.children(row) if row else []:
+            for x in rd.children(row) if row and name not in DRAWER_BY_SCRIPT else []:
                 if x.get("layoutItemAbsolute") and typename(norm(x["name"])).startswith("sidebar-") and x["id"] not in rd.kids.get(ct["id"], []):
                     rd.kids.setdefault(ct["id"], []).append(x["id"])
             contents[view] = ct
