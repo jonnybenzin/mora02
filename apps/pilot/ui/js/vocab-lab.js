@@ -205,7 +205,8 @@
   function makeStep(op, label) { return dress(tpl(op).medium.cloneNode(true), op, label); }
 
   /* A step can carry a name of its own (data-label). The closed step shows it in place
-     of the vocabulary's label; the op's name stands in the tooltip either way. The open
+     of the vocabulary's label. No tooltip in the canvas: it said the name once more and
+     stood over the ports while a step was carried (user 2026-12-27). The open
      step has the drawn title field in its header: the vocabulary's label is the field's
      label, the step's own name is what stands in the field - an empty field is a step
      without a name of its own. */
@@ -225,9 +226,7 @@
       field.readOnly = lab.dataset.run === 'on';   // the Runner shows the chain, nothing is written there
       return step;
     }
-    var name = q('.name', step);
-    name.textContent = label || word;
-    if (label || word !== op) name.dataset.tooltip = op; else delete name.dataset.tooltip;
+    q('.name', step).textContent = label || word;
     return step;
   }
 
@@ -632,28 +631,53 @@
     return el;
   }
 
-  /* Open or close a step in its place. The swap grows or shrinks from the old height to
-     the new one, so the chain below follows instead of jumping; how the real change
-     should look is not drawn yet. */
+  /* Open or close a step in its place. Only the box between the ports grows or shrinks, so the
+     ports stay whole at its two edges and the line of the chain never tears (they were cut off
+     with the step before, user 2026-12-27). Closing is opening backwards: the open face folds
+     to the height of the closed one and gives way to it then. How the real change should look
+     is not drawn yet. */
   function swapFace(step, large) {
+    var from = boxOf(step).getBoundingClientRect().height, next = changeFace(step, large), box = boxOf(next);
+    resize(box, from, box.getBoundingClientRect().height);
+    return next;
+  }
+  function boxOf(step) { return q(':scope > .panel, :scope > .body', step); }
+  function changeFace(step, large) {
     // the step keeps its state through the change of face, also in the middle of a run
     var op = OPS[step.dataset.op], state = step.dataset.state || 'idle';
     var label = step.dataset.label;       // its own name goes along
     var next = keep(step, setLook(large ? makeLarge(op, state, label) : makeStep(op, label), state));
-    var from = step.getBoundingClientRect().height;
+    next.style.transition = 'none';   // it stands where the old one stood at once, it does not slide to its distance
     chain.replaceChild(next, step);
     evenWidth(next);
     settle();
-    var to = next.getBoundingClientRect().height;
-    next.style.height = from + 'px';
-    next.style.overflow = 'hidden';
     void next.offsetHeight;
-    next.style.transition = 'height var(--motion-base)';
-    next.style.height = to + 'px';
-    var done = function () { next.style.height = ''; next.style.overflow = ''; next.style.transition = ''; };
-    next.addEventListener('transitionend', done, { once: true });
-    setTimeout(done, 600);
+    next.style.transition = '';
     return next;
+  }
+  function resize(box, from, to, then) {
+    var over = false, timer, done = function (e) {
+      if (over || (e && e.target !== box)) return;   // something inside the box ended, not the box
+      over = true; clearTimeout(timer); box.removeEventListener('transitionend', done);
+      box.style.height = box.style.overflow = box.style.transition = '';
+      if (then) then();
+    };
+    box.style.height = from + 'px';
+    box.style.overflow = 'hidden';
+    void box.offsetHeight;
+    box.style.transition = 'height var(--motion-base)';
+    box.style.height = to + 'px';
+    box.addEventListener('transitionend', done);
+    timer = setTimeout(done, 600);
+  }
+  function foldUp(step) {
+    if (step.dataset.folding) return;
+    var closed = q('.lab-chain > .vocab--medium > .body, .lab-chain > .gate--medium > .body'), box = boxOf(step);
+    step.dataset.folding = '1';
+    resize(box, box.getBoundingClientRect().height, closed ? closed.getBoundingClientRect().height : 50, function () {
+      delete step.dataset.folding;
+      if (step.parentNode === chain) changeFace(step, false);   // a run may have put another face in its place meanwhile
+    });
   }
 
   /* ── the sidebar: one section per group, the ops as pills ──────────────── */
@@ -956,7 +980,7 @@
       if (drag && drag.slot && el === drag.slot) row.push(drag.el);
       else if (isStep(el)) row.push(el);
     });
-    var shy = [], outs = [], made = [];   // made: the step whose work arrives here (a gate hands it on)
+    var joints = [], shy = [], outs = [], gets = [], made = [];   // made: the step whose work arrives here (a gate hands it on)
     if (drag && drag.el && OPS[drag.el.dataset.op].gate && row.indexOf(drag.el) < 0) showsOut(drag.el, 'any');
     for (var i = 0; i < row.length; i++) {
       var op = OPS[row[i].dataset.op];
@@ -967,13 +991,22 @@
       // step above at all (its field is typed, or reads a named step). A fan port stays
       // as it is: it is connected, only not to its neighbour.
       var rel = i ? relation(outs[i - 1], portIn(op)) : null;
-      if (!rel || (rel === 'fit' && readsAbove(row[i], row, i, outs[i - 1]))) continue;
+      var reads = rel === 'fit' && readsAbove(row[i], row, i, outs[i - 1]);
+      // connected through a field: a text for the message of a step that takes a picture
+      var field = !!rel && fieldReads(row[i], row, i, outs[i - 1]);
+      gets.push(getsOf(row[i], row, reads || field ? outs[i - 1] : null));
+      if (i) joints.push({ up: row[i - 1], down: row[i], rel: rel, reads: reads, field: field });
+      if (!rel || reads || field) continue;
       shy.push(isFanOut(row[i - 1]) ? null : port(row[i - 1], 'out'), isFanIn(row[i]) ? null : port(row[i], 'in'));
     }
     qa('.lab-shy').forEach(function (port) { if (shy.indexOf(port) < 0) port.classList.remove('lab-shy'); });
     shy.forEach(function (port) { if (port) port.classList.add('lab-shy'); });
     // while a step is carried it is out of the chain: what reads it keeps its source until it lands
     if (!drag || !drag.started || drag.landed) syncSources();
+    // how the ports meet, for whoever draws them (js/pixel-ports.js, the test window of the pixel ports)
+    var carried = drag && drag.started && !drag.landed ? drag.el : null, all = carried && row.indexOf(carried) < 0 ? row.concat(carried) : row;
+    document.dispatchEvent(new CustomEvent('lab-settled', { detail: { carried: carried, joints: joints,
+      steps: all.map(function (el, k) { var op = OPS[el.dataset.op]; return { el: el, in: portIn(op), gets: gets[k] || [], out: k < outs.length ? outs[k] : portOut(op) }; }) } }));
   }
 
   /* ── where a field's value comes from ──────────────────────────────────────
@@ -1037,7 +1070,12 @@
     if (Object.keys(map).length) el.dataset.sources = JSON.stringify(map); else delete el.dataset.sources;
   }
   function takers(op) { return (op.params || []).filter(function (p) { return p.takes; }); }
-  function isFirstTaker(op, param) { var first = takers(op)[0]; return !!first && first.name === param.name; }
+  /* Whether a parameter reads the step above without a word: the first one that takes a value,
+     and only where the engine puts what comes from above into it (consumes_optional). A step
+     with an input of its own (Send Image to Phone: a picture) gets that there; its message
+     reads the step above only when it is told to, and then the flow says so by name (flowOf).
+     It used to say "previous" by itself, and the saved flow knew nothing of it. */
+  function isFirstTaker(op, param) { var first = takers(op)[0]; return !!op.consumes_optional && !!first && first.name === param.name; }
   function isFanIn(el) { return !!q(':scope > .static-port-in--fan-in', el); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   // a step as a field names it: its place in the chain and its name
@@ -1063,6 +1101,21 @@
     if (wired) return !wired.none && index > 0 && wired.ids.indexOf(list[index - 1].dataset.id) >= 0;
     if (op.gate || !all.length || !op.consumes_optional) return true;
     return all.some(function (param) { return sourceOf(el, list, index, param, above).source === 'previous'; });
+  }
+  // whether a field of the step reads the step right above it, chosen as "previous" or by its name
+  function fieldReads(el, list, index, above) {
+    var op = OPS[el.dataset.op];
+    return !op.gate && index > 0 && takers(op).some(function (param) {
+      var is = sourceOf(el, list, index, param, above);
+      return is.source === 'previous' || is.from === list[index - 1];
+    });
+  }
+  // the types that really reach a step: from the one above (`above`, null: nothing) and from the named ones
+  function getsOf(el, list, above) {
+    var map = sourcesOf(el), wired = wiredOf(el), got = above ? [above] : [];
+    var ids = Object.keys(map).map(function (k) { return map[k].from; }).concat(wired ? wired.ids : []);
+    list.forEach(function (s) { if (ids.indexOf(s.dataset.id) >= 0) got.push(outAt(s)); });
+    return got.filter(function (t, i) { return got.indexOf(t) === i; });
   }
   /* The ports say it. A step with a named source shows the drawn fan-in port with the list
      of its sources; the step that is read shows the fan-out port with the list of its
@@ -1184,7 +1237,7 @@
         if (!mine || !mine.from) return;
         var src = candidates(list, index, param).filter(function (s) { return s.dataset.id === mine.from; })[0];
         if (!src) { delete mine.from; changed = true; }
-        else if (named.indexOf(src) < 0) named.push(src);
+        else if (named.indexOf(src) < 0 && src !== list[index - 1]) named.push(src);   // the step right above is no fan, the joint shows it
       });
       if (changed) setSources(el, map);
       var wired = wiredOf(el);
@@ -1718,7 +1771,7 @@
   document.addEventListener('click', function (e) {
     var head = e.target.closest('.lab-chain > .vocab--large > .panel > .header, .lab-chain > .gate--large > .panel > .header');
     if (!head || e.target.closest('.input-title')) return;
-    swapFace(head.parentNode.parentNode, false);
+    foldUp(head.parentNode.parentNode);
   });
 
   // the waiting gate's two actions decide the run
@@ -1883,6 +1936,7 @@
      engine's {"gate": "…"}) and stamp (when it was decided, or null); waiting it is busy, declined failed. */
   window.vocabLab = {
     // hosted: a flow into the chain, the chain as a flow's steps, a run's states on it, the mode
+    ops: function () { return OPS; },
     load: loadFlow, flow: flowOf, show: showRun, mode: chooseMode,
     host: function (hooks) { HOST = hooks || {}; },
     // the canvas has its size only once its view is shown: the scrollbar's width, the pills' even widths
