@@ -31,9 +31,33 @@ body[data-screen="pixel"]:not(#_) .row-preview-full > .cell-field { height: 100%
 body[data-screen="pixel"]:not(#_) .row-preview-full .static-preview { aspect-ratio: auto; width: 100%; height: 100%; }
 body[data-screen="pixel"]:not(#_) .row-preview-full .media { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .pixel-stage { width: 100%; height: 100%; padding: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; outline: none; user-select: none; }
+/* a port and its counterpart: each box as large as its picture, moved apart; joined they lie on one another */
+.is-pair { position: relative; overflow: hidden; cursor: pointer; }
+.is-pair > .pixel-stage { position: absolute; left: 50%; top: 50%; padding: 0; overflow: visible; translate: -50% calc(-50% + var(--apart, 0px)); transition: translate var(--join, 300ms) ease; }
+.is-pair.is-joined > .pixel-stage { translate: -50% -50%; }
+.pixel-stage[hidden] { display: none; }
+.is-mate { opacity: 0.45; }   /* quieter than the open one: in one colour the two would join to a plain block */
+@media (prefers-reduced-motion: reduce) { .is-pair > .pixel-stage { transition: none; } }
 .pixel-stage:focus-visible { box-shadow: inset 0 0 0 1px var(--ink-muted); }
 .pixel-paper { display: block; cursor: crosshair; touch-action: none; }
 .pixel-still { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+
+/* the brush's colours beside the grid, where the preview has its size: two columns, every hue from
+   dark to light. The room is kept free, so no pixel lies under it */
+body[data-screen="pixel"]:not(#_) .picture .row-preview-full { position: relative; }
+body[data-screen="pixel"]:not(#_) .picture .row-preview-full .media { padding-right: 46px; box-sizing: border-box; }
+body[data-screen="pixel"]:not(#_) .pixel-pen { position: absolute; top: 6px; right: 4px; width: 38px; z-index: 5; }
+.pixel-pen > .field > .value { width: 16px; height: 16px; }
+/* back and forward, at the foot of the same column; the open colours take their place */
+body[data-screen="pixel"]:not(#_) .pixel-steps { position: absolute; right: 4px; bottom: 8px; width: 38px; display: flex; flex-direction: column; align-items: center; row-gap: var(--space-008); }
+body[data-screen="pixel"]:not(#_) .pixel-steps > .trigger { width: 24px; height: 24px; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
+body[data-screen="pixel"]:not(#_) .pixel-steps > .trigger > .ico { width: 16px; height: 16px; flex: none; }
+body[data-screen="pixel"]:not(#_) .pixel-steps > .trigger:last-child > .ico { transform: scaleX(-1); }
+.pixel-pen.is-open ~ .pixel-steps { visibility: hidden; }
+.pixel-pen.is-open > .menu { align-items: center; row-gap: var(--space-002); }
+.pixel-pen > .menu > .row { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 16px); gap: var(--space-002); }
+.pixel-pen > .menu .color-swatch.is-focus { outline: 1px solid var(--ink-muted); }
+.pixel-pen > .menu .color-swatch.is-selected { outline-color: var(--ink-primary); }
 
 /* the small number fields: one line, the hint gives way to the number */
 body[data-screen="pixel"]:not(#_) :is(.seed, .grid-size, .ratio) > .input > .input-field { min-height: 0; height: 100%; padding: 0; text-align: center; }
@@ -71,7 +95,15 @@ body[data-screen="pixel"]:not(#_) .frame-list > .frame.is-before:first-child::be
 /* the line between animation and painter is a handle; it is 2 px, the hand gets 16 */
 body[data-screen="pixel"]:not(#_) .picture { flex: none; width: clamp(388px, var(--picture-w, 388px), calc(100% - 534px)); }   /* 500 px, as drawn, stay for the animation */
 body[data-screen="pixel"]:not(#_) .film { width: 100%; align-self: stretch; }
+/* above the frames: what is done with them, and how the pixels travel to the open one; below
+   them, in the middle: the state it stands for */
+body[data-screen="pixel"]:not(#_) .frame-tools { align-items: center; justify-content: space-between; align-self: stretch; height: auto; padding-block: 0; min-height: 30px; }
+body[data-screen="pixel"]:not(#_) .frame-tools > .style { display: flex; flex: 0 1 190px; min-width: 0; }
+body[data-screen="pixel"]:not(#_) .frame-tools > .style[hidden] { display: none; }
+body[data-screen="pixel"]:not(#_) .frame-tools > .style > .select-pulldown { flex: 1 1 0; min-width: 0; }
+body[data-screen="pixel"]:not(#_) .film > .states { display: flex; justify-content: center; align-self: stretch; }
 body[data-screen="pixel"]:not(#_) .timing > .input-slider-labeled { flex: 1 1 0; }
+body[data-screen="pixel"]:not(#_) .timing { column-gap: var(--space-008); }
 body[data-screen="pixel"]:not(#_) .look > .colors { flex: none; }
 body[data-screen="pixel"]:not(#_) .workspace > .static-divider { position: relative; cursor: col-resize; touch-action: none; outline: none; overflow: visible; }
 body[data-screen="pixel"]:not(#_) .workspace > .static-divider::before { content: ""; position: absolute; inset: 0 -7px; }

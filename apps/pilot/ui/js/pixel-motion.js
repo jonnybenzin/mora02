@@ -208,7 +208,7 @@
     gridW: 0,       // stage width in cells (0 = as wide as the widest picture)
     gridH: 0,       // stage height in cells (0 = as tall as the tallest picture)
     aspect: "",     // "16:9": the stage is the smallest multiple of that ratio the pictures fit in (overrides gridW/H)
-    style: "morph", // morph | slide-left | slide-right | slide-up | slide-down | zoom-in | zoom-out
+    style: "morph", // morph | morph-left | morph-right | morph-up | morph-down | slide-left | slide-right | slide-up | slide-down | zoom-in | zoom-out
     duration: 900,  // ms for one transition (token: motion.pixel.travel)
     hold: 400,      // ms the picture rests before the next transition
     stagger: 0.45,  // 0..1 share of the duration over which the cells start
@@ -223,7 +223,7 @@
     palette: [],    // colours to borrow from (tokens in the UI, hex in exports)
     blur: 0,        // number of ghost copies trailing a cell (motion blur)
     ghostGap: 0.035, // time distance between ghosts, in plan time 0..1
-    ease: "inout",  // "inout" | "out" | "linear"
+    ease: "inout",  // "inout" | "out" | "linear" (even speed: with hold 0 a loop runs through its pictures without slowing at each)
     seed: undefined,
   };
 
@@ -261,6 +261,38 @@
     return { moves: pairs.map(([s, l]) => (aFirst ? [s, l] : [l, s])), appear: aFirst ? rest : [], vanish: aFirst ? [] : rest };
   }
 
+  const STYLES = ["morph", "morph-left", "morph-right", "morph-up", "morph-down", "slide-left", "slide-right", "slide-up", "slide-down", "zoom-in", "zoom-out"];
+
+  // The pairing of a morph with a direction: a pixel moves along its own row or column and
+  // only that way, so nothing crosses and nothing leaves the picture. Every pixel of B takes
+  // the nearest one behind it, the foremost first. What is left over stays inside too: a new
+  // pixel parts from the nearest one behind it, an old one runs into the nearest one ahead;
+  // only where the row has none does it fade, drifting a little the same way (plan()).
+  function matchAlong(aCells, bCells, vx, vy) {
+    const line = (c) => (vx ? c.y : c.x), way = (c) => (vx ? c.x * vx : c.y * vy);
+    const lines = new Map(), at = (c) => { const k = line(c); if (!lines.has(k)) lines.set(k, { a: [], b: [] }); return lines.get(k); };
+    aCells.forEach((c) => at(c).a.push(c)); bCells.forEach((c) => at(c).b.push(c));
+    const moves = [], appear = [], vanish = [];
+    for (const { a, b } of lines.values()) {
+      const front = (p, q) => way(q) - way(p);
+      a.sort(front); b.sort(front);
+      const free = a.slice();
+      for (const t of b) {
+        const i = free.findIndex((f) => way(f) <= way(t));
+        if (i >= 0) { moves.push([free[i], t]); free.splice(0, i + 1).slice(0, i).forEach((f) => vanish.push(f)); continue; }
+        const from = a.find((f) => way(f) <= way(t));
+        if (from) moves.push([from, t]); else appear.push(t);
+      }
+      vanish.push(...free);
+    }
+    const gone = vanish.filter((f) => {
+      const l = lines.get(line(f)).b.filter((t) => way(t) >= way(f));
+      if (l.length) moves.push([f, l[l.length - 1]]);
+      return !l.length;
+    });
+    return { moves, appear, vanish: gone };
+  }
+
   // A plan from sheet a to sheet b (same grid, see normalize()).
   function plan(a, b, opts = {}) {
     const o = { ...DEFAULTS, ...opts };
@@ -277,26 +309,43 @@
     });
     let tracks;
     const style = o.style || "morph";
-    if (style.startsWith("slide-")) {
-      // the old picture slides off one edge, the new one comes in from the other,
-      // leading edge first; straight runs only, no lift, no turn
+    const along = style.startsWith("morph-");
+    if (along || style.startsWith("slide-")) {
+      // slide: the old picture slides off one edge, the new one comes in from the other;
+      // morph: the old picture becomes the new one, every pixel on its way in that direction.
+      // Leading edge first; straight runs only, no lift, no turn
       const dir = style.slice(6);
       const vx = dir === "right" ? 1 : dir === "left" ? -1 : 0, vy = dir === "down" ? 1 : dir === "up" ? -1 : 0;
       const span = (vx ? a.w : a.h) + 1;
       const lead = (c) => (vx ? (vx > 0 ? c.x : a.w - 1 - c.x) / Math.max(1, a.w - 1) : (vy > 0 ? c.y : a.h - 1 - c.y) / Math.max(1, a.h - 1));
       const straight = (tr, c) => ({ ...tr, lift: false, turn: 0, d: lead(c) * 0.8 + rand() * 0.2 });
-      tracks = [
+      // without a partner: up to a quarter of the picture along, never over its edge, flat and fading all the way
+      const drift = (c, s) => {
+        const dx = vx * s, dy = vy * s, room = dx ? (dx > 0 ? a.w - 1 - c.x : c.x) : dy > 0 ? a.h - 1 - c.y : c.y;
+        const k = Math.min(room, Math.ceil((vx ? a.w : a.h) / 4));
+        return { x: c.x + dx * k, y: c.y + dy * k, c: c.c };
+      };
+      const adrift = (tr, c) => ({ ...straight(tr, c), zk: 0, fade: 1 });
+      const m = along && matchAlong(a.cells, b.cells, vx, vy);
+      tracks = along ? [
+        ...m.moves.map(([f, t]) => straight(track("move", f, t), f)),
+        ...m.appear.map((t) => adrift(track("in", drift(t, -1), t), t)),
+        ...m.vanish.map((f) => adrift(track("out", f, drift(f, 1)), f)),
+      ] : [
         ...a.cells.map((c) => straight(track("move", c, { x: c.x + vx * span, y: c.y + vy * span, c: c.c }), c)),
         ...b.cells.map((c) => straight(track("move", { x: c.x - vx * span, y: c.y - vy * span, c: c.c }, c), c)),
       ];
     } else if (style === "zoom-in" || style === "zoom-out") {
-      // starfield: zoom-in flies forward (old picture passes the camera, new one
-      // approaches from the depth), zoom-out the reverse; pure z, so cells far from
-      // the centre drift outward through the perspective
-      const toward = style === "zoom-in" ? -1 : 1;
+      // zoom-in: the old picture grows past the camera, the new one comes out of the middle;
+      // zoom-out the reverse. How far is fixed (near, far: the size at the outer end), because
+      // out of depth and focal it was a mere cross-fade with some settings and pixels of 70
+      // times their size with others. Depth only spreads it: at 0 the picture zooms as one.
+      const near = Math.log(2.5), far = Math.log(0.05), into = style === "zoom-in";
+      const spread = Math.min(1, Math.max(0, o.zDepth) / 12) * 0.6;
+      const zoomed = (tr, way) => ({ ...tr, zoom: way * (1 - spread * tr.av) });
       tracks = [
-        ...a.cells.map((c) => ({ ...track("out", c, c), zs: toward })),
-        ...b.cells.map((c) => ({ ...track("in", c, c), zs: -toward })),
+        ...a.cells.map((c) => zoomed(track("out", c, c), into ? near : far)),
+        ...b.cells.map((c) => zoomed(track("in", c, c), into ? far : near)),
       ];
     } else {
       const m = match(a.cells, b.cells, rand);
@@ -353,21 +402,25 @@
       cx = tr.x0 + x + 0.5; cy = tr.y0 + y + 0.5; z = zz;
       alpha = 1 - o.alphaVar * tr.av * arc;
     } else if (tr.kind === "in") {
-      cx = tr.x1 + 0.5; cy = tr.y1 + 0.5;
+      cx = tr.x0 + (tr.x1 - tr.x0) * p + 0.5; cy = tr.y0 + (tr.y1 - tr.y0) * p + 0.5;   // most appear where they belong, some drift there
       z = o.zDepth * tr.zk * tr.zs * (1 - p) * 2;
-      alpha = fadeAt(p, o.appearFade);
+      alpha = fadeAt(p, tr.fade || o.appearFade);
     } else {
-      cx = tr.x0 + 0.5; cy = tr.y0 + 0.5;
+      cx = tr.x0 + (tr.x1 - tr.x0) * p + 0.5; cy = tr.y0 + (tr.y1 - tr.y0) * p + 0.5;
       z = o.zDepth * tr.zk * tr.zs * p * 2;
-      alpha = fadeAt(1 - p, o.appearFade);
+      alpha = fadeAt(1 - p, tr.fade || o.appearFade);
     }
     // depth fade: the further away, the fainter (never for cells coming closer)
     if (z > 0 && o.depthFade) alpha *= 1 - o.depthFade * Math.min(1, z / (o.zDepth || 1));
     // perspective: a cell further away (z > 0) shrinks and drifts to the centre
-    const s = o.focal / (o.focal + z);
+    let s = o.focal / (o.focal + z);
+    if (tr.zoom) {   // its size is its way, depth has no say; it always fades, or it would pop at the outer end
+      const q = tr.kind === "in" ? p : 1 - p;
+      s = Math.exp(tr.zoom * (1 - q)); alpha = fadeAt(q, Math.max(0.5, o.appearFade));
+    }
     const px = W / 2 + (cx - W / 2) * s, py = H / 2 + (cy - H / 2) * s;
     const moving = p > 0 && p < 1;
-    return { x: px - s / 2, y: py - s / 2, s, a: clamp01(alpha), r: rot, color: moving && tr.col ? tr.col : null, c: p < 0.5 ? tr.c0 : tr.c1, p };
+    return { x: px - s / 2, y: py - s / 2, s, a: clamp01(alpha), r: rot, color: moving && tr.col ? tr.col : null, c: p < 0.5 ? tr.c0 : tr.c1, c0: tr.c0, c1: tr.c1, p };
   }
 
   // The whole plan at time t: main rects plus `blur` ghost layers behind them.
@@ -391,8 +444,8 @@
   // Plans from sheet to sheet; with loop the last one returns to the first.
   // Track order is carried over so rect i of plan k+1 starts where rect i of
   // plan k ended: an exported rectangle pool never jumps.
-  // opts.times, one entry a sheet: { duration, hold }, the way to that sheet and how long it
-  // stands; what an entry leaves out is the motion's. Only the times may differ from picture
+  // opts.times, one entry a sheet: { duration, hold, ease, style }, the way to that sheet, how long it
+  // stands, how the way starts and stops and how the pixels travel; what an entry leaves out is the motion's. Only these may differ from picture
   // to picture, the rest of the motion is one for the whole film. A film that does not loop
   // starts on its first sheet, so that one's own hold comes before everything.
   const own = (value, least, other) => (Number.isFinite(value) && value >= least ? value : other);
@@ -414,7 +467,7 @@
     const n = loop ? sh.length : sh.length - 1;
     for (let i = 0; i < n; i++) {
       const t = (o.times || [])[(i + 1) % sh.length] || {};
-      const pl = plan(sh[i], sh[(i + 1) % sh.length], { ...o, duration: own(t.duration, 1, o.duration), hold: own(t.hold, 0, o.hold), seed: (base + i * 7919) >>> 0 });
+      const pl = plan(sh[i], sh[(i + 1) % sh.length], { ...o, duration: own(t.duration, 1, o.duration), hold: own(t.hold, 0, o.hold), ease: EASE[t.ease] ? t.ease : o.ease, style: STYLES.includes(t.style) ? t.style : o.style, seed: (base + i * 7919) >>> 0 });
       if (plans.length) carryOver(plans[plans.length - 1], pl);
       plans.push(pl);
     }
@@ -429,12 +482,24 @@
   // Between two states the later one in this list says it (a click on an expander takes the
   // time of `open`, also when it closes and the mouse still rests on it); without a time of
   // its own the motion's holds. The lab and the page both ask here.
-  const STATES = ["rest", "hover", "active", "open"];
-  function travelMs(from, to, ms) {
+  // `matching`, `not-matching` and `joined` are a port's: one that fits is near, one that
+  // does not, the two are connected; `not-joined` lies in the chain without a connection to
+  // its neighbour, `fan` is connected to steps further away, whose list hangs on it. No
+  // control tells them, the page does (pixelPlayer.go).
+  const STATES = ["rest", "hover", "active", "open", "matching", "not-matching", "joined", "not-joined", "fan"];
+  // A port's states follow no such order, they replace one another: there it is always the one
+  // it goes to, so what is set at a frame is what is seen on the way to it.
+  function whoSays(from, to) {
+    if (STATES.indexOf(to.name) >= STATES.indexOf("matching")) return to;
     const rank = (f) => (f.name === "rest" ? -1 : STATES.indexOf(f.name));   // rest has no time: the way there is the other's way back
-    const says = to.name === "rest" || rank(from) > rank(to) ? from : to;
+    return to.name === "rest" || rank(from) > rank(to) ? from : to;
+  }
+  function travelMs(from, to, ms) {
+    const says = whoSays(from, to);
     return Number(says.duration) > 0 ? Number(says.duration) : ms;
   }
+  function travelEase(from, to, ease) { return whoSays(from, to).ease || ease; }
+  function travelStyle(from, to, style) { return whoSays(from, to).style || style; }
 
   function carryOver(prev, next) {
     const slot = new Map();
@@ -508,10 +573,10 @@
       const w = opts.width || Infinity, h = opts.height || Infinity;
       const cell = Math.max(1, Math.floor(Math.min(w / W, h / H)));
       const width = isFinite(w) ? w : W * cell, height = isFinite(h) ? h : H * cell;
-      return { cell, width, height, ox: Math.floor((width - W * cell) / 2), oy: Math.floor((height - H * cell) / 2) };
+      return { cell, width, height, gw: W * cell, gh: H * cell, ox: Math.floor((width - W * cell) / 2), oy: Math.floor((height - H * cell) / 2) };
     }
     const cell = opts.cell || 4, pad = (opts.pad || 0) * cell;   // pad: free cells around the grid, room for a halo
-    return { cell, width: W * cell + 2 * pad, height: H * cell + 2 * pad, ox: pad, oy: pad };
+    return { cell, width: W * cell + 2 * pad, height: H * cell + 2 * pad, gw: W * cell, gh: H * cell, ox: pad, oy: pad };
   }
   // A glow filter: the pixels blurred in their own colour, laid under themselves.
   // `glow` 0..1 is the strength (how bright the halo), `size` 0..1 its reach in
@@ -529,13 +594,27 @@
       : 'x="-100%" y="-100%" width="300%" height="300%"';
     return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer>${color ? `<feFlood flood-color="${color}" result="c"/><feComposite in="c" in2="h" operator="in" result="h"/>` : ""}<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   }
-  const wrap = (f, body, bg, glow, glowSize, glowColor) => {
+  // `clip`: a pixel is seen inside the grid only. The cut lies inside the glow, so the halo
+  // is made from what is left and still reaches out over the edge.
+  const wrap = (f, body, bg, glow, glowSize, glowColor, clip) => {
+    const cut = clip && f.gw ? `<clipPath id="grid"><rect width="${f.gw}" height="${f.gh}"/></clipPath>` : "";
+    if (cut) body = `<g clip-path="url(#grid)">${body}</g>`;
     const filt = glowFilter("glow", f.cell || 1, glow, glowSize, null, glowColor);
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.width} ${f.height}" width="${f.width}" height="${f.height}" shape-rendering="crispEdges">${filt ? `<defs>${filt}</defs>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}<g transform="translate(${f.ox},${f.oy})"${filt ? ' filter="url(#glow)"' : ""}>${body}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.width} ${f.height}" width="${f.width}" height="${f.height}" shape-rendering="crispEdges">${filt || cut ? `<defs>${filt}${cut}</defs>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}<g transform="translate(${f.ox},${f.oy})"${filt ? ' filter="url(#glow)"' : ""}>${body}</g></svg>`;
   };
 
   // the colour of a pixel: the one it borrows on its way, else its own ink (a port has two), else the picture's
-  const inkOf = (r, opts, color) => r.color || (opts.inks && opts.inks[r.c]) || color;
+  // Between two inks it blends; that needs both as #rrggbb, else it changes half way.
+  const hexMix = (a, b, p) => {
+    if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return null;
+    const at = (h, i) => parseInt(h.slice(i, i + 2), 16);
+    return "#" + [1, 3, 5].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * p).toString(16).padStart(2, "0")).join("");
+  };
+  const inkOf = (r, opts, color) => {
+    if (r.color) return r.color;
+    const ink = (c) => (opts.inks && opts.inks[c]) || color;
+    return (r.c0 !== r.c1 && r.p > 0 && r.p < 1 && hexMix(ink(r.c0), ink(r.c1), r.p)) || ink(r.c);
+  };
 
   function rectSvg(r, cell, color, ghost, opts = {}) {
     if (r.a <= 0 || r.s <= 0) return "";
@@ -550,7 +629,7 @@
     const parts = [];
     f.ghosts.forEach((layer) => layer.forEach((r) => parts.push(rectSvg(r, cell, color, true, opts))));
     f.rects.forEach((r) => parts.push(rectSvg(r, cell, color, false, opts)));
-    return wrap(ft, parts.join(""), opts.bg, opts.glow, opts.glowSize, opts.glowColor);
+    return wrap(ft, parts.join(""), opts.bg, opts.glow, opts.glowSize, opts.glowColor, opts.clip);
   }
 
   // The film: a self-contained SVG with SMIL animation, one <rect> per pool slot
@@ -585,7 +664,7 @@
     let body = "";
     for (let k = 0; k < (seq.opts.blur | 0); k++) body += rectFor((f) => f.ghosts[k], true);
     body += rectFor((f) => f.rects, false);
-    return wrap(ft, body, opts.bg, opts.glow, opts.glowSize, opts.glowColor);
+    return wrap(ft, body, opts.bg, opts.glow, opts.glowSize, opts.glowColor, opts.clip);
   }
 
   // A contact sheet: n stills of the sequence side by side (for checking).
@@ -601,7 +680,7 @@
     return wrap({ width: n * ft.width + (n - 1) * gap, height: ft.height, ox: 0, oy: 0, cell: ft.cell }, parts.join(""), opts.bg, opts.glow, opts.glowSize);
   }
 
-  const api = { STATES, travelMs, rng, seedOf, FONT, DEFAULTS, glowFilter, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
+  const api = { STATES, STYLES, travelMs, travelEase, travelStyle, rng, seedOf, FONT, DEFAULTS, glowFilter, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
 
   // ---------------------------------------------------------------- Node CLI
   // node pixel-motion.js --from MORA02 --to M2 --out film.svg [--strip 6] [--seed 7]

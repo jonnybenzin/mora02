@@ -11,9 +11,10 @@
  *   127.0.0.1:8109      the local service that draws a saved animation into Penpot
  *
  * The record (pixel/<name>.json, described in pixel-player.js) is what counts. Fields this
- * page has no control for (inks, fit, cell, ...) go back as they came. Two colours are for
- * looking and for the exported file only and are never saved: the ink and the background -
- * in the UI the place gives the ink. The glow's colour and the mix belong to the animation.
+ * page has no control for (fit, cell, ...) go back as they came. A pixel is painted in the
+ * colour of the brush and keeps it; without one it has the colour Penpot gives the place where
+ * the picture stands (here: HOME). The background is for looking and for the exported file
+ * only and is never saved. The glow's colour and the mix belong to the animation.
  *
  * #<name> in the address opens that animation. The work in progress is kept in this
  * browser (localStorage "pixel-studio") until it is saved. Ctrl+Z / Ctrl+Shift+Z go back
@@ -21,7 +22,7 @@
 (function () {
   'use strict';
   var NS = 'http://www.w3.org/2000/svg', DOCTOR = 'http://127.0.0.1:8109', DRAFT = 'pixel-studio';
-  var STATES = ['hover', 'active', 'open'];   // `rest` is an older name for a default frame
+  var PORT_STATES = ['matching', 'not-matching', 'joined', 'not-joined', 'fan'];   // a port's own; which states there are says the motor (STATES)
   var root = document.querySelector('.studio');
   if (!root) return;
   var $ = function (sel, from) { return (from || root).querySelector(sel); };
@@ -33,7 +34,7 @@
     title: $('.input-title-field'), save: $$('.headline .trigger')[0], penpot: $$('.headline .trigger')[1],
     stage: $('.preview .media'), zoom: $('.select-pulldown-icon'), style: $('.style > .select-pulldown'), loop: $('.loop > .select-pulldown'),
     seed: $('.seed .input-field'), snap: $('.motion .select-check-input'), mixers: $$('.input-mixer-labeled'),
-    ink: $('.ink > .select-brand-color'), bg: $('.background > .select-brand-color'), mix: $('.mix > .select-brand-color'), glowColor: $('.glow > .select-brand-color'),
+    bg: $('.background > .select-brand-color'), mix: $('.mix > .select-brand-color'), glowColor: $('.glow > .select-brand-color'),
     glow: $$('.glow-sliders > .input-slider-labeled')[0], glowSize: $$('.glow-sliders > .input-slider-labeled')[1],
     gridW: $$('.grid-size .input-field')[0], gridH: $$('.grid-size .input-field')[1], ratio: $('.ratio .input:not(.is-hidden) .input-field'), preset: $('.preset > .select-pulldown'),
     paper: $('.picture .row-preview-full .media'), actions: $$('.frame-actions > .trigger'), states: $('.states > .select-switch'),
@@ -42,6 +43,16 @@
     text: $('.text textarea'), poet: $('.text-row > .trigger'), logo: $$('.qr-options .select-check-input')[0], minPx: $$('.qr-options .select-check-input')[1],
     qr: $('.paint-qr > .trigger'), word: $('.paint-word > .trigger'), note: $('.note'),
   };
+  function checkOf(row, text) { return $$('.select-check-option', row).filter(function (l) { return $('.label', l).textContent.trim().toLowerCase() === text.toLowerCase(); }).map(function (l) { return $('.select-check-input', l); })[0]; }
+  // a check box that is not drawn (yet) is made from the drawn one it stands beside; drawn, it is found by its label
+  function checkIn(beside, text, after) {
+    var home = beside.closest('.select-check-option'), box = checkOf(home.parentNode, text);
+    if (box) return box;
+    var twin = home.cloneNode(true);
+    $('.label', twin).textContent = text; home[after ? 'after' : 'before'](twin);
+    return $('.select-check-input', twin);
+  }
+  ui.snap = checkOf($('.motion'), 'Snap') || ui.snap; ui.all = checkOf(ui.timing, 'All') || ui.all;
   // control, key in the record's motion, range, step, what it does (shown on hover)
   var KNOBS = [
     [ui.mixers[0], 'stagger', 0, 0.9, 0.05, 'How far apart the pixels start'],
@@ -57,7 +68,8 @@
     [ui.glowSize, 'glowSize', 0, 1, 0.05, 'How far the glow reaches'],
   ];
   var FRESH = { duration: 900, hold: 400, stagger: 0.45, zDepth: 1.5, focal: 24, alphaVar: 0.4, depthFade: 0.5, appearFade: 1, colorVar: 0.2, blur: 0, turn: 0.5, glow: 0, glowSize: 0.5, style: 'morph', snap: false, seed: 7 };
-  var STYLES = [['morph', 'Morph'], ['slide-left', 'Slide left'], ['slide-right', 'Slide right'], ['slide-up', 'Slide up'], ['slide-down', 'Slide down'], ['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out']];
+  var STYLES = [['morph', 'Morph'], ['morph-left', 'Morph left'], ['morph-right', 'Morph right'], ['morph-up', 'Morph up'], ['morph-down', 'Morph down'],
+    ['slide-left', 'Slide left'], ['slide-right', 'Slide right'], ['slide-up', 'Slide up'], ['slide-down', 'Slide down'], ['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out']];
   var LOOPS = [['loop', 'Loop'], ['once', 'Once'], ['random', 'Random'], ['still', 'States']];
   var VIEWS = [['all', 'View: all'], ['film', 'View: films'], ['still', 'View: states'], ['port', 'View: ports']];
   var ZOOMS = [['0', 'fit'], ['1', '1x'], ['2', '2x'], ['3', '3x'], ['4', '4x'], ['6', '6x'], ['8', '8x'], ['10', '10x']];
@@ -67,34 +79,50 @@
 
   // ---------------------------------------------------------------- what is being worked on
   var P, Q, sprite = '';
-  var frames = [], current = 0;   // {name, t: {duration, hold}, cells: Map("x,y" -> '#' or the place of an ink), qr}
+  var frames = [], current = 0;   // {name, t: {duration, hold}, cells: Map("x,y" -> its colour, '#' for none of its own), qr}
   var W = 10, H = 10, typed = { W: 10, H: 10 }, moved = { x: 0, y: 0 };   // typed: the grid without the ratio; moved: how far the ratio moved the pictures
   var motion = Object.assign({}, FRESH), play = 'loop', all = true;
-  var ink = '--color-gray-100', bg = '', zoom = 0;                  // for looking and for the export only
+  var bg = '', zoom = 0;                  // for looking and for the export only
+  var pen = '#', HOME = '--ink-secondary', OUT = '--ink-primary';  // the brush's colour ('#': none); what a pixel without one is shown in here (darker, so a painted white stands out), and in an exported file
   var extra = {}, opened = '', base = '', view = 'all';
   var records = {}, names = [], past = [], ahead = [];
 
   function slug(t) { return String(t || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
   function css(colour) { return colour && colour.indexOf('--') === 0 ? 'var(' + colour + ')' : colour; }
   function hex(colour) { return colour && colour.indexOf('--') === 0 ? getComputedStyle(document.documentElement).getPropertyValue(colour).trim() : colour; }
-  function isState(name) { return STATES.indexOf(name) >= 0; }
+  var SHORT = { matching: 'match', 'not-matching': 'miss', joined: 'join', 'not-joined': 'off' };   // as the keys and the tiles say it: the full words do not fit there
+  function isState(name) { return P.STATES.indexOf(name) > 0; }   // the first is `rest`, an older name for a default frame
+  function loops(name) { return isState(name) && frames.some(function (f) { return f.name === name && f.loop; }); }
   function at(key) { var i = key.indexOf(','); return [Number(key.slice(0, i)), Number(key.slice(i + 1))]; }
   function inside(key) { var p = at(key); return p[0] >= 0 && p[1] >= 0 && p[0] < W && p[1] < H; }
   function painted(fr) { var n = 0; fr.cells.forEach(function (ch, k) { if (inside(k)) n++; }); return n; }
   function blank(name) { return { name: name || 'frame', t: {}, cells: new Map() }; }
 
-  function frameOf(f) {
+  // a pixel's colour as it is worked with: files name it by its place in `inks`, or once for a whole frame
+  function colourOf(ch, inks, whole) {
+    var c = whole || (ch !== '#' && ch.length > 1 ? ch : inks && inks.length ? inks[ch === '#' ? 0 : parseInt(ch, 36)] || inks[0] : '');
+    return c && c !== 'currentColor' ? c : '#';
+  }
+  // the colours in use, the place's own first; [''] alone: no pixel has one
+  function inksUsed() {
+    var used = new Set();
+    frames.forEach(function (f) { f.cells.forEach(function (c, k) { if (c !== '#' && inside(k)) used.add(c); }); });
+    return ['currentColor'].concat(Array.from(used).sort());
+  }
+  function frameOf(f, inks) {
     var cells = new Map(), t = {};
-    (f.rows || []).forEach(function (row, y) { for (var x = 0; x < row.length; x++) if (row[x] !== '.' && row[x] !== ' ') cells.set(x + ',' + y, row[x]); });
+    (f.rows || []).forEach(function (row, y) { for (var x = 0; x < row.length; x++) if (row[x] !== '.' && row[x] !== ' ') cells.set(x + ',' + y, colourOf(row[x], inks, f.ink)); });
     (f.cells || []).forEach(function (c) { cells.set(c.x + ',' + c.y, '#'); });   // the first files had cells
     if (f.duration > 0) t.duration = f.duration;
     if (f.hold >= 0) t.hold = f.hold;
-    return { name: f.name || 'frame', t: t, cells: cells };
+    if (f.ease) t.ease = f.ease;
+    if (f.style) t.style = f.style;
+    return { name: f.name || 'frame', t: t, loop: !!f.loop, cells: cells };
   }
-  function rowsOf(fr) {
+  function rowsOf(fr, inks) {
     var rows = [], y;
     for (y = 0; y < H; y++) rows.push(new Array(W).fill('.'));
-    fr.cells.forEach(function (ch, k) { if (inside(k)) { var p = at(k); rows[p[1]][p[0]] = ch; } });
+    fr.cells.forEach(function (ch, k) { if (inside(k)) { var p = at(k); rows[p[1]][p[0]] = ch === '#' ? ch : inks.indexOf(ch).toString(36); } });
     return rows.map(function (r) { return r.join(''); });
   }
   // the animation as the UI stores it; an unpainted frame is not a picture and stays out
@@ -105,28 +133,29 @@
     });
     if (!m.glowColor) delete m.glowColor;
     if (!(m.palette || []).length && !(was && was.palette)) delete m.palette;
-    return Object.assign({}, extra, {
+    var inks = inksUsed();
+    return Object.assign({}, extra, inks.length > 1 ? { inks: inks } : {}, {
       name: slug(ui.title.value) || 'animation', grid: { W: W, H: H }, cell: extra.cell || 4,
-      frames: frames.filter(painted).map(function (fr) { return Object.assign({ name: fr.name }, fr.t, { rows: rowsOf(fr) }); }),
+      frames: frames.filter(painted).map(function (fr) { return Object.assign({ name: fr.name }, fr.t, fr.loop ? { loop: true } : {}, { rows: rowsOf(fr, inks) }); }),
       motion: m, play: play,
     });
   }
-  function sameAs(d) { return JSON.stringify([d.grid, d.frames, d.play, Object.entries(d.motion || {}).sort()]); }
+  function sameAs(d) { return JSON.stringify([d.grid, d.inks || [], d.frames, d.play, Object.entries(d.motion || {}).sort()]); }
   function isDirty() { var d = record(); return sameAs(d) !== base || (opened && d.name !== opened); }
 
   // ---------------------------------------------------------------- draft, back and forward
   function snapshot() {
     return JSON.stringify({ W: W, H: H, typed: typed, moved: moved, ratio: ui.ratio.value, play: play, all: all, motion: motion, current: current,
-      frames: frames.map(function (f) { return { name: f.name, t: f.t, qr: f.qr, cells: Array.from(f.cells) }; }) });
+      frames: frames.map(function (f) { return { name: f.name, t: f.t, loop: !!f.loop, qr: f.qr, cells: Array.from(f.cells) }; }) });
   }
   function restore(text) {
     var d = JSON.parse(text);
     W = d.W; H = d.H; typed = d.typed; moved = d.moved || { x: 0, y: 0 }; ui.ratio.value = d.ratio || ''; play = d.play; all = d.all; motion = d.motion; current = d.current;
-    frames = d.frames.map(function (f) { return { name: f.name, t: f.t || {}, qr: f.qr, cells: new Map(f.cells) }; });
+    frames = d.frames.map(function (f) { return { name: f.name, t: f.t || {}, loop: !!f.loop, qr: f.qr, cells: new Map(f.cells.map(function (c) { return [c[0], colourOf(c[1], extra.inks, f.ink)]; })) }; });   // a draft of an older day names colours as the files do
   }
   function keepDraft() {
     try {
-      localStorage.setItem(DRAFT, JSON.stringify({ at: snapshot(), title: ui.title.value, extra: extra, opened: opened, base: base, ink: ink, bg: bg, zoom: zoom }));
+      localStorage.setItem(DRAFT, JSON.stringify({ at: snapshot(), title: ui.title.value, extra: extra, opened: opened, base: base, pen: pen, bg: bg, zoom: zoom }));
     } catch (e) { /* no room, no draft: nothing else depends on it */ }
   }
   function commit() {   // after every change
@@ -134,6 +163,8 @@
     if (now !== past[past.length - 1]) { past.push(now); if (past.length > 100) past.shift(); ahead = []; }
     render();
   }
+  function undo() { step(past, ahead); }
+  function redo() { if (ahead.length) { past.push(ahead.pop()); restore(past[past.length - 1]); render(); } }
   function step(from, to) {
     if (from === past ? past.length < 2 : !ahead.length) return;
     to.push(from.pop());
@@ -145,9 +176,9 @@
   function openRecord(d, saved) {
     extra = JSON.parse(JSON.stringify(d)); extra.motion = extra.motion || {};
     W = d.grid.W; H = d.grid.H; typed = { W: W, H: H }; moved = { x: 0, y: 0 }; ui.ratio.value = '';
-    frames = d.frames.map(frameOf); current = 0;
+    frames = d.frames.map(function (f) { return frameOf(f, d.inks); }); delete extra.inks; current = 0;
     motion = Object.assign({}, FRESH, d.motion); play = d.play || 'loop';
-    all = !frames.some(function (f) { return 'duration' in f.t || 'hold' in f.t; });
+    all = !frames.some(function (f) { return 'duration' in f.t || 'hold' in f.t || 'ease' in f.t || 'style' in f.t; });
     ui.title.value = d.name || ''; opened = saved ? d.name : '';
     base = sameAs(record()); past = []; say(''); note('');
     if (saved) history.replaceState(null, '', location.pathname + location.search + '#' + d.name);   // relative to the address, not to <base>
@@ -155,7 +186,7 @@
   }
   function openBlank() {
     extra = {}; frames = [blank(), blank()]; current = 0; W = H = 10; typed = { W: 10, H: 10 }; moved = { x: 0, y: 0 }; ui.ratio.value = '';
-    motion = Object.assign({}, FRESH); play = 'loop'; all = true; opened = ''; ui.title.value = '';
+    motion = Object.assign({ clip: true }, FRESH); play = 'loop'; all = true; opened = ''; ui.title.value = '';
     base = sameAs(record()); past = []; say(''); note('');
     history.replaceState(null, '', location.pathname + location.search);
     commit();
@@ -211,7 +242,7 @@
   function kindOf(name, d) { return /^port-/.test(name) ? 'port' : (d.play || 'loop') === 'still' ? 'still' : 'film'; }
   function renderLibrary() {
     cards.replaceChildren.apply(cards, names.filter(function (n) { return records[n] && (view === 'all' || kindOf(n, records[n]) === view); }).map(function (name) {
-      var el = card.cloneNode(true), d = records[name], pic = still(d.frames[homeOf(d.frames)].rows || [], d.inks);
+      var el = card.cloneNode(true), d = records[name], home = d.frames[homeOf(d.frames)], pic = still(home.rows || [], home.ink ? [home.ink] : d.inks);
       pic.classList.add('ico-loader'); $('.header', el).prepend(pic);
       $('.pixel-name', el).textContent = name;
       el.classList.toggle('is-active', name === opened);
@@ -223,7 +254,7 @@
     return fetch('pixel/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (ix) {
       names = ix.animations || [];
       return Promise.all(names.map(function (n) { return getRecord(n).then(function (d) { records[n] = d; }).catch(function () { delete records[n]; }); }));
-    }).then(renderLibrary).catch(function (e) { say('library: ' + e.message, true); });
+    }).then(function () { renderLibrary(); if (frames.length) { drawPaper(); runPreview(); } }).catch(function (e) { say('library: ' + e.message, true); });
   }
   cards.addEventListener('click', function (e) {
     var el = e.target.closest('.card-pixel'); if (!el || (el.dataset.name === opened && !isDirty())) return;
@@ -238,17 +269,89 @@
   stage.className = 'pixel-stage'; stage.setAttribute('role', 'button'); stage.tabIndex = 0;
   ui.stage.appendChild(stage);
   function shows() { return frames.filter(painted); }
+  // a port has the grey of the vocab's outline it sits on (outline.vocab)
+  function home() { return /^port-/.test(slug(ui.title.value)) ? '--ink-muted' : HOME; }
+  // The ports are tried out on a real chain in a second window (vocab-lab.html?ports=pixel,
+  // js/pixel-ports.js): it gets the picture after every change, and when it asks for it
+  var link = 'BroadcastChannel' in window ? new BroadcastChannel('pixel-studio') : null;
+  function tellTestWindow(d) { if (link) link.postMessage({ record: JSON.parse(JSON.stringify(d)) }); }
+  if (link) link.onmessage = function (e) { if (e.data && e.data.hello && P && frames.length) tellTestWindow(record()); };
   function runPreview() {
     clearTimeout(soon);
     soon = setTimeout(function () {   // a dragged slider restarts the film once, not at every step
       var d = record();
-      if (zoom) { d.fit = 'cell'; d.cell = zoom; } else delete d.fit;
-      stage.style.color = css(ink) || ''; ui.stage.style.background = css(bg) || '';
+      tellTestWindow(d);
+      pair = play === 'still' && d.frames.length ? partner() : null;
+      if (zoom && !pair) { d.fit = 'cell'; d.cell = zoom; } else delete d.fit;
+      stage.style.color = css(home()); ui.stage.style.background = css(bg) || '';
       stage.setAttribute('aria-expanded', 'false');
       stage.title = play === 'still' ? 'Point, press and click to see the states' : 'Click to play it again';
+      ui.stage.classList.toggle('is-pair', !!pair); mate.hidden = !pair;
+      if (pair) { showPair(d); return; }
+      window.pixelPlayer.unmount(mate); stage.style.width = stage.style.height = '';
       if (d.frames.length) window.pixelPlayer.mount(stage, d); else window.pixelPlayer.unmount(stage);
     }, 60);
   }
+
+  // A port is never seen alone in a chain, so the preview shows it with its counterpart (as it
+  // is saved): the out port above, the in port below, both in the state of the frame that is
+  // open. Joined, they lie on one another. A click on the counterpart opens it.
+  var mate = document.createElement('div'), pair = null, apart = 0;
+  mate.className = 'pixel-stage is-mate'; mate.hidden = true; mate.setAttribute('role', 'button'); mate.tabIndex = 0;
+  ui.stage.appendChild(mate);
+  function partner() {
+    var m = /^(port-.+)-(in|out)$/.exec(slug(ui.title.value)), d = m && records[m[1] + (m[2] === 'in' ? '-out' : '-in')];
+    return d && d.grid.W === W && d.grid.H === H && (d.play || 'loop') === 'still' ? d : null;
+  }
+  function isOut() { return /-out$/.test(slug(ui.title.value)); }
+  function reach(list) {   // the first and the last row that any of the pictures paints
+    var lo = H, hi = -1;
+    list.forEach(function (f) { (f.rows || []).forEach(function (r, y) { if (/[^. ]/.test(r)) { lo = Math.min(lo, y); hi = Math.max(hi, y); } }); });
+    return [lo, hi];
+  }
+  function placePair() {   // both with the same pixel, as large as the room allows (or as chosen)
+    var cs = getComputedStyle(ui.stage), w = ui.stage.clientWidth - 48, h = ui.stage.clientHeight - 48;
+    if (cs.display === 'none' || !(w > 0)) return;
+    var cell = zoom || Math.max(1, Math.floor(Math.min(w / W, h / (H + apart))));
+    [stage, mate].forEach(function (el) {
+      var up = (el === stage) === isOut();
+      el.style.width = W * cell + 'px'; el.style.height = H * cell + 'px';
+      el.style.setProperty('--apart', (up ? -1 : 1) * apart * cell / 2 + 'px');
+    });
+  }
+  function pose() {   // the state of the open frame, on both; one that lacks it stays at rest
+    var list = shows(), i = list.indexOf(frames[current]), f = i < 0 ? null : list[i], name = f && isState(f.name) ? f.name : '';
+    var other = name ? pair.frames.findIndex(function (o) { return o.name === name; }) : -1;
+    ui.stage.classList.toggle('is-joined', name === 'joined');
+    window.pixelPlayer.go(stage, name ? i : homeOf(list));
+    window.pixelPlayer.go(mate, other < 0 ? homeOf(pair.frames) : other);
+  }
+  function showPair(d) {
+    var up = reach(isOut() ? d.frames : pair.frames), low = reach(isOut() ? pair.frames : d.frames), other = Object.assign({}, pair), now = pair;
+    delete other.fit;
+    apart = Math.max(0, Math.min(H, up[1] - low[0] + 1)) + 3;   // so far that three free pixels lie between the two
+    stage.title = 'Click to play it again'; mate.title = 'Open ' + pair.name; mate.setAttribute('aria-label', mate.title);
+    mate.style.color = css(home());
+    ui.stage.style.setProperty('--join', (motion.duration || 300) + 'ms');
+    placePair();
+    Promise.all([window.pixelPlayer.mount(stage, d), window.pixelPlayer.mount(mate, other)]).then(function () { if (pair === now) pose(); });
+  }
+  function openPartner() {
+    var name = pair.name, find = function () { return $$('.card-pixel', cards).filter(function (c) { return c.dataset.name === name; })[0]; };
+    if (!find()) { view = 'all'; choose(ui.view, view); renderLibrary(); }
+    find().scrollIntoView({ block: 'nearest' }); find().click();   // the library's own way in, it asks before it throws changes away
+  }
+  // the two boxes overlap while the pictures do not: the half that is hit says which port is meant
+  ui.stage.addEventListener('click', function (e) {
+    if (!pair || !e.target.closest('.pixel-stage, .is-pair')) return;
+    var r = ui.stage.getBoundingClientRect(), up = e.clientY < r.top + r.height / 2;
+    if (!ui.stage.classList.contains('is-joined') && up !== isOut()) { openPartner(); return; }
+    window.pixelPlayer.show(stage, homeOf(shows())); window.pixelPlayer.show(mate, homeOf(pair.frames));
+    ui.stage.classList.remove('is-joined');
+    setTimeout(function () { if (pair) pose(); }, motion.duration || 300);
+  });
+  mate.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPartner(); } });
+  if ('ResizeObserver' in window) new ResizeObserver(function () { if (pair) placePair(); }).observe(ui.stage);
   function hasOpen() { return play === 'still' && shows().some(function (f) { return f.name === 'open'; }); }
   function pressStage() { if (hasOpen()) stage.setAttribute('aria-expanded', String(stage.getAttribute('aria-expanded') !== 'true')); else if (play !== 'still') runPreview(); }
   stage.addEventListener('click', pressStage);
@@ -258,20 +361,31 @@
   var paper = document.createElement('canvas'), brush = null, lastCell = null;
   paper.className = 'pixel-paper'; paper.setAttribute('role', 'img');
   ui.paper.appendChild(paper);
-  function drawInk() { return ink || '--ink-primary'; }   // the painter and the frames show the ink too, black on black included (user 2026-12-23)
+  // a port is painted to fit another one: under an in port lies its out port, and the other
+  // way round, as they lie on one another once joined. Seen here only, never part of the picture
+  function counterpart() {
+    var d = partner();
+    return d ? d.frames[homeOf(d.frames)].rows || [] : [];
+  }
   function drawPaper() {
     var box = ui.paper.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    var cell = Math.min(box.width / W, box.height / H), c = paper.getContext('2d'), fr = frames[current], inks = extra.inks || [];
+    var c = paper.getContext('2d'), fr = frames[current], room = getComputedStyle(ui.paper);
+    var cell = Math.min((box.width - parseFloat(room.paddingLeft) - parseFloat(room.paddingRight)) / W, box.height / H);   // beside the brush's colours
     // the grid fills the box, so a cell is rarely a whole number of pixels wide: every line is
     // put on a whole one by itself, and stays sharp
-    var edge = function (n) { return Math.round(n * cell * dpr); }, line = Math.max(1, Math.round(dpr)), on = hex(drawInk());
+    var edge = function (n) { return Math.round(n * cell * dpr); }, line = Math.max(1, Math.round(dpr));
     paper.width = edge(W); paper.height = edge(H);
     paper.style.width = paper.width / dpr + 'px'; paper.style.height = paper.height / dpr + 'px';
     paper.setAttribute('aria-label', 'Frame ' + (current + 1) + ', ' + W + ' by ' + H + ' pixels, ' + painted(fr) + ' painted');
     c.fillStyle = '#000'; c.fillRect(0, 0, paper.width, paper.height);
+    c.fillStyle = hex('--color-blue-60'); c.globalAlpha = 0.45;
+    counterpart().forEach(function (row, v) {
+      for (var u = 0; u < row.length; u++) if (row[u] !== '.') c.fillRect(edge(u), edge(v), edge(u + 1) - edge(u), edge(v + 1) - edge(v));
+    });
+    c.globalAlpha = 1;
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
       var ch = fr.cells.get(x + ',' + y); if (!ch) continue;
-      c.fillStyle = inks.length ? hex(inks[ch === '#' ? 0 : parseInt(ch, 36)] || inks[0]) : on;
+      c.fillStyle = hex(ch === '#' ? home() : ch);
       c.fillRect(edge(x), edge(y), edge(x + 1) - edge(x), edge(y + 1) - edge(y));
     }
     if (cell < 4) return;   // lines closer than that are all one sees
@@ -283,7 +397,7 @@
     var r = paper.getBoundingClientRect();
     return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)];
   }
-  function dab(p) { var k = p[0] + ',' + p[1]; if (!inside(k)) return; if (brush) frames[current].cells.set(k, frames[current].cells.get(k) || '#'); else frames[current].cells.delete(k); }
+  function dab(p) { var k = p[0] + ',' + p[1]; if (!inside(k)) return; if (brush) frames[current].cells.set(k, pen); else frames[current].cells.delete(k); }
   function stroke(to) {   // a fast hand skips pixels between two events: the line between them is painted
     var n = Math.max(Math.abs(to[0] - lastCell[0]), Math.abs(to[1] - lastCell[1]), 1);
     for (var i = 0; i <= n; i++) dab([Math.round(lastCell[0] + (to[0] - lastCell[0]) * i / n), Math.round(lastCell[1] + (to[1] - lastCell[1]) * i / n)]);
@@ -292,12 +406,47 @@
   paper.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   paper.addEventListener('pointerdown', function (e) {
     var p = cellAt(e);
-    brush = e.button === 2 ? false : !frames[current].cells.has(p[0] + ',' + p[1]);
+    brush = e.button === 2 ? false : frames[current].cells.get(p[0] + ',' + p[1]) !== pen;   // on a pixel of the brush's own colour it erases
     frames[current].qr = false; lastCell = p; stroke(p);
     try { paper.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer has nothing to capture */ }
   });
   paper.addEventListener('pointermove', function (e) { if (brush !== null) stroke(cellAt(e)); });
   ['pointerup', 'pointercancel'].forEach(function (what) { paper.addEventListener(what, function () { if (brush !== null) { brush = null; commit(); } }); });
+
+  // The brush's colours stand beside the grid: the drawn narrow selector of the preview
+  // (select-pulldown-icon) with the drawn swatches of the background's colour box as its choices
+  var pens = ui.zoom.cloneNode(true), penValue = $('.value', pens), penMenu = $('.menu', pens);
+  pens.classList.add('pixel-pen'); pens.classList.remove('is-open'); penValue.classList.add('color-swatch');
+  penMenu.replaceChildren.apply(penMenu, $$('.menu > .row', ui.bg).map(function (row) {
+    var out = document.createElement('li'); out.className = 'row'; out.setAttribute('role', 'presentation');
+    $$('.color-swatch', row).forEach(function (s) {
+      var o = document.createElement('span'), none = !s.dataset.value;
+      o.className = s.className.replace('prim-reset', '').trim() + ' option'; o.classList.remove('is-selected'); o.setAttribute('role', 'option');
+      o.style.cssText = s.style.cssText; o.dataset.value = s.dataset.value || '#';
+      o.title = none ? 'No colour of its own: as set in Penpot' : s.getAttribute('aria-label'); o.setAttribute('aria-label', o.title);
+      out.appendChild(o);
+    });
+    return out;
+  }));
+  $('.field', pens).title = 'Colour of the brush'; $('.field', pens).setAttribute('aria-label', 'Colour of the brush');
+  ui.paper.closest('.row-preview-full').appendChild(pens);
+  // Back and forward stand in the painter too, below the colours (user 2026-12-27). There is no
+  // drawn mark for them yet: this one is put together here, forward is its mirror image
+  var steps = document.createElement('div'); steps.className = 'pixel-steps';
+  var stepKeys = [['Undo (Ctrl+Z)', undo], ['Redo (Ctrl+Shift+Z)', redo]].map(function (s) {
+    var b = ui.actions[0].cloneNode(false);
+    b.innerHTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3 2.5 6.5 6 10M3 6.5h6.5a3.25 3.25 0 0 1 0 6.5H6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+    b.title = s[0]; b.setAttribute('aria-label', s[0]); b.addEventListener('click', s[1]); steps.appendChild(b);
+    return b;
+  });
+  pens.after(steps);
+  function renderSteps() { stepKeys[0].disabled = past.length < 2; stepKeys[1].disabled = !ahead.length; }
+  function renderPen() {
+    window.selectPulldownSet(pens, $$('.option', pens).filter(function (o) { return o.dataset.value === pen; })[0], '');
+    penValue.classList.toggle('color-swatch--none', pen === '#'); penValue.style.background = pen === '#' ? '' : css(pen);
+  }
+  pens.addEventListener('pulldown-change', function (e) { pen = e.detail.value; renderPen(); keepDraft(); });
+  var inkCell = $('.look .colors > .ink'); if (inkCell) inkCell.remove();   // still drawn beside the background; the brush has it now
 
   // ---------------------------------------------------------------- the line between the two columns
   // Dragged to the left it gives the painter and the frames more room; kept in this browser.
@@ -326,16 +475,19 @@
   // ---------------------------------------------------------------- frames
   var tile = $('.frame--default', ui.strip).cloneNode(true);
   function caption(fr, i) {
-    if (isState(fr.name)) return fr.name;
-    if (fr.name === 'rest' || (play === 'still' && fr.name === 'frame')) return 'default';
+    if (isState(fr.name)) {   // the frames of a loop are counted: matching 1, matching 2
+      var same = frames.filter(function (f) { return f.name === fr.name; });
+      return (SHORT[fr.name] || fr.name) + (same.length > 1 ? ' ' + (same.indexOf(fr) + 1) : '');
+    }
+    if (fr.name === 'rest' || (play === 'still' && fr.name === 'frame')) return isPort() ? 'rest' : 'default';
     return fr.name === 'frame' ? String(i + 1) : fr.name;
   }
   function renderStrip() {
-    ui.strip.style.setProperty('--pixel-ink', css(drawInk()));
+    var inks = inksUsed();
     ui.strip.replaceChildren.apply(ui.strip, frames.map(function (fr, i) {
       var el = tile.cloneNode(true);
       el.classList.toggle('frame--active', i === current); el.classList.toggle('frame--default', i !== current);
-      $('.media', el).replaceChildren(still(rowsOf(fr), extra.inks));
+      $('.media', el).replaceChildren(still(rowsOf(fr, inks), inks));
       $('.cell-label > *', el).textContent = caption(fr, i);
       el.title = 'Frame ' + (i + 1) + ': ' + caption(fr, i); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', String(i === current));
       return el;
@@ -349,7 +501,10 @@
     current = Math.max(0, Math.min(frames.length - 1, i));
     keepDraft(); renderStrip(); drawPaper(); renderFrameSettings();
     var to = shows().indexOf(frames[current]);   // in an icon's states a click on a frame shows the way there
-    if (play === 'still' && to >= 0 && stage.classList.contains('has-pix')) window.pixelPlayer.go(stage, to);
+    if (pair) { if (stage.classList.contains('has-pix')) pose(); } else if (play === 'still' && to >= 0 && stage.classList.contains('has-pix')) {
+      window.pixelPlayer.go(stage, homeOf(shows()), true);   // from rest, or the state before it might say how (whoSays)
+      window.pixelPlayer.go(stage, to);
+    }
   }
   // A frame is taken with the mouse and put between two others; a line shows where it will go.
   // A finger scrolls the strip instead; with the keyboard it is Alt and an arrow.
@@ -402,7 +557,7 @@
   });
   ui.chevrons.forEach(function (c, i) { c.addEventListener('click', function () { pick(current + (i ? 1 : -1)); }); });
   [['New frame', function () { frames.splice(++current, 0, blank()); }],
-   ['Duplicate frame', function () { var f = frames[current], s = isState(f.name) || f.name === 'rest'; frames.splice(++current, 0, { name: s ? 'frame' : f.name, t: s ? {} : Object.assign({}, f.t), cells: new Map(f.cells) }); }],
+   ['Duplicate frame', function () { var f = frames[current], s = (isState(f.name) && !loops(f.name)) || f.name === 'rest'; frames.splice(++current, 0, { name: s ? 'frame' : f.name, t: s ? {} : Object.assign({}, f.t), loop: !s && !!f.loop, cells: new Map(f.cells) }); }],
    ['Clear frame', function () { var f = frames[current]; f.cells = new Map(); f.qr = false; if (!isState(f.name)) f.name = 'frame'; }],
    ['Delete frame', function () { if (frames.length > 1) { frames.splice(current, 1); current = Math.min(current, frames.length - 1); } else frames = [blank()]; }],
   ].forEach(function (a, i) {
@@ -410,25 +565,67 @@
     ui.actions[i].addEventListener('click', function () { a[1](); commit(); });
   });
   // a state is there once: given to this frame, the one that had it is a default again. The
-  // time belongs to the state and goes along
+  // time belongs to the state and goes along. Only a state that loops may have several frames
   $$('.select-switch-option', ui.states).forEach(function (k) { k.classList.add('tone-gray'); });   // the drawing says it on the lit key only
+  // a port has two states of its own, no control's: their keys are made from a drawn one
+  PORT_STATES.forEach(function (name) {
+    if ($('[data-value="' + name + '"]', ui.states)) return;
+    var key = $('[data-value="hover"]', ui.states).cloneNode(true);
+    key.dataset.value = name; key.setAttribute('aria-checked', 'false'); $('.label', key).textContent = SHORT[name] || name;
+    key.title = { matching: 'A port that fits is near', 'not-matching': 'A port that does not fit is near', joined: 'The two ports are connected',
+      'not-joined': 'The step lies in the chain, but is not connected to this neighbour', fan: 'Connected to steps further away: their small steps hang on the pixel furthest to the right' }[name];
+    ui.states.appendChild(key);
+  });
+  function isPort() { return /^port-/.test(slug(ui.title.value)); }
+  function showKeys() {   // only the states this picture can have, and one it already has
+    var port = isPort();
+    $$('.select-switch-option', ui.states).forEach(function (k) {
+      var v = k.dataset.value, fits = v === 'default' || (PORT_STATES.indexOf(v) >= 0) === port || frames.some(function (f) { return f.name === v; });
+      k.style.display = fits ? '' : 'none'; k.disabled = !fits;
+      if (v === 'default') $('.label', k).textContent = port ? 'rest' : 'default';   // a port has six keys, their words are short
+    });
+  }
   ui.states.addEventListener('switch-change', function (e) {
-    var name = e.detail.value, f = frames[current];
+    var name = e.detail.value, f = frames[current], joins = loops(name);
+    f.loop = joins;
     if (name === 'default') { if (isState(f.name)) f.name = 'frame'; } else {
-      frames.forEach(function (o) { if (o !== f && o.name === name) { o.name = 'frame'; f.t = o.t; o.t = {}; } });
+      if (!joins) frames.forEach(function (o) { if (o !== f && o.name === name) { o.name = 'frame'; f.t = o.t; o.t = {}; } });
       f.name = name; play = 'still';
     }
     commit();
   });
 
   // ---------------------------------------------------------------- the frame's times
+  // "Loop": the state keeps moving while it lasts. "Ease": how the way to the picture starts and stops
+  ui.loopState = checkIn(ui.all, 'Loop'); ui.ease = checkIn(ui.all, 'Ease');
+  // how the pixels travel belongs to the way to a picture, like its time: the pulldown stands at the
+  // frames' buttons, above the frames; the keys of the states stand below them
+  var way = ui.style.closest('.style'); $('.frame-tools').appendChild(way); $('.frame-strip').after($('.film .states'));
+  ui.ease.closest('label').title = 'The way to this picture starts and stops softly; off: even speed, so a loop with hold 0 runs through without slowing';
+  ui.ease.addEventListener('change', function () {
+    var ease = ui.ease.checked ? 'inout' : 'linear';
+    if (all) motion.ease = ease; else frames[current].t.ease = ease;
+    commit();
+  });
+  ui.loopState.closest('label').title = 'Run through the frames of this state while it lasts; off: go to its first frame and stand';
+  ui.loopState.addEventListener('change', function () {
+    var f = frames[current], same = frames.filter(function (o) { return o.name === f.name; });
+    same.forEach(function (o) { o.loop = ui.loopState.checked; });
+    // a loop runs between the state's own pictures, so it needs a second one: a copy to paint on
+    if (f.loop && same.length < 2) frames.splice(++current, 0, { name: f.name, t: Object.assign({}, f.t), loop: true, cells: new Map(f.cells) });
+    commit();
+  });
   function moves(fr) { return play !== 'still' || isState(fr.name); }   // a default frame of an icon has no way of its own
   function renderFrameSettings() {
     var f = frames[current], key = $('[data-value="' + (isState(f.name) ? f.name : 'default') + '"]', ui.states);
-    window.selectSwitchChoose(key);
+    showKeys(); window.selectSwitchChoose(key);
     ui.all.checked = all;
+    ui.loopState.closest('label').hidden = play !== 'still' || !isState(f.name); ui.loopState.checked = loops(f.name);
     ui.duration.hidden = !all && !moves(f);
-    ui.hold.hidden = play === 'still';   // a state stands as long as it lasts
+    ui.ease.closest('label').hidden = way.hidden = ui.duration.hidden;
+    choose(ui.style, (!all && f.t.style) || motion.style);
+    ui.ease.checked = ((!all && f.t.ease) || motion.ease) !== 'linear';
+    ui.hold.hidden = play === 'still' && !loops(f.name);   // a state stands as long as it lasts
     window.inputSliderSet(ui.duration, !all && f.t.duration ? f.t.duration : motion.duration);
     window.inputSliderSet(ui.hold, !all && f.t.hold >= 0 ? f.t.hold : motion.hold);
   }
@@ -459,21 +656,23 @@
   }
   function choose(el, value) { window.selectPulldownSet(el, $$('.option', el).filter(function (o) { return o.dataset.value === String(value); })[0]); }
   options(ui.style, STYLES); options(ui.loop, LOOPS); options(ui.view, VIEWS); options(ui.zoom, ZOOMS);
-  $('.field', ui.style).title = 'How the pixels travel'; $('.field', ui.loop).title = 'How it runs; States: the page moves it (hover, active, open)';
+  $('.field', ui.style).title = 'How the pixels travel to this picture; Morph with a direction moves them that way only, inside the picture'; $('.field', ui.loop).title = 'How it runs; States: the page moves it (hover, active, open)';
   $('.field', ui.zoom).title = 'Size of a pixel in the preview';
-  ui.style.addEventListener('pulldown-change', function (e) { motion.style = e.detail.value; commit(); });
+  ui.style.addEventListener('pulldown-change', function (e) { if (all) motion.style = e.detail.value; else frames[current].t.style = e.detail.value; commit(); });
   ui.loop.addEventListener('pulldown-change', function (e) { play = e.detail.value; commit(); });
   ui.view.addEventListener('pulldown-change', function (e) { view = e.detail.value; renderLibrary(); });
   ui.zoom.addEventListener('pulldown-change', function (e) { zoom = Number(e.detail.value); keepDraft(); runPreview(); });
   ui.snap.closest('label').title = 'Pixels hop from place to place instead of sliding';
   ui.snap.addEventListener('change', function () { motion.snap = ui.snap.checked; commit(); });
+  ui.clip = checkIn(ui.snap, 'Clip', true);
+  ui.clip.closest('label').title = 'Pixels are cut off at the edge of the grid, the glow is not; off: they may fly out of the picture';
+  ui.clip.addEventListener('change', function () { motion.clip = ui.clip.checked; commit(); });
   ui.seed.closest('.input').title = 'Another number, another way for the pixels';
   ui.seed.addEventListener('input', function () { var v = ui.seed.value.trim(); motion.seed = v === '' ? 1 : isNaN(Number(v)) ? v : Number(v); later(); });
-  ui.ink.addEventListener('color-change', function (e) { ink = e.detail.value; keepDraft(); runPreview(); renderStrip(); drawPaper(); });
   ui.bg.addEventListener('color-change', function (e) { bg = e.detail.value; keepDraft(); runPreview(); });
   ui.mix.addEventListener('color-change', function (e) { motion.palette = e.detail.value ? [e.detail.value] : []; commit(); });
   ui.glowColor.addEventListener('color-change', function (e) { motion.glowColor = e.detail.value; commit(); });
-  ui.ink.title = 'For the preview and the export; in the UI the place gives the colour'; ui.bg.title = 'For the preview and the export; none is transparent';
+  ui.bg.title = 'For the preview and the export; none is transparent';
   ui.mix.title = 'The colour some pixels take on their way (color var)'; ui.glowColor.title = 'none: every pixel glows in its own colour';
 
   // ---------------------------------------------------------------- grid
@@ -558,7 +757,7 @@
   }
   function centred(cells, w, h) {
     var dx = Math.floor((W - w) / 2), dy = Math.floor((H - h) / 2);
-    return new Map(cells.map(function (c) { return [(c[0] + dx) + ',' + (c[1] + dy), '#']; }));
+    return new Map(cells.map(function (c) { return [(c[0] + dx) + ',' + (c[1] + dy), pen]; }));
   }
   function grow(w, h) { if (w > W || h > H) { resize(Math.max(W, w), Math.max(H, h)); typed = { W: W, H: H }; moved = { x: 0, y: 0 }; ui.ratio.value = ''; return true; } return false; }
   function keepState(f, was) { if (isState(was.name) || was.name === 'rest') f.name = was.name; f.t = was.t; return f; }
@@ -664,7 +863,7 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (a) { if (!r.ok) throw new Error(a.error || (typeof a.detail === 'string' && a.detail) || 'HTTP ' + r.status); }); })
       .then(function () {
         // the page may have gone on while it was saved: what was sent is saved, not what stands here now
-        extra = JSON.parse(JSON.stringify(d)); opened = d.name; base = sameAs(d);
+        extra = JSON.parse(JSON.stringify(d)); delete extra.inks; opened = d.name; base = sameAs(d);
         ui.title.value = d.name; records[d.name] = d; if (names.indexOf(d.name) < 0) names = names.concat(d.name).sort();
         window.pixelPlayer.forget();   // what the UI loads from now on is the new one
         history.replaceState(null, '', location.pathname + location.search + '#' + d.name);
@@ -673,7 +872,7 @@
       }).catch(function (e) { say('not saved: ' + e.message, true); renderSave(); return false; });
   }
   ui.save.addEventListener('click', save);
-  ui.title.addEventListener('input', function () { say(''); renderSave(); keepDraft(); });
+  ui.title.addEventListener('input', function () { say(''); showKeys(); renderStrip(); drawPaper(); runPreview(); renderSave(); keepDraft(); });
   ui.title.addEventListener('keydown', function (e) { if (e.key === 'Enter') ui.title.blur(); });
 
   // Penpot is drawn from the saved record, never from this page: save first, then send only
@@ -706,16 +905,16 @@
 
   // ---------------------------------------------------------------- export: one SVG file that plays by itself
   function svgFile() {
-    var list = shows(), inks = (extra.inks || []).map(hex), glow = Number(motion.glow) || 0;
+    var list = shows(), used = inksUsed(), inks = [OUT].concat(used.slice(1)).map(hex), glow = Number(motion.glow) || 0;
     var sheets = list.map(function (f) {
-      return P.sheetFromCells(W, H, Array.from(f.cells).filter(function (c) { return inside(c[0]); }).map(function (c) { var p = at(c[0]); return [p[0], p[1], c[1] === '#' ? 0 : parseInt(c[1], 36) || 0]; }), f.name);
+      return P.sheetFromCells(W, H, Array.from(f.cells).filter(function (c) { return inside(c[0]); }).map(function (c) { var p = at(c[0]); return [p[0], p[1], Math.max(0, used.indexOf(c[1]))]; }), f.name);
     });
     var film = Object.assign({}, motion, { gridW: W, gridH: H, palette: (motion.palette || []).map(hex), times: list.map(function (f) { return f.t; }) });
-    var out = { cell: 10, color: hex(ink) || 'currentColor', bg: hex(bg) || undefined, inks: inks.length ? inks : null, glow: glow, glowSize: motion.glowSize, glowColor: hex(motion.glowColor) || '', pad: glow ? Math.ceil(motion.glowSize * 4) : 0 };
+    var out = { cell: 10, color: hex(OUT), bg: hex(bg) || undefined, inks: inks, glow: glow, glowSize: motion.glowSize, glowColor: hex(motion.glowColor) || '', clip: !!motion.clip, pad: glow ? Math.ceil(motion.glowSize * 4) : 0 };
     if (sheets.length < 2) return P.toSvg({ W: W, H: H, ghosts: [], rects: sheets[0].cells.map(function (c) { return { x: c.x, y: c.y, s: 1, a: 1, r: 0, c: c.c }; }) }, out);
     return P.toAnimatedSvg(play === 'random' ? P.randomLoop(sheets, film, Math.max(4, sheets.length)) : P.sequence(sheets, film, play !== 'once'), out);
   }
-  ui.exportSvg.title = 'The animation as one SVG file, with this ink and background; without a background it is transparent';
+  ui.exportSvg.title = 'The animation as one SVG file, with this background; without a background it is transparent';
   ui.exportSvg.addEventListener('click', function () {
     if (!shows().length) { say('nothing painted yet', true); return; }
     var d = new Date(), two = function (n) { return String(n).padStart(2, '0'); }, a = document.createElement('a');
@@ -730,19 +929,19 @@
     if (document.activeElement !== ui.gridW) ui.gridW.value = W;
     if (document.activeElement !== ui.gridH) ui.gridH.value = H;
     if (document.activeElement !== ui.seed) ui.seed.value = motion.seed;
-    ui.snap.checked = !!motion.snap;
+    ui.snap.checked = !!motion.snap; ui.clip.checked = !!motion.clip;
     KNOBS.forEach(function (k) { window.inputSliderSet(k[0], motion[k[1]]); });
-    choose(ui.style, motion.style); choose(ui.loop, play); choose(ui.zoom, zoom); choose(ui.view, view);
-    window.brandColorSet(ui.ink, ink); window.brandColorSet(ui.bg, bg);
+    choose(ui.loop, play); choose(ui.zoom, zoom); choose(ui.view, view);
+    window.brandColorSet(ui.bg, bg);
     window.brandColorSet(ui.mix, (motion.palette || [])[0] || ''); window.brandColorSet(ui.glowColor, motion.glowColor || '');
-    renderPresets(); renderStrip(); renderFrameSettings(); drawPaper(); renderSave();
+    renderPresets(); renderPen(); renderSteps(); renderStrip(); renderFrameSettings(); drawPaper(); renderSave();
     $$('.card-pixel', cards).forEach(function (c) { c.classList.toggle('is-active', c.dataset.name === opened); });
     runPreview(); keepDraft();
   }
   document.addEventListener('keydown', function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
     e.preventDefault();
-    if (e.shiftKey) { if (ahead.length) { past.push(ahead.pop()); restore(past[past.length - 1]); render(); } } else step(past, ahead);
+    if (e.shiftKey) redo(); else undo();
   });
   if ('ResizeObserver' in window) new ResizeObserver(function () { if (frames.length) drawPaper(); }).observe(ui.paper);
   window.addEventListener('hashchange', function () { var n = slug(location.hash.slice(1)); if (n && n !== opened && !isDirty()) openNamed(n); });
@@ -759,8 +958,8 @@
     openBlank();
     if (draft && draft.at && (!wanted || wanted === draft.opened)) {
       try {
-        restore(draft.at); extra = draft.extra || {}; opened = draft.opened || ''; base = draft.base || ''; ui.title.value = draft.title || '';
-        ink = draft.ink; bg = draft.bg; zoom = draft.zoom || 0; past = [];
+        extra = draft.extra || {}; restore(draft.at); delete extra.inks; opened = draft.opened || ''; base = draft.base || ''; ui.title.value = draft.title || '';
+        pen = draft.pen || '#'; bg = draft.bg; zoom = draft.zoom || 0; past = [];
         if (opened) history.replaceState(null, '', location.pathname + location.search + '#' + opened);
         commit();
       } catch (e) { openBlank(); }

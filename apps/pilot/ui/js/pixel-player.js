@@ -42,10 +42,18 @@
  *                                                    0-9a-z a pixel in inks[that place]
  *                                                    a frame may add its own times in ms, else the motion's hold:
  *                                                    "duration" the way to it (a state: and back out), "hold" how
- *                                                    long it stands (in a film; a state stands as long as it lasts)
- *    "inks":   ["--ink-primary", ...],               custom properties or colours, optional
+ *                                                    long it stands (in a film; a state stands as long as it lasts),
+ *                                                    "ease" "inout" | "linear": the way to it starts and stops softly or not,
+ *                                                    "style": how the pixels travel to it (STYLES in pixel-motion.js)
+ *                                                    "loop": true on a state: it keeps moving while it lasts (below)
+ *                                                    "ink" "--color-...": the whole frame in this colour, whatever the
+ *                                                    place gives; the pixels blend from one frame's colour to the next
+ *    "inks":   ["--ink-primary", ...],               custom properties or colours, optional;
+ *                                                    currentColor: the colour of the place
  *    "motion": {...},                                the motor's parameters (pixel-motion.js DEFAULTS, plus glow, glowSize and
- *                                                    glowColor); a colour in there may be a custom property too
+ *                                                    glowColor); a colour in there may be a custom property too.
+ *                                                    "clip": true  a pixel is seen inside the grid only, its glow
+ *                                                    beyond it as well; without it pixels may fly out of the picture
  *    "cell":   4, "fit": "cell",                     a pixel is exactly `cell` px, whatever the room (a logo
  *                                                    drawn on a 4 px grid); without `fit` the room decides
  *    "play":   "loop" | "once" | "random" | "still"}
@@ -60,6 +68,10 @@
  *   active the control is held down
  *   open   the nearest control around the icon says aria-expanded="true" (expander, pulldown).
  *          Such an icon draws its own open picture, so the sheet's turn of the icon is off
+ *   matching, not-matching, joined, not-joined, fan   a port's: the page says them with go()
+ * A state travels to its picture and stands there. With `loop` and two or more frames of the
+ * state's name it goes on through these, round and round, until it is over; the picture at
+ * rest takes no part in it. A frame's `hold` is how long it stands on the way round.
  *
  * window.pixelPlayer
  *   mount(el, name)     put the animation on the element (again: replaces what ran)
@@ -105,23 +117,18 @@
   }
 
   // a frame's rows as the motor's sheet: every pixel with the place of its ink
-  function sheetOf(P, data, frame) {
+  function sheetOf(P, data, frame, own) {   // own: the place of the frame's own ink, for all its pixels
     var cells = [];
     (frame.rows || []).forEach(function (row, y) {
       for (var x = 0; x < row.length; x++) {
         var ch = row[x];
         if (ch === '.' || ch === ' ') continue;
-        cells.push([x, y, ch === '#' ? 0 : parseInt(ch, 36) || 0]);
+        cells.push([x, y, own || (ch === '#' ? 0 : parseInt(ch, 36) || 0)]);
       }
     });
     return P.sheetFromCells(data.grid.W, data.grid.H, cells, frame.name || 'frame');
   }
   function colour(c) { return c && c.indexOf('--') === 0 ? 'var(' + c + ')' : c; }   // a custom property or a colour as it is
-  function inkOf(data, c) {
-    var inks = data.inks;
-    if (!inks || !inks.length) return 'currentColor';
-    return colour(inks[c] || inks[0]);
-  }
   function frameAt(data, which) {
     if (typeof which === 'number') return Math.max(0, Math.min(data.frames.length - 1, which));
     for (var i = 0; i < data.frames.length; i++) if (data.frames[i].name === which) return i;
@@ -131,7 +138,10 @@
   /* One animation on one element. */
   function Run(el, data, P, how) {
     this.el = el; this.data = data; this.P = P; this.how = how || {};
-    this.sheets = data.frames.map(function (f) { return sheetOf(P, data, f); });
+    // every colour a pixel can have: the record's inks, or the colour of the place, then the frames' own
+    var table = this.table = data.inks && data.inks.length ? data.inks.map(colour) : ['currentColor'];
+    this.sheets = data.frames.map(function (f) { return sheetOf(P, data, f, f.ink ? table.push(colour(f.ink)) - 1 : 0); });
+    this.inks = table.length;   // what comes after these is made on the way (midway)
     this.motion = Object.assign({}, data.motion || {}, { gridW: data.grid.W, gridH: data.grid.H });
     this.shown = 0; this.seq = null; this.raf = 0; this.t0 = 0; this.rects = []; this.done = null;
     this.svg = document.createElementNS(NS, 'svg');
@@ -148,6 +158,13 @@
       this.group.setAttribute('filter', 'url(#' + id + ')');
     }
     this.svg.appendChild(this.group);
+    if (this.motion.clip) {   // cut at the grid, inside the glow: the pixels end there, their halo does not
+      var cut = 'pix-clip-' + (++uid), inner = document.createElementNS(NS, 'g'), room = document.createElementNS(NS, 'defs');
+      room.innerHTML = '<clipPath id="' + cut + '"><rect width="' + data.grid.W + '" height="' + data.grid.H + '"/></clipPath>';
+      this.svg.insertBefore(room, this.group);
+      inner.setAttribute('clip-path', 'url(#' + cut + ')');
+      this.group.appendChild(inner); this.group = inner;
+    }
     // where a child stood: measured while it still shows, the first that has a size
     var spot = null;
     if (this.how.place) {
@@ -174,7 +191,7 @@
     // (`.x > .ico-m { color }`), not by its place, and the place alone may say another
     // colour - the animations came out black on a dark page (user 2026-12-21). The custom
     // property stays a property where the rule names one, so a theme still reaches it.
-    if (!data.inks || !data.inks.length) {
+    if (!data.inks || !data.inks.length || data.inks.indexOf('currentColor') >= 0) {
       var was = el.querySelector('svg.ico, .ico');
       if (was) this.svg.style.color = getComputedStyle(was).color;
     }
@@ -224,7 +241,7 @@
       return hover >= 0 && hot && on ? hover : self.home();
     };
     var update = function () { var to = now(); if (to !== self.shown) self.go(to, false); };
-    this.rest(now());
+    this.rest(now()); this.swing(this.shown);
     this.ears = new AbortController();
     var on = function (what, fn) { control.addEventListener(what, fn, { signal: self.ears.signal }); };
     if (active >= 0) {
@@ -244,7 +261,7 @@
   Run.prototype.home = function () {
     var rest = frameAt(this.data, 'rest'), i = 0, frames = this.data.frames;
     if (rest >= 0) return rest;
-    while (i < frames.length && ['hover', 'active', 'open'].indexOf(frames[i].name) >= 0) i++;
+    while (i < frames.length && this.P.STATES.indexOf(frames[i].name) > 0) i++;
     return i < frames.length ? i : 0;
   };
   Run.prototype.fit = function () {
@@ -254,7 +271,8 @@
     var h = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     if (this.svg.parentNode === this.el && this.svg.offsetHeight && !h) h = 0;
     // a room without a height of its own (an inline span) takes the picture's: the width decides
-    var cell = Math.floor(Math.min(w / W, h > 1 ? h / H : w / W));
+    // the browser's zoom makes a room of 76 px measure 75.99: a hair short still counts as the whole pixel
+    var cell = Math.floor(Math.min(w / W, h > 1 ? h / H : w / W) + 0.02);
     if (this.data.fit === 'cell' || !(cell >= 1)) cell = Number(this.data.cell) || 4;   // a fixed pixel, or no room yet: the size it was painted for
     this.svg.setAttribute('width', W * cell);
     this.svg.setAttribute('height', H * cell);
@@ -262,6 +280,11 @@
   Run.prototype.pool = function (n) {
     while (this.rects.length < n) { var r = document.createElementNS(NS, 'rect'); this.group.appendChild(r); this.rects.push(r); }
     for (var i = n; i < this.rects.length; i++) this.rects[i].setAttribute('opacity', 0);
+  };
+  Run.prototype.ink = function (c) { return this.table[c] || this.table[0]; };
+  Run.prototype.fill = function (r) {   // on its way from one ink to another a pixel is a blend of both
+    if (r.c0 === r.c1 || !(r.p > 0) || !(r.p < 1)) return this.ink(r.c);
+    return 'color-mix(in srgb, ' + this.ink(r.c1) + ' ' + (r.p * 100).toFixed(1) + '%, ' + this.ink(r.c0) + ')';
   };
   Run.prototype.draw = function (f) {
     var i = 0, self = this;
@@ -273,7 +296,7 @@
         el.setAttribute('x', r.x); el.setAttribute('y', r.y);
         el.setAttribute('width', r.s); el.setAttribute('height', r.s);
         el.setAttribute('opacity', r.a);
-        el.setAttribute('fill', colour(r.color) || inkOf(self.data, r.c));
+        el.setAttribute('fill', colour(r.color) || self.fill(r));
         if (r.r) el.setAttribute('transform', 'rotate(' + r.r + ' ' + (r.x + r.s / 2) + ' ' + (r.y + r.s / 2) + ')');
         else el.removeAttribute('transform');
       });
@@ -287,10 +310,23 @@
     sh.cells.forEach(function (c, k) {
       var el = self.rects[k];
       el.setAttribute('x', c.x); el.setAttribute('y', c.y); el.setAttribute('width', 1); el.setAttribute('height', 1);
-      el.setAttribute('opacity', 1); el.setAttribute('fill', inkOf(self.data, c.c || 0)); el.removeAttribute('transform');
+      el.setAttribute('opacity', 1); el.setAttribute('fill', self.ink(c.c || 0)); el.removeAttribute('transform');
     });
   };
-  Run.prototype.stop = function () { cancelAnimationFrame(this.raf); this.raf = 0; this.seq = null; };
+  Run.prototype.stop = function () { cancelAnimationFrame(this.raf); this.raf = 0; this.seq = null; this.swings = false; };
+  // arrived in a state that loops: round and round until go() leads out of it
+  Run.prototype.swing = function (i) {
+    var frames = this.data.frames, name = frames[i].name, self = this, round = [];
+    if (calm && calm.matches) return;
+    for (var k = 0; k < frames.length; k++) { var j = (i + k) % frames.length; if (frames[j].name === name) round.push(j); }
+    if (!round.some(function (j) { return frames[j].loop; })) return;
+    if (round.length < 2) return;   // one picture has nowhere to go: it stands
+    var times = round.map(function (j) { return { duration: frames[j].duration, hold: frames[j].hold, ease: frames[j].ease, style: frames[j].style }; });
+    var seq = this.P.sequence(round.map(function (j) { return self.sheets[j]; }), Object.assign({}, this.motion, { times: times }), true);
+    this.run(seq, i);
+    this.swings = true;
+    this.t0 -= seq.total - seq.plans[seq.plans.length - 1].opts.hold;   // it has just arrived: this picture's hold comes first
+  };
   Run.prototype.tick = function () {
     var self = this;
     var step = function (now) {
@@ -301,7 +337,7 @@
       if (!self.seq.loop && (self.back ? ms <= 0 : ms >= self.seq.total)) {   // arrived: the last picture, exactly
         var end = self.endAt, done = self.done;
         self.done = null;
-        self.rest(end);
+        self.rest(end); self.swing(end);
         if (done) done();
         return;
       }
@@ -315,18 +351,19 @@
   Run.prototype.begin = function () {
     var play = this.data.play || 'loop', n = this.sheets.length;
     if (n < 2 || play === 'still' || (calm && calm.matches)) { this.rest(this.home()); return; }
-    var film = Object.assign({}, this.motion, { times: this.data.frames.map(function (f) { return { duration: f.duration, hold: f.hold }; }) });
+    var film = Object.assign({}, this.motion, { times: this.data.frames.map(function (f) { return { duration: f.duration, hold: f.hold, ease: f.ease, style: f.style }; }) });
     if (play === 'random') this.run(this.P.randomLoop(this.sheets, film, Math.max(4, n)), 0);
     else this.run(this.P.sequence(this.sheets, film, play !== 'once'), n - 1);
   };
   Run.prototype.go = function (which, still) {
     var to = frameAt(this.data, which), self = this;
     if (to < 0) return Promise.reject(new Error('no frame ' + which + ' in ' + this.data.name));
+    if (!still && to === this.shown && this.swings) return Promise.resolve();   // it is there, and moving
     if (still || to === this.shown || (calm && calm.matches)) { this.rest(to); return Promise.resolve(); }
     return new Promise(function (ok) {
       if (self.done) self.done();   // a travel that is cut short has ended for whoever waited
       self.done = ok;
-      var from = self.shown, moving = self.seq && !self.seq.loop;
+      var from = self.shown, moving = self.seq && (!self.seq.loop || self.swings);
       self.shown = to;
       if (moving && to === self.from) {   // back to where it came from: the same way, from where it is
         var now = performance.now(), way = Math.max(0, Math.min(self.back ? self.t0 - now : now - self.t0, self.seq.opts.duration));
@@ -335,18 +372,30 @@
         return;
       }
       var ms = self.P.travelMs(self.data.frames[from], self.data.frames[to], self.motion.duration);
-      self.run(self.P.sequence([moving ? self.midway() : self.sheets[from], self.sheets[to]], Object.assign({}, self.motion, { duration: ms }), false), to);
+      var ease = self.P.travelEase(self.data.frames[from], self.data.frames[to], self.motion.ease || 'inout');
+      var style = self.P.travelStyle(self.data.frames[from], self.data.frames[to], self.motion.style);
+      self.run(self.P.sequence([moving ? self.midway() : self.sheets[from], self.sheets[to]], Object.assign({}, self.motion, { duration: ms, ease: ease, style: style }), false), to);
       self.from = moving ? -1 : from;
     });
   };
   // cut short on the way to a third picture: the pixels where they are now, on the grid
   Run.prototype.midway = function () {
     var now = performance.now(), taken = {}, W = this.data.grid.W, H = this.data.grid.H, cells = [];
-    this.P.at(this.seq, Math.max(0, this.back ? this.t0 - now : now - this.t0)).rects.forEach(function (r) {
+    var f = this.P.at(this.seq, Math.max(0, this.back ? this.t0 - now : now - this.t0)), self = this, seen = [], first = this.inks;
+    var ghosts = f.ghosts.reduce(function (n, g) { return n + g.length; }, 0);
+    // a blended colour is kept as it shows, so nothing jumps when the way changes
+    var held = function (r, i) {
+      if (r.c < first && (r.c0 === r.c1 || !(r.p > 0) || !(r.p < 1))) return r.c;
+      var el = self.rects[ghosts + i], c = el ? getComputedStyle(el).fill : self.ink(r.c);
+      if (seen.indexOf(c) < 0) seen.push(c);
+      return first + seen.indexOf(c);
+    };
+    f.rects.forEach(function (r, i) {
       var x = Math.round(r.x + r.s / 2 - 0.5), y = Math.round(r.y + r.s / 2 - 0.5);
       if (!(r.a > 0.5) || x < 0 || y < 0 || x >= W || y >= H || taken[x + ',' + y]) return;
-      taken[x + ',' + y] = true; cells.push([x, y, r.c]);
+      taken[x + ',' + y] = true; cells.push([x, y, held(r, i)]);
     });
+    this.table = this.table.slice(0, first).concat(seen);
     return cells.length ? this.P.sheetFromCells(W, H, cells, 'midway') : this.sheets[this.shown];
   };
   Run.prototype.end = function () {

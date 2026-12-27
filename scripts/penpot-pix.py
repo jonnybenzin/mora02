@@ -70,6 +70,8 @@ def inks_of(record: dict, lookup: dict) -> list[tuple[str, str]]:
     by_css = {"--" + re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-"): t for t in lookup}
     out = []
     for prop in record.get("inks") or ["--ink-primary"]:
+        if prop == "currentColor":  # pixels without a colour of their own: drawn as a picture without inks is
+            prop = "--ink-primary"
         if prop not in by_css:
             sys.exit(f"{record['name']}: {prop} is no token of the Penpot file")
         out.append((by_css[prop], str(resolve(lookup[by_css[prop]]["$value"], lookup))))
