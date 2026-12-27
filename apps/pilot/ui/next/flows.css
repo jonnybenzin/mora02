@@ -321,11 +321,11 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: center;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel {
-  background: var(--color-black-40);
+  background: var(--surface-vocab-large);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
   border-radius: var(--radius-vocab-large);
-  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
   outline-offset: calc(-1 * var(--stroke-vocab));
   display: flex;
   flex-direction: column;
@@ -661,11 +661,11 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: center;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel {
-  background: var(--color-black-40);
+  background: var(--surface-vocab-large);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
   border-radius: var(--radius-vocab-large);
-  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
   outline-offset: calc(-1 * var(--stroke-vocab));
   display: flex;
   flex-direction: column;

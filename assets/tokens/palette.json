@@ -385,5 +385,12 @@
       "$type": "dimension",
       "$description": "the one blur of every glow; the colour comes from glow.<hue>"
     }
+  },
+  "radius": {
+    "trigger": {
+      "$value": "{radius.sm}",
+      "$type": "borderRadius",
+      "$description": "corner radius of a trigger with a label"
+    }
   }
 }

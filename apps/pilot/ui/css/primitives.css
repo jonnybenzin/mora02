@@ -14,7 +14,7 @@
 .trigger {
   background: var(--color-gray-00);
   padding: 0 var(--space-024);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-trigger);
   box-shadow: none;
   outline: 0 solid transparent;
   min-height: 40px;

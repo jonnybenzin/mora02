@@ -692,7 +692,7 @@
   align-self: center;
 }
 .gate > .panel {
-  background: var(--color-black-40);
+  background: var(--surface-vocab-large);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
   outline: var(--stroke-vocab) solid var(--ink-muted);
@@ -1055,7 +1055,7 @@
   width: fit-content;
 }
 .gate--medium > .body {
-  background: var(--color-black-60);
+  background: var(--surface-vocab-medium);
   padding: var(--space-008) var(--space-020);
   border-radius: 0;
   box-shadow: none;
@@ -1099,7 +1099,8 @@
   color: var(--ink-secondary);
 }
 .gate--medium.is-done > .body,
-.gate--medium.is-dragging > .body {
+.gate--medium.is-dragging > .body,
+.gate--small.is-hover {
   outline: var(--stroke-vocab) solid var(--ink-secondary);
 }
 
@@ -1122,10 +1123,10 @@
 
 /* from gate.default.small */
 .gate--small {
-  background: var(--color-black-60);
+  background: var(--surface-vocab-medium);
   padding: var(--space-008) var(--space-020);
-  outline: var(--stroke-medium) solid var(--ink-muted);
-  outline-offset: calc(-1 * var(--stroke-medium));
+  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline-offset: calc(-1 * var(--stroke-vocab));
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -1133,12 +1134,9 @@
 }
 
 /* from gate.hover.small */
-.gate--small.is-hover {
-  outline: var(--stroke-medium) solid var(--ink-secondary);
-}
 @media (hover: hover) {
 .gate--small:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
-  outline: var(--stroke-medium) solid var(--ink-secondary);
+  outline: var(--stroke-vocab) solid var(--ink-secondary);
 }
 }
 
@@ -3137,11 +3135,11 @@
   overflow: visible;
 }
 .vocab > .panel {
-  background: var(--color-black-40);
+  background: var(--surface-vocab-large);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
   border-radius: var(--radius-vocab-large);
-  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
   outline-offset: calc(-1 * var(--stroke-vocab));
   display: flex;
   flex-direction: column;
@@ -4976,7 +4974,7 @@
 .vocab--large.is-done.vocab--command[data-command="clip.generate"][data-face="done"] > .panel,
 .vocab--large.is-done.vocab--command[data-command="video.generate"][data-face="done"] > .panel,
 .vocab--large.is-done.vocab--command[data-command="image.edit"][data-face="done"] > .panel {
-  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
 }
 .vocab--large.is-busy.vocab--command[data-command="image.generate"][data-face="busy"] > .panel > .header > .input-title,
 .vocab--large.is-busy.vocab--command[data-command="image.expand"][data-face="busy"] > .panel > .header > .input-title,
@@ -6134,11 +6132,11 @@
   width: fit-content;
 }
 .vocab--medium > .body {
-  background: var(--color-black-60);
+  background: var(--surface-vocab-medium);
   padding: var(--space-000) var(--space-024);
   border-radius: var(--radius-vocab-medium);
   box-shadow: none;
-  outline: var(--stroke-vocab) solid var(--ink-muted);
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
   outline-offset: calc(-1 * var(--stroke-vocab));
   display: flex;
   flex-direction: row;
@@ -6215,16 +6213,16 @@
 /* from vocab.busy.mini */
 .vocab--mini[aria-busy=true],
 .vocab--mini.is-busy {
-  outline: var(--stroke-medium) solid var(--color-blue-90);
+  outline: var(--stroke-vocab) solid var(--color-blue-90);
 }
 
 /* from vocab.default.mini */
 .vocab--mini {
-  background: var(--color-gray-15);
+  background: var(--surface-vocab-mini);
   padding: var(--space-002) var(--space-008);
   border-radius: var(--radius-vocab-medium);
-  outline: var(--stroke-medium) solid var(--ink-muted);
-  outline-offset: calc(-0.5 * var(--stroke-medium));
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
+  outline-offset: calc(-0.5 * var(--stroke-vocab));
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -6248,28 +6246,28 @@
 /* from vocab.done.mini */
 .vocab--mini.is-done,
 .vocab--mini.is-hover {
-  outline: var(--stroke-medium) solid var(--ink-secondary);
+  outline: var(--stroke-vocab) solid var(--ink-secondary);
 }
 
 /* from vocab.hover.mini */
 @media (hover: hover) {
 .vocab--mini:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
-  outline: var(--stroke-medium) solid var(--ink-secondary);
+  outline: var(--stroke-vocab) solid var(--ink-secondary);
 }
 }
 
 /* from vocab.done.mini.red */
 .vocab--mini.tone-red.is-done {
-  outline: var(--stroke-medium) solid var(--color-red-60);
+  outline: var(--stroke-vocab) solid var(--color-red-60);
 }
 
 /* from vocab.default.small */
 .vocab--small {
-  background: var(--color-black-60);
+  background: var(--surface-vocab-medium);
   padding: var(--space-008) var(--space-020);
   border-radius: var(--radius-vocab-medium);
-  outline: var(--stroke-medium) solid var(--ink-muted);
-  outline-offset: calc(-1 * var(--stroke-medium));
+  outline: var(--stroke-vocab) solid var(--outline-vocab);
+  outline-offset: calc(-1 * var(--stroke-vocab));
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -6278,11 +6276,11 @@
 
 /* from vocab.hover.small */
 .vocab--small.is-hover {
-  outline: var(--stroke-medium) solid var(--ink-secondary);
+  outline: var(--stroke-vocab) solid var(--ink-secondary);
 }
 @media (hover: hover) {
 .vocab--small:hover:where(:not(.is-settled)):where(:not([aria-disabled=true])):where(:not(.is-disabled)) {
-  outline: var(--stroke-medium) solid var(--ink-secondary);
+  outline: var(--stroke-vocab) solid var(--ink-secondary);
 }
 }
 

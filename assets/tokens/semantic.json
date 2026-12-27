@@ -149,5 +149,31 @@
         }
       }
     }
+  },
+  "surface": {
+    "vocab": {
+      "large": {
+        "$value": "{color.black.40}",
+        "$type": "color",
+        "$description": "ground of a large step, a command card and a large gate"
+      },
+      "medium": {
+        "$value": "{color.black.60}",
+        "$type": "color",
+        "$description": "ground of a medium and a small step or gate"
+      },
+      "mini": {
+        "$value": "{color.gray.15}",
+        "$type": "color",
+        "$description": "ground of a mini step"
+      }
+    }
+  },
+  "outline": {
+    "vocab": {
+      "$value": "{ink.muted}",
+      "$type": "color",
+      "$description": "outline colour of a step at rest (its width: stroke.vocab)"
+    }
   }
 }

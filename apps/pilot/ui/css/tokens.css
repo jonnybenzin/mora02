@@ -60,6 +60,7 @@
   --glow-purple-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-purple-60));
   --glow-red: 0px 0px var(--glow-blur) 3px var(--color-red-60);
   --glow-red-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-red-60));
+  --radius-trigger: var(--radius-sm);
   --shadow-1: 0px 0px 8px 0px rgba(0, 0, 0, 0.50);
   --shadow-1-filter: drop-shadow(0px 0px calc(8px / 2) rgba(0, 0, 0, 0.50));
   --shadow-2: 0px 0px 16px 0px rgba(0, 0, 0, 0.50);
@@ -127,6 +128,10 @@
   --width-page-chat: 880px;
   --width-page-read: 760px;
   /* set: semantic */
+  --outline-vocab: var(--ink-muted);
+  --surface-vocab-large: var(--color-black-40);
+  --surface-vocab-medium: var(--color-black-60);
+  --surface-vocab-mini: var(--color-gray-15);
   --text-body-color: var(--ink-primary);
   --text-code-builtin-color: var(--color-blue-60);
   --text-code-color: var(--ink-primary);
