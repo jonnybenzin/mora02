@@ -876,6 +876,87 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   height: 25px;
   align-self: center;
 }
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .header[data-view="inbox"] {
+  justify-content: center;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .header[data-view="inbox"] > .trigger {
+  display: none;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .header[data-view="inbox"] > .breadcrumb {
+  display: none;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] {
+  padding-bottom: var(--space-200);
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board {
+  margin-right: var(--space-032);
+  margin-left: var(--space-032);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .headline {
+  display: flex;
+  align-items: flex-start;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .headline > .h1 {
+  color: var(--text-h1-color);
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .headline > .trigger {
+  min-height: auto;
+  height: 40px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .copy {
+  margin-bottom: var(--space-016);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-evenly;
+  align-self: stretch;
+  width: 100%;
+  max-width: 760px;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .copy > .intro {
+  color: var(--text-h1-color);
+  flex: 1 1 0;
+  min-height: auto;
+  width: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .tabs {
+  display: flex;
+  align-items: flex-start;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .tabs > .view-tabs {
+  flex: 1 1 0;
+  width: auto;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .inbox {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  justify-content: center;
+  align-self: stretch;
+}
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="inbox"] > .board > .inbox > .list {
+  align-self: stretch;
+  width: auto;
+  --mark-size: var(--icon-lg);
+}
 body[data-screen="flows"][data-state="default"][data-view="catalogue"] > .page > .main > .row > .body > .content:not([data-view="catalogue"]) {
   display: none;
 }
@@ -888,6 +969,9 @@ body[data-screen="flows"][data-state="default"][data-view="builder"] > .page > .
 body[data-screen="flows"][data-state="default"][data-view="runner"] > .page > .main > .row > .body > .content:not([data-view="runner"]) {
   display: none;
 }
+body[data-screen="flows"][data-state="default"][data-view="inbox"] > .page > .main > .row > .body > .content:not([data-view="inbox"]) {
+  display: none;
+}
 body[data-screen="flows"][data-state="default"][data-view="catalogue"] > .page > .main > .row > .body > .header:not([data-view="catalogue"]) {
   display: none;
 }
@@ -898,5 +982,8 @@ body[data-screen="flows"][data-state="default"][data-view="builder"] > .page > .
   display: none;
 }
 body[data-screen="flows"][data-state="default"][data-view="runner"] > .page > .main > .row > .body > .header:not([data-view="runner"]) {
+  display: none;
+}
+body[data-screen="flows"][data-state="default"][data-view="inbox"] > .page > .main > .row > .body > .header:not([data-view="inbox"]) {
   display: none;
 }

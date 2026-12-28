@@ -2131,11 +2131,10 @@
 /* from static-badge-icon.default */
 .static-badge-icon {
   background: var(--surface-page);
-  padding: var(--space-004) var(--space-008);
-  border-radius: var(--radius-full);
+  padding: var(--space-000);
+  border-radius: 0;
   box-shadow: none;
-  outline: var(--stroke-medium) solid var(--color-blue-40);
-  outline-offset: calc(-0.5 * var(--stroke-medium));
+  outline: 0 solid transparent;
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -2150,8 +2149,8 @@
   flex: none;
   fill: currentColor;
   display: block;
-  width: 34px;
-  height: 10px;
+  width: 38px;
+  height: 14px;
   color: var(--color-blue-90);
 }
 
@@ -3438,8 +3437,8 @@
 .nav-menu > .icon {
   flex: none;
   fill: currentColor;
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: 20px;
+  height: 20px;
   color: var(--ink-secondary);
   order: var(--mark-order, -1);
   transition: color var(--motion-nav-menu-color);
@@ -3454,6 +3453,10 @@
 .nav-menu[aria-disabled=true] > .label,
 .nav-menu.is-disabled > .label {
   margin-right: var(--space-008);
+}
+.nav-menu[aria-disabled=true] > .icon,
+.nav-menu.is-disabled > .icon {
+  color: var(--ink-muted);
 }
 .nav-menu.is-hover > .label {
   color: var(--ink-primary);
@@ -3487,6 +3490,11 @@
 .nav-menu--icon > .label {
   display: none;
 }
+.nav-menu--icon > .icon,
+.nav-menu--icon > .icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
 .nav-menu--reverse > .label,
 .nav-menu--reverse > .label {
   margin-left: var(--space-000);
@@ -3494,6 +3502,8 @@
 }
 .nav-menu--reverse > .icon,
 .nav-menu--reverse > .icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
   order: var(--mark-order, 1);
 }
 @media (hover: hover) {

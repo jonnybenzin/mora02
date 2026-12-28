@@ -80,6 +80,11 @@ body[data-screen="library"][data-state="default"] > .page > .main > .row > .body
   min-height: 0;
   align-self: stretch;
 }
+body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .static-divider {
+  min-width: 0;
+  align-self: stretch;
+  width: auto;
+}
 body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .input-drop {
   min-width: 0;
   min-height: auto;
