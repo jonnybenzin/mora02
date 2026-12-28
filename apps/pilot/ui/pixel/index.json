@@ -4,6 +4,7 @@
   "loader",
   "logo",
   "port-any-in",
+  "port-any-out",
   "port-aud-in",
   "port-aud-out",
   "port-img-in",

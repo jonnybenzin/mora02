@@ -90,7 +90,7 @@
 .lab.is-resizing, .lab.is-resizing * { cursor: ew-resize !important; user-select: none; }
 .lab-vocabs .content-inner > .vocab { cursor: grab; touch-action: none; }
 /* not drawn: what the sidebar says when it has nothing to show */
-.lab-note { color: var(--ink-muted); margin: 0; }
+.lab-note { color: var(--ink-secondary); margin: 0; }
 .lab-out { display: none !important; }
 
 /* the carried vocabulary follows the pointer above everything; where it lands is
@@ -167,3 +167,9 @@ body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-v
 .lab-chain .list-row--source > .ico-drag { cursor: grab; touch-action: none; }
 .lab-chain .list-row--source.lab-lifted { position: relative; z-index: 2; background: var(--surface-panel); }
 .lab[data-run=on] .lab-chain .list-row--source > .ico-drag { cursor: default; }
+
+/* The builder and the runner show pixel ports only (js/pixel-ports.js): a port without a picture,
+   or one whose picture did not load, shows nothing (user 2026-12-28). The drawn symbol keeps its
+   room, it is what the joints are measured by. */
+body:has(.lab--hosted) :is(.vocab, .gate) > :is(.static-port-in, .static-port-out) > svg.ico,
+body:has(.lab--hosted) .gate > svg[class*=ico-port] { visibility: hidden; }

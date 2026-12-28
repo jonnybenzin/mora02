@@ -223,7 +223,7 @@
     var switchBox = head && q(':scope > .switch', head);
     if (switchBox) switchBox.classList.add('lab-switch'); else make('div', 'lab-switch', q(':scope > .header', bodyBox));
     labReady = (window.vocabForm ? Promise.resolve() : script('js/vocab-form.js'))
-      .then(function () { return script('js/pixel-ports.js').catch(function (e) { console.warn('flows: the ports stay as drawn', e); }); })
+      .then(function () { return script('js/pixel-ports.js').catch(function (e) { console.warn('flows: the ports stay empty', e); }); })
       .then(function () { return script('js/vocab-lab.js'); })
       .then(function () {
         return new Promise(function (ok, no) {

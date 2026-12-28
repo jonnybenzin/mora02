@@ -6,8 +6,8 @@
  *                              chain): always, at SIZE px a painted pixel
  *   vocab-lab.html?ports=pixel the test window: a chain of its own, a slider for the size, and
  *                              what is painted in the studio shows at once
- * The lab without the address switch keeps the drawn symbols, and so does the builder when
- * the pictures cannot be read: nothing here takes effect before they are there.
+ * The lab without the address switch keeps the drawn symbols. The builder never shows them
+ * (css/vocab-lab.css): when a picture cannot be read its port stays empty.
  *
  * What a port shows is read from how it meets its neighbour (the event `lab-settled`):
  *   matching      a step is carried over a place where this port fits
@@ -287,7 +287,7 @@ window.pixelPorts = (function () {
         if (hosted) { root.dataset.ports = 'pixel'; window.vocabLab.settle(); done(); return; }
         say('Pixel ports. Open the Pixel Studio in a second window: what you paint shows here at once.');
         sizeSlider(); testChain(); listen(); done();
-      }).catch(function (e) { console.warn('pixel ports: the ports stay as drawn,', e.message); done(); });
+      }).catch(function (e) { console.warn('pixel ports: no pictures,', e.message); done(); });
     });
   }, { once: true }); });
   return { ready: ready };
