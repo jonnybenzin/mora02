@@ -18,8 +18,26 @@
   // of the model's key in the switch (drawn there: green the local model, pink Claude's), on the
   // step the answer's own green is drawn at. Stand-in until an answer is drawn per tone
   // (user 2026-12-21: HAIKU stood in green).
+  /* The key of the local model. Drawn is a sample ("QWEN 27B"); which model answers is the
+   * profile that is loaded, so the key is named after that (user 2026-12-28). The pilot knows
+   * the local model as `qwen` whatever profile runs, so that is the key's value, not its first
+   * word. Until the profile is known, and in a chat read back (kept is only that the local
+   * model answered, not which), it is called LOCAL: no name rather than a wrong one. */
+  var LOCAL = 'LOCAL', localKey = sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) { return /^qwen\b/i.test(k.dataset.value || ''); });
+  function nameLocal(name) { var l = localKey && localKey.querySelector('.label'); if (l) l.textContent = name; }
+  async function readProfile() {
+    if (!localKey) return;
+    try {
+      var r = await fetch(API_BASE + '/sr/llm/profiles'); if (!r.ok) throw new Error('HTTP ' + r.status);
+      var d = await r.json(); nameLocal(d.current && d.current.label ? d.current.label.toUpperCase() : LOCAL);
+    } catch (e) { nameLocal(LOCAL); console.warn('the profile of the local model could not be read', e); }
+  }
+  if (localKey) { localKey.dataset.value = 'qwen'; nameLocal(LOCAL); readProfile(); }
+  // the profile is changed on the dashboard, perhaps in another tab
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) readProfile(); });
+
   var T = window.chatThread(thread, { scroller: content, tone: function (who) {
-    var key = sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) {
+    var key = who === LOCAL ? localKey : sw && Array.prototype.find.call(sw.querySelectorAll('.select-switch-option'), function (k) {
       var l = k.querySelector('.label'); return l && l.textContent.trim() === who; });
     return key && (/(?:^|\s)tone-([a-z]+)/.exec(key.className) || [])[1];
   } });
@@ -55,6 +73,7 @@
   }
   function labelOf(model) {   // who answered: the model as the switch names it; what a command answered is the pilot's
     var key = keyOf(model), label = key && key.querySelector('.label');
+    if (key && key === localKey) return LOCAL;
     return label ? label.textContent.trim() : 'Pilot';
   }
   function showThread(d) {
