@@ -32,7 +32,14 @@
   function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
   function getText(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }); }
   function button(box, word) { return qa('.trigger', box).filter(function (t) { return t.textContent.trim().toLowerCase() === word; })[0]; }
-  function headMeta(names, text) { names.forEach(function (v) { set(document, '.header[data-view="' + v + '"] > .title > .meta', text); }); }
+  // The line under the headline is there from the first moment: with the count this browser saw
+  // last, else empty but as high as it will be. Without it the headline jumped when the count came.
+  var COUNTS = 'library_counts', counts = {}; try { counts = JSON.parse(localStorage.getItem(COUNTS) || '{}') || {}; } catch (e) { counts = {}; }
+  function headMeta(names, text) {
+    var key = names[0];
+    if (text && counts[key] !== text) { counts[key] = text; try { localStorage.setItem(COUNTS, JSON.stringify(counts)); } catch (e) { /* full or off: the line starts empty */ } }
+    names.forEach(function (v) { set(document, '.header[data-view="' + v + '"] > .title > .meta', text || counts[key] || '\u00a0'); });
+  }
 
   /* ---- a shelf: a search field, choices, cards or rows, more as one scrolls ---- */
   function pulldown(el, name, options, change) {   // options: [value, words]
@@ -140,7 +147,7 @@
     if (f.kind === 'img') place.dataset.picture = f.path; else if (f.kind === 'vid') place.dataset.film = f.path;
     else {
       var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
-      use.setAttribute('href', 'icons/icons.svg#type-' + f.kind); svg.setAttribute('class', 'ico kind'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('viewBox', '0 0 17 5'); svg.appendChild(use); place.insertBefore(svg, place.firstChild);
+      use.setAttribute('href', 'icons/icons.svg#type-' + f.kind); svg.setAttribute('class', 'ico kind'); svg.setAttribute('aria-hidden', 'true'); svg.appendChild(use); place.insertBefore(svg, place.firstChild);
     }
   }
   var filesShelf = shelf(view.files, {
@@ -401,7 +408,7 @@
     if (v === 'file' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { var to = next(e.key === 'ArrowLeft' ? -1 : 1); if (to) { e.preventDefault(); swap('#file=' + to.path); } }
   });
 
-  headMeta(['files', 'file', 'wiki', 'article'], '');
+  headMeta(['files', 'file'], ''); headMeta(['wiki', 'article'], '');
   if (files.length) showFiles(); else filesShelf.draw();
   route();
   A.readTitles();
