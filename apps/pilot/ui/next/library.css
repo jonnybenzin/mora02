@@ -317,7 +317,7 @@ body[data-screen="library"][data-state="default"] > .page > .main > .row > .body
   min-width: 0;
 }
 body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="article"] > .board > .top > .meta {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -385,7 +385,7 @@ body[data-screen="library"][data-state="default"] > .page > .main > .row > .body
   height: 260px;
 }
 body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="article"] > .board > .cols > .article > .figure > .caption {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   align-self: stretch;
   width: auto;
@@ -515,7 +515,7 @@ body[data-screen="library"][data-state="default"] > .page > .main > .row > .body
   min-width: 0;
 }
 body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="file"] > .board > .top > .meta {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   display: block;
   overflow: hidden;

@@ -168,6 +168,7 @@
   --ink-on-media: var(--color-gray-85);
   --ink-primary: var(--color-gray-85);
   --ink-secondary: var(--color-gray-60);
+  --ink-tertiary: var(--color-gray-40);
   --surface-page: var(--color-gray-10);
   --surface-panel: var(--color-gray-05);
   --surface-scrim: var(--color-black-60);
@@ -196,9 +197,9 @@
   --motion-breath: 500ms;
   --motion-card-media-background: var(--motion-base);
   --motion-card-media-outline: var(--motion-base);
+  --motion-card-mini-outline: var(--motion-base);
   --motion-card-teaser-background: var(--motion-base);
   --motion-card-teaser-outline: var(--motion-base);
-  --motion-card-teaser-scale: var(--motion-fast);
   --motion-card-tile-background: var(--motion-base);
   --motion-card-tile-outline: var(--motion-base);
   --motion-chat-answer-show: var(--motion-base);
@@ -257,8 +258,6 @@
   --alpha-trigger-disabled: var(--alpha-disabled);
   --alpha-zero: 0;
   /* set: scale */
-  --scale-card-teaser-active: var(--scale-md-active);
-  --scale-card-teaser-hover: var(--scale-sm-hover);
   --scale-lg-active: 0.9;
   --scale-lg-hover: 1.1;
   --scale-list-row-dragging: var(--scale-sm-hover);
@@ -294,6 +293,7 @@
   --ink-on-media: var(--color-gray-85);
   --ink-primary: var(--color-gray-15);
   --ink-secondary: var(--color-gray-40);
+  --ink-tertiary: var(--color-gray-50);
   --surface-page: var(--color-gray-100);
   --surface-panel: var(--color-gray-90);
   --surface-scrim: var(--color-black-60);

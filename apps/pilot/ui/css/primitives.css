@@ -290,7 +290,7 @@
 }
 .trigger.tone-pink.is-focus,
 .trigger.tone-pink:focus-visible,
-.trigger--iconbox.tone-green.is-hover > .ico {
+.trigger--iconbox.tone-blue.is-hover > .ico {
   color: var(--color-gray-100);
 }
 .trigger--compact.tone-blue {
@@ -324,6 +324,47 @@
 .trigger--compact.tone-blue.is-disabled,
 .trigger--compact.tone-blue:disabled {
   opacity: var(--alpha-trigger-disabled);
+}
+.trigger--iconbox.tone-blue {
+  background: var(--color-blue-40);
+}
+.trigger--iconbox.tone-blue > .ico {
+  color: var(--color-blue-90);
+}
+@media (hover: hover) {
+.trigger--iconbox.tone-blue:hover:where(:not(.is-settled)):where(:not(:disabled)) > .ico {
+  color: var(--color-gray-100);
+}
+}
+.trigger--iconbox.tone-blue.is-hover {
+  background: var(--color-blue-60);
+}
+@media (hover: hover) {
+.trigger--iconbox.tone-blue:hover:where(:not(.is-settled)):where(:not(:disabled)) {
+  background: var(--color-blue-60);
+}
+}
+.trigger--iconbox.tone-blue.is-active > .ico,
+.trigger--iconbox.tone-blue:active > .ico {
+  color: var(--color-blue-40);
+}
+.trigger--iconbox.tone-blue.is-active,
+.trigger--iconbox.tone-blue:active {
+  background: var(--color-blue-90);
+}
+.trigger--iconbox.tone-blue.is-focus > .ico,
+.trigger--iconbox.tone-blue:focus-visible > .ico,
+.trigger--iconbox.tone-green.is-hover > .ico {
+  color: var(--color-gray-100);
+}
+.trigger--iconbox.tone-blue.is-focus,
+.trigger--iconbox.tone-blue:focus-visible {
+  background: var(--color-blue-60);
+}
+.trigger--iconbox.tone-blue.is-disabled,
+.trigger--iconbox.tone-blue:disabled {
+  background: var(--color-blue-60);
+  opacity: var(--alpha-disabled);
 }
 .trigger--iconbox.tone-green {
   background: var(--color-green-40);
@@ -942,7 +983,7 @@
   overflow: hidden;
 }
 .select-color > .value {
-  color: var(--ink-secondary);
+  color: var(--ink-primary);
   min-width: min(45px, 100%);
   flex: 0 0 auto;
   min-height: auto;
@@ -1013,7 +1054,7 @@
   height: 18px;
 }
 .select-brand-color > .box > .field > .value {
-  color: var(--ink-secondary);
+  color: var(--ink-primary);
 }
 .select-brand-color > .box > .field > .colour {
   flex: 1 1 auto;

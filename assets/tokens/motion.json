@@ -49,11 +49,6 @@
       }
     },
     "card-teaser": {
-      "scale": {
-        "$value": "{motion.fast}",
-        "$type": "number",
-        "$description": "duration of the teaser's scale"
-      },
       "outline": {
         "$value": "{motion.base}",
         "$type": "number",
@@ -257,6 +252,13 @@
         "$value": "{motion.base}",
         "$type": "number",
         "$description": "nav-breadcrumb: ink of label and icon between states"
+      }
+    },
+    "card-mini": {
+      "outline": {
+        "$value": "{motion.base}",
+        "$type": "number",
+        "$description": "soft outline change of the card-tile between states"
       }
     },
     "select-check": {

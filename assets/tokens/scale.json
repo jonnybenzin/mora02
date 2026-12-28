@@ -48,18 +48,6 @@
         "$description": "gives way a lot when pressed: triggers"
       }
     },
-    "card-teaser": {
-      "hover": {
-        "$value": "{scale.sm.hover}",
-        "$type": "number",
-        "$description": "the teaser grows a little"
-      },
-      "active": {
-        "$value": "{scale.md.active}",
-        "$type": "number",
-        "$description": "and gives way a little"
-      }
-    },
     "md": {
       "hover": {
         "$value": "1.05",

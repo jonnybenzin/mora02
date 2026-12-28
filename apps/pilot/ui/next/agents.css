@@ -67,7 +67,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="agents"] > .board > .copy > .intro {
-  color: var(--ink-secondary);
+  color: var(--ink-primary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -144,7 +144,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skills"] > .board > .copy > .intro {
-  color: var(--ink-secondary);
+  color: var(--ink-primary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -230,7 +230,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tools"] > .board > .copy > .intro {
-  color: var(--ink-secondary);
+  color: var(--ink-primary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -383,7 +383,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .aside > .entry > .meta {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   align-self: stretch;
   width: auto;
@@ -548,7 +548,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   width: 206px;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cols > .blocks > .block > .note {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   align-self: stretch;
   width: auto;
@@ -597,7 +597,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cols > .blocks > .pair > .block > .shared > .note {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -734,7 +734,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   min-width: 0;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skill"] > .board > .top > .meta {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -807,7 +807,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skill"] > .board > .cols > .aside > .note {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   align-self: stretch;
   width: auto;
@@ -852,7 +852,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   min-width: 0;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tool"] > .board > .top > .meta {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -930,7 +930,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   -webkit-box-orient: vertical;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tool"] > .board > .cols > .article > .take > .head > .kind {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   min-height: auto;
   display: block;
   overflow: hidden;

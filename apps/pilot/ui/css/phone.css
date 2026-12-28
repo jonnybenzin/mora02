@@ -198,7 +198,7 @@ html.is-phone[data-side="left"], .is-phone[data-side="left"]:not(#_) body.screen
 /* all sessions: what it cost stands under the model */
 .is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .meta { grid-row: 2; }
 .is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .badge { grid-row: 1; }
-.is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .text { grid-column: 3; grid-row: 2; text-align: right; font-size: 11px; color: var(--ink-muted); }
+.is-phone:not(#_) body[data-screen="sessions"] .list > .list-row > .text { grid-column: 3; grid-row: 2; text-align: right; font-size: 11px; color: var(--ink-secondary); }
 
 /* pixel studio: the list of animations, then the picture, then what sets it */
 .is-phone:not(#_) body[data-screen="pixel"] .content > .studio, .is-phone:not(#_) body[data-screen="pixel"] .studio > .board { width: 100%; padding: 0; }

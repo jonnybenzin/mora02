@@ -518,9 +518,6 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   height: var(--icon-sm);
   --mark-size: var(--icon-sm);
 }
-body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .film > .frame-tools > .frame-actions > .trigger > .ico {
-  color: var(--ink-secondary);
-}
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .film > .frame-tools > .frame-actions > .trigger:nth-child(2) {
   min-height: auto;
   width: var(--icon-sm);
@@ -533,17 +530,11 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   height: var(--icon-sm);
   --mark-size: var(--icon-sm);
 }
-body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .film > .frame-tools > .frame-actions > .trigger:nth-child(3) > .ico {
-  color: var(--ink-secondary);
-}
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .film > .frame-tools > .frame-actions > .trigger:nth-child(4) {
   min-height: auto;
   width: var(--icon-sm);
   height: var(--icon-sm);
   --mark-size: var(--icon-sm);
-}
-body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .film > .frame-tools > .frame-actions > .trigger:nth-child(4) > .ico {
-  color: var(--ink-secondary);
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .film > .frame-tools > .states {
   display: flex;

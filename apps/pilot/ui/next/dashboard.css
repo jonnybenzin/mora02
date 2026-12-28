@@ -82,7 +82,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--a > .label {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -237,7 +237,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--a > .headline {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -293,7 +293,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--b > .row > .text-1 {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -343,7 +343,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   -webkit-box-orient: vertical;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--b > .board > .row.row--a > .board > .board > .text-2 {
-  color: var(--ink-primary);
+  color: var(--ink-secondary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -406,7 +406,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   overflow: hidden;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--c > .text-1 {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -427,7 +427,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   width: 296px;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--c > .table > .header > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-width: min(50px, 100%);
   min-height: auto;
   display: block;
@@ -435,7 +435,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   -webkit-box-orient: vertical;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--c > .table > .header > .text-2 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -444,7 +444,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   -webkit-box-orient: vertical;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--c > .table > .header > .text-3 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-width: min(65px, 100%);
   min-height: auto;
   text-align: right;
@@ -610,7 +610,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--a > .board.board--a > .text-1 {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -689,7 +689,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--b > .row.row--a > .text-1 {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -723,7 +723,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--b > .row.row--b > .table > .header > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -732,7 +732,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   -webkit-box-orient: vertical;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--b > .row.row--b > .table > .header > .text-2 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-width: min(62px, 100%);
   min-height: auto;
   text-align: right;
@@ -794,7 +794,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   height: 26px;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--c > .header > .text-1 {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -819,7 +819,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--c > .table > .header > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   flex: 1 1 0;
   min-height: auto;
   width: auto;
@@ -828,7 +828,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   -webkit-box-orient: vertical;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--c > .table > .header > .text-2 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-width: min(65px, 100%);
   min-height: auto;
   text-align: right;
@@ -890,7 +890,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: flex-start;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .board > .row > .col > .text-1 {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
   min-height: auto;
   display: block;
   overflow: hidden;

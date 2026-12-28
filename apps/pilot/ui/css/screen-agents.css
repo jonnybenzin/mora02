@@ -2,7 +2,7 @@
    (next/agents.css). Hand-written. `:not(#_)` carries the weight of an id, as in screen-library.css. */
 
 body[data-screen="agents"]:not(#_) .is-hidden { display: none; }
-body[data-screen="agents"]:not(#_) .none { margin: 0; color: var(--ink-muted); }
+body[data-screen="agents"]:not(#_) .none { margin: 0; color: var(--ink-secondary); }
 body[data-screen="agents"]:not(#_) :is(.card-teaser, .card-mini, .take-out) { cursor: pointer; }
 body[data-screen="agents"]:not(#_) :is(.card-teaser, .card-mini, .card-mini > .header > .title, .take-out):focus-visible { outline: 1px solid var(--ink-muted); outline-offset: 2px; }
 
@@ -20,7 +20,7 @@ body[data-screen="agents"]:not(#_) .content[data-view="chat"] .talk { min-width:
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] .chat-thread { flex: 1 0 auto; height: auto; }
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] .chat-composer { position: sticky; bottom: 0; z-index: 2; background: color-mix(in srgb, #000 40%, var(--surface-page)); margin-bottom: var(--space-016); }
 body[data-screen="agents"][data-view="chat"]:not(#_) .body > .footer, body[data-screen="agents"][data-view="builder"]:not(#_) .body > .footer { display: none; }
-body[data-screen="agents"]:not(#_) .chat-thread > .lead { margin: 0; color: var(--ink-muted); }
+body[data-screen="agents"]:not(#_) .chat-thread > .lead { margin: 0; color: var(--ink-secondary); }
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] .aside {
   flex: none; position: sticky; top: 0; /* counted from the padding, which is the header's height */
   align-self: flex-start; max-height: calc(100dvh - var(--shell-header-h, 80px) - 16px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent;

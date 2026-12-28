@@ -105,8 +105,16 @@ body.is-pulling, body.is-pulling * { cursor: ew-resize !important; user-select: 
 body.is-pulling .edge-drawer, body.is-pulling .content, body.is-pulling .header { transition: none !important; }
 
 /* how an answer came about, and what the agent is doing right now (js/thread.js) */
-body:not(#_) .chat-answer .turn { margin: var(--space-008) 0 0; color: var(--ink-muted); }
-body:not(#_) .chat-answer .turn-now { margin: 0; color: var(--ink-muted); }
+body:not(#_) .chat-answer .turn { margin: var(--space-008) 0 0; color: var(--ink-secondary); }
+body:not(#_) .chat-answer .turn-now { margin: 0; color: var(--ink-secondary); }
 
 /* the commands behind "/": as many lines as they need, none is cut at the edge */
 .chat-composer:not(#_) > .suggestions { flex-wrap: wrap; row-gap: var(--space-008); }
+
+/* What is read is bright, what is clicked waits in secondary and comes forward under the pointer
+   (user 2026-12-28). A link in an answer is dimmer than its text, the line says that it is one. */
+body:not(#_) .chat-answer > .body > .text a[href] { color: var(--ink-secondary); text-decoration: underline; text-underline-offset: 3px; }
+body:not(#_) .chat-answer > .body > .text a[href]:is(:hover, :focus-visible) { color: var(--ink-primary); }
+
+/* a flow's card opens the flow */
+body[data-screen="flows"]:not(#_) .masonry .card-tile { cursor: pointer; }

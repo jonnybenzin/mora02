@@ -29,6 +29,11 @@
       "$value": "{color.gray.85}",
       "$type": "color",
       "$description": "text on a picture: light in both themes, because the scrim is always dark"
+    },
+    "tertiary": {
+      "$value": "{color.gray.50}",
+      "$type": "color",
+      "$description": "the label beside its value: size, type, a table head"
     }
   },
   "surface": {

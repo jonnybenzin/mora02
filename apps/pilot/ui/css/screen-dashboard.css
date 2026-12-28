@@ -25,7 +25,7 @@ body:not(#_) [data-link="1"] { cursor: pointer; }
 body[data-screen="dashboard"]:not(#_) .table > [data-link="1"]:is(:hover, :focus-visible) > * { color: var(--ink-primary); }
 body[data-screen="dashboard"]:not(#_) [data-link="1"]:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: -1px; }
 
-body[data-screen="dashboard"]:not(#_) .dash-empty { margin: 0; padding: var(--space-016) 0; color: var(--ink-muted); }
+body[data-screen="dashboard"]:not(#_) .dash-empty { margin: 0; padding: var(--space-016) 0; color: var(--ink-secondary); }
 body[data-screen="dashboard"]:not(#_) .is-hidden { display: none; }
 body[data-screen="dashboard"]:not(#_) .rows .switching:not(.is-hidden), body[data-screen="dashboard"]:not(#_) .rows .error:not(.is-hidden) { display: flex; }
 body[data-screen="dashboard"]:not(#_) .rows .error { flex: 1 1 200px; min-width: 0; margin: 0 var(--space-016); }
@@ -35,6 +35,8 @@ body[data-screen="dashboard"]:not(#_) .rows .row > .select-switch { flex: none; 
 
 /* a card is as wide as its words, as drawn */
 body[data-screen="dashboard"]:not(#_) .rows .card-mini { width: auto; }
+/* ... and leads nowhere, so it does not answer the pointer */
+body[data-screen="dashboard"]:not(#_) .rows .card-mini:hover { outline-color: var(--ink-muted); }
 
 /* the list over the page */
 body:not(#_) > .overlay-list { position: fixed; inset: 0; z-index: 2000; box-sizing: border-box; outline: 0; }
