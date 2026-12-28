@@ -9,6 +9,10 @@
  "frames": [
   {
    "name": "large",
+   "duration": 830,
+   "style": "morph-right",
+   "glowSize": 1,
+   "glow": 1,
    "rows": [
     ".......................................",
     ".......................................",
@@ -25,6 +29,10 @@
   },
   {
    "name": "small",
+   "duration": 450,
+   "style": "morph",
+   "glow": 1,
+   "glowSize": 1,
    "rows": [
     "#####..................................",
     "#.#.#..................................",
@@ -41,22 +49,27 @@
   }
  ],
  "motion": {
-  "style": "morph",
-  "duration": 520,
-  "hold": 0,
-  "stagger": 0.5,
-  "zDepth": 1,
-  "focal": 24,
-  "alphaVar": 0.3,
-  "depthFade": 0.4,
+  "style": "morph-right",
+  "duration": 1730,
+  "hold": 5150,
+  "stagger": 0.45,
+  "zDepth": 8.5,
+  "focal": 35,
+  "alphaVar": 0,
+  "depthFade": 1,
   "appearFade": 1,
   "colorVar": 0,
-  "blur": 0,
+  "blur": 4,
   "turn": 0,
   "snap": false,
-  "seed": 7,
+  "seed": 4645,
   "glow": 0,
-  "glowSize": 0.5
+  "glowSize": 0.5,
+  "ease": "inout",
+  "palette": [
+   "--color-blue-90"
+  ],
+  "clip": true
  },
  "play": "still"
 }
