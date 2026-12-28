@@ -153,19 +153,36 @@
   "surface": {
     "vocab": {
       "large": {
-        "$value": "{color.black.40}",
+        "$value": "{surface.panel}",
         "$type": "color",
         "$description": "ground of a large step, a command card and a large gate"
       },
       "medium": {
-        "$value": "{color.black.60}",
+        "$value": "{surface.panel}",
         "$type": "color",
         "$description": "ground of a medium and a small step or gate"
       },
       "mini": {
-        "$value": "{color.gray.15}",
+        "$value": "{surface.panel}",
         "$type": "color",
         "$description": "ground of a mini step"
+      }
+    },
+    "control": {
+      "default": {
+        "$value": "{color.black.60}",
+        "$type": "color",
+        "$description": "ground of what can be clicked or typed into on a panel or form, at rest"
+      },
+      "hover": {
+        "$value": "{color.gray.00}",
+        "$type": "color",
+        "$description": "the same, under the pointer"
+      },
+      "active": {
+        "$value": "{color.gray.00}",
+        "$type": "color",
+        "$description": "the same, focused, pressed or open"
       }
     }
   },
@@ -174,6 +191,27 @@
       "$value": "{ink.muted}",
       "$type": "color",
       "$description": "outline colour of a step at rest (its width: stroke.vocab)"
+    },
+    "control": {
+      "default": {
+        "$value": "{color.gray.00}",
+        "$type": "color",
+        "$description": "outline of what can be clicked or typed into, in every state (its ground: surface.control)"
+      }
+    }
+  },
+  "color": {
+    "divider": {
+      "panel": {
+        "$value": "{surface.page}",
+        "$type": "color",
+        "$description": "static divider on a panel or form"
+      },
+      "page": {
+        "$value": "{surface.panel}",
+        "$type": "color",
+        "$description": "static divider lying on the page"
+      }
     }
   }
 }

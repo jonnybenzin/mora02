@@ -74,7 +74,7 @@ html.is-phone[data-side="left"], .is-phone[data-side="left"]:not(#_) body.screen
 /* ── a screen's own header: in one or two lines, as high as it needs ── */
 .is-phone:not(#_) .page > .main > .row > .body > .header { right: 0; height: auto; min-height: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-008) var(--space-012); padding: var(--space-012) var(--phone-gap); box-sizing: border-box; background: var(--surface-page); }
 .is-phone:not(#_) .page > .main > .row > .body > .header.is-empty { visibility: hidden; padding-block: 0; }
-.is-phone:not(#_) .page > .main > .row > .body > .header::before { display: none; }
+.is-phone:not(#_) .page > .main > .row > .body > .header > .static-gradient { display: none; }   /* the phone's header is a closed ground of its own */
 .is-phone:not(#_) .body > .header > .title { flex: 1 1 0; min-width: 0; width: auto; height: auto; order: 1; align-items: flex-start; }
 .is-phone:not(#_) .body > .header > .action { flex: 0 0 auto; width: auto; height: auto; order: 2; }
 .is-phone:not(#_) .body > .header > .switch { flex: 1 1 100%; width: 100%; height: auto; order: 3; justify-content: flex-start; }

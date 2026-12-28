@@ -291,6 +291,20 @@
       "$type": "shadow",
       "$description": "glow in the blue fill colour: something is live (a running run, an active badge)"
     },
+    "white": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "0",
+          "blur": "{glow.blur}",
+          "spread": "3",
+          "color": "{color.gray.60}",
+          "inset": false
+        }
+      ],
+      "$type": "shadow",
+      "$description": "glow in the blue fill colour: something is live (a running run, an active badge)"
+    },
     "purple": {
       "$value": [
         {

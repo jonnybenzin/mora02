@@ -22,14 +22,13 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
 }
-body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .footer > .fade {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 0%, var(--color-gray-10) 85%);
-  display: none;
-  align-items: center;
-  justify-content: center;
+body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .footer > .static-gradient {
+  min-width: 0;
   align-self: stretch;
+  width: auto;
   height: 80px;
-  overflow: hidden;
+  --fade-turn: 180deg;
+  display: none;
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
   background: var(--surface-page);
@@ -73,7 +72,6 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row {
   display: flex;
@@ -108,7 +106,6 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .col > .library > .view {
   display: flex;
@@ -129,7 +126,7 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .static-divider {
   min-width: 0;
-  width: 2px;
+  width: var(--icon-dot-mini);
   align-self: stretch;
   height: auto;
 }
@@ -279,7 +276,6 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .animation > .mixers {
   display: flex;
@@ -366,7 +362,7 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .animation > .look > .static-divider {
   min-width: 0;
-  width: 2px;
+  width: var(--icon-dot-mini);
   align-self: stretch;
   height: auto;
 }
@@ -382,7 +378,7 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .static-divider {
   min-width: 0;
-  width: 2px;
+  width: var(--icon-dot-mini);
   align-self: stretch;
   height: auto;
 }
@@ -685,7 +681,6 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .workspace > .picture > .text {
   display: flex;

@@ -12,14 +12,12 @@ body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > 
   overflow: hidden;
   display: none;
 }
-body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .fade {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 0%, var(--color-gray-10) 85%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .static-gradient {
+  min-width: 0;
   align-self: stretch;
+  width: auto;
   height: 80px;
-  overflow: hidden;
+  --fade-turn: 180deg;
 }
 body[data-screen="chat"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
   background: var(--surface-page);

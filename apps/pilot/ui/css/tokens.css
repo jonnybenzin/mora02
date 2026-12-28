@@ -60,6 +60,8 @@
   --glow-purple-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-purple-60));
   --glow-red: 0px 0px var(--glow-blur) 3px var(--color-red-60);
   --glow-red-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-red-60));
+  --glow-white: 0px 0px var(--glow-blur) 3px var(--color-gray-60);
+  --glow-white-filter: drop-shadow(0px 0px calc(var(--glow-blur) / 2) var(--color-gray-60));
   --radius-trigger: var(--radius-sm);
   --shadow-1: 0px 0px 8px 0px rgba(0, 0, 0, 0.50);
   --shadow-1-filter: drop-shadow(0px 0px calc(8px / 2) rgba(0, 0, 0, 0.50));
@@ -128,10 +130,16 @@
   --width-page-chat: 880px;
   --width-page-read: 760px;
   /* set: semantic */
+  --color-divider-page: var(--surface-panel);
+  --color-divider-panel: var(--surface-page);
+  --outline-control-default: var(--color-gray-00);
   --outline-vocab: var(--ink-muted);
-  --surface-vocab-large: var(--color-black-40);
-  --surface-vocab-medium: var(--color-black-60);
-  --surface-vocab-mini: var(--color-gray-15);
+  --surface-control-active: var(--color-gray-00);
+  --surface-control-default: var(--color-black-60);
+  --surface-control-hover: var(--color-gray-00);
+  --surface-vocab-large: var(--surface-panel);
+  --surface-vocab-medium: var(--surface-panel);
+  --surface-vocab-mini: var(--surface-panel);
   --text-body-color: var(--ink-primary);
   --text-code-builtin-color: var(--color-blue-60);
   --text-code-color: var(--ink-primary);
@@ -161,7 +169,7 @@
   --ink-primary: var(--color-gray-85);
   --ink-secondary: var(--color-gray-60);
   --surface-page: var(--color-gray-10);
-  --surface-panel: var(--color-gray-15);
+  --surface-panel: var(--color-gray-05);
   --surface-scrim: var(--color-black-60);
   /* set: motion */
   --curve-enter-x1: 0;

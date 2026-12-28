@@ -156,11 +156,6 @@ body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-v
 .lab-chain .media.lab-many > .picture { aspect-ratio: 1; min-width: 0; width: auto; height: auto; background-size: cover; background-position: center; cursor: pointer; }
 .lab-chain .stage--audio > .media { flex-direction: column; row-gap: var(--space-016); }
 .lab-chain .stage--audio > .media > audio { display: block; width: 100%; }
-/* the chain scrolls under the header and fades out there, so the switch stands on a
-   closed ground (the lab page's own header does the same) */
-body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header::before { content: ""; position: absolute; inset: 0 0 -40px 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, var(--surface-page) 50%, color-mix(in srgb, var(--surface-page) 0%, transparent) 100%); }
-
 /* Not drawn: the list of a collecting step's inputs while it is used (vocab-lab.js,
    showInputs). The menu that adds an input is a source field's own, of which only the
    menu shows, below the trigger; a row that is carried lies above the others; the grip

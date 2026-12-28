@@ -85,14 +85,12 @@
   position: relative;
 }
 .page > .main > .row > .body > .header {
-  background: linear-gradient(180deg, var(--color-gray-10) 15%, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 100%);
   padding: var(--space-004) var(--space-040);
   display: flex;
   align-items: center;
   justify-content: space-between;
   align-self: stretch;
   height: 80px;
-  overflow: hidden;
   position: relative;
   z-index: 1;
 }
@@ -112,6 +110,20 @@
 .page > .main > .row > .body > .header > .breadcrumb > .nav-breadcrumb {
   height: 24px;
   --mark-size: var(--icon-esm);
+}
+.page > .main > .row > .body > .header > .static-gradient {
+  min-width: 0;
+  width: auto;
+  height: 80px;
+  align-self: auto;
+  --fade-turn: 180deg;
+  position: absolute;
+  z-index: -1;
+  margin: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  pointer-events: none;
 }
 .page > .main > .row > .body > .footer {
   display: flex;
@@ -190,6 +202,7 @@
   right: 0;
   top: 0;
   bottom: 40px;
+  pointer-events: none;
 }
 .sidebar > .menu > .header {
   display: flex;
@@ -220,7 +233,6 @@
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 .sidebar > .menu > .list {
   min-width: 0;
@@ -268,7 +280,7 @@
 }
 .sidebar > .static-divider {
   min-width: 0;
-  width: 2px;
+  width: var(--icon-dot-mini);
   align-self: stretch;
   height: auto;
 }
@@ -4032,6 +4044,9 @@
 }
 
 /* from vocab.default.large (image.generate) */
+.vocab--large[data-form="image.generate"] > .panel {
+  background: rgba(0, 0, 0, 0.4);
+}
 .vocab--large[data-form="image.generate"] > .panel > .cols > .col > .row-pulldown-third,
 .vocab--large[data-form="video.generate"] > .panel > .cols > .col > .row-value-double,
 .vocab--large[data-form="image.render"] > .panel > .cols > .col > .row-pulldown-third,
@@ -7035,6 +7050,7 @@
 /* from list.default */
 .list {
   padding-bottom: 0;
+  outline: 0 solid transparent;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -7046,7 +7062,6 @@
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 .list > .list-row {
   min-width: 0;
@@ -7063,6 +7078,11 @@
 .list--bucket,
 .list--bucketload {
   justify-content: space-between;
+}
+.list--bucket > .static-divider,
+.list--bucketload > .static-divider,
+.list--expander > .static-divider {
+  height: 2px;
 }
 .list--bucket > .list-row.list-row--bucket,
 .list--bucketload > .list-row.list-row--bucketload {
@@ -7186,8 +7206,13 @@
 
 /* from list.default.source */
 .list--source {
-  background: var(--color-black-60);
+  background: var(--surface-control-default);
+  outline: var(--stroke-medium) solid var(--outline-control-default);
+  outline-offset: 0;
   justify-content: space-between;
+}
+.list--source > .static-divider {
+  height: 2px;
 }
 .list--source > .list-row.list-row--source {
   min-width: 0;
@@ -7611,7 +7636,6 @@
 .setting-group > .static-divider {
   min-width: 0;
   width: 325px;
-  height: 2px;
   align-self: auto;
 }
 .setting-group > .setting-row {
@@ -7892,7 +7916,6 @@
   column-gap: var(--space-008);
   align-items: flex-start;
   align-self: stretch;
-  overflow: hidden;
 }
 .chat-composer > .suggestions > .select-chip {
   min-height: auto;
@@ -7967,6 +7990,7 @@
 }
 .chat-composer--command > .field {
   flex-direction: row;
+  overflow: visible;
 }
 .chat-composer--command > .field > .select-chip {
   min-width: 0;

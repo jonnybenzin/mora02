@@ -8,14 +8,12 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .header[data-view="catalogue"] > .breadcrumb {
   display: none;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .footer > .fade {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-gray-10) 0%, transparent) 0%, var(--color-gray-10) 85%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .footer > .static-gradient {
+  min-width: 0;
   align-self: stretch;
+  width: auto;
   height: 80px;
-  overflow: hidden;
+  --fade-turn: 180deg;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .footer > .plate {
   background: var(--surface-page);
@@ -267,7 +265,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards {
   display: flex;
@@ -303,7 +300,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .vocab {
   min-width: 0;
@@ -321,7 +317,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: center;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel {
-  background: var(--surface-vocab-large);
+  background: var(--color-black-40);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
   border-radius: var(--radius-vocab-large);
@@ -607,7 +603,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards {
   display: flex;
@@ -643,7 +638,6 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   min-width: 0;
   align-self: stretch;
   width: auto;
-  height: 2px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .vocab {
   min-width: 0;
@@ -661,7 +655,7 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   align-self: center;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runner"] > .board > .cards > .column > .playground-vocab.playground-vocab--default.tone-large > .panel {
-  background: var(--surface-vocab-large);
+  background: var(--color-black-40);
   padding-top: var(--space-008);
   padding-bottom: var(--space-020);
   border-radius: var(--radius-vocab-large);
