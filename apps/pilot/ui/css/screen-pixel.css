@@ -104,6 +104,9 @@ body[data-screen="pixel"]:not(#_) .frame-tools > .style > .select-pulldown { fle
 body[data-screen="pixel"]:not(#_) .film > .states { display: flex; justify-content: center; align-self: stretch; }
 body[data-screen="pixel"]:not(#_) .timing > .input-slider-labeled { flex: 1 1 0; }
 body[data-screen="pixel"]:not(#_) .timing { column-gap: var(--space-008); }
+/* how the open picture glows: a line of its own under the states' keys */
+body[data-screen="pixel"]:not(#_) .film > .glow-sliders { display: flex; align-self: stretch; column-gap: var(--space-008); padding-inline: var(--space-008); }
+body[data-screen="pixel"]:not(#_) .film > .glow-sliders > .input-slider-labeled { flex: 1 1 0; min-width: 0; }
 body[data-screen="pixel"]:not(#_) .look > .colors { flex: none; }
 body[data-screen="pixel"]:not(#_) .workspace > .static-divider { position: relative; cursor: col-resize; touch-action: none; outline: none; overflow: visible; }
 body[data-screen="pixel"]:not(#_) .workspace > .static-divider::before { content: ""; position: absolute; inset: 0 -7px; }

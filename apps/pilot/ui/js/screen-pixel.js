@@ -64,8 +64,6 @@
     [ui.mixers[6], 'colorVar', 0, 1, 0.05, 'How many pixels take the Mix colour on their way'],
     [ui.mixers[7], 'blur', 0, 6, 1, 'How many ghosts a moving pixel trails'],
     [ui.mixers[8], 'turn', 0, 1, 0.05, 'How many pixels turn where they change direction'],
-    [ui.glow, 'glow', 0, 1, 0.05, 'How bright the glow is'],
-    [ui.glowSize, 'glowSize', 0, 1, 0.05, 'How far the glow reaches'],
   ];
   var FRESH = { duration: 900, hold: 400, stagger: 0.45, zDepth: 1.5, focal: 24, alphaVar: 0.4, depthFade: 0.5, appearFade: 1, colorVar: 0.2, blur: 0, turn: 0.5, glow: 0, glowSize: 0.5, style: 'morph', snap: false, seed: 7 };
   var STYLES = [['morph', 'Morph'], ['morph-left', 'Morph left'], ['morph-right', 'Morph right'], ['morph-up', 'Morph up'], ['morph-down', 'Morph down'],
@@ -117,6 +115,8 @@
     if (f.hold >= 0) t.hold = f.hold;
     if (f.ease) t.ease = f.ease;
     if (f.style) t.style = f.style;
+    if (f.glow >= 0) t.glow = f.glow;
+    if (f.glowSize >= 0) t.glowSize = f.glowSize;
     return { name: f.name || 'frame', t: t, loop: !!f.loop, cells: cells };
   }
   function rowsOf(fr, inks) {
@@ -178,7 +178,7 @@
     W = d.grid.W; H = d.grid.H; typed = { W: W, H: H }; moved = { x: 0, y: 0 }; ui.ratio.value = '';
     frames = d.frames.map(function (f) { return frameOf(f, d.inks); }); delete extra.inks; current = 0;
     motion = Object.assign({}, FRESH, d.motion); play = d.play || 'loop';
-    all = !frames.some(function (f) { return 'duration' in f.t || 'hold' in f.t || 'ease' in f.t || 'style' in f.t; });
+    all = !frames.some(function (f) { return Object.keys(f.t).length; });
     ui.title.value = d.name || ''; opened = saved ? d.name : '';
     base = sameAs(record()); past = []; say(''); note('');
     if (saved) history.replaceState(null, '', location.pathname + location.search + '#' + d.name);   // relative to the address, not to <base>
@@ -502,7 +502,9 @@
     keepDraft(); renderStrip(); drawPaper(); renderFrameSettings();
     var to = shows().indexOf(frames[current]);   // in an icon's states a click on a frame shows the way there
     if (pair) { if (stage.classList.contains('has-pix')) pose(); } else if (play === 'still' && to >= 0 && stage.classList.contains('has-pix')) {
-      window.pixelPlayer.go(stage, homeOf(shows()), true);   // from rest, or the state before it might say how (whoSays)
+      // from rest, or the state before it might say how (whoSays); the way back to rest starts at the other picture
+      var list = shows(), rest = homeOf(list), other = list.findIndex(function (f, k) { return k !== rest && !isState(f.name); });
+      window.pixelPlayer.go(stage, to === rest && other >= 0 ? other : rest, true);
       window.pixelPlayer.go(stage, to);
     }
   }
@@ -615,7 +617,14 @@
     if (f.loop && same.length < 2) frames.splice(++current, 0, { name: f.name, t: Object.assign({}, f.t), loop: true, cells: new Map(f.cells) });
     commit();
   });
-  function moves(fr) { return play !== 'still' || isState(fr.name); }   // a default frame of an icon has no way of its own
+  // the glow is the picture's own, so every frame has it, the one at rest as well: its sliders
+  // stand under the states' keys, not with the look of the whole animation
+  var glows = $('.glow-sliders'), line = glows.previousElementSibling;
+  if (line && line.matches('.static-divider')) line.remove();
+  $('.film .states').after(glows);
+  // The default frame of an icon has no way of its own. Two or more pictures that are no states
+  // (the logo: large, small) are switched by the page: each says how the pixels travel to it.
+  function moves(fr) { return play !== 'still' || isState(fr.name) || frames.filter(function (f) { return !isState(f.name); }).length > 1; }
   function renderFrameSettings() {
     var f = frames[current], key = $('[data-value="' + (isState(f.name) ? f.name : 'default') + '"]', ui.states);
     showKeys(); window.selectSwitchChoose(key);
@@ -628,8 +637,9 @@
     ui.hold.hidden = play === 'still' && !loops(f.name);   // a state stands as long as it lasts
     window.inputSliderSet(ui.duration, !all && f.t.duration ? f.t.duration : motion.duration);
     window.inputSliderSet(ui.hold, !all && f.t.hold >= 0 ? f.t.hold : motion.hold);
+    [[ui.glow, 'glow'], [ui.glowSize, 'glowSize']].forEach(function (s) { window.inputSliderSet(s[0], !all && f.t[s[1]] >= 0 ? f.t[s[1]] : motion[s[1]]); });
   }
-  [[ui.duration, 'duration'], [ui.hold, 'hold']].forEach(function (s) {
+  [[ui.duration, 'duration'], [ui.hold, 'hold'], [ui.glow, 'glow'], [ui.glowSize, 'glowSize']].forEach(function (s) {
     s[0].addEventListener('value-change', function (e) { if (all) motion[s[1]] = e.detail.value; else frames[current].t[s[1]] = e.detail.value; later(); });
   });
   ui.all.addEventListener('change', function () {
@@ -646,6 +656,7 @@
   function later() { runPreview(); clearTimeout(waits); waits = setTimeout(commit, 250); }   // one step back is one drag, not every number on its way
   function range(el, min, max, by, tip) { el.dataset.min = min; el.dataset.max = max; el.dataset.step = by; el.title = tip; el.setAttribute('aria-label', $('.label', el).textContent.trim()); }
   range(ui.duration, 50, 4000, 10, 'The way to the next picture, in ms'); range(ui.hold, 0, 8000, 10, 'How long the picture stands, in ms');
+  range(ui.glow, 0, 1, 0.05, 'How bright this picture glows; with All: every picture'); range(ui.glowSize, 0, 1, 0.05, 'How far the glow reaches');
   KNOBS.forEach(function (k) {
     range(k[0], k[2], k[3], k[4], k[5]);
     k[0].addEventListener('value-change', function (e) { motion[k[1]] = e.detail.value; later(); });
@@ -905,12 +916,13 @@
 
   // ---------------------------------------------------------------- export: one SVG file that plays by itself
   function svgFile() {
-    var list = shows(), used = inksUsed(), inks = [OUT].concat(used.slice(1)).map(hex), glow = Number(motion.glow) || 0;
+    var list = shows(), used = inksUsed(), inks = [OUT].concat(used.slice(1)).map(hex);
+    var glows = list.map(function (f) { return P.glowOf(f.t, motion); }), glow = Math.max.apply(null, glows.map(function (g) { return g[0]; })), glowSize = Math.max.apply(null, glows.map(function (g) { return g[1]; }));
     var sheets = list.map(function (f) {
       return P.sheetFromCells(W, H, Array.from(f.cells).filter(function (c) { return inside(c[0]); }).map(function (c) { var p = at(c[0]); return [p[0], p[1], Math.max(0, used.indexOf(c[1]))]; }), f.name);
     });
     var film = Object.assign({}, motion, { gridW: W, gridH: H, palette: (motion.palette || []).map(hex), times: list.map(function (f) { return f.t; }) });
-    var out = { cell: 10, color: hex(OUT), bg: hex(bg) || undefined, inks: inks, glow: glow, glowSize: motion.glowSize, glowColor: hex(motion.glowColor) || '', clip: !!motion.clip, pad: glow ? Math.ceil(motion.glowSize * 4) : 0 };
+    var out = { cell: 10, color: hex(OUT), bg: hex(bg) || undefined, inks: inks, glow: glow, glowSize: glowSize, glowColor: hex(motion.glowColor) || '', clip: !!motion.clip, pad: glow ? Math.ceil(glowSize * 4) : 0 };
     if (sheets.length < 2) return P.toSvg({ W: W, H: H, ghosts: [], rects: sheets[0].cells.map(function (c) { return { x: c.x, y: c.y, s: 1, a: 1, r: 0, c: c.c }; }) }, out);
     return P.toAnimatedSvg(play === 'random' ? P.randomLoop(sheets, film, Math.max(4, sheets.length)) : P.sequence(sheets, film, play !== 'once'), out);
   }

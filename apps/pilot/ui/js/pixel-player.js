@@ -45,6 +45,8 @@
  *                                                    long it stands (in a film; a state stands as long as it lasts),
  *                                                    "ease" "inout" | "linear": the way to it starts and stops softly or not,
  *                                                    "style": how the pixels travel to it (STYLES in pixel-motion.js)
+ *                                                    "glow", "glowSize": how this picture glows, else the motion's; it
+ *                                                    belongs to the picture, not to the way, so the one at rest has it too
  *                                                    "loop": true on a state: it keeps moving while it lasts (below)
  *                                                    "ink" "--color-...": the whole frame in this colour, whatever the
  *                                                    place gives; the pixels blend from one frame's colour to the next
@@ -129,6 +131,7 @@
     return P.sheetFromCells(data.grid.W, data.grid.H, cells, frame.name || 'frame');
   }
   function colour(c) { return c && c.indexOf('--') === 0 ? 'var(' + c + ')' : c; }   // a custom property or a colour as it is
+  function timeOf(f) { return { duration: f.duration, hold: f.hold, ease: f.ease, style: f.style, glow: f.glow, glowSize: f.glowSize }; }   // what a frame says for itself, for the motor
   function frameAt(data, which) {
     if (typeof which === 'number') return Math.max(0, Math.min(data.frames.length - 1, which));
     for (var i = 0; i < data.frames.length; i++) if (data.frames[i].name === which) return i;
@@ -137,6 +140,7 @@
 
   /* One animation on one element. */
   function Run(el, data, P, how) {
+    var self = this;
     this.el = el; this.data = data; this.P = P; this.how = how || {};
     // every colour a pixel can have: the record's inks, or the colour of the place, then the frames' own
     var table = this.table = data.inks && data.inks.length ? data.inks.map(colour) : ['currentColor'];
@@ -150,12 +154,14 @@
     this.svg.setAttribute('viewBox', '0 0 ' + data.grid.W + ' ' + data.grid.H);
     this.svg.style.cssText = 'display:block;flex:none;overflow:visible;margin:auto';
     this.group = document.createElementNS(NS, 'g');
-    var glow = Number(this.motion.glow) || 0;
-    if (glow && P.glowFilter) {
+    // every picture may glow in its own way; the filter has the room of the largest and gets its numbers from glowAs()
+    this.glows = data.frames.map(function (f) { return P.glowOf(f, self.motion); });
+    var most = function (k) { return Math.max.apply(null, self.glows.map(function (g) { return g[k]; })); };
+    if (most(0)) {
       var id = 'pix-glow-' + (++uid), defs = document.createElementNS(NS, 'defs');
-      defs.innerHTML = P.glowFilter(id, 1, glow, Number(this.motion.glowSize) || 0.5, [data.grid.W, data.grid.H], colour(this.motion.glowColor));
+      defs.innerHTML = P.glowFilter(id, 1, most(0), most(1), [data.grid.W, data.grid.H], colour(this.motion.glowColor));
       this.svg.appendChild(defs);
-      this.group.setAttribute('filter', 'url(#' + id + ')');
+      this.halo = { on: this.group, url: 'url(#' + id + ')', grow: defs.querySelector('feMorphology'), blur: defs.querySelector('feGaussianBlur'), gain: defs.querySelector('feFuncA') };
     }
     this.svg.appendChild(this.group);
     if (this.motion.clip) {   // cut at the grid, inside the glow: the pixels end there, their halo does not
@@ -203,7 +209,6 @@
       this.svg.style.cssText = 'display:block;overflow:visible;position:absolute;left:' + spot.x + 'px;top:' + spot.y + 'px;margin:0';
       if (ink) this.svg.style.color = ink;
     }
-    var self = this;
     // the room may change (a panel opens, a window is dragged): the picture follows in whole pixels
     this.sizes = 'ResizeObserver' in window ? new ResizeObserver(function () { self.fit(); }) : null;
     if (this.sizes) this.sizes.observe(el);
@@ -288,6 +293,7 @@
   };
   Run.prototype.draw = function (f) {
     var i = 0, self = this;
+    this.glowAs(f.glow);
     this.pool(f.ghosts.reduce(function (s, g) { return s + g.length; }, 0) + f.rects.length);
     f.ghosts.concat([f.rects]).forEach(function (layer) {
       layer.forEach(function (r) {
@@ -302,10 +308,19 @@
       });
     });
   };
+  Run.prototype.glowAs = function (g) {   // [strength, size]; without light there is no filter, the pixels stay sharp
+    this.glowing = g;
+    var h = this.halo, key = g.join(); if (!h || h.is === key) return;
+    h.is = key;
+    if (!(g[0] > 0)) { h.on.removeAttribute('filter'); return; }
+    var n = this.P.glowNumbers(1, g[0], g[1]);
+    h.grow.setAttribute('radius', n.grow); h.blur.setAttribute('stdDeviation', n.radius); h.gain.setAttribute('slope', n.gain);
+    h.on.setAttribute('filter', h.url);
+  };
   // one picture at rest: its pixels as they are, no motor needed
   Run.prototype.rest = function (i) {
     var sh = this.sheets[i] || this.sheets[0], self = this;
-    this.stop(); this.shown = i;
+    this.stop(); this.shown = i; this.glowAs(this.glows[i] || this.glows[0]);
     this.pool(sh.cells.length);
     sh.cells.forEach(function (c, k) {
       var el = self.rects[k];
@@ -321,7 +336,7 @@
     for (var k = 0; k < frames.length; k++) { var j = (i + k) % frames.length; if (frames[j].name === name) round.push(j); }
     if (!round.some(function (j) { return frames[j].loop; })) return;
     if (round.length < 2) return;   // one picture has nowhere to go: it stands
-    var times = round.map(function (j) { return { duration: frames[j].duration, hold: frames[j].hold, ease: frames[j].ease, style: frames[j].style }; });
+    var times = round.map(function (j) { return timeOf(frames[j]); });
     var seq = this.P.sequence(round.map(function (j) { return self.sheets[j]; }), Object.assign({}, this.motion, { times: times }), true);
     this.run(seq, i);
     this.swings = true;
@@ -351,7 +366,7 @@
   Run.prototype.begin = function () {
     var play = this.data.play || 'loop', n = this.sheets.length;
     if (n < 2 || play === 'still' || (calm && calm.matches)) { this.rest(this.home()); return; }
-    var film = Object.assign({}, this.motion, { times: this.data.frames.map(function (f) { return { duration: f.duration, hold: f.hold, ease: f.ease, style: f.style }; }) });
+    var film = Object.assign({}, this.motion, { times: this.data.frames.map(timeOf) });
     if (play === 'random') this.run(this.P.randomLoop(this.sheets, film, Math.max(4, n)), 0);
     else this.run(this.P.sequence(this.sheets, film, play !== 'once'), n - 1);
   };
@@ -374,7 +389,9 @@
       var ms = self.P.travelMs(self.data.frames[from], self.data.frames[to], self.motion.duration);
       var ease = self.P.travelEase(self.data.frames[from], self.data.frames[to], self.motion.ease || 'inout');
       var style = self.P.travelStyle(self.data.frames[from], self.data.frames[to], self.motion.style);
-      self.run(self.P.sequence([moving ? self.midway() : self.sheets[from], self.sheets[to]], Object.assign({}, self.motion, { duration: ms, ease: ease, style: style }), false), to);
+      // the glow goes from what shows now to the picture's; the rest is said for the whole way above
+      var light = function (g) { return { glow: g[0], glowSize: g[1] }; }, times = [light(moving && self.glowing || self.glows[from]), light(self.glows[to])];
+      self.run(self.P.sequence([moving ? self.midway() : self.sheets[from], self.sheets[to]], Object.assign({}, self.motion, { duration: ms, ease: ease, style: style, times: times }), false), to);
       self.from = moving ? -1 : from;
     });
   };

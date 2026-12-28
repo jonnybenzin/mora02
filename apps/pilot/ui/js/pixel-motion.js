@@ -444,11 +444,23 @@
   // Plans from sheet to sheet; with loop the last one returns to the first.
   // Track order is carried over so rect i of plan k+1 starts where rect i of
   // plan k ended: an exported rectangle pool never jumps.
-  // opts.times, one entry a sheet: { duration, hold, ease, style }, the way to that sheet, how long it
+  // opts.times, one entry a sheet: { duration, hold, ease, style, glow, glowSize }, the way to that sheet, how long it
   // stands, how the way starts and stops and how the pixels travel; what an entry leaves out is the motion's. Only these may differ from picture
   // to picture, the rest of the motion is one for the whole film. A film that does not loop
   // starts on its first sheet, so that one's own hold comes before everything.
+  // The glow belongs to the picture itself, also to the one a film starts on; on the way it blends.
   const own = (value, least, other) => (Number.isFinite(value) && value >= least ? value : other);
+  // how a picture glows: [strength, size], its own or the motion's
+  function glowOf(entry, motion) {
+    const pick = (k, other) => own((entry || {})[k], 0, own(Number((motion || {})[k] ?? NaN), 0, other));
+    return [pick("glow", 0), pick("glowSize", 0.5)];
+  }
+  // between two pictures: a halo that comes or goes keeps its size, only its light changes
+  function glowMix([g0, s0], [g1, s1], p) {
+    if (!g0) s0 = s1;
+    if (!g1) s1 = s0;
+    return [g0 + (g1 - g0) * p, s0 + (s1 - s0) * p];
+  }
   function sequence(sheets, opts = {}, loop = true) {
     const o = { ...DEFAULTS, ...opts };
     const base = seedOf(o.seed);
@@ -468,6 +480,7 @@
     for (let i = 0; i < n; i++) {
       const t = (o.times || [])[(i + 1) % sh.length] || {};
       const pl = plan(sh[i], sh[(i + 1) % sh.length], { ...o, duration: own(t.duration, 1, o.duration), hold: own(t.hold, 0, o.hold), ease: EASE[t.ease] ? t.ease : o.ease, style: STYLES.includes(t.style) ? t.style : o.style, seed: (base + i * 7919) >>> 0 });
+      pl.glow = [glowOf((o.times || [])[i], o), glowOf(t, o)];
       if (plans.length) carryOver(plans[plans.length - 1], pl);
       plans.push(pl);
     }
@@ -523,7 +536,9 @@
       const len = pl.opts.duration + pl.opts.hold;
       if (t < len || pl === seq.plans[seq.plans.length - 1]) {
         const local = clamp01(t / pl.opts.duration);
-        return padFrame(frameSparse(pl, local), pl.pool);
+        const f = padFrame(frameSparse(pl, local), pl.pool);
+        f.glow = glowMix(pl.glow[0], pl.glow[1], (EASE[pl.opts.ease] || EASE.inout)(local));
+        return f;
       }
       t -= len;
     }
@@ -585,21 +600,25 @@
   // side. Without it the room is three times the pixels' own box, and a flat picture (a
   // dash, one cell high) has its halo cut off above and below.
   // `color`: the halo in one colour of its own; without it every pixel glows in its own.
-  function glowFilter(id, cell, glow, size = 0.5, grid = null, color = "") {
+  // `film`: a list of [strength, size] and the function that writes an <animate> for the
+  // three numbers, where the glow changes; glow and size are then the largest of them.
+  const glowNumbers = (cell, glow, size) => ({ grow: fmt(size * cell * 0.08), radius: fmt(Math.max(0.1, size * cell * 1.2)),
+    gain: fmt(glow) });   // gain, the halo's alpha: the blurred copy at this share of its own alpha
+  function glowFilter(id, cell, glow, size = 0.5, grid = null, color = "", film = null) {
     if (!glow) return "";
-    const grow = fmt(size * cell * 0.08), radius = fmt(Math.max(0.1, size * cell * 1.2));
-    const gain = fmt(glow); // halo alpha: the blurred copy at this share of its own alpha
+    const { grow, radius, gain } = glowNumbers(cell, glow, size);
+    const end = (tag, name, key) => (film ? `>${film.anim(name, film.list.map((g) => glowNumbers(cell, g[0], g[1])[key]))}</${tag}>` : "/>");
     const reach = Math.ceil(size * 4 + 2) * cell; // three deviations and the growth, and what depth adds
     const room = grid ? `filterUnits="userSpaceOnUse" x="${-reach}" y="${-reach}" width="${grid[0] * cell + 2 * reach}" height="${grid[1] * cell + 2 * reach}"`
       : 'x="-100%" y="-100%" width="300%" height="300%"';
-    return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"/><feGaussianBlur in="d" stdDeviation="${radius}" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"/></feComponentTransfer>${color ? `<feFlood flood-color="${color}" result="c"/><feComposite in="c" in2="h" operator="in" result="h"/>` : ""}<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"${end("feMorphology", "radius", "grow")}<feGaussianBlur in="d" stdDeviation="${radius}" result="b"${end("feGaussianBlur", "stdDeviation", "radius")}<feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"${end("feFuncA", "slope", "gain")}</feComponentTransfer>${color ? `<feFlood flood-color="${color}" result="c"/><feComposite in="c" in2="h" operator="in" result="h"/>` : ""}<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   }
   // `clip`: a pixel is seen inside the grid only. The cut lies inside the glow, so the halo
   // is made from what is left and still reaches out over the edge.
-  const wrap = (f, body, bg, glow, glowSize, glowColor, clip) => {
+  const wrap = (f, body, bg, glow, glowSize, glowColor, clip, glowFilm) => {
     const cut = clip && f.gw ? `<clipPath id="grid"><rect width="${f.gw}" height="${f.gh}"/></clipPath>` : "";
     if (cut) body = `<g clip-path="url(#grid)">${body}</g>`;
-    const filt = glowFilter("glow", f.cell || 1, glow, glowSize, null, glowColor);
+    const filt = glowFilter("glow", f.cell || 1, glow, glowSize, null, glowColor, glowFilm);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.width} ${f.height}" width="${f.width}" height="${f.height}" shape-rendering="crispEdges">${filt || cut ? `<defs>${filt}${cut}</defs>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}<g transform="translate(${f.ox},${f.oy})"${filt ? ' filter="url(#glow)"' : ""}>${body}</g></svg>`;
   };
 
@@ -664,7 +683,11 @@
     let body = "";
     for (let k = 0; k < (seq.opts.blur | 0); k++) body += rectFor((f) => f.ghosts[k], true);
     body += rectFor((f) => f.rects, false);
-    return wrap(ft, body, opts.bg, opts.glow, opts.glowSize, opts.glowColor, opts.clip);
+    // every picture may glow in its own way: the filter's numbers are animated like the pixels
+    const list = frames.map((f) => f.glow), changes = seq.opts.times && list.some((g) => g[0] !== list[0][0] || g[1] !== list[0][1]);
+    const most = (k) => Math.max(...list.map((g) => g[k]));
+    return changes ? wrap(ft, body, opts.bg, most(0), most(1), opts.glowColor, opts.clip, { list, anim })
+      : wrap(ft, body, opts.bg, opts.glow, opts.glowSize, opts.glowColor, opts.clip);
   }
 
   // A contact sheet: n stills of the sequence side by side (for checking).
@@ -680,7 +703,7 @@
     return wrap({ width: n * ft.width + (n - 1) * gap, height: ft.height, ox: 0, oy: 0, cell: ft.cell }, parts.join(""), opts.bg, opts.glow, opts.glowSize);
   }
 
-  const api = { STATES, STYLES, travelMs, travelEase, travelStyle, rng, seedOf, FONT, DEFAULTS, glowFilter, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
+  const api = { STATES, STYLES, travelMs, travelEase, travelStyle, rng, seedOf, FONT, DEFAULTS, glowFilter, glowNumbers, glowOf, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
 
   // ---------------------------------------------------------------- Node CLI
   // node pixel-motion.js --from MORA02 --to M2 --out film.svg [--strip 6] [--seed 7]
