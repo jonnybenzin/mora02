@@ -1043,9 +1043,6 @@
   color: var(--color-red-60);
   align-self: flex-end;
 }
-.gate--large.tone-red.is-done > .panel > .output > .body > .meta > .approval > .stamp {
-  color: var(--color-gray-00);
-}
 
 /* from gate.busy.medium */
 .gate--medium[aria-busy=true] > .body,
