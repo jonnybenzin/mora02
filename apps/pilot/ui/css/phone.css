@@ -17,8 +17,8 @@ html.is-phone, .is-phone body.screen { overflow: clip; overscroll-behavior: none
 .phone-icons { display: flex; margin-left: auto; }
 /* m and 2 side by side, five by eleven of the logo's own squares */
 .phone-logo { display: block; width: 44px; height: 20px; margin-left: var(--space-004); background: var(--ink-primary); -webkit-mask: url(../icons/logo-m2-horizontal.svg) center / contain no-repeat; mask: url(../icons/logo-m2-horizontal.svg) center / contain no-repeat; }
-.phone-bucket.has-news::after { content: ""; position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--tone-blue-line, #1ca0ff); }
-.phone-bucket[aria-expanded="true"].has-news::after { display: none; }
+.phone-icons > .has-news::after { content: ""; position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--tone-blue-line, #1ca0ff); }
+.phone-icons > .has-news[aria-expanded="true"]::after { display: none; }
 
 /* ── one page, two sides: all three move as one ── */
 .is-phone:not(#_) body.screen > .page { position: relative; display: block; width: 100%; height: 100dvh; box-sizing: border-box; padding-top: var(--phone-bar-h);
@@ -236,6 +236,11 @@ html.is-phone[data-side="left"], .is-phone[data-side="left"]:not(#_) body.screen
 .is-phone:not(#_) .vocab--command .stage, .is-phone:not(#_) .vocab--command .stage > .body { width: 100%; min-width: 0; max-width: 100%; }
 .is-phone:not(#_) .vocab--command .stage--loader { height: auto; min-height: 0; }
 .is-phone:not(#_) .vocab--command .stage--loader > .body { flex: 1 1 auto; height: auto; aspect-ratio: 1; }
+/* what a stop shows is drawn 560 px wide: here it has the gate's width, a picture stays as square as drawn */
+.is-phone:not(#_) .gate .stage, .is-phone:not(#_) .gate .stage > .media { width: 100%; min-width: 0; max-width: 100%; }
+.is-phone:not(#_) .gate .stage:not([class*="stage--"]) { height: auto; aspect-ratio: 1; }
+.is-phone:not(#_) .gate .setting-values :is(.table, .row) { width: 100%; min-width: 0; max-width: 100%; }
+.is-phone:not(#_) .gate .setting-values .row > .value { flex: 1 1 0; min-width: 0; }
 .is-phone:not(#_) :is(.vocab, .gate) .static-divider { max-width: 100%; }
 .is-phone:not(#_) :is(.vocab, .gate) .col { max-width: 100%; min-width: min(320px, 100%); box-sizing: border-box; }   /* below 320 px of room it gives way, it does not stand beside another */
 .is-phone:not(#_) :is(.vocab, .gate) .cell-field > .select-switch--compact { flex-wrap: wrap; max-width: 100%; row-gap: var(--space-004); border-radius: var(--radius-md); justify-content: flex-end; }

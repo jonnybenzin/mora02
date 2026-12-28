@@ -777,7 +777,11 @@
     sidebarBox.insertBefore(sidebar, sidebarBox.firstChild);
     // The drawing knows the folded sidebar as a variant; the lab's switch is data-vocabs
     // (buttons, the grip, a test), so the variant follows it from one place.
-    var follow = function () { sidebar.classList.toggle(SIDEBAR + '--closed', lab.dataset.vocabs === 'closed'); };
+    var follow = function () {
+      var shut = lab.dataset.vocabs === 'closed', head = q(':scope > .header', sidebar);
+      sidebar.classList.toggle(SIDEBAR + '--closed', shut);
+      if (head) head.setAttribute('aria-expanded', String(!shut));   // open: its pixel icon draws its open picture
+    };
     new MutationObserver(follow).observe(lab, { attributes: true, attributeFilter: ['data-vocabs'] });
     follow();
     // not drawn: the folded sidebar opens on a click anywhere, the open one folds on its header
@@ -1943,8 +1947,27 @@
       if (same && isLarge(el)) { fillMade(el); return; }   // the same state with a result that came since
       el = setState(el, state, state === 'failed' && now.error ? { text: now.error } : null);
       // a stop that starts to wait opens by itself: it shows what is to be decided, and its two actions
-      if (op.gate && state === 'busy' && !isLarge(el)) swapFace(el, true).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (op.gate && state === 'busy' && !isLarge(el)) { swapFace(el, true); toGate(); }
     });
+  }
+  /* The stop that waits, in the middle of the canvas (user 2026-12-28); one that is higher
+     than the canvas stands with its end in view, where its two actions are. The pictures of
+     the steps above come later and push it down: it is followed until the chain keeps its
+     size, and left alone as soon as a person scrolls. */
+  var following = null;
+  function toGate() {
+    var gate = steps().filter(function (el) { return OPS[el.dataset.op].gate && el.dataset.state === 'busy'; })[0];
+    if (following) following();
+    if (!gate) return false;
+    var hands = ['wheel', 'touchstart', 'pointerdown', 'keydown'], timer = 0;
+    // the canvas keeps the room of the header and the footer clear itself (scroll-padding, screen.css)
+    var bring = function () { gate.scrollIntoView({ block: gate.offsetHeight > canvas.clientHeight ? 'end' : 'center', behavior: 'smooth' }); };
+    var sizes = new ResizeObserver(function () { bring(); clearTimeout(timer); timer = setTimeout(stop, 3000); });
+    function stop() { clearTimeout(timer); sizes.disconnect(); hands.forEach(function (h) { document.removeEventListener(h, stop, true); }); following = null; }
+    following = stop;
+    hands.forEach(function (h) { document.addEventListener(h, stop, true); });
+    sizes.observe(chain); sizes.observe(gate);   // says the size it has now, too: the first bring
+    return true;
   }
   function chooseMode(mode) {
     var key = q('.lab-switch .select-switch-option[data-value="' + mode + '"], .lab-head .select-switch-option[data-value="' + mode + '"]');
@@ -1979,7 +2002,7 @@
   window.vocabLab = {
     // hosted: a flow into the chain, the chain as a flow's steps, a run's states on it, the mode
     ops: function () { return OPS; },
-    load: loadFlow, flow: flowOf, show: showRun, mode: chooseMode,
+    load: loadFlow, flow: flowOf, show: showRun, mode: chooseMode, toGate: toGate,
     host: function (hooks) { HOST = hooks || {}; },
     // the canvas has its size only once its view is shown: the scrollbar's width, the pills' even widths
     measure: function () {

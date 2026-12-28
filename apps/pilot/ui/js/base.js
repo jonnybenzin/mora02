@@ -389,40 +389,30 @@
   // the floating icon column: how far from the row's right edge the content must stop
   var row = document.querySelector('.page > .main > .row'), icons = row && row.querySelector(':scope > .iconsright');
   if (icons) {
-    var barNow = 0, barRoom = 0;   // the scrollbar's width while it shows, and the room kept for it
     var measure = function () {
-      // how far the zones stop short of the row's edge: the column and the room of the
-      // scrollbar, whether the bar shows or not - so nothing but the icons moves when it comes
-      var wide = Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left) - barNow + barRoom) + 'px';
-      document.body.style.setProperty('--shell-icons-w', wide);
-      // The header is a line of its own above the column's icons (they start below it): it
-      // keeps the width it has beside the bare icons and does not give way when the bucket
-      // or the feedback form opens under it - the model switch stays where it stands (user 2026-12-19). The
-      // content and the footer do make room, as the builder's canvas does for its sidebar.
-      if (!icons.classList.contains('has-panel-open')) document.body.style.setProperty('--shell-icons-rest-w', wide);
+      // How far the zones stop short of the row's edge: the column of icons and the room beside
+      // it. An open panel (bucket, inbox, feedback) lies over the page and moves nothing in it
+      // (user 2026-12-28); only the drawers of steps, tools and skills make the page give way.
+      if (icons.classList.contains('has-panel-open')) return;
+      document.body.style.setProperty('--shell-icons-w', Math.max(0, Math.round(row.getBoundingClientRect().right - icons.getBoundingClientRect().left)) + 'px');
     };
     new ResizeObserver(measure).observe(icons); new ResizeObserver(measure).observe(row); measure();
-    // The scrollbar of the content box: the icon column stands left of it, at the row's edge
-    // while there is none (css/screen.css, --scrollbar-w). The box keeps the bar's room at
-    // all times (scrollbar-gutter), so what is read does not get wider and jump when the bar
-    // goes - a filter that leaves five rows did that (user 2026-12-21); --scrollbar-room is
-    // that room. A screen may hold one content box per view; the one shown counts. Whether it
-    // scrolls changes with what it holds, so its children are watched as well as the box.
+    // The scrollbar of the content box: the box keeps the bar's room at all times
+    // (scrollbar-gutter), so what is read does not jump when the bar comes or goes (user
+    // 2026-12-21), and the icon column stands left of that room whether the bar shows or not.
+    // At the row's edge while there was none, it moved to and fro on every way from a page
+    // that scrolls to one that does not (user 2026-12-28). A screen may hold one content box
+    // per view; the one shown counts.
     var boxes = row.querySelectorAll(':scope > .body > .content');
     var bar = function () {
-      var room = 0, now = 0;
-      boxes.forEach(function (c) {
-        if (!c.offsetWidth) return;
-        room = Math.max(room, c.offsetWidth - c.clientWidth);
-        if (c.scrollHeight > c.clientHeight) now = Math.max(now, c.offsetWidth - c.clientWidth);
-      });
-      barNow = now; barRoom = room;
-      document.body.style.setProperty('--scrollbar-w', now + 'px');
+      var room = 0;
+      boxes.forEach(function (c) { if (c.offsetWidth) room = Math.max(room, c.offsetWidth - c.clientWidth); });
+      document.body.style.setProperty('--scrollbar-w', room + 'px');
       document.body.style.setProperty('--scrollbar-room', room + 'px');
       measure();
     };
     var barWatch = new ResizeObserver(bar);
-    boxes.forEach(function (c) { barWatch.observe(c); Array.prototype.forEach.call(c.children, function (k) { barWatch.observe(k); }); });
+    boxes.forEach(function (c) { barWatch.observe(c); });
     bar();
   }
 })();
@@ -1077,15 +1067,28 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
 /* The sidebar folds on its collapse trigger. `sidebar--collapsed` is the drawn variant
  * (sidebar.default.collapsed in Penpot); the menu entries swap to their icon-only variant
  * (nav-menu.default.icon) here, because an instance's variant lives in its markup, not in
- * the sidebar's CSS. The logos and the view drawer follow by CSS (eye on / off). */
-document.addEventListener('click', function (e) {
-  var t = e.target.closest('.sidebar > .collapse .trigger');
-  if (!t) return;
-  var sb = t.closest('.sidebar');
-  var on = sb.classList.toggle('sidebar--collapsed');
-  sb.querySelectorAll('.nav-menu').forEach(function (m) { m.classList.toggle('nav-menu--icon', on); });
-  pressTrigger(t);
-});
+ * the sidebar's CSS. The logos and the view drawer follow by CSS (eye on / off).
+ * Folded, it stays folded on the page one goes to; without that every page came up as it is
+ * drawn, and a click on an icon of the folded menu opened it again (user 2026-12-28). Left
+ * open, a page keeps its drawn state: the pixel studio is drawn folded for its room. */
+(function () {
+  var KEY = 'pilot_menu_folded';
+  function fold(sb, on) {
+    sb.classList.toggle('sidebar--collapsed', on);
+    sb.querySelectorAll('.nav-menu').forEach(function (m) { m.classList.toggle('nav-menu--icon', on); });
+  }
+  function keep(sb) { try { localStorage.setItem(KEY, sb.classList.contains('sidebar--collapsed') ? '1' : ''); } catch (e) { /* no storage: as drawn */ } }
+  document.addEventListener('click', function (e) {
+    var sb = e.target.closest && e.target.closest('.sidebar'); if (!sb) return;
+    var t = e.target.closest('.sidebar > .collapse .trigger');
+    if (t) { fold(sb, !sb.classList.contains('sidebar--collapsed')); pressTrigger(t); }
+    if (!document.documentElement.classList.contains('is-phone')) keep(sb);   // a phone's menu is a sheet, it does not fold
+  });
+  // before the first paint; the width is NARROW of js/phone.js, which has not run yet
+  var own = document.querySelector('.page > .sidebar'), kept = '';
+  try { kept = localStorage.getItem(KEY); } catch (e) { /* as drawn */ }
+  if (own && kept && !own.classList.contains('sidebar--collapsed') && !window.matchMedia('(max-width: 768px), (max-height: 500px) and (pointer: coarse)').matches) fold(own, true);
+})();
 
 /* input-value: a number that is stepped or typed. The triggers (chevron-up, chevron-down)
  * and the arrow keys step it; typing takes digits and one decimal mark only, so the unit
@@ -1247,6 +1250,9 @@ document.addEventListener('click', function (e) {
  *
  * window.drawnDoc() is the gallery as a document, fetched once: it holds every component
  * as it is compiled, and a page takes from it what it shows only on demand.
+ * window.drawnRows(list, entries, fill) fills a drawn list, one row per entry.
+ * window.drawnNews(notify, label) gives the drawn notify the icon of that place: the closed
+ * form of an icon that has something in it.
  * window.drawnWidth(el) gives such a component the width it is drawn in (the gallery holds
  * it at that width; a sidebar takes its width from what holds it). */
 (function () {
@@ -1261,6 +1267,31 @@ document.addEventListener('click', function (e) {
     if (wide) el.style.width = wide[1] + 'px';
     return el;
   };
+  window.drawnNews = function (notify, label) {
+    var dot = notify.cloneNode(true), trigger = dot.querySelector('.trigger'), use = dot.querySelector('use');
+    if (trigger) trigger.setAttribute('aria-label', label);
+    if (use) use.setAttribute('href', 'icons/icons.svg#' + label);
+    return dot;
+  };
+  // one row per entry in a drawn list: the first row is the pattern, the lines keep their rhythm
+  window.drawnRows = function (list, entries, fill) {
+    if (!list._pattern) {
+      var kids = Array.prototype.slice.call(list.children), isLine = function (k) { return k.classList.contains('static-divider'); };
+      list._pattern = { row: kids.filter(function (k) { return !isLine(k); })[0], line: kids.filter(isLine)[0],
+                        first: !!kids.length && isLine(kids[0]), last: kids.length > 1 && isLine(kids[kids.length - 1]) };
+    }
+    var p = list._pattern;
+    list.textContent = '';
+    if (!p.row) return;
+    entries.forEach(function (entry, i) {
+      if (p.line && (i || p.first)) list.appendChild(p.line.cloneNode(true));
+      var row = p.row.cloneNode(true);
+      fill(row, entry, i);
+      list.appendChild(row);
+    });
+    if (p.line && p.last && entries.length) list.appendChild(p.line.cloneNode(true));
+    list.classList.toggle('is-hidden', !entries.length);   // nothing in it: no lines of an empty list
+  };
   var ICON = 40, panels = [];
   // One thing open at the page's edge at a time, also for what a screen holds there
   // beside these panels (the flows screen's sidebar of steps): it asks the open panel to
@@ -1270,6 +1301,24 @@ document.addEventListener('click', function (e) {
     closeAll: function () { panels.forEach(function (p) { if (p.isOpen()) p.close(); }); },
     anyOpen: function () { return panels.some(function (p) { return p.isOpen(); }); }
   };
+  /* What lies over the page goes when one turns back to the page: a click anywhere beside the
+   * open panel closes it, and so does Escape. A click into the panel does not (it holds
+   * fields and buttons), nor one that began in it, nor one that put something into the
+   * bucket. What was written stays, as with the header. On a phone the bar does this. */
+  var from = null, filled = false;
+  function overPage() { return window.iconPanels.anyOpen() && !document.documentElement.classList.contains('is-phone'); }
+  function inColumn(el) { return !!(el && el.closest && el.closest('.iconsright')); }
+  document.addEventListener('pointerdown', function (e) { from = inColumn(e.target); }, true);
+  document.addEventListener('bucket-change', function () { filled = true; });
+  document.addEventListener('click', function (e) {
+    if (!e.isTrusted || from || inColumn(e.target) || !overPage()) return;
+    filled = false;
+    setTimeout(function () { if (!filled && overPage()) window.iconPanels.closeAll(); }, 0);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !overPage() || document.querySelector('.panel-holder .field[aria-expanded="true"]')) return;   // an open pulldown closes first
+    e.stopPropagation(); e.preventDefault(); window.iconPanels.closeAll();
+  }, true);
   window.iconPanel = function (label, how) {
     var shown = null, plain = null, holder = null, closing = null, me = null;
     var grows = 'ResizeObserver' in window ? new ResizeObserver(function () { fit(); }) : null;
@@ -1297,6 +1346,9 @@ document.addEventListener('click', function (e) {
         }
         // one panel at a time: the others go back to their icon
         panels.forEach(function (other) { if (other !== me && other.isOpen()) other.close(); });
+        // the header says that it is open: its pixel icon draws its open picture (pixel-player.js)
+        var head = el.querySelector(':scope > .header'); if (head) head.setAttribute('aria-expanded', 'true');
+        if (window.pixEarly) window.pixEarly(el);
         if (holder.firstElementChild !== el) {
           holder.replaceChildren(el);
           if (grows) { grows.disconnect(); grows.observe(el); }
@@ -1308,6 +1360,7 @@ document.addEventListener('click', function (e) {
         return;
       }
       shown = el;
+      if (window.pixEarly) window.pixEarly(el);   // the drawn icon never shows before its picture
       if (!there) { if (now !== el && now.parentNode) now.replaceWith(el); mark(); return; }
       // closing: the holder shrinks to the icon's size, then the icon takes its place
       var box = holder, done = function () {
@@ -1337,8 +1390,8 @@ document.addEventListener('click', function (e) {
  * its own; this is the same behaviour for any other screen): the header folds it to its
  * icon, the folded one opens on a click anywhere, its left edge is pulled to size it, and
  * pulled narrower than its widest entry (`min` is a selector for them) it folds on release
- * and comes back later at the width it had. One thing is open at this edge at a time: a panel
- * of the icon column that opens folds the drawer, the drawer that opens closes the panel.
+ * and comes back later at the width it had. A panel of the icon column that opens lies over
+ * the drawer and leaves it as it is; the drawer that opens closes the panel.
  * The body carries the state (data-drawer open / closed) and the width (--edge-drawer-w);
  * css/screen.css makes the room. A view that has no drawer hides it by its own rule. */
 window.edgeDrawer = function (el, how) {
@@ -1379,12 +1432,10 @@ window.edgeDrawer = function (el, how) {
     pulled = 0;
   }
   grip.addEventListener('pointerup', stop); grip.addEventListener('pointercancel', stop);
-  if (icons && 'ResizeObserver' in window) {   // under the last icon, also while a panel above it grows
-    var under = function () { var last = icons.lastElementChild; if (last) page.style.setProperty('--edge-drawer-top', Math.round(last.getBoundingClientRect().bottom - main.getBoundingClientRect().top + (parseFloat(getComputedStyle(icons).rowGap) || 0)) + 'px'); };
+  if (icons && 'ResizeObserver' in window) {   // under the last icon; a panel that opens above lies over the drawer and leaves it where it is
+    var under = function () { var last = icons.lastElementChild; if (last && !icons.classList.contains('has-panel-open')) page.style.setProperty('--edge-drawer-top', Math.round(last.getBoundingClientRect().bottom - main.getBoundingClientRect().top + (parseFloat(getComputedStyle(icons).rowGap) || 0)) + 'px'); };
     var sizes = new ResizeObserver(under), entries = function () { sizes.disconnect(); sizes.observe(main); Array.prototype.forEach.call(icons.children, function (n) { sizes.observe(n); }); under(); };
     new MutationObserver(entries).observe(icons, { childList: true }); entries();
-    var was = icons.classList.contains('has-panel-open');
-    new MutationObserver(function () { var now = icons.classList.contains('has-panel-open'); if (now && !was && isOpen()) set(false); was = now; }).observe(icons, { attributes: true, attributeFilter: ['class'] });
   }
   return { open: function () { set(true); }, close: function () { set(false); }, isOpen: isOpen };
 };
@@ -1439,25 +1490,7 @@ window.edgeDrawer = function (el, how) {
     return loading;
   }
   var put = panel.put, fit = panel.fit;
-  // one row per entry in a drawn list: the first row is the pattern, the lines keep their rhythm
-  function rows(list, entries, fill) {
-    if (!list._pattern) {
-      var kids = Array.prototype.slice.call(list.children), isLine = function (k) { return k.classList.contains('static-divider'); };
-      list._pattern = { row: kids.filter(function (k) { return !isLine(k); })[0], line: kids.filter(isLine)[0],
-                        first: !!kids.length && isLine(kids[0]), last: kids.length > 1 && isLine(kids[kids.length - 1]) };
-    }
-    var p = list._pattern;
-    list.textContent = '';
-    if (!p.row) return;
-    entries.forEach(function (entry, i) {
-      if (p.line && (i || p.first)) list.appendChild(p.line.cloneNode(true));
-      var row = p.row.cloneNode(true);
-      fill(row, entry, i);
-      list.appendChild(row);
-    });
-    if (p.line && p.last && entries.length) list.appendChild(p.line.cloneNode(true));
-    list.classList.toggle('is-hidden', !entries.length);   // nothing in it: no lines of an empty list
-  }
+  var rows = window.drawnRows;
   function say(el, text) {   // what went wrong, as the drawn error row above the buttons
     var sections = el.querySelector(':scope > .sections'); if (!sections) return;
     Array.prototype.slice.call(sections.querySelectorAll('.row-error')).forEach(function (r) { r.remove(); });
@@ -1474,9 +1507,7 @@ window.edgeDrawer = function (el, how) {
     drawn().then(function (f) {
       if (view === 'closed') {
         if (!f.notify) return;
-        var dot = f.notify.cloneNode(true), trigger = dot.querySelector('.trigger'), use = dot.querySelector('use');
-        if (trigger) trigger.setAttribute('aria-label', 'bucket');
-        if (use) use.setAttribute('href', 'icons/icons.svg#bucket');
+        var dot = window.drawnNews(f.notify, 'bucket');
         dot.dataset.bucket = 'closed';
         put(dot);
         return;
@@ -1539,7 +1570,7 @@ window.edgeDrawer = function (el, how) {
   document.addEventListener('click', function (e) {
     var at = host(); if (!at || !e.target.closest || !at.contains(e.target)) return;
     // closed: the icon (plain or with its dot) opens
-    if (e.target.closest('.iconsright > .trigger[aria-label="bucket"], .iconsright > .notify')) { go('open'); return; }
+    if (e.target.closest('.iconsright > .trigger[aria-label="bucket"], .iconsright > .notify[data-bucket]')) { go('open'); return; }
     var el = e.target.closest('.sidebar-bucket'); if (!el) return;
     if (e.target.closest('.sidebar-bucket > .header')) { go('closed'); return; }
     var t = e.target.closest('.trigger'), word = t ? t.textContent.trim().toLowerCase() : '';
@@ -1744,6 +1775,126 @@ window.edgeDrawer = function (el, how) {
   });
 })();
 
+/* sidebar-inbox: the runs that wait for a person. The inbox icon of the icon column opens
+ * the drawn panel in its place: one row per run, as the bucket's are - a picture of what is
+ * to be approved, the flow's name and what is asked. A click opens the run on the flows
+ * screen, where it is decided; "See all" leads to that screen's list (flows.html#inbox).
+ * The drawn rows are the bucket's: its buttons mean nothing here and are left out.
+ *
+ * window.inboxItems() reads what waits, longest first (GET /inbox): the pilot's items, each
+ * with `made`, the last thing its run made before it stopped: {url, type} or {text}.
+ * window.inboxFace(el, item) puts that picture into a drawn thumb.
+ *
+ * While something waits, the closed icon is the drawn notify, as the bucket's is when it
+ * holds something. How many wait is asked when a page opens, when one comes back to it,
+ * every half minute while it is looked at, and after a decision (window.inboxNews());
+ * "inbox-change" on document says that the number changed. */
+(function () {
+  var panel = window.iconPanel('inbox', { close: function () { close(); } }), runs = {};
+  function here(url) {   // a file of this machine under the name the page was opened by (as the bucket does)
+    try { var u = new URL(url); return location.port && u.port === location.port ? location.origin + u.pathname + u.search : url; }
+    catch (e) { return url || ''; }
+  }
+  function json(path) { return fetch(API_BASE + path).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  window.inboxItems = function () {
+    return json('/inbox').then(function (d) {
+      count((d.items || []).length);
+      return Promise.all((d.items || []).map(function (item) {
+        if (!item.run_id) return item;
+        // a run may stop more than once: what it made is asked for once per stop
+        var key = item.run_id + ' ' + (item.resume_token || '');
+        runs[key] = runs[key] || json('/sr/pipeline/run/' + encodeURIComponent(item.run_id)).then(function (run) {
+          var last = (run.steps || []).filter(function (s) { return s.url || (typeof s.out === 'string' && s.out); }).pop();
+          return !last ? null : last.url ? { url: here(last.url), type: last.out_type || '' } : { text: last.out };
+        }).catch(function () { delete runs[key]; return null; });   // no picture is no reason to hide the entry
+        return runs[key].then(function (made) { return Object.assign({}, item, { made: made }); });
+      }));
+    });
+  };
+  window.inboxFace = function (el, item) {
+    if (!el) return;
+    var made = item.made || {}, film = made.url && (made.type === 'video' || /\.(mp4|webm|mov)$/i.test(made.url));
+    el.textContent = '';
+    el.style.backgroundImage = made.url && !film && /^(image|gif|)$/.test(made.type) ? 'url("' + made.url.replace(/"/g, '%22') + '")' : 'none';
+    if (!film) return;
+    var v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = made.url + '#t=0.5'; v.tabIndex = -1;
+    v.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+    el.appendChild(v);
+  };
+  // the number the tab knew last stands until the answer comes: no dot that blinks on every page
+  var KEEP = 'inbox_waiting', waits = 0;
+  try { waits = +sessionStorage.getItem(KEEP) || 0; } catch (e) { /* storage off: it starts at none */ }
+  window.inboxWaits = function () { return waits; };
+  function close() {
+    var icon = panel.icon(); if (!icon) return;
+    if (!waits) { panel.put(icon); return; }
+    var was = panel.shown();
+    window.drawnDoc().then(function (doc) {
+      var notify = doc.querySelector('.notify');
+      if (panel.shown() !== was) return;   // opened, or put back, meanwhile
+      if (!notify || !waits) { panel.put(icon); return; }
+      var dot = window.drawnNews(notify, 'inbox'); dot.dataset.inbox = 'closed'; panel.put(dot);
+    });
+  }
+  function count(n) {
+    if (n === waits) return;
+    waits = n;
+    try { sessionStorage.setItem(KEEP, String(n)); } catch (e) { /* storage off */ }
+    if (!panel.isOpen()) close();
+    document.dispatchEvent(new CustomEvent('inbox-change', { detail: { waits: n } }));
+  }
+  window.inboxNews = function () {
+    if (typeof API_BASE === 'undefined' || !panel.host()) return Promise.resolve();
+    return json('/inbox').then(function (d) { count((d.items || []).length); }).catch(function () { /* not reached: what was known stays */ });
+  };
+  function say(el, row, text) {
+    var label = row && row.querySelector('.label'); if (!label) return;
+    label.textContent = text; el.querySelector(':scope > .sections').appendChild(row); panel.fit();
+  }
+  function lead(to) {
+    close();
+    if (document.body.dataset.screen !== 'flows') { location.href = 'next/flows.html' + to; return; }
+    // the run that is open already: its address does not change, what is asked is brought into view all the same
+    if (location.hash === to) window.dispatchEvent(new Event('hashchange')); else location.hash = to;
+  }
+  function open() {
+    window.drawnDoc().then(function (doc) {
+      var drawn = doc.querySelector('.sidebar-inbox'); if (!drawn) return;
+      var el = window.drawnWidth(drawn).cloneNode(true), list = el.querySelector('.list'), error = doc.querySelector('.row-error');
+      if (error) error = error.cloneNode(true);
+      if (list) window.drawnRows(list, [], function () {});   // the samples never show
+      panel.put(el);
+      if (!list || typeof API_BASE === 'undefined') return;
+      window.inboxItems().then(function (items) {
+        if (panel.shown() !== el) return;
+        window.drawnRows(list, items, function (row, item) {
+          var title = row.querySelector('.title'), asks = document.createElement('span');
+          row.querySelectorAll('.ico-drag, .input-value, .board').forEach(function (n) { n.remove(); });
+          window.inboxFace(row.querySelector('.static-thumb'), item);
+          asks.className = 'asks typo-meta'; asks.textContent = item.prompt || '';
+          if (title) { title.textContent = item.title || 'Untitled'; if (item.prompt) title.appendChild(asks); row.title = item.prompt || ''; }
+          if (item.run_id) row.dataset.run = item.run_id;
+        });
+        panel.fit();
+      }).catch(function (err) { if (panel.shown() === el) say(el, error, 'The inbox could not be read (' + err.message + ').'); });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var at = panel.host(); if (!at || !e.target.closest || !at.contains(e.target)) return;
+    if (e.target.closest('.iconsright > .trigger[aria-label="inbox"], .iconsright > .notify[data-inbox]')) { open(); return; }
+    if (e.target.closest('.sidebar-inbox > .header')) { close(); return; }
+    var t = e.target.closest('.sidebar-inbox > .actions > .trigger');
+    if (t && t.textContent.trim().toLowerCase() === 'see all') { lead('#inbox'); return; }
+    var row = e.target.closest('.sidebar-inbox .list-row[data-run]');
+    if (row) lead('#run=' + encodeURIComponent(row.dataset.run));
+  });
+  if (!panel.icon()) return;   // a page without the icon column
+  if (waits) close();
+  window.inboxNews();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) window.inboxNews(); });
+  setInterval(function () { if (!document.hidden) window.inboxNews(); }, 30000);
+})();
+
 /* The sessions in the sidebar (list--sessions): the saved chats, the one last written to
  * first, as many as fit between the menu and the footer - the drawing holds a few rows
  * as a pattern, the first of them is the one every row is made from. A click opens the
@@ -1847,7 +1998,8 @@ window.edgeDrawer = function (el, how) {
  *                           always shows one chat: a new one from here, a kept one from
  *                           the list of sessions below. On the chat screen it starts in
  *                           place; from another screen it goes there with no session held.
- *   "Flows", "Agents", "Library"  its screen; the entry of the screen one is on is the current page.
+ *   "Flows", "Agents", "Library"  its screen; the entry of the screen one is on is the current page
+ *                           ("New Chat" on the chat screen, whichever chat is open there).
  * An entry whose screen is not built yet is disabled: it looks it and goes nowhere (a bare
  * "#" would leave the screen, the screens read their links from the UI's root). */
 (function () {
@@ -1860,7 +2012,7 @@ window.edgeDrawer = function (el, how) {
       var use = entry.querySelector('.icon use'); word = use ? (use.getAttribute('href') || '').split('#').pop() : '';
       if (word) entry.setAttribute('aria-label', word.charAt(0).toUpperCase() + word.slice(1));
     }
-    if (NEW_CHAT[word]) { entry.setAttribute('href', 'next/chat.html'); entry.dataset.action = 'new-chat'; }
+    if (NEW_CHAT[word]) { entry.setAttribute('href', 'next/chat.html'); entry.dataset.action = 'new-chat'; if (screen === 'chat') entry.setAttribute('aria-current', 'page'); }
     else if (SCREENS[word]) {
       entry.setAttribute('href', SCREENS[word]);
       if (word === screen || (word === 'settings' && screen === 'dashboard')) entry.setAttribute('aria-current', 'page');
@@ -1891,27 +2043,49 @@ window.edgeDrawer = function (el, how) {
   if (window.pixelPlayer || !document.body) return;
   var me = document.currentScript && document.currentScript.src;
   var ui = me ? me.replace(/js\/base\.js.*$/, '') : '';
-  // The menu's pictures as the last page of this visit drew them, before the first paint; the
-  // player puts the living ones in their place (swapIcon in js/pixel-player.js).
+  // The frame's pictures (menu, logo, the icons at the right) as they were last drawn, before
+  // the first paint: without them every page showed the drawn icons for a moment and then the
+  // pictures. The player puts the living ones in their place (keepEarly in js/pixel-player.js).
   try {
-    var early = JSON.parse(sessionStorage.getItem('pix-early') || '{}');
-    document.querySelectorAll('.sidebar svg.ico').forEach(function (svg) {
-      var use = svg.querySelector('use'), name = use && (use.getAttribute('href') || '').split('#')[1];
-      if (!name || !Object.prototype.hasOwnProperty.call(early, name)) return;
+    var early = JSON.parse(localStorage.getItem('pix-early') || '{}');
+    var known = function (key) { return Object.prototype.hasOwnProperty.call(early, key) ? early[key] : ''; };
+    var put = function (before, cls, style, html) {
       var span = document.createElement('span');
-      span.setAttribute('class', svg.getAttribute('class') + ' pix-icon pix-early');
-      span.setAttribute('aria-hidden', 'true');
-      span.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box';
-      span.innerHTML = early[name];
-      svg.parentNode.insertBefore(span, svg);
+      span.setAttribute('class', cls + ' pix-early'); span.setAttribute('aria-hidden', 'true');
+      span.style.cssText = style; span.innerHTML = html;
+      before.parentNode.insertBefore(span, before);
+    };
+    var dress = function (svg) {
+      if (svg.dataset.pixTaken || svg.classList.contains('pix') || svg.style.display === 'none') return;   // it has its picture
+      var use = svg.querySelector('use'), name = use && (use.getAttribute('href') || '').split('#')[1];
+      var html = name && (svg.closest('[aria-current], [aria-expanded="true"]') && known(name + '+chosen') || known(name)); if (!html) return;
+      put(svg, svg.getAttribute('class') + ' pix-icon', 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box', html);
       svg.style.display = 'none';
-    });
+    };
+    document.querySelectorAll('.sidebar svg.ico, .iconsright svg.ico').forEach(dress);
+    // the same for a part that comes into the icon column later (a panel's header, the icon with its dot)
+    window.pixEarly = function (el) {
+      try { early = JSON.parse(localStorage.getItem('pix-early') || '{}'); } catch (e) { return; }
+      el.querySelectorAll('svg.ico').forEach(dress);
+    };
+    var head = document.querySelector('.sidebar > .menu > .header'), logo = head && known(head.closest('.sidebar').classList.contains('sidebar--collapsed') ? 'logo+on' : 'logo+off');
+    if (logo && head.firstElementChild) {
+      if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
+      Array.prototype.forEach.call(head.children, function (c) { c.style.display = 'none'; });
+      put(head.firstElementChild, '', 'display:contents', logo);
+    }
   } catch (e) { /* nothing kept: the icons show until the pictures are there */ }
-  fetch(ui + 'pixel/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (ix) {
-    if (!ix || window.pixelPlayer) return;
-    if (!(ix.animations || []).length) return;   // an animation may stand for an icon of its name or for a part named in `use`: both come and go with the page
+  function player() {
+    if (window.pixelPlayer || player.on) return; player.on = true;
     var s = document.createElement('script');
     s.src = ui + 'js/pixel-player.js';
     document.head.appendChild(s);
+  }
+  // a browser that has shown pictures before gets the player at once, the index comes beside it
+  var before = ''; try { before = localStorage.getItem('pix-early') || ''; } catch (e) { /* asked below */ }
+  if (before) { player(); return; }
+  fetch(ui + 'pixel/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (ix) {
+    // an animation may stand for an icon of its name or for a part named in `use`: both come and go with the page
+    if (ix && (ix.animations || []).length) player();
   }).catch(function () {});
 })();

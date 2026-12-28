@@ -40,11 +40,10 @@ body.screen .page > .main > .row > .body > .content > * { flex: 0 0 auto !import
 /* the zones float: the header pinned to the top, the footer to the bottom, both above
    the fades (z 1) and the content (z 0). In the drawing the body ends where the icon column
    begins; here the body spans the row (scrollbar rule below), so the zones stop short of the
-   column by its measured width (--shell-icons-w, base.js) and the content pads by it (the
-   header by the column's width with the bucket closed, --shell-icons-rest-w: it is a line
-   above the icons and stays put when the bucket opens below it): what is
-   read never lies under the icons, the scrollbar still sits at the page's edge */
-body.screen .page > .main > .row > .body > .header { position: absolute; top: 0; left: 0; right: var(--shell-icons-rest-w, var(--shell-icons-w, 0px)); z-index: 3; height: var(--shell-header-h, 80px); }
+   column by its measured width (--shell-icons-w, base.js) and the content pads by it: what is
+   read never lies under the icons, the scrollbar still sits at the page's edge. A panel that
+   opens in the column lies over the page, nothing gives way to it */
+body.screen .page > .main > .row > .body > .header { position: absolute; top: 0; left: 0; right: var(--shell-icons-w, 0px); z-index: 3; height: var(--shell-header-h, 80px); }
 body.screen .page > .main > .row > .body > .footer { position: absolute; bottom: 0; left: 0; right: var(--shell-icons-w, 0px); z-index: 3; height: auto; }
 body.screen .page > .main > .row > .body > .content { padding-right: calc(var(--shell-icons-w, 0px) - var(--scrollbar-room, 0px)); }   /* the box holds the bar's room itself */
 /* the footer hugs what it holds (a composer that grows while typing); base.js feeds the
@@ -63,13 +62,13 @@ body.screen .page > .main > .row > .body > [class*="gradient"] { pointer-events:
 
 /* the scrollbar sits at the page's edge, right of the floating icons (user rule 2026-11-07):
    the body spans the whole row and the icon column floats over it, kept clear of the bar.
-   --scrollbar-w is the bar's measured width (base.js), 0 while nothing scrolls: the icons
-   stand at the edge then and move in by the bar when it comes (user 2026-12-21) */
+   --scrollbar-w is the bar's measured width (base.js), kept free whether it shows or not: the
+   icons stand in one place on every page and do not move when the bar comes (user 2026-12-28) */
 body.screen .page > .main > .row { position: relative; }
 body.screen .page > .main > .row > .body { flex: 1 1 auto; width: 100%; min-width: 0; }
 body.screen .page > .main > .row > .iconsright { position: absolute; top: 0; right: var(--scrollbar-w, 0px); z-index: 4; }
 /* an open panel of the icon column (the bucket, the feedback form; base.js: iconPanel) is
-   wider than the column it opens in: the column gives way and keeps its icons at the right
+   wider than the column it opens in: the column grows over the page and keeps its icons at the right
    edge. Mechanics until a screen is drawn with a panel open; the column's own 40 px and
    clipping are Penpot's. */
 body.screen .page > .main > .row > .iconsright.has-panel-open { width: auto; overflow: visible; align-items: flex-end; }
@@ -81,6 +80,13 @@ body.screen .page > .main > .row > .iconsright.has-panel-open > .notify { align-
 body.screen .page > .main > .row > .iconsright > .panel-holder { position: relative; flex: none; overflow: hidden;
   transition: width var(--motion-base), height var(--motion-base); }
 body.screen .page > .main > .row > .iconsright > .panel-holder > * { position: absolute; top: 0; right: 0; }
+/* the header closes the panel, all of it does: the drawn box ends with the title, the strip it
+   stands in (its drawn margin to the panel's edges included) takes the click */
+body.screen .page > .main > .row > .iconsright > .panel-holder > * > .header { position: relative; align-self: stretch; width: auto; cursor: pointer; }
+body.screen .page > .main > .row > .iconsright > .panel-holder > * > .header::after { content: ""; position: absolute; inset: calc(-1 * var(--space-012)) calc(-1 * var(--space-012)) calc(-1 * var(--space-008)); }
+/* an entry of the inbox: under the flow's name what it asks. Not drawn yet (the drawn row is the bucket's) */
+.sidebar-inbox .list-row[data-run] { cursor: pointer; }
+.sidebar-inbox .list-row > .title > .asks { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-secondary); }
 /* The error row in a panel: drawn, its text stands on one line and is shortened with an
    ellipsis in a pill of fixed height (static-error), which fits a form 600 px wide and not a panel of 250 - a reason
    that cannot be read is none. Here it takes the panel's width and its text wraps. A
@@ -118,3 +124,7 @@ body:not(#_) .chat-answer > .body > .text a[href]:is(:hover, :focus-visible) { c
 
 /* a flow's card opens the flow */
 body[data-screen="flows"]:not(#_) .masonry .card-tile { cursor: pointer; }
+
+/* the glow of a chosen menu icon is made in the browser and reaches beyond the list, which
+   clips as drawn: it was cut off straight at the left. Long words end in their own label */
+body.screen .sidebar > .menu > .list--menutext { overflow: visible; }

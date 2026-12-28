@@ -20,7 +20,7 @@
   var q = function (s, el) { return (el || document).querySelector(s); };
   var qa = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var SR = API_BASE + '/sr';
-  var catalogue = q('.content[data-view=catalogue]'), runsView = q('.content[data-view=runs]');
+  var catalogue = q('.content[data-view=catalogue]'), runsView = q('.content[data-view=runs]'), inboxView = q('.content[data-view=inbox]');
 
   function set(el, sel, text) { var n = q(sel, el); if (n) n.textContent = text == null ? '' : String(text); return n; }
   function when(ts) {
@@ -63,7 +63,8 @@
   var drawn = null;   // {row, divider, badges: {label: badge}} - the samples, read once before the first fill
   function key(text) { return String(text || '').trim().toLowerCase(); }
   function stateOf(r) { return r.waiting_gate ? 'paused' : (r.state || (r.failed ? 'failed' : (r.active ? 'running' : 'done'))); }
-  function runList() { return runsView && qa('.list', runsView).filter(function (l) { return q(':scope > .list-row, :scope > .static-divider', l); })[0]; }
+  function listIn(view) { return view && qa('.list', view).filter(function (l) { return q(':scope > .list-row, :scope > .static-divider', l); })[0]; }
+  function runList() { return listIn(runsView); }
   function fillRuns(runs) {
     // the drawing has a frame `list` holding the list copy: the one that holds the rows is the list
     var list = runList(); if (!list) return;
@@ -89,7 +90,7 @@
         badge.parentNode.replaceChild(look, badge);
       }
       set(el, ':scope > .title', r.pipeline || r.run_id);
-      var step = r.current || r.last_op || '';
+      var step = (r.current && (r.current.id || r.current.op)) || r.last_op || '';   // `current` is the step's record
       var count = (r.steps_total ? (r.steps_done || 0) + '/' + r.steps_total : (r.steps_done || 0)) + ' steps';
       set(el, ':scope > .text', step ? step + ' · ' + count : count);
       set(el, ':scope > .meta', when(r.ts) + (r.trigger ? ' · ' + r.trigger : ''));
@@ -101,6 +102,40 @@
     });
     filterRuns();
   }
+  /* inbox: the runs that wait for a person, as rows like the runs' - what is asked in the
+   * place of the step, and a picture of what it is about. A click opens the run, where it is
+   * decided. Read again whenever the view comes up; what the tab saw last stands until then. */
+  var INBOX = 'flows_inbox', inboxList = listIn(inboxView), inboxKnown = null;
+  function fillInbox(items) {
+    var text = JSON.stringify(items); if (!inboxList || !drawn || text === inboxKnown) return;
+    inboxKnown = text;
+    inboxList.textContent = '';
+    if (!items) return;   // not asked yet: neither the samples nor "nothing"
+    if (!items.length) { var none = document.createElement('span'); none.className = 'typo-small'; none.style.color = 'var(--ink-tertiary)'; none.textContent = 'Nothing is waiting for you.'; inboxList.appendChild(none); return; }
+    if (drawn.divider) inboxList.appendChild(drawn.divider.cloneNode(true));
+    items.forEach(function (item) {
+      var el = drawn.row.cloneNode(true), badge = q('.static-badge', el), paused = drawn.badges[LABEL.paused];
+      if (item.run_id) el.dataset.run = item.run_id;
+      if (badge && paused) badge.parentNode.replaceChild(paused.cloneNode(true), badge);
+      set(el, ':scope > .title', item.title || 'Untitled');
+      set(el, ':scope > .text', item.prompt || '');
+      set(el, ':scope > .meta', item.created_at ? when(item.created_at * 1000) : '');
+      window.inboxFace(q(':scope > .static-thumb, :scope > .media', el), item);
+      inboxList.appendChild(el);
+      if (drawn.divider) inboxList.appendChild(drawn.divider.cloneNode(true));
+    });
+  }
+  function loadInbox() {
+    if (!inboxList || !window.inboxItems) return;
+    window.inboxItems().then(function (items) {
+      fillInbox(items); try { sessionStorage.setItem(INBOX, JSON.stringify(items)); } catch (e) { /* full or off */ }
+    }, function (err) { console.warn('flows: the inbox could not be read', err); });
+  }
+  document.addEventListener('tab-change', function (e) {
+    var v = e.detail && e.detail.value;
+    if (v === 'inbox') loadInbox(); else if (location.hash === '#inbox') address('');
+  });
+
   /* The filter chips: one is pressed at a time. A chip whose label is a state's shows the
    * runs in that state, any other (All Runs) shows all. A row that does not count is not
    * there, with the divider that follows it. */
@@ -193,12 +228,12 @@
     make('div', 'lab-chain', board);
     make('div', 'lab-grip', make('aside', 'lab-vocabs', bodyBox));
     // The sidebar stands under the icon column like one more of its entries: below the
-    // last one, by the column's own gap. An open panel (bucket, feedback) makes the column
-    // longer, its holder grows in motion and entries come and go - each of that is seen.
+    // last one, by the column's own gap; entries come and go. An open panel (bucket, feedback)
+    // lies over the page, this sidebar included: it stays where it is and as open as it is.
     var icons = q('.page > .main > .row > .iconsright');
     if (icons && 'ResizeObserver' in window) {
       var under = function () {
-        var last = icons.lastElementChild; if (!last) return;
+        var last = icons.lastElementChild; if (!last || icons.classList.contains('has-panel-open')) return;
         var gap = parseFloat(getComputedStyle(icons).rowGap) || 0;
         var top = last.getBoundingClientRect().bottom - bodyBox.getBoundingClientRect().top + gap;
         bodyBox.style.setProperty('--lab-vocabs-top', Math.round(top) + 'px');
@@ -207,14 +242,7 @@
       var entries = function () { sizes.disconnect(); sizes.observe(bodyBox); qa(':scope > *', icons).forEach(function (el) { sizes.observe(el); }); under(); };
       new MutationObserver(entries).observe(icons, { childList: true });
       entries();
-      // One thing open at this edge at a time (user 2026-12-21): a panel that opens folds
-      // the sidebar of steps, and the sidebar, opened, sends the open panel back to its icon.
-      var wasOpen = icons.classList.contains('has-panel-open');
-      new MutationObserver(function () {
-        var isOpen = icons.classList.contains('has-panel-open');
-        if (isOpen && !wasOpen && bodyBox.dataset.vocabs === 'open') bodyBox.dataset.vocabs = 'closed';
-        wasOpen = isOpen;
-      }).observe(icons, { attributes: true, attributeFilter: ['class'] });
+      // the sidebar, opened, sends an open panel back to its icon: it would lie under it
       new MutationObserver(function () {
         if (bodyBox.dataset.vocabs === 'open' && window.iconPanels && window.iconPanels.anyOpen()) window.iconPanels.closeAll();
       }).observe(bodyBox, { attributes: true, attributeFilter: ['data-vocabs'] });
@@ -506,6 +534,7 @@
       var sent = await fetch(API_BASE + '/inbox/' + encodeURIComponent(item.id) + '/resolve',
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!sent.ok) throw new Error('HTTP ' + sent.status);
+      if (window.inboxNews) window.inboxNews();   // one less that waits
       openRun(open.run);
     } catch (err) {
       say(err.message);
@@ -513,6 +542,7 @@
   }
   function showView(view) {
     window.viewTurn(view);
+    if (view === 'inbox') loadInbox();
     if (view !== 'builder') {
       qa('.content[data-view] .view-tabs .view-tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.value === view)); });
       if (window.viewTabsPlace) window.viewTabsPlace(false);
@@ -529,7 +559,7 @@
     // "#run=..." would be read from the UI's root - a reload then lands on another page
     var here = location.pathname + location.search;
     try {
-      if (hash && !location.hash) history.pushState({ opened: true }, '', here + hash);
+      if (hash && (!location.hash || location.hash === '#inbox')) history.pushState({ opened: true }, '', here + hash);
       else history.replaceState(hash ? { opened: true } : null, '', here + (hash || ''));
     } catch (e) {}
   }
@@ -543,12 +573,13 @@
     if (!e.target.closest) return;
     var card = e.target.closest('.content[data-view=catalogue] .masonry .card-tile[data-flow]');
     if (card) { openFlow(card.dataset.flow); return; }
-    var row = e.target.closest('.content[data-view=runs] .list-row[data-run]');
+    var row = e.target.closest('.content[data-view=runs] .list-row[data-run], .content[data-view=inbox] .list-row[data-run]');
     if (row && !e.target.closest('.ico-drag, button, a')) { openRun(row.dataset.run); return; }
     var back = e.target.closest('.page > .main > .row > .body > .header > .trigger');
     if (back && back.textContent.trim().toLowerCase() === 'back' && document.body.dataset.view === 'builder') closeOpen();
   });
   function openFromAddress() {
+    if (location.hash === '#inbox') { clearTimeout(polling); open = null; showView('inbox'); return; }   // "See all" of the inbox panel
     var m = /^#(flow|run)=(.+)$/.exec(location.hash || '');
     if (!m) {   // nothing is named any more: the browser went back to the list
       if (document.body.dataset.view === 'builder') { clearTimeout(polling); open = null; showView(cameFrom || 'catalogue'); }
@@ -556,7 +587,8 @@
     }
     var what = decodeURIComponent(m[2]);
     cameFrom = m[1] === 'run' ? 'runs' : 'catalogue';
-    (m[1] === 'run' ? openRun(what) : openFlow(what)).then(function (ok) { if (!ok) address(''); });
+    var again = m[1] === 'run' && open && open.run === what;   // asked for once more: what waits is brought back into view
+    (m[1] === 'run' ? openRun(what) : openFlow(what)).then(function (ok) { if (!ok) address(''); else if (again) window.vocabLab.toGate(); });
   }
   window.addEventListener('hashchange', openFromAddress);
   window.addEventListener('popstate', openFromAddress);
@@ -572,7 +604,8 @@
     if (flows && runs) try { sessionStorage.setItem(KEEP, text); } catch (e) { /* full or off: the lists come with the answer */ }
   }
   function showLast() {
-    fillCatalogue([], []); fillRuns([]);   // the samples go in any case: a first visit starts empty
+    fillCatalogue([], []); fillRuns([]); fillInbox(null);   // the samples go in any case: a first visit starts empty
+    try { var waits = JSON.parse(sessionStorage.getItem(INBOX) || 'null'); if (waits) fillInbox(waits); } catch (e) { /* not ours */ }
     try { var last = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); if (last) show(last[0], last[1]); } catch (e) { /* not ours */ }
   }
   async function load() {

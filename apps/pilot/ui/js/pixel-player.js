@@ -68,7 +68,8 @@
  *   hover  the mouse is on the nearest control around the icon; over after a click until it
  *          comes back, as the sheet's hover is (base.js, is-settled). `active`, `open` go first
  *   active the control is held down
- *   open   the nearest control around the icon says aria-expanded="true" (expander, pulldown).
+ *   open   the nearest control around the icon says aria-expanded="true" (expander, pulldown)
+ *          or aria-current (the menu's entry of the page one is on): chosen, as long as it lasts.
  *          Such an icon draws its own open picture, so the sheet's turn of the icon is off
  *   matching, not-matching, joined, not-joined, fan   a port's: the page says them with go()
  * A state travels to its picture and stands there. With `loop` and two or more frames of the
@@ -240,12 +241,17 @@
     var control = this.el.closest(CONTROL), self = this, hot = false, held = false;
     if (!control) return;
     var now = function () {
-      if (open >= 0 && control.getAttribute('aria-expanded') === 'true') return open;
+      if (open >= 0 && (control.getAttribute('aria-expanded') === 'true' || chosen(control))) return open;
       var on = !control.disabled && control.getAttribute('aria-disabled') !== 'true';
       if (active >= 0 && held && on) return active;
       return hover >= 0 && hot && on ? hover : self.home();
     };
-    var update = function () { var to = now(); if (to !== self.shown) self.go(to, false); };
+    var name = function (i) { return self.data.frames[i].name; };
+    var update = function () {
+      var to = now();
+      if (to === self.shown || (to === hover && name(self.shown) === 'hover')) return;   // on its round, whichever picture of it shows
+      self.go(to === hover ? self.first(hover) : to, false);
+    };
     this.rest(now()); this.swing(this.shown);
     this.ears = new AbortController();
     var on = function (what, fn) { control.addEventListener(what, fn, { signal: self.ears.signal }); };
@@ -260,7 +266,7 @@
       on('click', function () { hot = false; setTimeout(function () { if (self.el.classList.contains('has-pix')) update(); }, 0); });
     }
     this.states = new MutationObserver(update);
-    this.states.observe(control, { attributes: true, attributeFilter: ['aria-expanded'] });
+    this.states.observe(control, { attributes: true, attributeFilter: ['aria-expanded', 'aria-current'] });
   };
   // at rest: the frame of that name, else the first that is no state - as in Penpot and the sprite (pixel_icon.py)
   Run.prototype.home = function () {
@@ -268,6 +274,16 @@
     if (rest >= 0) return rest;
     while (i < frames.length && this.P.STATES.indexOf(frames[i].name) > 0) i++;
     return i < frames.length ? i : 0;
+  };
+  // Where a round that is entered goes first. Its first picture is often the one at rest, painted
+  // again so that the round comes back to it: the way there and its hold showed nothing for up
+  // to 1.3 s (user 2026-12-28). The first picture that looks different is where it starts.
+  Run.prototype.first = function (i) {
+    var frames = this.data.frames, rest = frames[this.home()];
+    if (calm && calm.matches || !frames[i].loop) return i;
+    var looks = function (f) { return (f.ink || '') + f.rows.join('/'); };
+    for (var k = i; k < frames.length; k++) if (frames[k].name === frames[i].name && looks(frames[k]) !== looks(rest)) return k;
+    return i;
   };
   Run.prototype.fit = function () {
     var box = this.el.getBoundingClientRect(), W = this.data.grid.W, H = this.data.grid.H;
@@ -293,6 +309,7 @@
   };
   Run.prototype.draw = function (f) {
     var i = 0, self = this;
+    this.svg.removeAttribute('shape-rendering');   // a pixel on its way may stand between two of the screen's
     this.glowAs(f.glow);
     this.pool(f.ghosts.reduce(function (s, g) { return s + g.length; }, 0) + f.rects.length);
     f.ghosts.concat([f.rects]).forEach(function (layer) {
@@ -321,6 +338,7 @@
   Run.prototype.rest = function (i) {
     var sh = this.sheets[i] || this.sheets[0], self = this;
     this.stop(); this.shown = i; this.glowAs(this.glows[i] || this.glows[0]);
+    this.svg.setAttribute('shape-rendering', 'crispEdges');   // standing side by side they show no seam, also where the browser zooms
     this.pool(sh.cells.length);
     sh.cells.forEach(function (c, k) {
       var el = self.rects[k];
@@ -431,8 +449,14 @@
       unmount(el);
       var data = got[1];
       if (!data || !data.grid || !data.frames || !data.frames.length) throw new Error('pixel/' + name + ': no frames');
+      dropEarly(el);
       var run = new Run(el, data, got[0], how);
       live.set(el, run);
+      if (how && how.when && el.closest('.sidebar')) {
+        var looks = {}, fresh = {};
+        ['on', 'off'].forEach(function (k) { var i = Math.max(0, frameAt(data, how.when[k])); (i === run.shown ? looks : fresh)[data.name + '+' + k] = i; });
+        keepEarly(run, looks, fresh);
+      }
       el.dataset.pixOn = data.name || String(name);
       return run;
     }).catch(function (err) { console.warn('pixel:', err.message); return null; });
@@ -462,15 +486,27 @@
     Promise.all([getMotor(), load(name)]).then(function () { if (svg.parentNode) swapIcon(svg, name); })
       .catch(function (err) { console.warn('pixel:', err.message); });
   }
-  /* The next page of this visit shows the picture from its first paint on, not the icon and
-   * then the picture: what was drawn is kept for the visit, base.js puts it there. */
+  /* The next page shows the pictures of the frame around it (menu, logo, icons at the right)
+   * from its first paint on, not the icon and then the picture: what was drawn is kept in the
+   * browser, base.js puts it there. A picture that has a second look on another page - the
+   * menu's entry chosen, the logo folded - is drawn in both, or the first visit there flickers. */
   var EARLY = 'pix-early';
-  function keepEarly(name, span) {
+  function chosen(control) { var c = control && control.getAttribute('aria-current'); return !!c && c !== 'false'; }
+  function keepEarly(run, looks, fresh) {   // {key: frame}; fresh: only where nothing is kept yet, its place is not the one measured here
     try {
-      var all = JSON.parse(sessionStorage.getItem(EARLY) || '{}');
-      all[name] = span.innerHTML.replace(/pix-(glow|clip)-/g, 'pix-early-$1-');
-      sessionStorage.setItem(EARLY, JSON.stringify(all));
+      var all = JSON.parse(localStorage.getItem(EARLY) || '{}'), was = run.shown;
+      Object.keys(fresh || {}).forEach(function (key) { if (!all[key]) looks[key] = fresh[key]; });
+      Object.keys(looks).forEach(function (key) {
+        run.rest(looks[key]);
+        all[key] = run.svg.outerHTML.replace(/pix-(glow|clip)-\d+/g, 'pix-early-$1-' + key.replace(/\W/g, '_'));
+      });
+      run.rest(was); run.swing(was);
+      localStorage.setItem(EARLY, JSON.stringify(all));
     } catch (e) { /* no room or no storage: the icon shows first, as on a first visit */ }
+  }
+  function dropEarly(place) {   // what base.js put there, and the drawn icon back: it is measured
+    var early = place.querySelector(':scope > .' + EARLY); if (!early) return;
+    early.remove(); Array.prototype.forEach.call(place.children, function (c) { if (c.style.display === 'none') c.style.display = ''; });
   }
   function swapIcon(svg, name) {
     var early = svg.previousElementSibling;
@@ -485,7 +521,13 @@
     span.dataset.pix = name;
     svg.style.display = 'none';
     svg.parentNode.insertBefore(span, svg);
-    mount(span, name).then(function (run) { if (run && svg.closest('.sidebar')) keepEarly(name, span); });
+    mount(span, name).then(function (run) {
+      if (!run || run.data.play !== 'still' || !svg.closest('.sidebar, .iconsright')) return;
+      var looks = {}, open = frameAt(run.data, 'open');
+      looks[name] = run.home();
+      if (open >= 0) looks[name + '+chosen'] = open;
+      keepEarly(run, looks);
+    });
   }
 
   // what is named on the page: by the element itself, by an icon's name, or by a selector of the index
@@ -521,11 +563,19 @@
   // What an element held gives way while an animation is on it. Said here, with the
   // script that puts it there, so a page needs no sheet of its own for it.
   var css = document.createElement('style');
-  css.textContent = '.has-pix > :not(.pix) { display: none !important; } .has-pix { display: inline-flex; align-items: center; justify-content: center; } .pix-icon { box-sizing: border-box; }';
+  css.textContent = '.has-pix > :not(.pix) { display: none !important; } .has-pix { display: inline-flex; align-items: center; justify-content: center; } .pix-icon { box-sizing: border-box; align-content: center; }';
   document.head.appendChild(css);
 
   function start() {
+    getMotor().catch(function () { /* said where it is needed */ });   // beside the index and the records, not after them
     scan(document);
+    // an icon at the right may be called NAME-pix in the header of the panel it opens: there before the first click
+    getIndex().then(function (ix) {
+      Array.prototype.forEach.call(document.querySelectorAll('.iconsright .trigger[aria-label]'), function (t) {
+        var name = t.getAttribute('aria-label') + '-pix';
+        if ((ix.animations || []).indexOf(name) >= 0) load(name).catch(function () { /* said when it is shown */ });
+      });
+    });
     // parts come later too: a step that starts to run, a card the chat adds
     new MutationObserver(function (list) {
       list.forEach(function (m) {

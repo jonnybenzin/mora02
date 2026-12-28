@@ -55,7 +55,7 @@ body[data-screen="agents"]:not(#_) .block .select-chip-row { flex-wrap: wrap; wi
 /* the drawer belongs to the builder; the page makes room for it */
 body[data-screen="agents"]:not([data-view="builder"]) .edge-drawer { display: none; }
 body[data-screen="agents"]:not(#_) .content[data-view="builder"] { padding-right: var(--edge-drawer-w); transition: padding-right var(--motion-base); }
-body[data-screen="agents"][data-drawer="closed"]:not(#_) .content[data-view="builder"] { padding-right: max(var(--edge-drawer-rail), var(--shell-icons-w, 0px) - var(--scrollbar-room, 0px)); }   /* an open panel is wider than the folded drawer */
+body[data-screen="agents"][data-drawer="closed"]:not(#_) .content[data-view="builder"] { padding-right: var(--edge-drawer-rail); }
 body[data-screen="agents"]:not(#_) .header[data-view="builder"] { transition: padding-right var(--motion-base); padding-right: calc(var(--space-040) + var(--edge-drawer-w) - var(--edge-drawer-rail)); }
 body[data-screen="agents"][data-drawer="closed"]:not(#_) .header[data-view="builder"] { padding-right: var(--space-040); }
 body[data-screen="agents"]:not(#_) .edge-drawer .card-mini--offer { flex: 1 1 100%; width: auto; min-width: 0; }

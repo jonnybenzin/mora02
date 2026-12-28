@@ -52,10 +52,9 @@
       rights[name] = button('phone-' + name, FACES[name] || name, name, function () { go(what === name ? '' : name); });
       group.appendChild(rights[name]);
     });
-    if (rights.inbox) rights.inbox.disabled = true;   // it leads nowhere yet, on the desktop neither
     document.body.insertBefore(bar, page);
   }
-  var PANELS = { bucket: 1, feedback: 1 };
+  var PANELS = { bucket: 1, inbox: 1, feedback: 1 };
 
   /* The menu, one of the panels, or the page. What is out of sight is out of reach too
      (css: visibility), so the focus goes with the page. */
@@ -90,8 +89,11 @@
   // the steps belong to a builder that is being built in
   function offer() { rights.steps.hidden = document.body.dataset.view !== 'builder' || bodyBox.dataset.run === 'on' || !bodyBox.querySelector('.edge-drawer, .lab-vocabs'); }
 
-  // the bucket holds something: the drawn dot, on the bar's icon as well
-  function dot() { if (rights.bucket) rights.bucket.classList.toggle('has-news', !!(window.bucket && window.bucket.items().length)); }
+  // the bucket holds something, a run waits in the inbox: the drawn dot, on the bar's icon as well
+  function dot() {
+    if (rights.bucket) rights.bucket.classList.toggle('has-news', !!(window.bucket && window.bucket.items().length));
+    if (rights.inbox) rights.inbox.classList.toggle('has-news', !!(window.inboxWaits && window.inboxWaits()));
+  }
 
   function say(name, px) { if (document.body.style.getPropertyValue(name) !== px + 'px') document.body.style.setProperty(name, px + 'px'); }
 
@@ -133,10 +135,11 @@
   follow(); dot();
 
   document.addEventListener('bucket-change', dot);
+  document.addEventListener('inbox-change', dot);
   if (icons) {
     // a panel that is closed from inside (its header, Cancel, a feedback that was sent) leads back to the page
     icons.addEventListener('click', function (e) { if (on() && e.isTrusted && e.target.closest('.panel-holder > * > .header')) go(''); }, true);
-    new MutationObserver(function () { if (PANELS[what] && !window.iconPanels.anyOpen() && icons.querySelector(':scope > .trigger[aria-label="' + what + '"], :scope > .notify')) setTimeout(function () { if (PANELS[what] && !window.iconPanels.anyOpen()) go(''); }, 0); }).observe(icons, { childList: true });
+    new MutationObserver(function () { if (PANELS[what] && !window.iconPanels.anyOpen() && icons.querySelector(':scope > .trigger[aria-label="' + what + '"], :scope > .notify .trigger[aria-label="' + what + '"]')) setTimeout(function () { if (PANELS[what] && !window.iconPanels.anyOpen()) go(''); }, 0); }).observe(icons, { childList: true });
   }
   new MutationObserver(function () { builder(); requestAnimationFrame(measure); }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
   if (bodyBox) new MutationObserver(offer).observe(bodyBox, { childList: true, attributes: true, attributeFilter: ['data-run'] });

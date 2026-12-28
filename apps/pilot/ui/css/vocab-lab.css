@@ -121,9 +121,9 @@ body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-v
    padding (space.040, the same on both sides) stays inside that room, so the three drawn
    columns - title, switch, action - are as wide as each other and the switch is over the chain */
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header { transition: padding-right var(--motion-base);
-  padding-right: calc(var(--space-040) + max(0px, var(--lab-vocabs-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
+  padding-right: calc(var(--space-040) + max(0px, var(--lab-vocabs-w) + var(--lab-scrollbar-w) - var(--shell-icons-w, 0px))); }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=closed] > .header {
-  padding-right: calc(var(--space-040) + max(0px, var(--lab-rail-w) + var(--lab-scrollbar-w) - var(--shell-icons-rest-w, var(--shell-icons-w, 0px)))); }
+  padding-right: calc(var(--space-040) + max(0px, var(--lab-rail-w) + var(--lab-scrollbar-w) - var(--shell-icons-w, 0px))); }
 .lab--hosted.is-resizing > .header, .lab--hosted.is-resizing > .content { transition: none !important; }
 /* The frame of the drawn sample steps, where it also holds the flow's description: the
    samples are out, the description stays above the chain. The frame is drawn at a fixed
