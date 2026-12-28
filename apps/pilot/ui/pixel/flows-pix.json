@@ -1,0 +1,73 @@
+{
+ "name": "flows-pix",
+ "grid": {
+  "W": 5,
+  "H": 5
+ },
+ "cell": 4,
+ "frames": [
+  {
+   "name": "frame",
+   "glow": 0,
+   "rows": [
+    "#####",
+    "..#..",
+    ".###.",
+    "..#..",
+    "#####"
+   ]
+  },
+  {
+   "name": "hover",
+   "glow": 1,
+   "rows": [
+    ".###.",
+    "..#..",
+    "#####",
+    "..#..",
+    ".###."
+   ]
+  },
+  {
+   "name": "active",
+   "rows": [
+    ".###.",
+    "..#..",
+    "#####",
+    "..#..",
+    ".###."
+   ]
+  },
+  {
+   "name": "open",
+   "duration": 370,
+   "rows": [
+    ".###.",
+    "..#..",
+    "#####",
+    "..#..",
+    ".###."
+   ]
+  }
+ ],
+ "motion": {
+  "clip": true,
+  "duration": 400,
+  "hold": 400,
+  "stagger": 0.45,
+  "zDepth": 1.5,
+  "focal": 24,
+  "alphaVar": 0.4,
+  "depthFade": 0.5,
+  "appearFade": 0.8,
+  "colorVar": 0.2,
+  "blur": 0,
+  "turn": 0.5,
+  "glow": 1,
+  "glowSize": 1,
+  "style": "morph-down",
+  "snap": false,
+  "seed": 7
+ },
+ "play": "still"
+}

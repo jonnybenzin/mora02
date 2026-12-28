@@ -1,0 +1,68 @@
+{
+ "name": "agents-pix",
+ "grid": {
+  "W": 5,
+  "H": 5
+ },
+ "cell": 4,
+ "frames": [
+  {
+   "name": "frame",
+   "glow": 0,
+   "glowSize": 0,
+   "rows": [
+    ".#.#.",
+    ".#.#.",
+    ".#.#.",
+    ".....",
+    "#####"
+   ]
+  },
+  {
+   "name": "hover",
+   "glow": 1,
+   "glowSize": 1,
+   "duration": 460,
+   "rows": [
+    ".#.#.",
+    ".#.#.",
+    ".....",
+    "#...#",
+    ".###."
+   ]
+  },
+  {
+   "name": "open",
+   "glow": 1,
+   "glowSize": 1,
+   "duration": 460,
+   "rows": [
+    ".#.#.",
+    ".#.#.",
+    ".....",
+    "#...#",
+    ".###."
+   ]
+  }
+ ],
+ "motion": {
+  "clip": true,
+  "duration": 900,
+  "hold": 400,
+  "stagger": 0.45,
+  "zDepth": 1.5,
+  "focal": 24,
+  "alphaVar": 0.4,
+  "depthFade": 0.5,
+  "appearFade": 1,
+  "colorVar": 0.2,
+  "blur": 0,
+  "turn": 0.5,
+  "glow": 1,
+  "glowSize": 1,
+  "style": "morph-up",
+  "snap": false,
+  "seed": 7
+ },
+ "play": "still"
+}

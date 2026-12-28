@@ -1,0 +1,90 @@
+{
+ "name": "flows",
+ "grid": {
+  "W": 5,
+  "H": 5
+ },
+ "cell": 4,
+ "frames": [
+  {
+   "name": "frame",
+   "glow": 0,
+   "rows": [
+    "#####",
+    "..#..",
+    ".###.",
+    "..#..",
+    "#####"
+   ]
+  },
+  {
+   "name": "hover",
+   "glow": 0,
+   "loop": true,
+   "rows": [
+    "#####",
+    "..#..",
+    ".###.",
+    "..#..",
+    "#####"
+   ]
+  },
+  {
+   "name": "hover",
+   "glow": 0,
+   "loop": true,
+   "rows": [
+    ".###.",
+    "..#..",
+    "#####",
+    "..#..",
+    ".###."
+   ]
+  },
+  {
+   "name": "active",
+   "glow": 1,
+   "rows": [
+    "11111",
+    "..1..",
+    ".111.",
+    "..1..",
+    "11111"
+   ]
+  },
+  {
+   "name": "open",
+   "rows": [
+    "11111",
+    "..1..",
+    ".111.",
+    "..1..",
+    "11111"
+   ]
+  }
+ ],
+ "motion": {
+  "clip": true,
+  "duration": 400,
+  "hold": 400,
+  "stagger": 0.45,
+  "zDepth": 1.5,
+  "focal": 24,
+  "alphaVar": 0.4,
+  "depthFade": 0.5,
+  "appearFade": 0.8,
+  "colorVar": 0.2,
+  "blur": 0,
+  "turn": 0.5,
+  "glow": 1,
+  "glowSize": 1,
+  "style": "morph-down",
+  "snap": false,
+  "seed": 7
+ },
+ "play": "still",
+ "inks": [
+  "currentColor",
+  "--color-gray-100"
+ ]
+}

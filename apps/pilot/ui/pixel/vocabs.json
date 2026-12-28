@@ -1,0 +1,80 @@
+{
+ "inks": [
+  "currentColor",
+  "--color-gray-100"
+ ],
+ "name": "vocabs",
+ "grid": {
+  "W": 5,
+  "H": 5
+ },
+ "cell": 4,
+ "frames": [
+  {
+   "name": "frame",
+   "glowSize": 0,
+   "rows": [
+    ".###.",
+    ".....",
+    "#####",
+    ".....",
+    ".###."
+   ]
+  },
+  {
+   "name": "hover",
+   "glowSize": 0,
+   "rows": [
+    ".###.",
+    ".....",
+    "#####",
+    ".....",
+    ".###."
+   ]
+  },
+  {
+   "name": "active",
+   "glow": 1,
+   "glowSize": 1,
+   "rows": [
+    ".111.",
+    ".....",
+    "11111",
+    ".....",
+    ".111."
+   ]
+  },
+  {
+   "name": "open",
+   "glowSize": 1,
+   "glow": 1,
+   "rows": [
+    ".111.",
+    ".....",
+    "11111",
+    ".....",
+    ".111."
+   ]
+  }
+ ],
+ "motion": {
+  "clip": true,
+  "duration": 900,
+  "hold": 400,
+  "stagger": 0.45,
+  "zDepth": 1.5,
+  "focal": 24,
+  "alphaVar": 0.4,
+  "depthFade": 0.5,
+  "appearFade": 1,
+  "colorVar": 0.2,
+  "blur": 0,
+  "turn": 0.5,
+  "glow": 0,
+  "glowSize": 0.5,
+  "style": "morph",
+  "snap": false,
+  "seed": 7
+ },
+ "play": "still"
+}
