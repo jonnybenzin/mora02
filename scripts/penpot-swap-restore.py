@@ -103,6 +103,28 @@ def origin(shape: dict) -> tuple[float, float, float, float]:
     return rect["~:x"], rect["~:y"], rect["~:width"], rect["~:height"]
 
 
+# what says where a layer stands and how it is wired, not how it looks
+WIRING = {"~:id", "~:parent-id", "~:frame-id", "~:shapes", "~:touched", "~:shape-ref", "~:x", "~:y", "~:selrect",
+          "~:points", "~:transform", "~:transform-inverse", "~:position-data", "~:remote-synced", "~:content"}
+
+
+def same_look(a: dict, aid: str, b: dict, bid: str) -> bool:
+    """Two layers and all below them look alike: same component, text, values. A rounding
+    in a measure (30.00004 for 30) is no difference; a path or text body is judged by the
+    component and the words, its points move with the place."""
+    if aid not in a or bid not in b or text_of(a, aid) != text_of(b, bid):
+        return False
+    one, two = a[aid][1], b[bid][1]
+    for key in (set(one) | set(two)) - WIRING:
+        x, y = one.get(key), two.get(key)
+        if isinstance(x, (int, float)) and isinstance(y, (int, float)) and abs(x - y) < 0.01:
+            continue
+        if x != y:
+            return False
+    under, over = list(one.get("~:shapes") or []), list(two.get("~:shapes") or [])
+    return len(under) == len(over) and all(same_look(a, i, b, j) for i, j in zip(under, over))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Put back swapped parts that Penpot replaced by the main's own.")
     ap.add_argument("file")
@@ -163,6 +185,12 @@ def main() -> int:
         if not (len(swaps) == len(gone) == len(new) == len(own)):
             left.append(f"{where}: {len(gone)} gone ({len(swaps)} of them swaps), {len(new)} new ({len(own)} the main's own) - left alone")
             continue
+        # The main has parts there it did not have at the good moment: it was drawn anew on
+        # purpose and the copy follows it. Without this the 14 redrawn port symbols stopped
+        # every compile as "damage", and a repair would have brought the old ones back (2026-12-28).
+        if any(now[k][1]["~:shape-ref"] not in ref for k in own):
+            left.append(f"{where}: the main itself was drawn anew since - left alone")
+            continue
         # which part of the main each swap stood for: the main's own part that Penpot
         # built in its place sits at the same position in the list
         order_ref, order_now = kids(ref, parent), kids(now, parent)
@@ -172,6 +200,13 @@ def main() -> int:
         slots = {g: now[order_now[order_ref.index(g)]][1]["~:shape-ref"] for g in gone}
         if any(order_now[order_ref.index(g)] not in new for g in gone):
             left.append(f"{where}: a swap and its replacement do not sit in the same place - left alone")
+            continue
+        # the main now holds by itself what had been swapped in: the same component stands there
+        # and looks the same, there is nothing to put back
+        there = {g: order_now[order_ref.index(g)] for g in gone}
+        if all(ref[g][1].get("~:component-id") and ref[g][1].get("~:component-id") == now[n][1].get("~:component-id")
+               and same_look(ref, g, now, n) for g, n in there.items()):
+            left.append(f"{where}: the same component stands there again - left alone")
             continue
         used = collections.Counter(now[k][1].get("~:shape-ref") for k in new)
         if any(n > 1 for n in used.values()):

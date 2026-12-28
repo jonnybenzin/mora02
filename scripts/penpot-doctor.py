@@ -18,7 +18,8 @@ check     four questions, each answered by the script that owns it:
             - did a copy give up a size or margin for its main's?       (sizing repair, against the good snapshot)
             - did Penpot replace a swapped part by the main's own?      (swap restore, against the good copy)
           Exit code 0: whole. 1: something found; the lines say what and which command sets it right.
-compile   runs check first and stops on a finding (--force compiles anyway): the compiler
+compile   runs check first and stops on a finding (--force compiles anyway; a copy's own
+          value without a note is only listed, it compiles as drawn): the compiler
           writes straight into apps/pilot/ui, which the running UI serves - a compile is a
           deploy to this machine. Then: gallery snapshot, the whole chain (tokens ->
           token sheet, icons -> sprite, boards -> CSS and HTML), gallery check; the
@@ -108,22 +109,24 @@ def good_snapshot(file: str) -> bool:
         return False
 
 
-def check(file: str, quiet: bool = False, against_good: bool = True) -> int:
+def check(file: str, quiet: bool = False, against_good: bool = True, notes_stop: bool = True) -> int:
     """0 if the file is whole, 1 if something was found, 2 if a check could not run.
 
     against_good=False leaves out the two questions that compare with the accepted state
-    (sizes and margins, swapped parts) and asks only what the file answers by itself."""
+    (sizes and margins, swapped parts) and asks only what the file answers by itself.
+    notes_stop=False lists own values without a note but does not count them: such a value is
+    drawn and compiles as drawn, it is only at risk when Penpot syncs the copy next."""
     lines, found, failed = [], 0, 0
 
-    def say(ok, text, fix="", where=()):
+    def say(ok, text, fix="", where=(), counts=True):
         nonlocal found
         if ok is None:
             lines.append(f"  ?   {text}")
         elif ok:
             lines.append(f"  ok  {text}")
         else:
-            found += 1
-            lines.append(f"  !!  {text}")
+            found += counts
+            lines.append(f"  {'!!' if counts else '! '}  {text}")
             lines.extend(f"        {place}" for place in where)
             if fix:
                 lines.append(f"        -> {fix}")
@@ -137,7 +140,7 @@ def check(file: str, quiet: bool = False, against_good: bool = True) -> int:
         say(stale == 0, f"tokens fit their layers ({stale} that do not)",
             f"{ME} repair {file}   (all of them: python3 {HERE}/penpot-override-guard.py {file})", places(out, "STALE TOKENS"))
         say(notes == 0, f"copies have their own values noted ({notes} that are not)",
-            f"{ME} repair {file}   (all of them: python3 {HERE}/penpot-override-guard.py {file})", places(out, "UNNOTED OVERRIDES"))
+            f"{ME} repair {file}   (all of them: python3 {HERE}/penpot-override-guard.py {file})", places(out, "UNNOTED OVERRIDES"), counts=notes_stop)
         unclear = count(out, r"UNCLEAR SWAPS: (\d+)") or 0
         if unclear:
             say(False, f"every swapped part can be told from the main's ({unclear} cannot: the next sync may replace them)",
@@ -173,16 +176,17 @@ def check(file: str, quiet: bool = False, against_good: bool = True) -> int:
     else:
         say(None, "swapped parts: no good copy to compare with - on a state you looked at, run: " + f"{ME} accept {file}")
 
+    warned = any(line.startswith("  !   ") for line in lines)
     if not quiet or found or failed:
         print(f"{file}:")
         print("\n".join(lines))
-        print("WHOLE: nothing found" if not found and not failed else
+        print(("nothing that stops a compile (see the ! above)" if warned else "WHOLE: nothing found") if not found and not failed else
               f"{found} FINDING(S)" + (f", {failed} check(s) did not run" if failed else ""))
     return 2 if failed else (1 if found else 0)
 
 
 def compile_(file: str, force: bool) -> int:
-    state = check(file)
+    state = check(file, notes_stop=False)
     if state and not force:
         print("\nnot compiled: the compiler writes into the live UI, and this file is not whole. "
               "Repair it first, or compile anyway with --force.")
