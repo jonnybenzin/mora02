@@ -634,13 +634,16 @@
   /* Open or close a step in its place. Only the box between the ports grows or shrinks, so the
      ports stay whole at its two edges and the line of the chain never tears (they were cut off
      with the step before, user 2026-12-27). Closing is opening backwards: the open face folds
-     to the height of the closed one and gives way to it then. How the real change should look
-     is not drawn yet. */
+     to the size of the closed one and gives way to it then. The width takes a moment as well,
+     at the narrow end of the way, or the pill would flash up as a wide card. How the real
+     change should look is not drawn yet. */
+  var WIDEN = 140, FOLD = 300;   // ms: the width's share of the way; the height's (motion.base)
   function swapFace(step, large) {
-    var from = boxOf(step).getBoundingClientRect().height, next = changeFace(step, large), box = boxOf(next);
-    resize(box, from, box.getBoundingClientRect().height);
+    var from = sizeOf(boxOf(step)), next = changeFace(step, large), box = boxOf(next);
+    resize(box, from, sizeOf(box), 0);
     return next;
   }
+  function sizeOf(box) { var b = box.getBoundingClientRect(); return { w: b.width, h: b.height }; }
   function boxOf(step) { return q(':scope > .panel, :scope > .body', step); }
   function changeFace(step, large) {
     // the step keeps its state through the change of face, also in the middle of a run
@@ -655,26 +658,41 @@
     next.style.transition = '';
     return next;
   }
-  function resize(box, from, to, then) {
-    var over = false, timer, done = function (e) {
-      if (over || (e && e.target !== box)) return;   // something inside the box ended, not the box
+  function resize(box, from, to, wait, then) {   // wait: ms before the width moves
+    var over = false, timer, inside = Array.prototype.slice.call(box.children);
+    var set = function (el, what) { Object.keys(what).forEach(function (k) { el.style[k] = what[k]; }); };
+    var done = function (e) {
+      if (over || (e && (e.target !== box || e.propertyName !== 'height'))) return;   // something inside the box ended, or only its width
       over = true; clearTimeout(timer); box.removeEventListener('transitionend', done);
-      box.style.height = box.style.overflow = box.style.transition = '';
+      set(box, { width: '', height: '', overflow: '', transition: '', alignSelf: '', flex: '' });
+      inside.forEach(function (el) { set(el, { width: '', alignSelf: '', flexShrink: '' }); });
       if (then) then();
     };
-    box.style.height = from + 'px';
-    box.style.overflow = 'hidden';
+    // a form keeps the width it has when open, the box only uncovers it: no line breaks anew on the way
+    if (box.classList.contains('panel')) {
+      inside.map(function (el) { return getComputedStyle(el).width; }).forEach(function (w, i) { if (parseFloat(w)) set(inside[i], { width: w, alignSelf: 'flex-start', flexShrink: '0' }); });
+    }
+    set(box, { width: from.w + 'px', height: from.h + 'px', overflow: 'hidden', alignSelf: 'center', flex: 'none' });
     void box.offsetHeight;
-    box.style.transition = 'height var(--motion-base)';
-    box.style.height = to + 'px';
+    box.style.transition = 'height ' + FOLD + 'ms ease, width ' + WIDEN + 'ms ease ' + wait + 'ms';
+    set(box, { width: to.w + 'px', height: to.h + 'px' });
     box.addEventListener('transitionend', done);
-    timer = setTimeout(done, 600);
+    timer = setTimeout(done, FOLD + 300);
+  }
+  // the size the step has when it is closed: measured on one that nobody sees
+  function closedSize(step) {
+    var aside = document.createElement('div'), face = makeStep(OPS[step.dataset.op], step.dataset.label), size;
+    aside.className = 'lab-chain'; aside.style.cssText = 'position:absolute;visibility:hidden';
+    aside.appendChild(face); chain.parentNode.appendChild(aside);
+    size = sizeOf(boxOf(evenWidth(face)));
+    aside.remove();
+    return size;
   }
   function foldUp(step) {
     if (step.dataset.folding) return;
-    var closed = q('.lab-chain > .vocab--medium > .body, .lab-chain > .gate--medium > .body'), box = boxOf(step);
+    var box = boxOf(step);
     step.dataset.folding = '1';
-    resize(box, box.getBoundingClientRect().height, closed ? closed.getBoundingClientRect().height : 50, function () {
+    resize(box, sizeOf(box), closedSize(step), FOLD - WIDEN, function () {
       delete step.dataset.folding;
       if (step.parentNode === chain) changeFace(step, false);   // a run may have put another face in its place meanwhile
     });
