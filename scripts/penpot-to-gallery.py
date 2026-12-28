@@ -944,6 +944,18 @@ class Reader:
                     return found
         return None
 
+    def find_far(self, frame: dict, pred) -> dict | None:
+        """find() for a frame that may stand on another page: a copy's main. children()
+        knows only the page being read, so find() came back empty for such a main."""
+        for key in frame.get("shapes") or []:
+            child = self.all.get(key)
+            if child is None:
+                continue
+            found = child if pred(child) else self.find_far(child, pred)
+            if found:
+                return found
+        return None
+
     def part(self, frame: dict, role: str) -> dict | None:
         """The part of this name: the frame's own child before one further down.
 
@@ -1744,11 +1756,12 @@ def mark_of(rd: Reader, frame: dict, label: str, ico: dict | None = None) -> dic
     return out
 
 
-def mark_fill_token(rd: Reader, ico: dict, touched: bool = False) -> str | None:
+def mark_fill_token(rd: Reader, ico: dict, touched: bool = False, far: bool = False) -> str | None:
     """The fill token of a mark's first painted shape, None when it has none: what a
     copy's mark colour is compared by (read_tree). With `touched` only a fill that
-    Penpot records as changed on this very copy counts."""
-    shape = rd.find(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and color_of(c.get("fills") or []))
+    Penpot records as changed on this very copy counts; `far`: the mark may stand on
+    another page."""
+    shape = (rd.find_far if far else rd.find)(ico, lambda c: c["type"] in ("path", "circle", "rect", "bool") and color_of(c.get("fills") or []))
     if not shape or (touched and "fill-group" not in (shape.get("touched") or [])):
         return None
     return (shape.get("appliedTokens") or {}).get("fill")
@@ -4126,10 +4139,16 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 # ... and a swapped icon set to the colour the primitive gives its mark anyway
                 # is none either: the same colour as a rule of the placement would only
                 # outrank the primitive's hover and press (the chevrons of input-value,
-                # user 2026-12-02). So the copy's primitive is asked too
+                # user 2026-12-02). So the copy's primitive is asked too, on whatever page it
+                # stands: a component's copy has its primitive on another one, and the icon of
+                # the chosen menu item stayed dark (2026-12-28)
                 home = rd.all.get(ch.get("shapeRef")) or {}
-                home_ico = rd.find(home, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")) if home else None
-                usual = mark_fill_token(rd, home_ico) if home_ico else None
+                home_ico = rd.find_far(home, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")) if home else None
+                usual = mark_fill_token(rd, home_ico, far=True) if home_ico else None
+                # a static part's rule names the one icon it is drawn with (`> .ico-type-img`):
+                # another icon swapped in is not reached by it and needs the colour said here
+                if usual and inst[0].startswith("static-") and norm(home_ico["name"]) != norm(ico["name"]):
+                    usual = None
                 if own and own != drawn and own != usual:
                     mark_colour = var(own)
             # a copy may turn the mark (rotation on the icon copy: the collapse chevron at 180
