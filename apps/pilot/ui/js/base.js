@@ -1891,6 +1891,22 @@ window.edgeDrawer = function (el, how) {
   if (window.pixelPlayer || !document.body) return;
   var me = document.currentScript && document.currentScript.src;
   var ui = me ? me.replace(/js\/base\.js.*$/, '') : '';
+  // The menu's pictures as the last page of this visit drew them, before the first paint; the
+  // player puts the living ones in their place (swapIcon in js/pixel-player.js).
+  try {
+    var early = JSON.parse(sessionStorage.getItem('pix-early') || '{}');
+    document.querySelectorAll('.sidebar svg.ico').forEach(function (svg) {
+      var use = svg.querySelector('use'), name = use && (use.getAttribute('href') || '').split('#')[1];
+      if (!name || !Object.prototype.hasOwnProperty.call(early, name)) return;
+      var span = document.createElement('span');
+      span.setAttribute('class', svg.getAttribute('class') + ' pix-icon pix-early');
+      span.setAttribute('aria-hidden', 'true');
+      span.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box';
+      span.innerHTML = early[name];
+      svg.parentNode.insertBefore(span, svg);
+      svg.style.display = 'none';
+    });
+  } catch (e) { /* nothing kept: the icons show until the pictures are there */ }
   fetch(ui + 'pixel/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (ix) {
     if (!ix || window.pixelPlayer) return;
     if (!(ix.animations || []).length) return;   // an animation may stand for an icon of its name or for a part named in `use`: both come and go with the page

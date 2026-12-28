@@ -457,6 +457,24 @@
   }
   function takeIcon(svg, name) {
     if (svg.dataset.pixTaken || svg.classList.contains('pix')) return;
+    svg.dataset.pixTaken = name;
+    // the icon stands until its picture can be drawn: taken away before, its place was empty for a frame
+    Promise.all([getMotor(), load(name)]).then(function () { if (svg.parentNode) swapIcon(svg, name); })
+      .catch(function (err) { console.warn('pixel:', err.message); });
+  }
+  /* The next page of this visit shows the picture from its first paint on, not the icon and
+   * then the picture: what was drawn is kept for the visit, base.js puts it there. */
+  var EARLY = 'pix-early';
+  function keepEarly(name, span) {
+    try {
+      var all = JSON.parse(sessionStorage.getItem(EARLY) || '{}');
+      all[name] = span.innerHTML.replace(/pix-(glow|clip)-/g, 'pix-early-$1-');
+      sessionStorage.setItem(EARLY, JSON.stringify(all));
+    } catch (e) { /* no room or no storage: the icon shows first, as on a first visit */ }
+  }
+  function swapIcon(svg, name) {
+    var early = svg.previousElementSibling;
+    if (early && early.classList.contains(EARLY)) { early.remove(); svg.style.display = ''; }
     var box = svg.getBoundingClientRect(), span = document.createElement('span');
     span.setAttribute('class', svg.getAttribute('class') || '');
     span.classList.add('pix-icon');
@@ -465,10 +483,9 @@
     if (svg.getAttribute('style')) span.setAttribute('style', svg.getAttribute('style'));
     if (svg.hasAttribute('width') && box.width) { span.style.width = box.width + 'px'; span.style.height = box.height + 'px'; }
     span.dataset.pix = name;
-    svg.dataset.pixTaken = name;
     svg.style.display = 'none';
     svg.parentNode.insertBefore(span, svg);
-    mount(span, name);
+    mount(span, name).then(function (run) { if (run && svg.closest('.sidebar')) keepEarly(name, span); });
   }
 
   // what is named on the page: by the element itself, by an icon's name, or by a selector of the index
