@@ -3300,6 +3300,11 @@ def emit_nav(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dic
         rules missed it (2026-11-04). The copy brings its own wording and icon."""
         ico = rd.find(shape, lambda c: c["type"] == "frame" and norm(c.get("name", "")).startswith("ico/")) if rd else None
         name = instance_text(rd, shape, "label") if rd else None
+        if name is None and rd:
+            # An entry has one text layer and that is its label, whatever it is called: a text
+            # layer in Penpot can lose its name to its wording ("A pretty long item"), and the
+            # menu came out without words, its entries dead (2026-12-28)
+            name = instance_text(rd, shape)
         return markup(name if name is not None else "", variant, selected=state == "selected", disabled=state == "disabled",
                       icon=norm(ico["name"])[4:] if ico else None, no_icon=not ico)
     INSTANCE_MARKUP[ptype] = copy_markup
