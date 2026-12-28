@@ -428,9 +428,13 @@ def color_of(fills: list) -> str | None:
 
 
 def color_token_by_value(lookup: dict, hex_: str) -> str | None:
-    """Name of the colour token worth this hex (palette first), or None. Penpot's gradient
-    stops cannot carry a token (2.17), so the designer types the token's value and the
-    compiler maps it back - the same convention as space_var() for the spacing scale."""
+    """Name of the colour token worth this hex, or None. Penpot's gradient stops cannot
+    carry a token (2.17), so the designer types the token's value and the compiler maps it
+    back - the same convention as space_var() for the spacing scale. Several tokens can be
+    worth it: the page's own ground goes first (what fades out does so into the page and
+    follows its colour, in the light theme too), then the palette, and a token that only
+    points at another one last - color.divider.panel has the page's colour as well, and a
+    fade must not change with the dividers (2026-12-28)."""
     want = (hex_ or "").lower()
     hits = []
     for name, tok in lookup.items():
@@ -439,7 +443,8 @@ def color_token_by_value(lookup: dict, hex_: str) -> str | None:
         value = resolve(tok.get("$value"), lookup)
         if isinstance(value, str) and value.lower() == want:
             hits.append(name)
-    hits.sort(key=lambda n: (not n.startswith("color."), n))
+    # a token that points at another one comes last: its value is that one's
+    hits.sort(key=lambda n: (n != "surface.page", str(lookup[n].get("$value")).startswith("{"), not n.startswith("color."), n))
     return hits[0] if hits else None
 
 
@@ -957,6 +962,27 @@ class Reader:
                     return found
         return None
 
+    def glows_inside(self, frame: dict) -> bool:
+        """Does something inside this type of component glow, in any of its variants and states
+        (the lit key of a switch, the fill of a slider)? Asked of the type, not of the frame:
+        its states must say their outline in one way, or a change between them jumps."""
+        if not hasattr(self, "_glowing"):
+            self._glowing = set()
+            for shape in self.all.values():
+                if not any(not s.get("hidden") for s in shape.get("shadow") or []):
+                    continue
+                up = self.all.get(shape.get("parentId"))
+                while up and up["id"] != up.get("parentId"):
+                    if up.get("mainInstance"):
+                        self._glowing.add(typename(up.get("name", "")).split(".")[0])
+                        break
+                    up = self.all.get(up.get("parentId"))
+        while frame and frame["id"] != frame.get("parentId"):
+            if frame.get("mainInstance") or frame.get("componentId"):
+                return typename(frame.get("name", "")).split(".")[0] in self._glowing
+            frame = self.all.get(frame.get("parentId"))
+        return False
+
     def opacity(self, shape: dict, label: str) -> dict:
         """Layer opacity as CSS: an alpha.* token is the sanctioned way; a literal
         slider value is emitted so the look is right, and reported."""
@@ -1021,6 +1047,14 @@ class Reader:
             css["outline"] = f"{width} solid {color}"
             align = s.get("strokeAlignment", "center")
             css["outline-offset"] = {"outer": "0", "inner": f"calc(-1 * {width})"}.get(align, f"calc(-0.5 * {width})")
+            if align == "outer" and color != "transparent" and self.glows_inside(frame):
+                # Penpot paints an outer stroke behind what the frame holds, the browser paints an
+                # outline over it: the line of the switch cut through the glow of its lit key
+                # (user 2026-12-28). As a ring of the box it lies behind, and takes no room either.
+                ring = f"0 0 0 {width} {color}"
+                css["box-shadow"] = ring if css["box-shadow"] == "none" else f"{ring}, {css['box-shadow']}"
+                css["outline"] = "0 solid transparent"
+                del css["outline-offset"]
         else:
             css["outline"] = "0 solid transparent"
         css.update(self.opacity(frame, label))
@@ -4003,7 +4037,8 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                     and drawn and base and drawn[0] and base[0] and round(drawn[0]) < round(base[0]):
                 p = path + (f"{inst_v[0]}.{inst_v[2]}",)
                 plabel = f"{label}/{'/'.join(p)}"
-            if abs((ch.get("rotation") or 0) % 180 - 90) < 1:
+            upright = abs((ch.get("rotation") or 0) % 180 - 90) < 1
+            if upright:
                 # turned by a quarter (a divider standing upright in a row): Penpot keeps the
                 # shape's own width and height and says "rotated"; CSS has no such thing in a
                 # flex flow, so the axes swap - the drawn thickness becomes the width, the
@@ -4036,6 +4071,13 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
                 # a copy may resize a hull whose MAIN carries its size as a token (a bigger dot);
                 # a copy's own size token on a hull the main sizes otherwise (a trigger's iconbox,
                 # sized by its mark) is not a resize and stays with the primitive's rule
+                if upright:
+                    # its axes are swapped: the main's height token is the thickness, here the
+                    # width, and the length stays the copy's own (the sidebar's edge line was
+                    # 2 px long once the divider's height had a token, 2026-12-28)
+                    if k == "width" and main.get("height"):
+                        css["width"] = var(tok.get("height") or main["height"])
+                    continue
                 if main.get(k):
                     css.pop(k, None)   # the primitive's own rule sizes it; a drawn px here would freeze the token
                     if tok.get(k) and tok.get(k) != main.get(k):
@@ -4321,11 +4363,17 @@ def read_tree(rd: Reader, frame: dict, label: str, lookup: dict, path: tuple = (
             # it lies above the flow and below every other absolute child (the header
             # vanished behind it twice, 2026-11-07)
             # ... unless the designer set the flex item's Z in Penpot: that number IS the z-index
+            # ... and a fade drawn as the LOWEST layer of a zone is the zone's ground: it lies
+            # behind what stands in the flow (the title and switch of a page's header). That
+            # takes a parent with a Z of its own, or it would sink behind the parent as well
             idx = [c["id"] for c in rd.children(frame)].index(ch["id"])
             zi = ch.get("layoutItemZIndex")
             fade_name = typename(ch.get("name", "")).startswith(("gradient", "static-gradient"))
-            z = int(zi) if zi is not None else (1 if fade_name else idx + 2)
+            ground = fade_name and (frame.get("shapes") or [None])[0] == ch["id"] and frame.get("layoutItemZIndex") is not None
+            z = int(zi) if zi is not None else (-1 if ground else 1 if fade_name else idx + 2)
             out[p]["css"].update(absolute_of(ch, frame, z))
+            if fade_name:   # paint only: what lies under it can still be clicked
+                out[p]["css"]["pointer-events"] = "none"
             # the parent is made the containing block where its own rule is built: a part in
             # the frame branch above, a state frame in its emitter (this call only sees its children)
         elif ch.get("layoutItemZIndex") is not None and p in out:
@@ -4628,6 +4676,9 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             r.update({"display": "inline-flex", "vertical-align": "middle", "align-self": "auto"})
             tok = frame.get("appliedTokens") or {}
             if tok.get("width") or tok.get("height"):
+                # one token speaks for both sides only of a hull drawn square; a divider with
+                # icon.dot-mini on its height came out 2 px wide too (2026-12-28)
+                square = round(frame["width"]) == round(frame["height"])
                 # the hull carries its size as a token (static-dot: icon.sm on the frame, the
                 # mark fills it): a copy resizes by setting another token on the hull, not by
                 # reaching into the icon (user, 2026-11-04)
@@ -4636,8 +4687,8 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
                 # compiled to a square of 24px with the text cut off (2026-12-11).
                 # (asked of the frame itself: `hugs` is not kept for inline statics)
                 if tok.get("width") or not (frame.get("layout") and frame.get("layoutItemHSizing") == "auto"):
-                    r["width"] = var(tok.get("width") or tok["height"])
-                r["height"] = var(tok.get("height") or tok["width"])
+                    r["width"] = var(tok.get("width") or tok["height"]) if tok.get("width") or square else f"{round(frame['width'])}px"
+                r["height"] = var(tok.get("height") or tok["width"]) if tok.get("height") or square else f"{round(frame['height'])}px"
             elif not rd.children(frame) or fade:   # a divider, an avatar, a fade: the drawn size is the thing itself
                 r["width"] = f"{round(frame['width'])}px"
                 r["height"] = f"{round(frame['height'])}px"
@@ -5397,6 +5448,17 @@ def worn(shape: dict | None, key: str, prop: str, unit: str = "") -> dict:
     return {prop: var(token) + unit} if token else {}
 
 
+def worn_line(rd: Reader, shape: dict) -> dict:
+    """The outline a layer is drawn with, as Reader.box says it (an outline, or a ring where
+    something inside glows), for the types that write their rules by hand: they read fill and
+    corner only, and the drawn line went missing (2026-12-28)."""
+    seen = len(rd.findings)
+    drawn = rd.box(shape, shape.get("name", ""))
+    rd.findings[seen:] = [f for f in rd.findings[seen:] if "stroke" in f]
+    line = {k: drawn[k] for k in ("outline", "outline-offset", "box-shadow") if k in drawn}
+    return {k: v for k, v in line.items() if v not in ("none", "0 solid transparent")}
+
+
 def worn_text(shape: dict | None) -> str:
     typo = ((shape or {}).get("appliedTokens") or {}).get("typography")
     return f" {typo.replace('.', '-')}" if typo else ""
@@ -5504,7 +5566,7 @@ def emit_select_brand_color(ptype: str, variants: dict, rd: Reader, lookup: dict
                                **(worn(default, "height", "height") or {"height": f"{round(default['height'])}px"})}),
            block(box, {"position": "absolute", "left": "0", "top": "0", "width": "100%", "height": "100%", "display": "flex", "flex-direction": "column",
                        "align-items": "center", **worn(opened, "rowGap", "row-gap"), **worn(default, "fill", "background"), **worn(default, "r1", "border-radius"),
-                       "overflow": "hidden", "transition": "width var(--motion-base), height var(--motion-base)"}),
+                       **worn_line(rd, default), "overflow": "hidden", "transition": "width var(--motion-base), height var(--motion-base)"}),
            block(open_box, {"width": f"{round(opened['width'])}px", "height": f"{round(opened['height'])}px", "z-index": "20"}),
            block(f"{box} > .field", {"display": "flex", "flex-direction": "column", "align-items": "center", "flex": "1 1 auto", "align-self": "stretch", "cursor": "pointer"}),
            block(f"{open_box} > .field", {"flex": "0 0 auto", "height": f"{head}px"}),
@@ -5547,7 +5609,7 @@ def emit_select_pulldown_icon(ptype: str, variants: dict, rd: Reader, lookup: di
     option = f".{ptype} > .menu > .option"
     css = [block(f".{ptype}", {"position": "relative", "display": "flex", "flex-direction": "column",
                                **(worn(default, "width", "width") or {"width": f"{round(default['width'])}px"}),
-                               **worn(default, "fill", "background"), **worn(default, "r1", "border-radius")}),
+                               **worn(default, "fill", "background"), **worn(default, "r1", "border-radius"), **worn_line(rd, default)}),
            block(f".{ptype} > .field", {"display": "flex", "flex-direction": "column", "align-items": "center", **gap, "padding": " ".join(pad), "width": "100%", "cursor": "pointer"}),
            block(f".{ptype} > .field > .chevron", {"width": "16px", "height": "16px", "color": "var(--ink-primary)", "transition": "transform var(--motion-select-pulldown-chevron)"}),
            block(f".{ptype}.is-open > .field > .chevron", {"transform": "rotate(90deg)"}),
@@ -5594,7 +5656,7 @@ def emit_input_mixer(ptype: str, variants: dict, rd: Reader, lookup: dict, sibli
            block(f"{root} > .label", {**worn(texts[1], "fill", "color"), "white-space": "nowrap"}),
            block(f"{root} > .track", {"display": "flex", "flex-direction": "column-reverse", "align-items": "center", "flex": "1 1 auto", "min-height": "0",
                                       "width": f"{thick}px", **worn(track, "fill", "background"), **worn(track, "r1", "border-radius"),
-                                      "overflow": "hidden", "cursor": "pointer", "touch-action": "none"}),
+                                      **worn_line(rd, track), "overflow": "hidden", "cursor": "pointer", "touch-action": "none"}),
            block(f"{root} > .track > .fill", {"width": f"{round(fill['height'])}px", "height": f"calc((100% - {long_}px) * var(--slider-at, 0))",
                                               **worn(fill, "fill", "background")}),
            block(f"{root} > .track > .knob", {"width": "100%", "height": f"{long_}px", **worn(knob, "fill", "background"), **worn(knob, "r1", "border-radius")}),
