@@ -635,15 +635,24 @@
      ports stay whole at its two edges and the line of the chain never tears (they were cut off
      with the step before, user 2026-12-27). Closing is opening backwards: the open face folds
      to the size of the closed one and gives way to it then. The width takes a moment as well,
-     at the narrow end of the way, or the pill would flash up as a wide card. How the real
-     change should look is not drawn yet. */
+     at the narrow end of the way, or the pill would flash up as a wide card. The title stands
+     at another place in each face (the open one is a field with room for its caption above):
+     it travels between the two, or it would jump at the change of face (user 2026-12-28).
+     How the real change should look is not drawn yet. */
   var WIDEN = 140, FOLD = 300;   // ms: the width's share of the way; the height's (motion.base)
   function swapFace(step, large) {
-    var from = sizeOf(boxOf(step)), next = changeFace(step, large), box = boxOf(next);
-    resize(box, from, sizeOf(box), 0);
+    var from = faceOf(boxOf(step)), next = changeFace(step, large), box = boxOf(next);
+    resize(box, from, faceOf(box), 0);
     return next;
   }
-  function sizeOf(box) { var b = box.getBoundingClientRect(); return { w: b.width, h: b.height }; }
+  // the size of a face, and where the line of its title stands in it (x: null without a title)
+  function faceOf(box) {
+    var b = box.getBoundingClientRect(), t = q(':scope > .header .input-title-field, :scope > .header .name, :scope > .name', box);
+    if (!t) return { w: b.width, h: b.height, x: null, y: null };
+    var r = t.getBoundingClientRect(), c = getComputedStyle(t);
+    var top = r.top + parseFloat(c.paddingTop), bottom = r.bottom - parseFloat(c.paddingBottom);
+    return { w: b.width, h: b.height, x: r.left + parseFloat(c.paddingLeft) - b.left, y: (top + bottom) / 2 - b.top };
+  }
   function boxOf(step) { return q(':scope > .panel, :scope > .body', step); }
   function changeFace(step, large) {
     // the step keeps its state through the change of face, also in the middle of a run
@@ -660,12 +669,15 @@
   }
   function resize(box, from, to, wait, then) {   // wait: ms before the width moves
     var over = false, timer, inside = Array.prototype.slice.call(box.children);
+    var title = from.x == null || to.x == null ? null : q(':scope > .header .input-title, :scope > .header .name, :scope > .name', box), own = title && faceOf(box);
+    var at = function (face) { return 'translate(' + (face.x - own.x) + 'px, ' + (face.y - own.y) + 'px)'; };
     var set = function (el, what) { Object.keys(what).forEach(function (k) { el.style[k] = what[k]; }); };
     var done = function (e) {
       if (over || (e && (e.target !== box || e.propertyName !== 'height'))) return;   // something inside the box ended, or only its width
       over = true; clearTimeout(timer); box.removeEventListener('transitionend', done);
       set(box, { width: '', height: '', overflow: '', transition: '', alignSelf: '', flex: '' });
       inside.forEach(function (el) { set(el, { width: '', alignSelf: '', flexShrink: '' }); });
+      if (title) set(title, { transform: '', transition: '' });
       if (then) then();
     };
     // a form keeps the width it has when open, the box only uncovers it: no line breaks anew on the way
@@ -673,9 +685,11 @@
       inside.map(function (el) { return getComputedStyle(el).width; }).forEach(function (w, i) { if (parseFloat(w)) set(inside[i], { width: w, alignSelf: 'flex-start', flexShrink: '0' }); });
     }
     set(box, { width: from.w + 'px', height: from.h + 'px', overflow: 'hidden', alignSelf: 'center', flex: 'none' });
+    if (title) set(title, { transition: 'none', transform: at(from) });
     void box.offsetHeight;
     box.style.transition = 'height ' + FOLD + 'ms ease, width ' + WIDEN + 'ms ease ' + wait + 'ms';
     set(box, { width: to.w + 'px', height: to.h + 'px' });
+    if (title) set(title, { transition: 'transform ' + FOLD + 'ms ease', transform: at(to) });
     box.addEventListener('transitionend', done);
     timer = setTimeout(done, FOLD + 300);
   }
@@ -684,7 +698,7 @@
     var aside = document.createElement('div'), face = makeStep(OPS[step.dataset.op], step.dataset.label), size;
     aside.className = 'lab-chain'; aside.style.cssText = 'position:absolute;visibility:hidden';
     aside.appendChild(face); chain.parentNode.appendChild(aside);
-    size = sizeOf(boxOf(evenWidth(face)));
+    size = faceOf(boxOf(evenWidth(face)));
     aside.remove();
     return size;
   }
@@ -692,7 +706,7 @@
     if (step.dataset.folding) return;
     var box = boxOf(step);
     step.dataset.folding = '1';
-    resize(box, sizeOf(box), closedSize(step), FOLD - WIDEN, function () {
+    resize(box, faceOf(box), closedSize(step), FOLD - WIDEN, function () {
       delete step.dataset.folding;
       if (step.parentNode === chain) changeFace(step, false);   // a run may have put another face in its place meanwhile
     });
@@ -991,6 +1005,15 @@
     document.documentElement.style.setProperty('--lab-shy', d + 'px');
   }
 
+  /* Whether a step that cannot do without an input from the chain gets none: neither the step
+     above is read as its input nor one it names. A picture's message coming from above is no
+     input. A step whose value may be typed as well (consumes_optional) is never meant. */
+  function lacksInput(el, row, i, reads) {
+    var op = OPS[el.dataset.op], wired = wiredOf(el);
+    if (op.gate || op.consumes_optional || !portIn(op)) return false;
+    return !reads && !(wired && row.slice(0, i).some(function (s) { return wired.ids.indexOf(s.dataset.id) >= 0; }));
+  }
+
   /* Every joint of the chain, the carried step counted in where its slot is open. */
   function settle() {
     var row = [];
@@ -998,7 +1021,7 @@
       if (drag && drag.slot && el === drag.slot) row.push(drag.el);
       else if (isStep(el)) row.push(el);
     });
-    var joints = [], shy = [], outs = [], gets = [], made = [];   // made: the step whose work arrives here (a gate hands it on)
+    var joints = [], shy = [], outs = [], gets = [], lacks = [], made = [];   // made: the step whose work arrives here (a gate hands it on)
     if (drag && drag.el && OPS[drag.el.dataset.op].gate && row.indexOf(drag.el) < 0) showsOut(drag.el, 'any');
     for (var i = 0; i < row.length; i++) {
       var op = OPS[row[i].dataset.op];
@@ -1013,6 +1036,7 @@
       // connected through a field: a text for the message of a step that takes a picture
       var field = !!rel && fieldReads(row[i], row, i, outs[i - 1]);
       gets.push(getsOf(row[i], row, reads || field ? outs[i - 1] : null));
+      lacks.push(lacksInput(row[i], row, i, reads));
       if (i) joints.push({ up: row[i - 1], down: row[i], rel: rel, reads: reads, field: field });
       if (!rel || reads || field) continue;
       shy.push(isFanOut(row[i - 1]) ? null : port(row[i - 1], 'out'), isFanIn(row[i]) ? null : port(row[i], 'in'));
@@ -1021,10 +1045,10 @@
     shy.forEach(function (port) { if (port) port.classList.add('lab-shy'); });
     // while a step is carried it is out of the chain: what reads it keeps its source until it lands
     if (!drag || !drag.started || drag.landed) syncSources();
-    // how the ports meet, for whoever draws them (js/pixel-ports.js, the test window of the pixel ports)
+    // how the ports meet, for whoever draws them (js/pixel-ports.js)
     var carried = drag && drag.started && !drag.landed ? drag.el : null, all = carried && row.indexOf(carried) < 0 ? row.concat(carried) : row;
     document.dispatchEvent(new CustomEvent('lab-settled', { detail: { carried: carried, joints: joints,
-      steps: all.map(function (el, k) { var op = OPS[el.dataset.op]; return { el: el, in: portIn(op), gets: gets[k] || [], out: k < outs.length ? outs[k] : portOut(op) }; }) } }));
+      steps: all.map(function (el, k) { var op = OPS[el.dataset.op]; return { el: el, in: portIn(op), gets: gets[k] || [], missing: el !== carried && !!lacks[k], out: k < outs.length ? outs[k] : portOut(op) }; }) } }));
   }
 
   /* ── where a field's value comes from ──────────────────────────────────────
@@ -1980,6 +2004,8 @@
         return item;
       });
     },
+    // the joints once more, after the ports have changed their size (js/pixel-ports.js)
+    settle: function () { setShy(); settle(); },
     // while a step is carried: how far the magnet draws it from the pointer, and
     // whether its own ports have drawn back from the neighbours of its slot
     magnet: function () {

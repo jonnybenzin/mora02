@@ -1,9 +1,13 @@
 /* pixel-ports.js - the pixel ports on a real chain, live from the Pixel Studio.
  *
- * vocab-lab.html?ports=pixel is the test window of the ports: the chain is the builder's own
- * (js/vocab-lab.js), only the port symbols are the pixel animations port-<type>-<in|out>
- * (pixel/<name>.json). Without the address switch this file does nothing, and no product
- * screen loads it.
+ * The port symbols of the chain (js/vocab-lab.js) as pixel animations port-<type>-<in|out>
+ * (pixel/<name>.json), in two places:
+ *   next/flows.html            Builder and Runner (js/screen-flows.js loads this file before the
+ *                              chain): always, at SIZE px a painted pixel
+ *   vocab-lab.html?ports=pixel the test window: a chain of its own, a slider for the size, and
+ *                              what is painted in the studio shows at once
+ * The lab without the address switch keeps the drawn symbols, and so does the builder when
+ * the pictures cannot be read: nothing here takes effect before they are there.
  *
  * What a port shows is read from how it meets its neighbour (the event `lab-settled`):
  *   matching      a step is carried over a place where this port fits
@@ -12,22 +16,24 @@
  *   not-joined    the step lies there without a connection: the types miss, or it reads another
  *   fan           connected to steps further away; their list hangs on the pixel furthest right
  *   at rest       nothing to connect to
- * A picture that has no frame for a state stays at rest.
+ * A picture that has no frame for a state stays at rest. An in port turns red, in whatever
+ * state, while a step that cannot do without an input from the chain gets none.
  *
  * The studio (js/screen-pixel.js) in another window of the same browser sends the picture it
  * works on after every change (BroadcastChannel "pixel-studio"), saved or not; it counts here
  * until another one is opened there, then the file does again. */
-(function () {
+window.pixelPorts = (function () {
   'use strict';
-  if (new URLSearchParams(location.search).get('ports') !== 'pixel') return;
+  var hosted = !!document.querySelector('.lab--hosted'), SIZE = 2;
+  if (!hosted && new URLSearchParams(location.search).get('ports') !== 'pixel') return null;
   var root = document.documentElement, menu = document.querySelector('.lab-menu');
   var SHORT = { text: 'txt', image: 'img', 'image-many': 'ims', audio: 'aud', video: 'vid', any: 'any' };
   // px a painted pixel, 1 to 4: the slider in the panel below left, kept for the next visit; &size=3 in the address goes before it
   var KEPT = 'pixel-ports-size', asked = Number(new URLSearchParams(location.search).get('size')) || Number(localStorage.getItem(KEPT)) || 4;
-  var CELL = Math.max(1, Math.min(4, Math.round(asked)));
+  var CELL = hosted ? SIZE : Math.max(1, Math.min(4, Math.round(asked)));
   var GRID = 19;         // the rows of a port: what the joint is high
   var names = [], drafts = {}, live = '', last = null, files = {};
-  root.dataset.ports = 'pixel';
+  if (!hosted) root.dataset.ports = 'pixel';   // hosted: once the pictures are there
 
   /* Two ports that are joined share one square (19 pixels), the gap between the two
      steps. Two steps that are not joined stand no closer than that; the joint only opens
@@ -46,7 +52,8 @@
     // a step is an even number of pixels wide (evenWidth in vocab-lab.js): an odd picture gets one more beside it, or it stands on half pixels
     '.pp { flex: none; align-self: center; pointer-events: none;' + (GRID * CELL % 2 ? ' margin-right: 1px;' : '') + ' }',
     '.pp > svg { clip-path: var(--pp-cut, none); } .pp--in { position: relative; } .pp--in::before { content: ""; position: absolute; left: ' + (GRID - 1) / 2 * CELL + 'px; width: ' + CELL + 'px; top: var(--pp-bridge-top, 0); height: var(--pp-bridge, 0); background: currentColor; }',
-    '.pp--out, .pp--in { color: var(--outline-vocab); }',
+    '.pp--out, .pp--in { color: var(--outline-vocab); transition: color var(--motion-base); }',
+    '.pp--in.pp-missing { color: var(--color-red-60); }',
     // no picture for this type yet: the drawn symbol, in a box as high as the others
     'html[data-ports=pixel] .pp-old--out { margin-bottom: ' + Math.max(0, GRID * CELL - 25) + 'px; } html[data-ports=pixel] .pp-old--in { margin-top: ' + Math.max(0, GRID * CELL - 25) + 'px; }',
     'html[data-ports=pixel] .lab-chain > :not(:first-child) { transition: margin-top var(--motion-base); }',
@@ -176,7 +183,7 @@
   function takesAs(s) { return !s.in || !s.gets.length ? s.in : s.gets.length > 1 ? 'any' : s.gets[0]; }
   function refresh(now) {
     last = now;
-    var cuts = { in: new Map(), out: new Map() }, bridges = new Map(), out = new Map(), inn = new Map(), carried = now.carried, types = new Map(now.steps.map(function (s) { return [s.el, { el: s.el, out: s.out, in: takesAs(s) }]; }));
+    var cuts = { in: new Map(), out: new Map() }, bridges = new Map(), out = new Map(), inn = new Map(), carried = now.carried, types = new Map(now.steps.map(function (s) { return [s.el, { el: s.el, out: s.out, in: takesAs(s), missing: s.missing }]; }));
     now.joints.forEach(function (j) {
       var state = meets(j, carried), held = j.up === carried || j.down === carried, c = j.down.classList;
       out.set(j.up, state); inn.set(j.down, state);
@@ -201,6 +208,7 @@
       [['in', inn], ['out', out]].forEach(function (p) {
         var span = port(s.el, p[0], s[p[0]]), state = p[1].get(s.el) || 'rest';
         if (!span) return;
+        if (p[0] === 'in') span.classList.toggle('pp-missing', !!s.missing);
         if (isFan(s.el, p[0])) state = 'fan';
         // cut the picture, not the box: the bridge hangs on the box and stands out of it
         span.style.setProperty('--pp-cut', cuts[p[0]].get(s.el) || 'none');
@@ -261,7 +269,9 @@
   }
 
   function until(ok, then) { if (ok()) then(); else setTimeout(function () { until(ok, then); }, 50); }
-  document.addEventListener('lab-ready', function () {
+  // resolves when the ports are pictures, or when it is clear that they stay as drawn
+  var ready = new Promise(function (done) { document.addEventListener('lab-ready', function () {
+    setTimeout(done, 5000);
     until(function () { return window.pixelPlayer; }, function () {
       // loading one picture fetches nothing of the motor; mounting one does, and the states are the motor's
       var bench = document.createElement('span');
@@ -269,13 +279,16 @@
         names = ((ix && ix.animations) || []).filter(function (n) { return /^port-/.test(n); });
         return Promise.all(names.map(function (n) { return window.pixelPlayer.load(n).then(function (d) { files[n] = d; }, function () { /* the drawn symbol stands there */ }); }));
       }).then(function () {
+        if (hosted && !files['port-txt-in']) throw new Error('the pictures could not be read');
         return window.pixelPlayer.mount(bench, 'port-txt-in');
       }).then(function () {
         window.pixelPlayer.unmount(bench);
         document.addEventListener('lab-settled', function (e) { refresh(e.detail); });
+        if (hosted) { root.dataset.ports = 'pixel'; window.vocabLab.settle(); done(); return; }
         say('Pixel ports. Open the Pixel Studio in a second window: what you paint shows here at once.');
-        sizeSlider(); testChain(); listen();
-      });
+        sizeSlider(); testChain(); listen(); done();
+      }).catch(function (e) { console.warn('pixel ports: the ports stay as drawn,', e.message); done(); });
     });
-  });
+  }, { once: true }); });
+  return { ready: ready };
 })();

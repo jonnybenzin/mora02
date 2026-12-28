@@ -223,6 +223,7 @@
     var switchBox = head && q(':scope > .switch', head);
     if (switchBox) switchBox.classList.add('lab-switch'); else make('div', 'lab-switch', q(':scope > .header', bodyBox));
     labReady = (window.vocabForm ? Promise.resolve() : script('js/vocab-form.js'))
+      .then(function () { return script('js/pixel-ports.js').catch(function (e) { console.warn('flows: the ports stay as drawn', e); }); })
       .then(function () { return script('js/vocab-lab.js'); })
       .then(function () {
         return new Promise(function (ok, no) {
@@ -231,6 +232,7 @@
           setTimeout(function () { no(new Error('the chain did not start')); }, 15000);
         });
       })
+      .then(function () { return window.pixelPorts && window.pixelPorts.ready; })   // the chain does not change its spacing under a flow
       .then(function () { window.vocabLab.host({ mode: onMode, decide: onDecide }); return window.vocabLab; });
     return labReady;
   }
