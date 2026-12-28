@@ -11,7 +11,7 @@ the lifespan, and the two routes that belong to the service as a whole
     generation.py       /vid/*, /music/*, ComfyUI uploads
     costs.py            /costs/monthly for the pages that show costs
     pipeline_routes.py  /pipeline/run, /inbox* - the HITL inbox
-    pixel_routes.py     PUT /pixel/{name} - the pixel lab's SAVE
+    pixel_routes.py     PUT, DELETE /pixel/{name} - the pixel studio's Save and Delete
     proxy.py            /sr/{path} passthrough, /api/files/delete
     runtime.py          logger, boot drift checks, upload ceiling
 

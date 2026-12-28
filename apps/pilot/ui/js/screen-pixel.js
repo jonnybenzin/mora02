@@ -31,7 +31,7 @@
   // ---------------------------------------------------------------- the parts of the page
   var ui = {
     create: $('.library > .trigger'), library: $('.library'), view: $('.view > .select-pulldown'), exportSvg: $('.col > .trigger'),
-    title: $('.input-title-field'), save: $$('.headline .trigger')[0], penpot: $$('.headline .trigger')[1],
+    title: $('.input-title-field'), save: $$('.headline .trigger')[0], penpot: $$('.headline .trigger')[1], remove: $$('.headline .trigger')[2],
     stage: $('.preview .media'), zoom: $('.select-pulldown-icon'), style: $('.style > .select-pulldown'), loop: $('.loop > .select-pulldown'),
     seed: $('.seed .input-field'), snap: $('.motion .select-check-input'), mixers: $$('.input-mixer-labeled'),
     bg: $('.background > .select-brand-color'), mix: $('.mix > .select-brand-color'), glowColor: $('.glow > .select-brand-color'),
@@ -43,6 +43,9 @@
     text: $('.text textarea'), poet: $('.text-row > .trigger'), logo: $$('.qr-options .select-check-input')[0], minPx: $$('.qr-options .select-check-input')[1],
     qr: $('.paint-qr > .trigger'), word: $('.paint-word > .trigger'), note: $('.note'),
   };
+  // not drawn yet: made from the drawn button it stands beside; drawn as the third one, it is that
+  if (!ui.remove) { ui.remove = ui.penpot.cloneNode(true); ui.remove.lastChild.textContent = 'Delete'; ui.penpot.after(ui.remove); }
+  ui.remove.title = 'Takes the open animation out of the library';
   function checkOf(row, text) { return $$('.select-check-option', row).filter(function (l) { return $('.label', l).textContent.trim().toLowerCase() === text.toLowerCase(); }).map(function (l) { return $('.select-check-input', l); })[0]; }
   // a check box that is not drawn (yet) is made from the drawn one it stands beside; drawn, it is found by its label
   function checkIn(beside, text, after) {
@@ -861,6 +864,7 @@
     var name = slug(ui.title.value), other = name && opened && name !== opened;
     label(ui.save, other ? 'Save as new' : opened && !isDirty() ? 'Saved' : 'Save');
     ui.save.disabled = !!opened && !isDirty();
+    ui.remove.disabled = !opened;
   }
   function nameFirst() { if (slug(ui.title.value)) return true; ui.title.focus(); say('give it a name first', true); return false; }
   // resolves true when the UI holds what is on screen
@@ -911,6 +915,22 @@
         return null;
       });
     }).catch(function (e) { say('not in Penpot: ' + e.message, true); }).then(function () { ui.penpot.disabled = false; });
+  });
+  // Deleting asks by its own label, like every step that throws something away. An icon of the
+  // UI and a port play by their name: the question says so. The server keeps the file in pixel/.trash.
+  function inUse(name) { return /^port-/.test(name) || sprite.indexOf('id="' + name + '"') >= 0; }
+  ui.remove.addEventListener('click', function () {
+    var name = opened;
+    if (!name || !sure(ui.remove, inUse(name) ? 'In use. Are you sure?' : 'Are you sure?')) return;
+    ui.remove.disabled = true; say('deleting…');
+    fetch(API_BASE + '/pixel/' + encodeURIComponent(name), { method: 'DELETE' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (a) { if (!r.ok) throw new Error(a.error || (typeof a.detail === 'string' && a.detail) || 'HTTP ' + r.status); }); })
+      .then(function () {
+        names = names.filter(function (n) { return n !== name; }); delete records[name];
+        window.pixelPlayer.forget();
+        if (opened === name) openBlank();   // another card may have been opened meanwhile
+        renderLibrary(); say(name + ' deleted');
+      }).catch(function (e) { say('not deleted: ' + e.message, true); renderSave(); });
   });
   ui.create.addEventListener('click', function () { if (!isDirty() || sure(ui.create, 'Discard?')) openBlank(); });
 

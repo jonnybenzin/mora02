@@ -8,9 +8,11 @@ the host. Standard library only, because the script runs outside the container.
 import json
 import os
 import re
+import time
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 RESERVED = {"index"}  # pixel/index.json is the list, not an animation
+TRASH = ".trash"  # where a deleted animation goes, beside the living ones
 PLAY = ("loop", "once", "random", "still")
 
 
@@ -87,3 +89,26 @@ def put(folder: str, name: str, data: dict, use: str | None = None) -> bool:
         ix["use"][use] = name
     write_index(folder, ix)
     return replaced
+
+
+def plays_on(folder: str, name: str) -> list[str]:
+    """The parts of the UI the index gives this animation to."""
+    use = read_index(folder)["use"]
+    return [sel for sel, n in use.items() if (n.get("name") if isinstance(n, dict) else n) == name]
+
+
+def remove(folder: str, name: str) -> str:
+    """Take an animation off the list and put its file into the trash; the file's name there."""
+    ix = read_index(folder)  # read first, as in put
+    trash = os.path.join(folder, TRASH)
+    if not os.path.isdir(trash):
+        os.mkdir(trash)
+        if os.geteuid() == 0:
+            home = os.stat(folder)
+            os.chown(trash, home.st_uid, home.st_gid)
+        os.chmod(trash, 0o775)
+    kept = f"{name}_{time.strftime('%y%m%d-%H%M%S')}.json"
+    os.replace(os.path.join(folder, name + ".json"), os.path.join(trash, kept))
+    ix["animations"] = [n for n in ix["animations"] if n != name]
+    write_index(folder, ix)
+    return kept
