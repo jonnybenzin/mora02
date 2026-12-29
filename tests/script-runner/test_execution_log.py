@@ -56,6 +56,7 @@ os.environ["MORA02_PIPELINE_WORKSPACE"] = str(DATA / "workspace")
 os.environ["MORA02_ASSET_STORE_COMFYUI"] = str(STORE)
 
 import main  # noqa: E402
+import steps  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from mora02_core import pipeline  # noqa: E402
 from mora02_core.pipeline import runbucket, runlog  # noqa: E402
@@ -145,6 +146,42 @@ def main_() -> int:
     record(kinds[-2:] == ["gate_decision", "run_result"] and last.get("status") == "ok"
            and last.get("after") == "resume",
            "after a resume the newest run_result is the run's real fate", str(kinds))
+
+    # --- a text corrected at a gate, through the routes the Pilot uses ---------
+    rid3 = "20260905_100000_execlog3"
+    gated = {"name": "gated", "steps": [
+        {"source.file": {"id": "a", "in": "none"}}, {"llm.complete": {"id": "t", "in": "none", "prompt": "x"}},
+        {"gate": {"id": "ok", "prompt": "?"}}, {"data.pick": {"id": "p"}}]}
+    runlog.log_event(rid3, "run_start", pipeline="gated", spec=gated)
+    runbucket.put(rid3, "t", "first line\n\nsecond line")
+    runlog.log_event(rid3, "run_result", status="needs_input", ok=True, is_paused=True)
+    d = client.get(f"/pipeline/run/{rid3}").json()
+    record((d.get("waiting_gate") or {}).get("text") == "first line\n\nsecond line",
+           "the run detail carries the whole text a gate asks about", str(d.get("waiting_gate")))
+    r = client.post("/pipeline/resume", json={"token": "t", "response": {"approved": True}, "runner": "fake",
+                                              "run_id": rid3, "text": "first line\n\nchanged"})
+    d = client.get(f"/pipeline/run/{rid3}").json()
+    record(r.status_code == 200 and d["plan"][2].get("text") == "first line\n\nchanged",
+           "the correction is taken and shown at the gate", f"HTTP {r.status_code}")
+    seen = {}
+
+    async def _probe(inputs, params):
+        seen["inputs"], seen["params"] = inputs, dict(params)
+        return {"out": "x"}
+
+    real_pick = steps._PIPELINE_STEPS["data.pick"]
+    steps._PIPELINE_STEPS["data.pick"] = _probe
+    try:
+        client.post(f"/pipeline/step/data.pick?__in=t&run_id={rid3}&step_id=p")
+        record(seen.get("inputs") == ["first line", "", "changed"] and "__in" not in seen.get("params", {}),
+               "the step behind the gate gets the corrected text as its input", str(seen.get("inputs")))
+        r = client.post(f"/pipeline/step/data.pick?__in=nope&run_id={rid3}&step_id=p")
+        record(r.status_code == 400 and "nope" in r.text, "an input that is not there is said", r.text[:80])
+    finally:
+        steps._PIPELINE_STEPS["data.pick"] = real_pick
+    r = client.post("/pipeline/resume", json={"token": "t", "response": {"approved": True}, "runner": "fake",
+                                              "run_id": rid3, "text": "again", "background": True})
+    record(r.status_code == 409, "a correction where no gate waits is refused at once", f"HTTP {r.status_code}")
 
     # --- run_start says who started it and against which vocabulary -----------
     real_run = pipeline.run_pipeline

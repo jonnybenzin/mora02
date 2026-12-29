@@ -28,6 +28,7 @@ from mora02_core.pipeline import origin as pipeline_origin
 from mora02_core.pipeline import runstate as pipeline_runstate
 from mora02_core.pipeline import (
     PipelineError,
+    gate_text,
     is_failure,
     new_batch_id,
     read_batch_index,
@@ -78,6 +79,7 @@ class PipelineResumeRequest(BaseModel):
                                     # remaining tail without blocking the HTTP call
     run_id: Optional[str] = None    # the run this decision belongs to, so it lands in
                                     # the run log (the resume token does not carry it)
+    text: Optional[str] = None      # with a yes: the reviewed text as the person corrected it
 
 
 def _recover_run_spec(source_run_id: str) -> dict:
@@ -592,6 +594,9 @@ async def pipeline_run_detail(run_id: str):
     # working, waiting or dead, and which gate it waits at. The step list stays
     # as it was for the current view; the new fields are additive.
     state = pipeline_runstate.summarize(events)
+    if state["waiting_gate"]:
+        # the text to decide on, whole: it can be corrected there (resume with `text`)
+        state["waiting_gate"]["text"] = await asyncio.to_thread(gate_text, run_id)
     return {
         "run_id": run_id,
         "pipeline": start.get("pipeline"),
@@ -607,6 +612,7 @@ async def pipeline_run_detail(run_id: str):
         "plan": state["plan"],
         "current": state["current"],
         "waiting_gate": state["waiting_gate"],
+        "ahead": state["ahead"],
         "is_paused": state["is_paused"],
         "steps_total": state["steps_total"],
         "steps_done": state["steps_done"],
@@ -705,7 +711,7 @@ async def _bg_resume_and_refile(req: "PipelineResumeRequest") -> None:
     try:
         res = await resume_pipeline(
             req.token, response=req.response, approve=req.approve,
-            cancel=req.cancel, runner=req.runner, run_id=req.run_id,
+            cancel=req.cancel, runner=req.runner, run_id=req.run_id, text=req.text,
         )
     except Exception as e:
         # The caller was told "resuming" before any of this was attempted, and
@@ -754,6 +760,9 @@ async def pipeline_resume(req: PipelineResumeRequest):
     inbox click returns at once and the run continues server-side (visible in the
     run log). A further gate is re-filed into the inbox via the Pilot callback.
     """
+    if req.text is not None and await asyncio.to_thread(gate_text, req.run_id) is None:
+        # said before "resuming" is answered: in the background nobody would hear it
+        raise HTTPException(status_code=409, detail="this gate reviews no text, there is nothing to correct")
     if req.background:
         task = asyncio.create_task(_bg_resume_and_refile(req))
         _bg_resume_tasks.add(task)
@@ -767,6 +776,7 @@ async def pipeline_resume(req: PipelineResumeRequest):
             cancel=req.cancel,
             runner=req.runner,
             run_id=req.run_id,
+            text=req.text,
         )
     except PipelineError as e:
         raise HTTPException(status_code=502, detail=f"pipeline runner error: {e}")

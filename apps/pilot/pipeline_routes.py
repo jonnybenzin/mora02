@@ -29,7 +29,7 @@ async def _script_runner_pipeline(path: str, payload: dict) -> dict:
     # A run is answered when it has ended or paused, and a media step takes
     # minutes: at 120 s a video came back as a 502 while it was still being
     # made. Same waiting as the /sr proxy - only the connect fails fast.
-    timeout = httpx.Timeout(connect=5.0, read=900.0, write=120.0, pool=5.0)
+    timeout = httpx.Timeout(connect=5.0, read=6 * 3600.0, write=120.0, pool=5.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
         resp = await client.post(f"{settings.script_runner_url}{path}", json=payload)
         if resp.status_code >= 400:
@@ -124,6 +124,8 @@ async def inbox_resolve(item_id: str, request: Request):
     payload: dict = {"token": item["resume_token"]}
     if item.get("run_id"):
         payload["run_id"] = item["run_id"]
+    if isinstance(body.get("text"), str) and item.get("run_id"):
+        payload["text"] = body["text"]   # the reviewed text, corrected by the person who says yes
     if body.get("cancel"):
         payload["cancel"] = True
     elif body.get("response") is not None:

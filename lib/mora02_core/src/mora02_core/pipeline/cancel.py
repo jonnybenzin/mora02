@@ -23,6 +23,7 @@ well (the script-runner's cancel endpoint does).
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from mora02_core.pipeline import runlog
@@ -30,6 +31,13 @@ from mora02_core.pipeline import runlog
 _CANCELLED: set[str] = set()
 # run id -> the step of it that runs now: {"step_id", "op", "task"}
 _RUNNING: dict[str, dict[str, Any]] = {}
+# told of every run that is stopped (runqueue: one that still waits for its turn leaves the line)
+_LISTENERS: list[Callable[[str], Any]] = []
+
+
+def on_request(listener: Callable[[str], Any]) -> None:
+    if listener not in _LISTENERS:
+        _LISTENERS.append(listener)
 
 
 def is_cancelled(run_id: str | None) -> bool:
@@ -72,4 +80,6 @@ def request(run_id: str) -> dict[str, Any]:
         runlog.log_event(run_id, "run_cancel", step_id=(now or {}).get("step_id"), op=(now or {}).get("op"))
     if now and not now["task"].done():
         now["task"].cancel()
+    for listener in _LISTENERS:
+        listener(run_id)
     return {"run_id": run_id, "step_id": (now or {}).get("step_id"), "op": (now or {}).get("op")}

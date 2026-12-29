@@ -142,7 +142,7 @@ class RealLogs(unittest.TestCase):
                     except ValueError:
                         pass
             s = runstate.summarize(events)
-            self.assertIn(s["state"], ("running", "paused", "done", "failed", "stale"))
+            self.assertIn(s["state"], ("queued", "running", "paused", "done", "failed", "cancelled", "stale"))
             self.assertEqual(len(s["plan"]), s["steps_total"])
             states[s["state"]] = states.get(s["state"], 0) + 1
         print("\n  real logs by state:", states, f"({len(logs)} logs)")

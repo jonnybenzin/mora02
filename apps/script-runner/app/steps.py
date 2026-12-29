@@ -2154,6 +2154,16 @@ async def _payer(run_id: str | None) -> dict:
             "session_id": start.get("session_id")}
 
 
+def _input_lines(body: str) -> list[str]:
+    """A step's input as lines, without the outer padding."""
+    lines = [ln.rstrip() for ln in body.splitlines()]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
+
+
 @router.post("/pipeline/step/{op}")
 async def pipeline_step(op: str, request: Request):
     """Execute one pipeline step. See the section header for the contract."""
@@ -2165,11 +2175,7 @@ async def pipeline_step(op: str, request: Request):
     # Keep BLANK lines: a ref is still the first line, but a text value carries
     # its paragraphs in them, and a handler that rejoins with "\n" would
     # otherwise hand on one dense block. Only the outer padding is dropped.
-    inputs = [ln.rstrip() for ln in body.splitlines()]
-    while inputs and not inputs[0]:
-        inputs.pop(0)
-    while inputs and not inputs[-1]:
-        inputs.pop()
+    inputs = _input_lines(body)
     params = dict(request.query_params)
     fmt = params.pop("fmt", None)
     # run_id/step_id are baked by the compiler for run-log correlation, not by
@@ -2220,6 +2226,17 @@ async def pipeline_step(op: str, request: Request):
             _fail_wiring(
                 run_id, step_id, op, params,
                 f"step {op}: collect source {e} has no output in the run bucket",
+            )
+    # Behind a gate that reviewed a text, the input is what stands under that step now -
+    # the text as it was made, or as a person corrected it there (spec.correctable).
+    source = params.pop("__in", None)
+    if source:
+        try:
+            inputs = _input_lines(str(pipeline_runbucket.get(run_id, source)))
+        except KeyError:
+            _fail_wiring(
+                run_id, step_id, op, params,
+                f"step {op}: its input {source!r} has no output in the run bucket",
             )
     # What the flow does not say, the vocabulary says: one default per param for
     # whoever wrote the flow (builder, batch, agent, slash command), including the

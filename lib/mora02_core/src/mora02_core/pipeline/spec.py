@@ -677,6 +677,27 @@ def resolve_wiring(spec: Union[PipelineSpec, dict, str, Path]) -> list[StepWirin
     return wiring
 
 
+def reviewed_text(spec: Union["PipelineSpec", dict, str, Path], gate_id: str) -> list[str]:
+    """The steps whose output is the text a gate shows, or [] where it shows none.
+
+    Usually the one op before the gate. A step that hands on what it gets (a notify, a
+    review's own message) carries the same text under its own id, so the walk goes on to
+    where it was made: a correction has to reach every name the text can be read by.
+    """
+    spec = load_spec(spec)
+    wiring = {w.step_id: w for w in resolve_wiring(spec)}
+    ops = {st.id: get_op(st.op) for st in spec.steps if isinstance(st, OpStep)}
+    ids: list[str] = []
+    at = wiring[gate_id].reviews if gate_id in wiring else None
+    while at is not None and at in wiring and at not in ids:
+        ids.append(at)
+        kind = ops[at].output_type if ops.get(at) is not None else "any"   # any: handed on
+        if kind != "any":
+            return ids if kind == "text" else []
+        at = wiring[at].source
+    return []
+
+
 def check_wire_types(spec: Union["PipelineSpec", dict, str, Path]) -> None:
     """Refuse a wire that carries the wrong kind of value.
 
@@ -1005,10 +1026,18 @@ def compile_to_lobster(
         raise PipelineError("reuse needs reuse_from — the run to take the outputs from")
 
     out_steps: list[dict[str, Any]] = []
+    # Texts a person may have corrected at a gate passed so far: whoever reads one behind
+    # that gate takes it from the run bucket, where the correction stands, not from the
+    # pipe, which still carries what the step made. Only a run has a bucket.
+    correctable: set[str] = set()
+    correctable_before: set[str] = set()
     defined_ids: set[str] = set()
     kinds = _step_kinds(spec)  # id -> op, None for gate/review (see _ref_problem)
 
     for step in spec.steps:
+        if run_id and isinstance(step, (GateStep, ReviewStep)):
+            correctable_before = set(correctable)   # a review's own message comes before its gate
+            correctable.update(reviewed_text(spec, step.id))
         if isinstance(step, GateStep):
             if step.id in reuse_ids:
                 # Decided in the earlier run; its id stays "defined" so a later
@@ -1047,15 +1076,16 @@ def compile_to_lobster(
                 out_steps.append(_replay_step(send_id, reuse_from, run_id, condition=cond))
             else:
                 send: dict[str, Any] = {"id": send_id}
-                if sw.source is not None and sw.source not in reuse_ids:
+                corrected = sw.source if sw.source in correctable_before else None
+                if sw.source is not None and sw.source not in reuse_ids and not corrected:
                     send["stdin"] = f"${sw.source}.stdout"
                 if sw.gate is not None and sw.gate not in reuse_ids:
                     cond = _gate_condition(sw.gate, schemas)
                     if cond:
                         send["condition"] = cond
                 send["run"] = _build_run(
-                    "notify", step.notify_params, has_stdin=sw.source is not None,
-                    run_id=run_id, step_id=send_id,
+                    "notify", step.notify_params, has_stdin=sw.source is not None and not corrected,
+                    run_id=run_id, step_id=send_id, read=corrected,
                 )
                 out_steps.append(send)
             defined_ids.add(send_id)
@@ -1147,7 +1177,8 @@ def compile_to_lobster(
                     f"step {step.id!r}: in:{step.in_!r} refers to an unknown or later step"
                 )
         compiled: dict[str, Any] = {"id": step.id}
-        if source_id is not None:
+        corrected = source_id if source_id in correctable else None
+        if source_id is not None and not corrected:
             # A replayed step DOES emit its stdout, so the pipe still works.
             compiled["stdin"] = f"${source_id}.stdout"
         if w.gate is not None and w.gate not in reuse_ids:
@@ -1155,8 +1186,8 @@ def compile_to_lobster(
             if cond:
                 compiled["condition"] = cond
         compiled["run"] = _build_run(
-            step.op, step.params, has_stdin=source_id is not None,
-            run_id=run_id, step_id=step.id, collect=collect_ids,
+            step.op, step.params, has_stdin=source_id is not None and not corrected,
+            run_id=run_id, step_id=step.id, collect=collect_ids, read=corrected,
         )
 
         out_steps.append(compiled)
@@ -1200,6 +1231,7 @@ def _build_run(
     run_id: str | None = None,
     step_id: str | None = None,
     collect: list[str] | None = None,
+    read: str | None = None,
 ) -> str:
     """Build the curl command for one op step (params URL-encoded, fmt=out).
 
@@ -1219,6 +1251,8 @@ def _build_run(
     pairs.append("fmt=out")
     if collect:
         pairs.append("__collect=" + quote(",".join(collect), safe=","))
+    if read:   # its input, from the run bucket instead of stdin
+        pairs.append("__in=" + quote(read, safe=""))
     if run_id:
         pairs.append(f"run_id={quote(run_id, safe='')}")
         pairs.append(f"step_id={quote(str(step_id), safe='')}")

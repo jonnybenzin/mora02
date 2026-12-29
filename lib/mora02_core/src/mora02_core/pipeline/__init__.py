@@ -31,7 +31,7 @@ from mora02_core.pipeline._errors import PipelineError
 from mora02_core.pipeline.base import PipelineResult, PipelineRunner
 from mora02_core.pipeline.lobster import LobsterRunner
 from mora02_core.pipeline.registry import get_runner, register_runner
-from mora02_core.pipeline import cancel, runbucket, runlog, vocab
+from mora02_core.pipeline import cancel, runbucket, runlog, runqueue, vocab
 from mora02_core._common import get_logger
 from mora02_core.notify import NotifyError, notify
 from mora02_core.pipeline.spec import (
@@ -43,6 +43,7 @@ from mora02_core.pipeline.spec import (
     resolve_wiring,
     plan_rerun,
     RerunPlan,
+    reviewed_text,
     StepWiring,
     load_spec,
     spec_to_dict,
@@ -69,6 +70,7 @@ __all__ = [
     "load_spec",
     "spec_to_dict",
     "rerun_pipeline_spec",
+    "gate_text",
     "vocab",
     "runlog",
     "PipelineSpec",
@@ -110,6 +112,7 @@ async def resume_pipeline(
     cancel: bool = False,
     runner: str | None = None,
     run_id: str | None = None,
+    text: str | None = None,
 ) -> PipelineResult:
     """Resume a paused workflow with the external decision.
 
@@ -121,23 +124,40 @@ async def resume_pipeline(
     log then shows a flow that mysteriously continues. Gates are reached in spec
     order, so the ORDER of these events in the log identifies which gate each
     decision belongs to; the resume token carries no gate id.
+
+    ``text`` is the reviewed text as the person corrected it ("yes, but like this"):
+    the steps behind the gate work with it instead of what the step before made. Only
+    with an approval, and only at a gate that reviews a text (:func:`gate_text`).
+
+    The leg that follows takes its turn like a new run (:mod:`runqueue`); a "no" and a
+    cancel run nothing and wait for nobody.
     """
     # Publish the answer BEFORE the runner continues: the resumed leg runs to
     # its end inside that call, and a step in it reading {"from": "<gate>"}
     # found nothing while the answer was still in this function's hands
     # (review 4, reproduced). And before logging the decision: the gate is
     # identified by counting the decisions already in the log.
+    decision = gate_decision_label(response=response, approve=approve, cancel=cancel)
+    edited = _publish_edited_text(run_id, text) if text is not None and decision == "approve" else None
     gate_id = _publish_gate_answer(run_id, response=response, approve=approve, cancel=cancel)
-    res = await get_runner(runner).resume(
-        token, response=response, approve=approve, cancel=cancel
-    )
+    async with runqueue.turn(
+        run_id, needed=decision not in ("reject", "cancel") and _run_needs_turn(run_id),
+        gate_id=gate_id, decision=decision,
+    ) as go:
+        res = await get_runner(runner).resume(
+            token, response=response, approve=approve, cancel=cancel
+        ) if go else _never_ran()
+    stopped = not go or _was_cancelled(run_id)
+    if stopped:
+        res.status, res.ok = "cancelled", False
     res.run_id = run_id
     runlog.log_event(
         run_id, "gate_decision",
         gate_id=gate_id,
-        decision=gate_decision_label(response=response, approve=approve, cancel=cancel),
+        decision=decision,
         response=response,
         status=res.status, ok=res.ok, is_paused=res.is_paused,
+        **({"text": edited} if edited is not None else {}),
     )
     # The resumed tail ran to its end (or to the next gate) inside this call, so
     # this is the run's fate now. Without it the last run_result in the log
@@ -148,8 +168,73 @@ async def resume_pipeline(
         status=res.status, ok=res.ok, is_paused=res.is_paused,
         resume_token=res.resume_token, after="resume",
     )
-    await report_run_failure(run_id, res)
+    if not stopped:   # a run someone stopped is no failure to send word of
+        await report_run_failure(run_id, res)
     return res
+
+
+def _never_ran() -> PipelineResult:
+    """The result of a leg that was cancelled while it waited for its turn."""
+    return PipelineResult(ok=False, status="cancelled", runner="none")
+
+
+def _was_cancelled(run_id: str | None) -> bool:
+    return bool(run_id) and cancel.is_cancelled(run_id)
+
+
+def _run_needs_turn(run_id: str | None) -> bool:
+    """Whether the rest of a logged run takes turns; without its spec, better safe."""
+    if not run_id:
+        return False
+    try:
+        start = runlog.start_of(runlog.read_events(run_id)) or {}
+        return runqueue.needs_turn(load_spec(start["spec"]), start.get("trigger"))
+    except Exception:  # noqa: BLE001 - an unreadable log must not lose the decision
+        return True
+
+
+def _gate_now(run_id: str) -> tuple["PipelineSpec", str] | None:
+    """The spec of a run and the gate the next decision answers (see _publish_gate_answer)."""
+    events = runlog.read_events(run_id)
+    start = runlog.start_of(events)
+    if start is None or not start.get("spec"):
+        return None
+    spec = load_spec(start["spec"])
+    reused = set(start.get("reused") or ())
+    gate_ids = [
+        st.id
+        for st in spec.steps
+        if isinstance(st, (GateStep, ReviewStep)) and st.id not in reused
+    ]
+    answered = sum(1 for e in events if e.get("kind") == "gate_decision")
+    return (spec, gate_ids[answered]) if answered < len(gate_ids) else None
+
+
+def gate_text(run_id: str | None) -> str | None:
+    """The text under review at the gate this run waits at, whole; None if it reviews none."""
+    try:
+        now = _gate_now(run_id) if run_id else None
+        ids = reviewed_text(*now) if now else []
+        value = runbucket.get(run_id, ids[0]) if ids else None
+    except Exception:  # noqa: BLE001 - a view asks this; a run without its files has no text
+        return None
+    return value if isinstance(value, str) else None
+
+
+def _publish_edited_text(run_id: str | None, text: str) -> str | None:
+    """Put the corrected text in the place of the reviewed one, for every step behind the gate.
+
+    Returns it, or None where it says what was there already. Raises where the gate
+    reviews no text: a correction that is dropped in silence is worse than none.
+    """
+    was = gate_text(run_id)
+    if was is None:
+        raise PipelineError("this gate reviews no text, there is nothing to correct")
+    if text == was:
+        return None
+    for step_id in reviewed_text(*_gate_now(run_id)):
+        runbucket.put(run_id, step_id, text)
+    return text
 
 
 def seed_args(spec: "PipelineSpec", args: dict[str, Any] | None) -> dict[str, Any]:
@@ -199,20 +284,10 @@ def _publish_gate_answer(
     if not run_id:
         return None
     try:
-        events = runlog.read_events(run_id)
-        start = runlog.start_of(events)
-        if start is None or not start.get("spec"):
+        now = _gate_now(run_id)
+        if now is None:
             return None
-        reused = set(start.get("reused") or ())
-        gate_ids = [
-            st.id
-            for st in load_spec(start["spec"]).steps
-            if isinstance(st, (GateStep, ReviewStep)) and st.id not in reused
-        ]
-        answered = sum(1 for e in events if e.get("kind") == "gate_decision")
-        if answered >= len(gate_ids):
-            return None
-        gate_id = gate_ids[answered]
+        gate_id = now[1]
 
         answer: dict[str, Any] = dict(response or {})
         if approve is not None:
@@ -474,7 +549,8 @@ async def run_pipeline_spec(
         # the chat a command was given in: its costs belong to that chat as well
         **({"session_id": session_id} if session_id else {}),
     )
-    res = await run_pipeline(path, args=args, runner=runner)
+    async with runqueue.turn(run_id, needed=runqueue.needs_turn(loaded, trigger)) as go:
+        res = await run_pipeline(path, args=args, runner=runner) if go else _never_ran()
     res.run_id = run_id  # so a pause can be carried to the inbox and back
     stopped = cancel.is_cancelled(run_id)
     if stopped:
@@ -660,14 +736,19 @@ async def rerun_pipeline_spec(
         lobster_path=path,
         **_provenance(trigger),
     )
-    res = await run_pipeline(path, args=args, runner=runner)
+    async with runqueue.turn(run_id, needed=runqueue.needs_turn(loaded, trigger)) as go:
+        res = await run_pipeline(path, args=args, runner=runner) if go else _never_ran()
     res.run_id = run_id
+    stopped = cancel.is_cancelled(run_id)
+    if stopped:
+        res.status, res.ok = "cancelled", False
     runlog.log_event(
         run_id, "run_result",
         status=res.status, ok=res.ok, is_paused=res.is_paused,
         resume_token=res.resume_token,
     )
-    await report_run_failure(run_id, res)
+    if not stopped:
+        await report_run_failure(run_id, res)
     return res
 
 

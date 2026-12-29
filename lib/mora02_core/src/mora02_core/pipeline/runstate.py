@@ -68,7 +68,7 @@ def _ts(event: dict[str, Any] | None) -> datetime | None:
 def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict[str, Any]:
     """The run's state and a per-step status over its plan.
 
-    Returns ``state`` (running | paused | done | failed | cancelled | stale), ``plan`` with a
+    Returns ``state`` (queued | running | paused | done | failed | cancelled | stale), ``plan`` with a
     ``status`` per entry (op: ok | failed | cancelled | running | pending; gate: answered |
     waiting | pending, answered ones carry ``decision``), ``current`` (the entry
     being worked on or waited for, with ``since``), ``waiting_gate``,
@@ -82,6 +82,7 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
     ends: dict[str, dict[str, Any]] = {}       # step id -> its last end event
     starts: dict[str, dict[str, Any]] = {}     # step id -> its last start event
     decisions: list[dict[str, Any]] = []
+    queue: dict[str, Any] | None = None        # the last word of the line (runqueue)
     for e in events:
         kind = e.get("kind")
         if kind == "step" and e.get("step_id"):
@@ -90,6 +91,8 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
             starts[str(e["step_id"])] = e
         elif kind == "gate_decision":
             decisions.append(e)
+        elif kind in ("run_queued", "run_turn"):
+            queue = e
 
     plan = plan_of(start)
     if not plan:  # a log without a spec (older runs): the plan is what ran
@@ -107,6 +110,10 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
             unnamed += 1
         if gid:
             answered[str(gid)] = d
+    # A resumed leg that had to wait names the gate it comes from: its decision is logged
+    # only when the leg is over, and until then the gate looked unanswered.
+    if queue is not None and queue.get("gate_id"):
+        answered.setdefault(str(queue["gate_id"]), queue)
 
     # The run's state, from the last result and what came after it.
     after_result = events[result_idx + 1:] if result_idx is not None else []
@@ -124,6 +131,10 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
     else:
         state = "running"
 
+    # Waiting for its turn: the last thing it did was to stand in line.
+    if state in ("running", "done", "paused") and events and events[-1].get("kind") == "run_queued":
+        state = "queued"
+
     # A run someone stopped (cancel.request) is neither failed nor running, whatever the
     # runner reported for the step it lost and whether its result has arrived yet. Work
     # logged after the cancel (a re-run under the same id) makes it a run again.
@@ -132,7 +143,7 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
         state = "cancelled"
 
     last_ts = _ts(events[-1]) if events else None
-    if state == "running" and last_ts is not None and (now - last_ts).total_seconds() > STALE_AFTER_S:
+    if state in ("running", "queued") and last_ts is not None and (now - last_ts).total_seconds() > STALE_AFTER_S:
         state = "stale"
 
     # Open step: started and not ended since (needs step_start; else inferred).
@@ -141,11 +152,14 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
     current: dict[str, Any] | None = None
     waiting_gate: dict[str, Any] | None = None
     prev_ts: datetime | None = _ts(start)
+    waits = bool(events) and events[-1].get("kind") == "run_queued"   # nothing of it runs
     for p in plan:
         if p["kind"] == "gate":
             if p["id"] in answered:
                 p["status"] = "answered"
                 p["decision"] = answered[p["id"]].get("decision")
+                if answered[p["id"]].get("text") is not None:
+                    p["text"] = answered[p["id"]]["text"]   # approved like this: the corrected text
                 prev_ts = _ts(answered[p["id"]]) or prev_ts
             elif state == "paused" and waiting_gate is None and current is None:
                 p["status"] = "waiting"
@@ -159,7 +173,7 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
             p["status"] = end.get("status") or "ok"
             p["duration_ms"] = end.get("duration_ms")
             prev_ts = _ts(end) or prev_ts
-        elif state in ("running", "stale") and current is None and (p["id"] in open_steps or not open_steps):
+        elif state in ("running", "stale") and not waits and current is None and (p["id"] in open_steps or not open_steps):
             p["status"] = "running"
             since = _ts(starts.get(p["id"])) or prev_ts
             current = {**p, "since": since.isoformat() if since else None}
@@ -172,6 +186,7 @@ def summarize(events: list[dict[str, Any]], now: datetime | None = None) -> dict
         "plan": plan,
         "current": current,
         "waiting_gate": waiting_gate,
+        "ahead": queue.get("ahead") if state == "queued" and queue else None,   # runs before it in line
         "is_paused": state == "paused",
         "steps_total": len(plan),
         "steps_done": done_count,
