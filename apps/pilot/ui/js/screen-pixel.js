@@ -66,9 +66,9 @@
     [ui.mixers[5], 'appearFade', 0, 1, 0.05, 'How much a pixel fades when it appears or goes'],
     [ui.mixers[6], 'colorVar', 0, 1, 0.05, 'How many pixels take the Mix colour on their way'],
     [ui.mixers[7], 'blur', 0, 6, 1, 'How many ghosts a moving pixel trails'],
-    [ui.mixers[8], 'turn', 0, 1, 0.05, 'How many pixels turn where they change direction'],
+    [ui.mixers[8], 'turn', 0, 1, 0.05, 'How many of the pixels on their way turn: those that travel, come or go'],
   ];
-  var FRESH = { duration: 900, hold: 400, stagger: 0.45, zDepth: 1.5, focal: 24, alphaVar: 0.4, depthFade: 0.5, appearFade: 1, colorVar: 0.2, blur: 0, turn: 0.5, glow: 0, glowSize: 0.5, style: 'morph', snap: false, seed: 7 };
+  var FRESH = { duration: 900, hold: 400, stagger: 0.45, zDepth: 1.5, focal: 24, alphaVar: 0.4, depthFade: 0.5, appearFade: 1, colorVar: 0.2, blur: 0, turn: 0, glow: 0, glowSize: 0.5, style: 'morph', snap: false, seed: 7 };
   var STYLES = [['morph', 'Morph'], ['morph-left', 'Morph left'], ['morph-right', 'Morph right'], ['morph-up', 'Morph up'], ['morph-down', 'Morph down'],
     ['slide-left', 'Slide left'], ['slide-right', 'Slide right'], ['slide-up', 'Slide up'], ['slide-down', 'Slide down'], ['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out']];
   var LOOPS = [['loop', 'Loop'], ['once', 'Once'], ['random', 'Random'], ['still', 'States']];
@@ -84,6 +84,7 @@
   var W = 10, H = 10, typed = { W: 10, H: 10 }, moved = { x: 0, y: 0 };   // typed: the grid without the ratio; moved: how far the ratio moved the pictures
   var motion = Object.assign({}, FRESH), play = 'loop', all = true;
   var bg = '', zoom = 0;                  // for looking and for the export only
+  var nib = 1;                            // the brush's size, in pixels
   var pen = '#', HOME = '--ink-secondary', OUT = '--ink-primary';  // the brush's colour ('#': none); what a pixel without one is shown in here (darker, so a painted white stands out), and in an exported file
   var extra = {}, opened = '', base = '', view = 'all';
   var records = {}, names = [], past = [], ahead = [];
@@ -158,7 +159,7 @@
   }
   function keepDraft() {
     try {
-      localStorage.setItem(DRAFT, JSON.stringify({ at: snapshot(), title: ui.title.value, extra: extra, opened: opened, base: base, pen: pen, bg: bg, zoom: zoom }));
+      localStorage.setItem(DRAFT, JSON.stringify({ at: snapshot(), title: ui.title.value, extra: extra, opened: opened, base: base, pen: pen, nib: nib, bg: bg, zoom: zoom }));
     } catch (e) { /* no room, no draft: nothing else depends on it */ }
   }
   function commit() {   // after every change
@@ -400,7 +401,13 @@
     var r = paper.getBoundingClientRect();
     return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)];
   }
-  function dab(p) { var k = p[0] + ',' + p[1]; if (!inside(k)) return; if (brush) frames[current].cells.set(k, pen); else frames[current].cells.delete(k); }
+  function dab(p) {   // a square of the brush's size around the pointer; an even one has its middle up and left of the centre
+    var from = Math.floor((nib - 1) / 2), cells = frames[current].cells;
+    for (var y = 0; y < nib; y++) for (var x = 0; x < nib; x++) {
+      var k = (p[0] - from + x) + ',' + (p[1] - from + y); if (!inside(k)) continue;
+      if (brush) cells.set(k, pen); else cells.delete(k);
+    }
+  }
   function stroke(to) {   // a fast hand skips pixels between two events: the line between them is painted
     var n = Math.max(Math.abs(to[0] - lastCell[0]), Math.abs(to[1] - lastCell[1]), 1);
     for (var i = 0; i <= n; i++) dab([Math.round(lastCell[0] + (to[0] - lastCell[0]) * i / n), Math.round(lastCell[1] + (to[1] - lastCell[1]) * i / n)]);
@@ -433,6 +440,12 @@
   }));
   $('.field', pens).title = 'Colour of the brush'; $('.field', pens).setAttribute('aria-label', 'Colour of the brush');
   ui.paper.closest('.row-preview-full').appendChild(pens);
+  // The brush's size, the second selector below the colours, in the steps of the preview's size
+  var nibs = ui.zoom.cloneNode(true); nibs.classList.add('pixel-nib'); nibs.classList.remove('is-open');
+  options(nibs, ZOOMS.slice(1));
+  $('.field', nibs).title = 'Size of the brush, in pixels'; $('.field', nibs).setAttribute('aria-label', 'Size of the brush');
+  nibs.addEventListener('pulldown-change', function (e) { nib = Number(e.detail.value); keepDraft(); });
+  pens.after(nibs);
   // Back and forward stand in the painter too, below the colours (user 2026-12-27). There is no
   // drawn mark for them yet: this one is put together here, forward is its mirror image
   var steps = document.createElement('div'); steps.className = 'pixel-steps';
@@ -442,7 +455,7 @@
     b.title = s[0]; b.setAttribute('aria-label', s[0]); b.addEventListener('click', s[1]); steps.appendChild(b);
     return b;
   });
-  pens.after(steps);
+  nibs.after(steps);
   function renderSteps() { stepKeys[0].disabled = past.length < 2; stepKeys[1].disabled = !ahead.length; }
   function renderPen() {
     window.selectPulldownSet(pens, $$('.option', pens).filter(function (o) { return o.dataset.value === pen; })[0], '');
@@ -867,15 +880,17 @@
     ui.remove.disabled = !opened;
   }
   function nameFirst() { if (slug(ui.title.value)) return true; ui.title.focus(); say('give it a name first', true); return false; }
+  var failed = null;   // why the last save did not get through
   // resolves true when the UI holds what is on screen
   function save() {
+    failed = null;
     if (!nameFirst()) return Promise.resolve(false);
     var d = record();
     if (!d.frames.length) { say('nothing painted yet', true); return Promise.resolve(false); }
     if (d.name !== opened && names.indexOf(d.name) >= 0 && !sure(ui.save, 'Replace ' + d.name + '?')) return Promise.resolve(false);
     ui.save.disabled = true; say('saving…');
     return fetch(API_BASE + '/pixel/' + encodeURIComponent(d.name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (a) { if (!r.ok) throw new Error(a.error || (typeof a.detail === 'string' && a.detail) || 'HTTP ' + r.status); }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (a) { if (!r.ok) { var bad = new Error(a.error || (typeof a.detail === 'string' && a.detail) || 'HTTP ' + r.status); bad.status = r.status; throw bad; } }); })
       .then(function () {
         // the page may have gone on while it was saved: what was sent is saved, not what stands here now
         extra = JSON.parse(JSON.stringify(d)); delete extra.inks; opened = d.name; base = sameAs(d);
@@ -884,7 +899,7 @@
         history.replaceState(null, '', location.pathname + location.search + '#' + d.name);
         say(''); renderLibrary(); renderSave(); keepDraft();
         return true;
-      }).catch(function (e) { say('not saved: ' + e.message, true); renderSave(); return false; });
+      }).catch(function (e) { failed = e; say('not saved: ' + e.message, true); renderSave(); return false; });
   }
   ui.save.addEventListener('click', save);
   ui.title.addEventListener('input', function () { say(''); showKeys(); renderStrip(); drawPaper(); runPreview(); renderSave(); keepDraft(); });
@@ -894,27 +909,33 @@
   // the name to the local service that has the Penpot access (penpot-doctor-server.py)
   function doctor(path, body) {
     return fetch(DOCTOR + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Doctor': '1' }, body: body && JSON.stringify(body) })
-      .catch(function () { throw new Error('the Penpot service does not answer (scripts/penpot-doctor-server.py)'); })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (a) { if (!r.ok) throw new Error(a.error || 'HTTP ' + r.status); return a; }); });
+      .catch(function () { throw new Error('the export service does not answer'); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (a) { if (!r.ok) { var bad = new Error(a.error || 'HTTP ' + r.status); bad.status = r.status; throw bad; } return a; }); });
   }
-  ui.penpot.title = 'Saves it and draws it into the Penpot file as an icon';
-  ui.penpot.addEventListener('click', function () {
-    // every new name leaves components in the file: asked before, so none gets there by a slip
-    if (!nameFirst() || !sure(ui.penpot, 'Draw into Penpot?')) return;
-    ui.penpot.disabled = true;
-    (opened && !isDirty() ? Promise.resolve(true) : save()).then(function (ok) {
-      if (!ok) return null;
+  // EXPORT means the same in every studio: into Penpot, and compiled into the UI (user 2026-12-29)
+  ui.save.removeAttribute('title'); ui.penpot.lastChild.textContent = 'Export';
+  ui.save.dataset.tooltip = 'Save keeps your animation here in the studio. Wherever the UI already plays it, it plays the new one.';
+  ui.penpot.dataset.tooltip = 'Export saves it, draws it into Penpot as an icon and compiles. After that it can be used everywhere in the UI. If the compile fails, the UI stays as it was.';
+  function stopped(p) { say('not live', true); p.what = opened || slug(ui.title.value); window.exportHelp.show(ui.penpot, p, send); }   // what happened and what to do now
+  function send() {
+    window.exportHelp.close(); ui.penpot.disabled = true;
+    var id = '';
+    return (opened && !isDirty() ? Promise.resolve(true) : save()).then(function (ok) {
+      if (!ok) { if (failed) stopped({ step: 'save', status: failed.status || 0, text: failed.message }); return null; }
       say('drawing into Penpot…');
-      var id = '';
       return doctor('/api/draw', { name: opened }).then(function wait(job) {
         id = id || job.id;
+        if (job.step === 'compile' && !job.done) say('in Penpot, compiling…');
         if (!job.done) return new Promise(function (go) { setTimeout(go, 700); }).then(function () { return doctor('/api/job/' + id); }).then(wait);
-        var lines = String(job.output || '').trim().split('\n');
-        if (job.code !== 0) throw new Error(lines[lines.length - 1] || 'the drawing failed');
-        say(/written/.test(job.output) ? 'drawn into Penpot' : 'Penpot had it already');
+        if (job.code !== 0) { stopped({ step: job.step || 'draw', text: String(job.output || '').trim() }); return null; }
+        say(job.step === 'compile' ? 'exported, live in the UI' : 'in Penpot; compile it in the plugin');   // the latter: a service started before it compiled
         return null;
       });
-    }).catch(function (e) { say('not in Penpot: ' + e.message, true); }).then(function () { ui.penpot.disabled = false; });
+    }).catch(function (e) { stopped({ step: 'service', status: e.status || 0, started: !!id, text: e.message }); }).then(function () { ui.penpot.disabled = false; });
+  }
+  ui.penpot.addEventListener('click', function () {
+    // every new name leaves components in the file: asked before, so none gets there by a slip
+    if (nameFirst() && sure(ui.penpot, 'Really export?')) send();
   });
   // Deleting asks by its own label, like every step that throws something away. An icon of the
   // UI and a port play by their name: the question says so. The server keeps the file in pixel/.trash.
@@ -966,7 +987,7 @@
     choose(ui.loop, play); choose(ui.zoom, zoom); choose(ui.view, view);
     window.brandColorSet(ui.bg, bg);
     window.brandColorSet(ui.mix, (motion.palette || [])[0] || ''); window.brandColorSet(ui.glowColor, motion.glowColor || '');
-    renderPresets(); renderPen(); renderSteps(); renderStrip(); renderFrameSettings(); drawPaper(); renderSave();
+    renderPresets(); renderPen(); choose(nibs, nib); renderSteps(); renderStrip(); renderFrameSettings(); drawPaper(); renderSave();
     $$('.card-pixel', cards).forEach(function (c) { c.classList.toggle('is-active', c.dataset.name === opened); });
     runPreview(); keepDraft();
   }
@@ -982,7 +1003,7 @@
     return have() ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error(src + ' did not load')); }; document.head.appendChild(s); });
   }
   Promise.all([script('js/pixel-motion.js', function () { return window.PixelMotion; }), script('js/pixel-qr.js', function () { return window.PixelQr; }),
-    script('js/pixel-player.js', function () { return window.pixelPlayer; }),
+    script('js/pixel-player.js', function () { return window.pixelPlayer; }), script('js/export-help.js', function () { return window.exportHelp; }),
     fetch('icons/icons.svg').then(function (r) { return r.text(); }).then(function (t) { sprite = t; }, function () { /* no sprite, no logo in the codes */ })]).then(function () {
     P = window.PixelMotion; Q = window.PixelQr;
     var wanted = slug(location.hash.slice(1)), draft = null;
@@ -991,7 +1012,7 @@
     if (draft && draft.at && (!wanted || wanted === draft.opened)) {
       try {
         extra = draft.extra || {}; restore(draft.at); delete extra.inks; opened = draft.opened || ''; base = draft.base || ''; ui.title.value = draft.title || '';
-        pen = draft.pen || '#'; bg = draft.bg; zoom = draft.zoom || 0; past = [];
+        pen = draft.pen || '#'; nib = draft.nib || 1; bg = draft.bg; zoom = draft.zoom || 0; past = [];
         if (opened) history.replaceState(null, '', location.pathname + location.search + '#' + opened);
         commit();
       } catch (e) { openBlank(); }

@@ -79,7 +79,7 @@
   "appearFade": 1,
   "colorVar": 0,
   "blur": 0,
-  "turn": 0.5,
+  "turn": 0,
   "snap": false,
   "seed": 2,
   "glow": 1,

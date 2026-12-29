@@ -57,7 +57,7 @@
   "appearFade": 1,
   "colorVar": 0.2,
   "blur": 0,
-  "turn": 0.5,
+  "turn": 0,
   "glow": 1,
   "glowSize": 1,
   "style": "morph-up",

@@ -53,7 +53,9 @@ body[data-screen="pixel"]:not(#_) .pixel-steps { position: absolute; right: 4px;
 body[data-screen="pixel"]:not(#_) .pixel-steps > .trigger { width: 24px; height: 24px; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
 body[data-screen="pixel"]:not(#_) .pixel-steps > .trigger > .ico { width: 16px; height: 16px; flex: none; }
 body[data-screen="pixel"]:not(#_) .pixel-steps > .trigger:last-child > .ico { transform: scaleX(-1); }
-.pixel-pen.is-open ~ .pixel-steps { visibility: hidden; }
+/* the brush's size, between the colours and the steps */
+body[data-screen="pixel"]:not(#_) .pixel-nib { position: absolute; top: 62px; right: 4px; width: 38px; z-index: 4; }
+.pixel-pen.is-open ~ .pixel-nib, .pixel-pen.is-open ~ .pixel-steps, .pixel-nib.is-open ~ .pixel-steps { visibility: hidden; }
 .pixel-pen.is-open > .menu { align-items: center; row-gap: var(--space-002); }
 .pixel-pen > .menu > .row { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 16px); gap: var(--space-002); }
 .pixel-pen > .menu .color-swatch.is-focus { outline: 1px solid var(--ink-muted); }

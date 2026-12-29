@@ -3,9 +3,10 @@
 
 Why: a pixel icon is a record, the grid in its original size (pixel/<name>.json, see
 pixel_icon.py). Penpot needs something to place, so that a drawing can say where the icon
-stands and how large: ten components, `ico / <name> / 1x` to `10x`
-(a large grid fewer: up to 200 px, at least to 4x), a pixel of the grid
-1 to 10 px wide, so it can be as thick as the strokes around it. This script is the only one that
+stands and how large: five components, `ico / <name> / 1x` to `4x` and `10x`
+(a large grid without the 10x: up to 200 px), a pixel of the grid
+1 to 4 or 10 px wide, so it can be as thick as the strokes around it. 5x to 9x were never
+placed and went on 2026-12-29. This script is the only one that
 draws them. Do not edit them in Penpot: paint in the pixel lab, save, draw again.
 
     penpot-pix.py FILE NAME...            compare the drawing with the record, change nothing
@@ -32,7 +33,7 @@ import pixel_icon  # noqa: E402
 from penpot_api import ROOT_ID, Penpot, resolve, t_add, t_geom, t_set, t_uuid, token_lookup, transit_body  # noqa: E402
 
 PAGE = "04 icons"
-SIZES = range(1, 11)
+SIZES = (1, 2, 3, 4, 10)
 LARGEST = 200   # px: a grid of its own size (a QR code) at 10x would be hundreds of layers nobody places
 SPARE = "unused"   # a layer an earlier picture needed: hidden, taken again by the next one that does
 ROOT = f"~u{ROOT_ID}"

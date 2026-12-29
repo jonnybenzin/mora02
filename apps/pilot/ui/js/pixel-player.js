@@ -160,7 +160,7 @@
     var most = function (k) { return Math.max.apply(null, self.glows.map(function (g) { return g[k]; })); };
     if (most(0)) {
       var id = 'pix-glow-' + (++uid), defs = document.createElementNS(NS, 'defs');
-      defs.innerHTML = P.glowFilter(id, 1, most(0), most(1), [data.grid.W, data.grid.H], colour(this.motion.glowColor));
+      defs.innerHTML = P.glowFilter(id, 1, most(0), most(1), [data.grid.W, data.grid.H], colour(this.motion.glowColor), null, P.flight([data.grid.W, data.grid.H], this.motion));
       this.svg.appendChild(defs);
       this.halo = { on: this.group, url: 'url(#' + id + ')', grow: defs.querySelector('feMorphology'), blur: defs.querySelector('feGaussianBlur'), gain: defs.querySelector('feFuncA') };
     }
@@ -537,18 +537,21 @@
     if (root.matches && root.matches('[data-pix]')) named.push(root);
     named.forEach(function (el) { if (!live.has(el) && el.dataset.pix !== el.dataset.pixOn) mount(el, el.dataset.pix); });
     return getIndex().then(function (ix) {
-      var names = ix.animations || [];
+      var names = ix.animations || [], use = ix.use || {};
+      // The entry is a stand-in: where the drawing puts an icon that has an animation of its own
+      // (another loader swapped in, in Penpot), that one plays, in the same room
+      var drawn = function (el, entry) { var svg = !entry.place && el.querySelector('svg.ico'), n = svg ? iconName(svg) : ''; return names.indexOf(n) >= 0 ? n : ''; };
+      var rooms = Object.keys(use).filter(function (sel) { return typeof use[sel] === 'string'; }).join(',');
       if (names.length) {
         var icons = Array.prototype.slice.call(root.querySelectorAll('svg.ico'));
         if (root.matches && root.matches('svg.ico')) icons.push(root);
-        icons.forEach(function (svg) { var n = iconName(svg); if (n && names.indexOf(n) >= 0) takeIcon(svg, n); });
+        icons.forEach(function (svg) { var n = iconName(svg); if (n && names.indexOf(n) >= 0 && !(rooms && svg.closest(rooms))) takeIcon(svg, n); });
       }
-      var use = ix.use || {};
       Object.keys(use).forEach(function (sel) {
         var hits = Array.prototype.slice.call(root.querySelectorAll(sel));
         if (root.matches && root.matches(sel)) hits.push(root);
         var entry = typeof use[sel] === 'string' ? { name: use[sel] } : use[sel];
-        hits.forEach(function (el) { if (!el.dataset.pix && !live.has(el)) { el.dataset.pix = entry.name; mount(el, entry.name, entry); } });
+        hits.forEach(function (el) { if (!el.dataset.pix && !live.has(el)) { var name = drawn(el, entry) || entry.name; el.dataset.pix = name; mount(el, name, entry); } });
       });
     });
   }

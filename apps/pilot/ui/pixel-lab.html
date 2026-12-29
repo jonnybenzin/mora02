@@ -70,7 +70,7 @@
   <label><span>appear / vanish fade</span><output id="o-appearFade"></output><input type="range" id="appearFade" min="0" max="1" step="0.05" value="1"></label>
   <label><span>colour variance</span><output id="o-colorVar"></output><input type="range" id="colorVar" min="0" max="1" step="0.05" value="0.2"></label>
   <label><span>blur (ghosts)</span><output id="o-blur"></output><input type="range" id="blur" min="0" max="6" step="1" value="0"></label>
-  <label><span>turn at corners</span><output id="o-turn"></output><input type="range" id="turn" min="0" max="1" step="0.05" value="0.5"></label>
+  <label><span>turn</span><output id="o-turn"></output><input type="range" id="turn" min="0" max="1" step="0.05" value="0.5"></label>
   <label><span>snap to cells</span><input type="checkbox" id="snap"></label>
   <label><span>loop</span><input type="checkbox" id="loop" checked></label>
   <label><span>glow strength</span><output id="o-glow"></output><input type="range" id="glow" min="0" max="1" step="0.05" value="0"></label>
@@ -104,7 +104,7 @@
     </span>
     <span class="state" id="saveState"></span>
     <button id="saveUi" class="primary" disabled>SAVE</button>
-    <button id="savePenpot" title="saves, then draws the frame rest (or the first) into Penpot (page 04 icons) as ico / name / 1x to 10x">SAVE TO PENPOT</button>
+    <button id="savePenpot" title="saves, then draws the frame rest (or the first) into Penpot (page 04 icons) as ico / name / 1x to 4x and 10x">SAVE TO PENPOT</button>
   </div>
   <div class="stage" id="stage"></div>
   <div class="row" id="tryRow" hidden></div>
@@ -126,7 +126,7 @@
     <button id="loadAnimBtn">load animation</button><input type="file" id="loadAnim" accept="application/json" style="display:none">
   </div>
   <div class="row" id="saved"></div>
-  <p class="hint">SAVE (top right) writes the animation into the UI under its name; a new name makes a new one. SAVE TO PENPOT saves and then draws the frame <code>rest</code> (or the first) into <code>04 icons</code> as <code>ico / name / 1x</code> to <code>10x</code>. Saved ones open here with a click. Which part of the UI plays it: <code>pixel/index.json</code>, or <code>scripts/pixel-add.py FILE --use ".static-loader"</code>.</p>
+  <p class="hint">SAVE (top right) writes the animation into the UI under its name; a new name makes a new one. SAVE TO PENPOT saves and then draws the frame <code>rest</code> (or the first) into <code>04 icons</code> as <code>ico / name / 1x</code> to <code>4x</code> and <code>10x</code>. Saved ones open here with a click. Which part of the UI plays it: <code>pixel/index.json</code>, or <code>scripts/pixel-add.py FILE --use ".static-loader"</code>.</p>
 
   <h2>frames (the pictures the film morphs through, in this order)</h2>
   <div class="frames" id="frames"></div>
@@ -180,7 +180,7 @@
 </main>
 <dialog id="sure">
   <p id="sureTitle"></p>
-  <p class="hint">Its frame "rest" (without one, the first) goes to the page "04 icons" in ten sizes, 1x to 10x (a large grid in fewer, up to 200 px). If it is there already, its picture is updated and nothing new is added.</p>
+  <p class="hint">Its frame "rest" (without one, the first) goes to the page "04 icons" in five sizes, 1x to 4x and 10x (a large grid in fewer, up to 200 px). If it is there already, its picture is updated and nothing new is added.</p>
   <form method="dialog" class="row"><button value="no" autofocus>NO</button><button value="yes">YES</button></form>
 </dialog>
 <script src="js/auth.js"></script>

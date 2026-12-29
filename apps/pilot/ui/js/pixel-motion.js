@@ -17,8 +17,8 @@
  * The one rule of the look: a pixel moves along ONE axis at a time, on the grid.
  * A travel is a chain of legs (lift in z, run in x, run in y, drop in z), never a
  * diagonal or a curve, and a pixel never changes size by itself: depth makes it
- * look smaller through the camera, that is all. Where the run turns a corner the
- * pixel may spin 90° or 180° in place before it goes on.
+ * look smaller through the camera, that is all. A pixel that travels, comes or goes may
+ * turn by 90° or 180° over its whole way; one that stays, stays.
  *
  * Parameters (all optional, see DEFAULTS): gridW, gridH, duration, stagger, zDepth, focal,
  * alphaVar, depthFade, appearFade, colorVar, palette, blur (ghost copies), snap, turn, ease, hold, seed.
@@ -215,7 +215,7 @@
     zDepth: 1.5,    // depth excursion in cell units (0 = flat)
     focal: 24,      // camera distance in cell units (smaller = stronger perspective)
     snap: false,    // true: a running pixel hops from cell to cell instead of sliding
-    turn: 0.5,      // 0..1 share of pixels that turn (90° or 180°) where their run changes direction
+    turn: 0,        // 0..1 share of the pixels on their way that turn (90° or 180°), in every style
     alphaVar: 0.4,  // 0..1 how much a travelling cell may dim (random per cell)
     depthFade: 0.5, // 0..1 how much depth takes from alpha: 0 none, 1 gone at full depth (only away from the camera)
     appearFade: 1,  // 0..1 share of its way over which a cell that appears or vanishes fades (0 = it is there or not)
@@ -303,7 +303,7 @@
       zs: rand.sign(), zk: rand.range(0.4, 1), // depth direction and amount
       xy: rand() < 0.5,              // run x first, then y (or the other way)
       lift: rand() < 0.75,           // travel at depth (lift, run, drop) or flat
-      turn: rand() < o.turn ? rand.pick([90, 180]) * rand.sign() : 0, // spin at the corner
+      turn: rand() < o.turn ? rand.pick([90, 180]) * rand.sign() : 0, // turned at the end of its way
       av: rand(),                    // dimming amount
       col: rand() < o.colorVar && o.palette.length ? rand.pick(o.palette) : null,
     });
@@ -313,12 +313,12 @@
     if (along || style.startsWith("slide-")) {
       // slide: the old picture slides off one edge, the new one comes in from the other;
       // morph: the old picture becomes the new one, every pixel on its way in that direction.
-      // Leading edge first; straight runs only, no lift, no turn
+      // Leading edge first; straight runs only, no lift
       const dir = style.slice(6);
       const vx = dir === "right" ? 1 : dir === "left" ? -1 : 0, vy = dir === "down" ? 1 : dir === "up" ? -1 : 0;
       const span = (vx ? a.w : a.h) + 1;
       const lead = (c) => (vx ? (vx > 0 ? c.x : a.w - 1 - c.x) / Math.max(1, a.w - 1) : (vy > 0 ? c.y : a.h - 1 - c.y) / Math.max(1, a.h - 1));
-      const straight = (tr, c) => ({ ...tr, lift: false, turn: 0, d: lead(c) * 0.8 + rand() * 0.2 });
+      const straight = (tr, c) => ({ ...tr, lift: false, d: lead(c) * 0.8 + rand() * 0.2 });
       // without a partner: up to a quarter of the picture along, never over its edge, flat and fading all the way
       const drift = (c, s) => {
         const dx = vx * s, dy = vy * s, room = dx ? (dx > 0 ? a.w - 1 - c.x : c.x) : dy > 0 ? a.h - 1 - c.y : c.y;
@@ -373,7 +373,7 @@
     const raw = clamp01((t - tr.d * o.stagger) / travel);
     const p = tr.kind === "move" ? raw : EASE[o.ease](raw);
     const arc = Math.sin(Math.PI * raw);
-    let cx, cy, z, alpha, rot = 0;
+    let cx, cy, z, alpha;
     if (tr.kind === "move") {
       // legs along one axis each; a leg's share of the time is its length
       const dx = tr.x1 - tr.x0, dy = tr.y1 - tr.y0;
@@ -381,11 +381,9 @@
       const legs = [];
       if (lift) legs.push(["z", 0, lift]);
       const runs = tr.xy ? [["x", 0, dx], ["y", 0, dy]] : [["y", 0, dy], ["x", 0, dx]];
-      // a corner (both runs present) may carry a turn: a leg of its own, one cell's worth of time
-      if (dx && dy && tr.turn) runs.splice(1, 0, ["r", 0, tr.turn, 1]);
       for (const r of runs) if (r[2]) legs.push(r);
       if (lift) legs.push(["z", lift, 0]);
-      const weight = (l) => (l[3] !== undefined ? l[3] : Math.abs(l[2] - l[1]));
+      const weight = (l) => Math.abs(l[2] - l[1]);
       const total = legs.reduce((sum, l) => sum + weight(l), 0) || 1;
       let x = 0, y = 0, zz = 0, acc = 0;
       for (const leg of legs) {
@@ -396,7 +394,7 @@
         q = EASE[o.ease](q);
         let v = from + (to - from) * q;
         if (o.snap && (axis === "x" || axis === "y")) v = Math.round(v);
-        if (axis === "x") x = v; else if (axis === "y") y = v; else if (axis === "z") zz = v; else rot = v;
+        if (axis === "x") x = v; else if (axis === "y") y = v; else zz = v;
         acc += share;
       }
       cx = tr.x0 + x + 0.5; cy = tr.y0 + y + 0.5; z = zz;
@@ -410,6 +408,9 @@
       z = o.zDepth * tr.zk * tr.zs * p * 2;
       alpha = fadeAt(1 - p, tr.fade || o.appearFade);
     }
+    // the turn takes the whole way; a square looks the same at both ends, so it may start from 0 again
+    const still = tr.kind === "move" && tr.x0 === tr.x1 && tr.y0 === tr.y1;
+    const rot = still || !tr.turn || p >= 1 ? 0 : tr.turn * (tr.kind === "move" ? EASE[o.ease](p) : p);
     // depth fade: the further away, the fainter (never for cells coming closer)
     if (z > 0 && o.depthFade) alpha *= 1 - o.depthFade * Math.min(1, z / (o.zDepth || 1));
     // perspective: a cell further away (z > 0) shrinks and drifts to the centre
@@ -604,11 +605,21 @@
   // three numbers, where the glow changes; glow and size are then the largest of them.
   const glowNumbers = (cell, glow, size) => ({ grow: fmt(size * cell * 0.08), radius: fmt(Math.max(0.1, size * cell * 1.2)),
     gain: fmt(glow) });   // gain, the halo's alpha: the blurred copy at this share of its own alpha
-  function glowFilter(id, cell, glow, size = 0.5, grid = null, color = "", film = null) {
+  // How many cells beyond the grid depth carries a pixel, for the filter's room: what lies outside it
+  // is not drawn at all, so pixels that flew out were cut in mid air (user 2026-12-29). One that comes
+  // close grows and runs from the centre; past the camera there is no end to it, one and a half pictures
+  // to each side are enough for the eye and still a room a browser blurs in time.
+  function flight(grid, motion) {
+    const o = { ...DEFAULTS, ...motion }, side = Math.max(grid[0], grid[1]);
+    if (o.clip || !(o.zDepth > 0)) return 0;
+    const s = o.focal > 2 * o.zDepth ? o.focal / (o.focal - 2 * o.zDepth) : Infinity;   // 2: one that comes or goes has twice the depth
+    return Math.ceil(Math.min(1.5 * side, (side / 2) * (s - 1) + s));
+  }
+  function glowFilter(id, cell, glow, size = 0.5, grid = null, color = "", film = null, out = 0) {
     if (!glow) return "";
     const { grow, radius, gain } = glowNumbers(cell, glow, size);
     const end = (tag, name, key) => (film ? `>${film.anim(name, film.list.map((g) => glowNumbers(cell, g[0], g[1])[key]))}</${tag}>` : "/>");
-    const reach = Math.ceil(size * 4 + 2) * cell; // three deviations and the growth, and what depth adds
+    const reach = (Math.ceil(size * 4 + 2) + out) * cell; // three deviations and the growth, and what depth adds
     const room = grid ? `filterUnits="userSpaceOnUse" x="${-reach}" y="${-reach}" width="${grid[0] * cell + 2 * reach}" height="${grid[1] * cell + 2 * reach}"`
       : 'x="-100%" y="-100%" width="300%" height="300%"';
     return `<filter id="${id}" ${room}><feMorphology in="SourceGraphic" operator="dilate" radius="${grow}" result="d"${end("feMorphology", "radius", "grow")}<feGaussianBlur in="d" stdDeviation="${radius}" result="b"${end("feGaussianBlur", "stdDeviation", "radius")}<feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="${gain}"${end("feFuncA", "slope", "gain")}</feComponentTransfer>${color ? `<feFlood flood-color="${color}" result="c"/><feComposite in="c" in2="h" operator="in" result="h"/>` : ""}<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
@@ -675,7 +686,9 @@
         const a = rs.map((r) => fmt(r.a)), fills = rs.map((r) => inkOf(r, opts, color));
         const colored = fills.some((f) => f !== color);
         const turns = rs.some((r) => r.r);
-        const rot = turns ? `<animateTransform attributeName="transform" type="rotate" values="${rs.map((r) => `${fmt(r.r)} ${fmt((r.x + r.s / 2) * cell)} ${fmt((r.y + r.s / 2) * cell)}`).join(";")}" keyTimes="${keyTimes}" dur="${dur}"${repeat}/>` : "";
+        // the film blends from sample to sample: where a turn ends (90 or 180 falls to 0) it goes on by whole quarters, never back
+        let quarters = 0; const deg = rs.map((r, j) => { if (j) quarters += Math.round((rs[j - 1].r - r.r) / 90) * 90; return r.r + quarters; });
+        const rot = turns ? `<animateTransform attributeName="transform" type="rotate" values="${rs.map((r, j) => `${fmt(deg[j])} ${fmt((r.x + r.s / 2) * cell)} ${fmt((r.y + r.s / 2) * cell)}`).join(";")}" keyTimes="${keyTimes}" dur="${dur}"${repeat}/>` : "";
         out.push(`<rect fill="${color}"${ghost ? ' class="ghost"' : ""}>${anim("x", x)}${anim("y", y)}${anim("width", s)}${anim("height", s)}${anim("opacity", a)}${colored ? anim("fill", fills, true) : ""}${rot}</rect>`);
       }
       return out.join("");
@@ -703,7 +716,7 @@
     return wrap({ width: n * ft.width + (n - 1) * gap, height: ft.height, ox: 0, oy: 0, cell: ft.cell }, parts.join(""), opts.bg, opts.glow, opts.glowSize);
   }
 
-  const api = { STATES, STYLES, travelMs, travelEase, travelStyle, rng, seedOf, FONT, DEFAULTS, glowFilter, glowNumbers, glowOf, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
+  const api = { STATES, STYLES, travelMs, travelEase, travelStyle, rng, seedOf, FONT, DEFAULTS, flight, glowFilter, glowNumbers, glowOf, sheetFromGrid, sheetFromText, sheetFromCells, sheetFromSvg, normalize, plan, frame, sequence, at, randomLoop, toSvg, toAnimatedSvg, toStripSvg };
 
   // ---------------------------------------------------------------- Node CLI
   // node pixel-motion.js --from MORA02 --to M2 --out film.svg [--strip 6] [--seed 7]

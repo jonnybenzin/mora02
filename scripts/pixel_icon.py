@@ -6,7 +6,7 @@ Everything else is derived from it, never edited and never read back:
 
     the page      js/pixel-player.js plays the record
     the sprite    penpot-to-icons.py writes its still from the record
-    Penpot        penpot-pix.py draws it as `ico / <name> / 1x` .. `10x`
+    Penpot        penpot-pix.py draws it as `ico / <name> / 1x` .. `4x`, `10x`
 
 Penpot in turn is the only place that says where an icon stands and how large. This
 module is the one reader of the record for the scripts above.
