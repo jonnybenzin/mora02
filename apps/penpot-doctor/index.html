@@ -30,6 +30,9 @@
   <button id="compile" title="Check, then compile into the live UI">Compile</button>
   <button id="accept" title="The file as it is now is the good one">Accept</button>
 </div>
+<div class="row">
+  <button id="recalc" title="A list or a board looks broken or empty after a script wrote to the file: select it, then press this. Penpot lays it out again. Ctrl+Z takes it back.">Recalculate</button>
+</div>
 <label><input type="checkbox" id="force"> compile even if Check finds something</label>
 <p class="hint">Repair writes to this file, so it does not run from here: close this tab, then in a terminal
   <code id="repair">python3 scripts/penpot-doctor.py repair</code></p>
@@ -46,10 +49,29 @@
     if (event.data && event.data.type === "theme") {
       document.documentElement.dataset.theme = event.data.theme === "light" ? "light" : "dark";
     }
+    if (event.data && event.data.type === "recalculating") $("state").textContent = `Recalculating\u2026 ${event.data.done} of ${event.data.all}`;
+    if (event.data && event.data.type === "recalculated") recalculated(event.data);
+  });
+  function recalculated(r) {
+    busy(false);
+    $("state").className = r.error || r.skipped.length ? "bad" : "ok";
+    if (r.error) { $("state").textContent = r.error; return; }
+    $("state").textContent = r.changed.length ? `Recalculated: ${r.changed.length} sizes changed` : "Recalculated: every size was right already";
+    $("out").textContent = [
+      ...r.skipped.map((z) => `Left alone: ${z.name}\nIt holds a frame set to Fit whose content is all set to Fill (${[...new Set(z.traps)].join(", ")}). It would fall together. Give that frame a fixed height or width, then try again.`),
+      ...r.changed.slice(0, 40),
+    ].join("\n");
+  }
+  $("recalc").addEventListener("click", () => {
+    busy(true, $("recalc"));
+    $("state").className = "";
+    $("state").textContent = "Recalculating\u2026";
+    $("out").textContent = "";
+    window.parent.postMessage({ type: "recalculate" }, "*");
   });
   const buttons = ["check", "compile", "accept"].map($);
   function busy(on, which) {
-    buttons.forEach((b) => { b.disabled = on; b.classList.toggle("busy", on && b === which); });
+    [...buttons, $("recalc")].forEach((b) => { b.disabled = on; b.classList.toggle("busy", on && b === which); });
   }
   async function call(path, options) {
     const res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json", "X-Doctor": "1" } }, options));

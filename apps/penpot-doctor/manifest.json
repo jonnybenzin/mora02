@@ -1,8 +1,8 @@
 {
   "name": "mora02 doctor",
-  "description": "Check, compile and accept the design file: the buttons for scripts/penpot-doctor.py.",
+  "description": "Check, compile and accept the design file: the buttons for scripts/penpot-doctor.py; recalculate broken layouts.",
   "version": 2,
   "code": "plugin.js",
   "icon": "icon.png",
-  "permissions": ["content:read"]
+  "permissions": ["content:read", "content:write"]
 }
