@@ -74,6 +74,7 @@ run_suite "passthrough - does a value survive the way in"  tests/pipeline/test_p
 run_suite "errorpaths - does a failure reach a human"      tests/pipeline/test_errorpaths.py
 run_suite "wiring - does a value reach the right step"     tests/pipeline/test_wiring.py
 run_suite "gates - do human decisions land where they belong" tests/pipeline/test_gates.py
+run_suite "start, text, queue - asked, corrected, in line" tests/pipeline/test_start_queue_text.py
 run_suite "rerun - is a partial re-run trustworthy"        tests/pipeline/test_rerun.py
 run_suite "library - does the flow library refuse the broken" tests/pipeline/test_library.py
 run_suite "edgecases - the combinations nobody would build" tests/pipeline/test_edgecases.py

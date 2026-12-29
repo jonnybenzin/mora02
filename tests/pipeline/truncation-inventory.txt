@@ -22,10 +22,10 @@
 apps/script-runner/app/steps.py | x[:_LOG_VALUE_MAX] | announced | run-log value budget; the record carries truncated=True and the true length
 lib/mora02_core/src/mora02_core/web/client.py | text = text[:max_chars] | data-limit | web.fetch page ceiling; adjustable via ?max_chars=, and the cut is announced in the note above it
 apps/script-runner/app/pipelines.py | reverse=True)[:40] | listing | number of run files listed, not the inside of one
-apps/pilot/app.py | caption_master | listing | Baserow list preview column, the full caption stays in the row
-apps/pilot/app.py | summary_data.get("goal" | storage | Baserow Name field limit of 255 characters
-apps/pilot/app.py | {now[:16]} | formatting | timestamp cut to minutes for a title, not a text value
-apps/pilot/app.py | for f in images[:12] | listing | number of images returned, not the inside of one
+apps/pilot/content.py | caption_master | listing | Baserow list preview column, the full caption stays in the row
+apps/pilot/sessions.py | summary_data.get("goal" | storage | Baserow Name field limit of 255 characters
+apps/pilot/content.py | {now[:16]} | formatting | timestamp cut to minutes for a title, not a text value
+apps/pilot/styles.py | for f in images[:12] | listing | number of images returned, not the inside of one
 lib/mora02_core/src/mora02_core/media/typer.py | "text": normalized[:500] | listing | sidecar metadata copy of the rendered text; the image carries the real thing
 lib/mora02_core/src/mora02_core/media/tts.py | "speed": speed, "text" | listing | sidecar metadata copy of the spoken text; the audio carries the real thing
 lib/mora02_core/src/mora02_core/pipeline/__init__.py | hexdigest()[:16] | identifier | run id width, not content
@@ -39,3 +39,5 @@ lib/mora02_core/src/mora02_core/agents/deploy.py | hexdigest()[:12] | identifier
 lib/mora02_core/src/mora02_core/agents/store.py | got {str(ws)[:80]!r} | listing | the offending value quoted back in a refusal; the caller holds the whole of it
 lib/mora02_core/src/mora02_core/agents/store.py | got {str(ad)[:80]!r} | listing | the offending value quoted back in a refusal; the caller holds the whole of it
 lib/mora02_core/src/mora02_core/pipeline/__init__.py | hexdigest()[:12] | identifier | vocabulary fingerprint in run_start: a hash cut to 12 hex, not content
+lib/mora02_core/src/mora02_core/llm/qwen.py | decode("utf-8", "replace")[:200] | listing | the start of an upstream error page inside an error message, not a model's answer
+apps/pilot/content.py | slug = "".join(c if c.isalnum() | identifier | file-name slug width of an uploaded picture
