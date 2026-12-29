@@ -118,9 +118,13 @@ body:not(#_) .chat-answer .turn-now { margin: 0; color: var(--ink-secondary); }
 .chat-composer:not(#_) > .suggestions { flex-wrap: wrap; row-gap: var(--space-008); }
 
 /* What is read is bright, what is clicked waits in secondary and comes forward under the pointer
-   (user 2026-12-28). A link in an answer is dimmer than its text, the line says that it is one. */
-body:not(#_) .chat-answer > .body > .text a[href] { color: var(--ink-secondary); text-decoration: underline; text-underline-offset: 3px; }
-body:not(#_) .chat-answer > .body > .text a[href]:is(:hover, :focus-visible) { color: var(--ink-primary); }
+   (user 2026-12-28). How a link looks is drawn (nav-link on prim / nav, js/base.js dressLinks); here
+   only that it runs with its text and breaks with it, instead of standing as a box of its own. */
+body:not(#_) .text a.nav-link { display: inline; white-space: inherit; max-width: none; }
+body:not(#_) .text a.nav-link > .label { display: inline; overflow: visible; text-underline-offset: 3px; }
+body:not(#_) .text a.nav-link > .icon { display: inline-block; vertical-align: -0.2em; margin-inline: 0 var(--space-002); }
+body:not(#_) .text a.nav-link > .label + .icon { margin-inline: var(--space-002) 0; }
+body:not(#_) .text a.nav-link:focus-visible > * { color: var(--ink-primary); }
 
 /* a flow's card opens the flow */
 body[data-screen="flows"]:not(#_) .masonry .card-tile { cursor: pointer; }

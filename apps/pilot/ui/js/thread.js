@@ -29,6 +29,7 @@
   var DRESS = {'typo-prose-body': 'p, ul, ol, blockquote', 'typo-prose-h': 'h1, h2, h3, h4, h5, h6', 'typo-prose-code': 'pre', 'typo-prose-table': 'table'};
   function dress(box) {
     Object.keys(DRESS).forEach(function (cls) { box.querySelectorAll(':scope > ' + DRESS[cls].split(', ').join(', :scope > ')).forEach(function (n) { n.classList.add(cls); }); });
+    if (window.dressLinks) window.dressLinks(box);
   }
   function highlight(el) {
     if (typeof hljs === 'undefined') return;

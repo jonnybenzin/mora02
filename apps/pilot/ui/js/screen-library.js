@@ -346,6 +346,7 @@
       else if (/^#/.test(to) || !p.base) a.removeAttribute('href');
       else { var file = to.split('#')[0].split('/').pop().replace(/\.md$/i, ''), hit = pages.filter(function (x) { return x.id === p.shelf.key + '/' + decodeURIComponent(file); })[0]; if (hit) a.setAttribute('href', here('#wiki=' + encodeURIComponent(hit.id))); else a.removeAttribute('href'); }
     });
+    window.dressLinks(art);   // now that every address is the one it leads to
     var parts = heads.filter(function (h) { return h.big; }); if (parts.length < 2) parts = heads;
     if (parts.length > 1) { aside.appendChild(toc); parts.forEach(function (h) { var a = link(h.el.textContent, here(location.hash)); a.addEventListener('click', function (e) { e.preventDefault(); h.el.scrollIntoView({ block: 'start', behavior: 'smooth' }); h.el.focus({ preventScroll: true }); }); aside.appendChild(a); }); }
     if (links.length) { aside.appendChild(related); links.slice(0, 8).forEach(function (to) { aside.appendChild(link(to.title, here('#wiki=' + encodeURIComponent(to.id)))); }); }

@@ -59,7 +59,7 @@
    * thing this file knows: which drawn label stands for which state of the engine
    * (mora02_core/pipeline/runstate.py). A state without a sample gets the look of the
    * first sample and its own name. The filter chips carry the same labels. */
-  var LABEL = { running: 'running', paused: 'paused', done: 'finished', failed: 'failed', cancelled: 'canceled', stale: 'stale' };
+  var LABEL = { running: 'running', paused: 'paused', done: 'finished', failed: 'failed', cancelled: 'canceled', stale: 'stale', queued: 'queued' };
   var drawn = null;   // {row, divider, badges: {label: badge}} - the samples, read once before the first fill
   function key(text) { return String(text || '').trim().toLowerCase(); }
   function stateOf(r) { return r.waiting_gate ? 'paused' : (r.state || (r.failed ? 'failed' : (r.active ? 'running' : 'done'))); }
@@ -357,6 +357,9 @@
     });
     return steps.map(function (step) {
       var p = step.gate ? gates.shift() : byId[step.id], did = (!step.gate && made[step.id]) || {};
+      // a stop shows the text as it stands there: whole while it waits, corrected once somebody did
+      var said = !step.gate || !p ? null : p.status === 'waiting' ? (run.waiting_gate || {}).text : p.text;
+      if (typeof said === 'string') did = { made: { text: said, editable: p.status === 'waiting' } };
       return { state: (p && STATE_OF[p.status]) || 'idle', made: did.made || null, error: did.error || '' };
     });
   }
@@ -378,6 +381,7 @@
    * steps are still the run's, and else to the bare list of the run's plan. One that is
    * still on its way is read again every few seconds until it has ended or the view is left;
    * the chain is built once, so a step that was opened stays open. */
+  function mine_(id) { return open && open.starting === id; }
   async function openRun(id) {
     clearTimeout(polling);
     var L = await lab();
@@ -413,7 +417,8 @@
     var state = run.waiting_gate ? 'waiting' : (run.state || '');
     open.state = state; open.data = run;
     describe((open.spec && open.spec.description) || (run.spec && run.spec.description) || '', false);
-    showOpen(run.pipeline || id, when(run.ts) + (state ? ' · ' + state : ''));
+    showOpen(run.pipeline || id, when(run.ts) + (state ? ' · ' + state : '') + (state === 'queued' && run.ahead ? ', ' + run.ahead + (run.ahead === 1 ? ' run' : ' runs') + ' before it' : ''));
+    if (run.args && !mine_(id)) L.given(run.args);   // what this run was given at its start
     L.show(statesOf(run, L.chain().map(function (s) { return { id: s.id, gate: s.op === 'gate' }; })));
     address('#run=' + encodeURIComponent(id));
     if (!OVER[state]) {
@@ -443,6 +448,7 @@
     action(mode);
     if (titleField) titleField.readOnly = mode === 'runner';
     if (descText && open) describe(descText.textContent || (open.spec && open.spec.description) || '', mode !== 'runner');
+    if (mode === 'runner' && open && !open.run) window.vocabLab.openAsks();   // what the start asks for is seen before it is needed
   }
   /* Writing the flow's name, as a step's name is written (js/vocab-lab.js): Enter leaves
    * the field, Escape brings back the name it had, leaving tidies what was typed - here
@@ -497,14 +503,19 @@
   }
   async function runFlow() {
     if (!open) return;
-    var spec = specNow(), id = newRunId(), btn = ACTIONS.runner;
+    var spec = specNow(), id = newRunId(), btn = ACTIONS.runner, asked = window.vocabLab.asked();
+    if (asked.missing.length) {   // a flow that asks for something at its start gets it first
+      window.vocabLab.openAsks(asked.missing);
+      say('Fill in what this flow asks for, then run it.');
+      return;
+    }
     if (btn) btn.disabled = true;
     clearTimeout(polling);
     // what is started is the chain as it stands: it stays the flow that is open, the run is shown on it
     open.spec = spec; open.starting = id; open.run = null; open.sig = '';
     say('Starting…');
     fetch(API_BASE + '/pipeline/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ spec: spec, title: spec.name, run_id: id }) })
+                                        body: JSON.stringify({ spec: spec, title: spec.name, run_id: id, args: asked.args }) })
       .then(reply).catch(function (err) { if (open && open.starting === id && open.run !== id) { say('Not started: ' + err.message); if (btn) btn.disabled = false; } });
     // the run's record is written when it starts: a moment, then it can be shown
     for (var tries = 0; tries < 10; tries++) {
@@ -520,7 +531,7 @@
   });
   /* A run that waits at a stop is decided where it stands: the decision goes the way of
    * the inbox (Pilot files every waiting run there and resumes it). */
-  async function onDecide(approved) {
+  async function onDecide(approved, text) {
     if (!open || !open.run) return;
     try {
       var list = await fetch(API_BASE + '/inbox'); if (!list.ok) throw new Error('inbox: HTTP ' + list.status);
@@ -531,6 +542,7 @@
       if (keys.length > 1) throw new Error('this stop asks for more than yes or no: answer it in the inbox');
       var body = keys.length === 1 && props[keys[0]].type === 'boolean' ? { response: {} } : { approve: approved };
       if (body.response) body.response[keys[0]] = approved;
+      if (approved && text != null) body.text = text;   // corrected where it stood
       var sent = await fetch(API_BASE + '/inbox/' + encodeURIComponent(item.id) + '/resolve',
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!sent.ok) throw new Error('HTTP ' + sent.status);

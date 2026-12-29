@@ -1,0 +1,554 @@
+{
+  "studio": {
+    "select-pulldown": {
+      "default": {
+        "open": {
+          "scale": {
+            "amount": {
+              "$value": "1.05",
+              "$type": "number",
+              "$description": "select-pulldown default, open, scale: how large, 1 is unchanged"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-pulldown default, open, scale: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "120",
+              "$type": "number",
+              "$description": "select-pulldown default, open, scale: how long, in ms"
+            },
+            "on": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-pulldown default, open, scale: 1: it does this, 0: it does not"
+            }
+          },
+          "show": {
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-pulldown default, open, show: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "60",
+              "$type": "number",
+              "$description": "select-pulldown default, open, show: how long, in ms"
+            },
+            "on": {
+              "$value": "1",
+              "$type": "number",
+              "$description": "select-pulldown default, open, show: 1: it does this, 0: it does not"
+            }
+          }
+        },
+        "own": {
+          "$value": "1",
+          "$type": "number",
+          "$description": "select-pulldown default: 1, settings of its own; 0, as its family"
+        }
+      }
+    },
+    "select-switch": {
+      "active": {
+        "color": {
+          "ms": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "select-switch, active, color: how long, in ms"
+          }
+        },
+        "glow": {
+          "ms": {
+            "$value": "60",
+            "$type": "number",
+            "$description": "select-switch, active, glow: how long, in ms"
+          },
+          "on": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "select-switch, active, glow: 1: it does this, 0: it does not"
+          },
+          "size": {
+            "$value": "56",
+            "$type": "number",
+            "$description": "select-switch, active, glow: how far the glow reaches, in px"
+          }
+        }
+      },
+      "hover": {
+        "color": {
+          "ms": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "select-switch, hover, color: how long, in ms"
+          }
+        }
+      },
+      "selected": {
+        "glow": {
+          "ms": {
+            "$value": "1600",
+            "$type": "number",
+            "$description": "select-switch, selected, glow: how long, in ms"
+          },
+          "size": {
+            "$value": "56",
+            "$type": "number",
+            "$description": "select-switch, selected, glow: how far the glow reaches, in px"
+          }
+        }
+      },
+      "compact": {
+        "active": {
+          "glow": {
+            "amount": {
+              "$value": "100",
+              "$type": "number",
+              "$description": "select-switch compact, active, glow: how strong, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-switch compact, active, glow: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-switch compact, active, glow: how long, in ms"
+            },
+            "on": {
+              "$value": "1",
+              "$type": "number",
+              "$description": "select-switch compact, active, glow: 1: it does this, 0: it does not"
+            },
+            "size": {
+              "$value": "16",
+              "$type": "number",
+              "$description": "select-switch compact, active, glow: how far the glow reaches, in px"
+            }
+          }
+        },
+        "default": {
+          "glow": {
+            "amount": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-switch compact, default, glow: how strong, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-switch compact, default, glow: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-switch compact, default, glow: how long, in ms"
+            },
+            "on": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-switch compact, default, glow: 1: it does this, 0: it does not"
+            },
+            "size": {
+              "$value": "12",
+              "$type": "number",
+              "$description": "select-switch compact, default, glow: how far the glow reaches, in px"
+            }
+          },
+          "opacity": {
+            "amount": {
+              "$value": "100",
+              "$type": "number",
+              "$description": "select-switch compact, default, opacity: how solid, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-switch compact, default, opacity: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "240",
+              "$type": "number",
+              "$description": "select-switch compact, default, opacity: how long, in ms"
+            },
+            "on": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-switch compact, default, opacity: 1: it does this, 0: it does not"
+            }
+          }
+        },
+        "selected": {
+          "glow": {
+            "amount": {
+              "$value": "100",
+              "$type": "number",
+              "$description": "select-switch compact, selected, glow: how strong, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-switch compact, selected, glow: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "select-switch compact, selected, glow: how long, in ms"
+            },
+            "on": {
+              "$value": "1",
+              "$type": "number",
+              "$description": "select-switch compact, selected, glow: 1: it does this, 0: it does not"
+            },
+            "size": {
+              "$value": "16",
+              "$type": "number",
+              "$description": "select-switch compact, selected, glow: how far the glow reaches, in px"
+            }
+          },
+          "position": {
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "select-switch compact, selected, position: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "500",
+              "$type": "number",
+              "$description": "select-switch compact, selected, position: how long, in ms"
+            },
+            "on": {
+              "$value": "1",
+              "$type": "number",
+              "$description": "select-switch compact, selected, position: 1: it does this, 0: it does not"
+            }
+          }
+        },
+        "own": {
+          "$value": "1",
+          "$type": "number",
+          "$description": "select-switch compact: 1, settings of its own; 0, as its family"
+        }
+      }
+    },
+    "static-dot": {
+      "busy": {
+        "pulse": {
+          "amount": {
+            "$value": "100",
+            "$type": "number",
+            "$description": "static-dot, busy, pulse: how far it fades, in %"
+          },
+          "ms": {
+            "$value": "300",
+            "$type": "number",
+            "$description": "static-dot, busy, pulse: how long, in ms"
+          }
+        }
+      },
+      "pulse": {
+        "pulse": {
+          "glow": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "static-dot, pulse, pulse: how far the glow fades, in %"
+          },
+          "ms": {
+            "$value": "700",
+            "$type": "number",
+            "$description": "static-dot, pulse, pulse: how long, in ms"
+          }
+        }
+      },
+      "waiting": {
+        "pulse": {
+          "ms": {
+            "$value": "300",
+            "$type": "number",
+            "$description": "static-dot, waiting, pulse: how long, in ms"
+          },
+          "pattern": {
+            "$value": "5",
+            "$type": "number",
+            "$description": "pattern: -- --"
+          }
+        }
+      }
+    },
+    "toggle": {
+      "active": {
+        "color": {
+          "ease": {
+            "$value": "{curve.spring.x1}",
+            "$type": "number",
+            "$description": "toggle, active, color: how it moves: the curve"
+          }
+        },
+        "scale": {
+          "amount": {
+            "$value": "1.01",
+            "$type": "number",
+            "$description": "toggle, active, scale: how large, 1 is unchanged"
+          },
+          "on": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "toggle, active, scale: 1: it does this, 0: it does not"
+          }
+        }
+      },
+      "default": {
+        "position": {
+          "ease": {
+            "$value": "{curve.spring.x1}",
+            "$type": "number",
+            "$description": "toggle, default, position: how it moves: the curve"
+          },
+          "ms": {
+            "$value": "500",
+            "$type": "number",
+            "$description": "toggle, default, position: how long, in ms"
+          }
+        }
+      },
+      "hover": {
+        "scale": {
+          "amount": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "toggle, hover, scale: how large, 1 is unchanged"
+          }
+        }
+      }
+    },
+    "trigger": {
+      "active": {
+        "glow": {
+          "amount": {
+            "$value": "50",
+            "$type": "number",
+            "$description": "trigger, active, glow: how strong, in %"
+          },
+          "on": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "trigger, active, glow: 1: it does this, 0: it does not"
+          }
+        },
+        "opacity": {
+          "on": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "trigger, active, opacity: 1: it does this, 0: it does not"
+          }
+        },
+        "scale": {
+          "amount": {
+            "$value": "0.95",
+            "$type": "number",
+            "$description": "trigger, active, scale: how large, 1 is unchanged"
+          },
+          "ease": {
+            "$value": "{curve.spring.x1}",
+            "$type": "number",
+            "$description": "trigger, active, scale: how it moves: the curve"
+          },
+          "ms": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "trigger, active, scale: how long, in ms"
+          }
+        }
+      },
+      "default": {
+        "scale": {
+          "ease": {
+            "$value": "{curve.spring.x1}",
+            "$type": "number",
+            "$description": "trigger, default, scale: how it moves: the curve"
+          }
+        }
+      },
+      "hover": {
+        "scale": {
+          "amount": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "trigger, hover, scale: how large, 1 is unchanged"
+          }
+        },
+        "color": {
+          "ms": {
+            "$value": "500",
+            "$type": "number",
+            "$description": "trigger, hover, color: how long, in ms"
+          }
+        }
+      },
+      "icon": {
+        "active": {
+          "glow": {
+            "amount": {
+              "$value": "100",
+              "$type": "number",
+              "$description": "trigger icon, active, glow: how strong, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "trigger icon, active, glow: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "trigger icon, active, glow: how long, in ms"
+            },
+            "on": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "trigger icon, active, glow: 1: it does this, 0: it does not"
+            },
+            "size": {
+              "$value": "56",
+              "$type": "number",
+              "$description": "trigger icon, active, glow: how far the glow reaches, in px"
+            }
+          }
+        },
+        "hover": {
+          "glow": {
+            "amount": {
+              "$value": "100",
+              "$type": "number",
+              "$description": "trigger icon, hover, glow: how strong, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "trigger icon, hover, glow: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "300",
+              "$type": "number",
+              "$description": "trigger icon, hover, glow: how long, in ms"
+            },
+            "on": {
+              "$value": "1",
+              "$type": "number",
+              "$description": "trigger icon, hover, glow: 1: it does this, 0: it does not"
+            },
+            "size": {
+              "$value": "12",
+              "$type": "number",
+              "$description": "trigger icon, hover, glow: how far the glow reaches, in px"
+            }
+          }
+        }
+      },
+      "iconbox": {
+        "active": {
+          "glow": {
+            "amount": {
+              "$value": "50",
+              "$type": "number",
+              "$description": "trigger iconbox, active, glow: how strong, in %"
+            },
+            "ease": {
+              "$value": "{curve.ease.x1}",
+              "$type": "number",
+              "$description": "trigger iconbox, active, glow: how it moves: the curve"
+            },
+            "ms": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "trigger iconbox, active, glow: how long, in ms"
+            },
+            "on": {
+              "$value": "0",
+              "$type": "number",
+              "$description": "trigger iconbox, active, glow: 1: it does this, 0: it does not"
+            },
+            "size": {
+              "$value": "12",
+              "$type": "number",
+              "$description": "trigger iconbox, active, glow: how far the glow reaches, in px"
+            }
+          },
+          "scale": {
+            "on": {
+              "$value": "1",
+              "$type": "number",
+              "$description": "trigger iconbox, active, scale: 1: it does this, 0: it does not"
+            }
+          }
+        }
+      }
+    },
+    "view-expander": {
+      "default": {
+        "color": {
+          "ms": {
+            "$value": "60",
+            "$type": "number",
+            "$description": "view-expander, default, color: how long, in ms"
+          }
+        },
+        "size": {
+          "ms": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "view-expander, default, size: how long, in ms"
+          }
+        }
+      },
+      "open": {
+        "color": {
+          "ease": {
+            "$value": "{curve.spring.x1}",
+            "$type": "number",
+            "$description": "view-expander, open, color: how it moves: the curve"
+          },
+          "ms": {
+            "$value": "1600",
+            "$type": "number",
+            "$description": "view-expander, open, color: how long, in ms"
+          }
+        },
+        "size": {
+          "ms": {
+            "$value": "1600",
+            "$type": "number",
+            "$description": "view-expander, open, size: how long, in ms"
+          }
+        }
+      }
+    }
+  },
+  "curve": {
+    "ease": {
+      "x1": {
+        "$value": "0.25",
+        "$type": "number",
+        "$description": "the browser's own: quick start, long soft end"
+      },
+      "y1": {
+        "$value": "0.1",
+        "$type": "number",
+        "$description": ""
+      },
+      "x2": {
+        "$value": "0.25",
+        "$type": "number",
+        "$description": ""
+      },
+      "y2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      }
+    }
+  }
+}

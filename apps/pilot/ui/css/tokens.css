@@ -67,7 +67,6 @@
   --shadow-1-filter: drop-shadow(0px 0px calc(8px / 2) rgba(0, 0, 0, 0.50));
   --shadow-2: 0px 0px 16px 0px rgba(0, 0, 0, 0.50);
   --shadow-2-filter: drop-shadow(0px 0px calc(16px / 2) rgba(0, 0, 0, 0.50));
-  --stroke-large: 4px;
   --stroke-medium: 2px;
   --stroke-null: 0px;
   --stroke-vocab: 2px;
@@ -76,7 +75,6 @@
   --font-family-brand: 'JetBrains Mono';
   --font-family-prose: 'Newsreader 16pt';
   --font-family-ui: 'Geist';
-  --font-size-8: 8px;
   --font-size-10: 10px;
   --font-size-11: 11px;
   --font-size-12: 12px;
@@ -103,7 +101,6 @@
   --icon-xl: 60px;
   --icon-xxl: 100px;
   --icon-xxxl: 200px;
-  --radius-delg: 24px;
   --radius-full: 999px;
   --radius-lg: 12px;
   --radius-md: 8px;
@@ -126,8 +123,6 @@
   --space-080: 80px;
   --space-120: 120px;
   --space-200: 200px;
-  --width-page-board: 1600px;
-  --width-page-chat: 880px;
   --width-page-read: 760px;
   /* set: semantic */
   --color-divider-page: var(--surface-panel);
@@ -190,8 +185,6 @@
   --curve-standard-y1: 0;
   --curve-standard-y2: 1;
   --curve-view-tabs-highlighter: var(--curve-spring-x1);
-  --delay-base: 120ms;
-  --delay-long: 300ms;
   --delay-short: 60ms;
   --motion-base: 300ms;
   --motion-breath: 500ms;
@@ -261,10 +254,7 @@
   --scale-lg-active: 0.9;
   --scale-lg-hover: 1.1;
   --scale-list-row-dragging: var(--scale-sm-hover);
-  --scale-md-active: 0.95;
-  --scale-md-hover: 1.05;
   --scale-none: 1;
-  --scale-sm-active: 0.98;
   --scale-sm-hover: 1.02;
   --scale-trigger-active: var(--scale-lg-active);
   --scale-trigger-hover: var(--scale-lg-hover);
@@ -278,7 +268,13 @@
   --space-prose-h-above: var(--space-024);
   --space-prose-h-below: var(--space-012);
   --space-prose-table-below: var(--space-016);
+  /* set: studio */
+  --curve-ease-x1: 0.25;
+  --curve-ease-x2: 0.25;
+  --curve-ease-y1: 0.1;
+  --curve-ease-y2: 1;
   /* curves: four number tokens each */
+  --curve-ease: cubic-bezier(var(--curve-ease-x1), var(--curve-ease-y1), var(--curve-ease-x2), var(--curve-ease-y2));
   --curve-enter: cubic-bezier(var(--curve-enter-x1), var(--curve-enter-y1), var(--curve-enter-x2), var(--curve-enter-y2));
   --curve-exit: cubic-bezier(var(--curve-exit-x1), var(--curve-exit-y1), var(--curve-exit-x2), var(--curve-exit-y2));
   --curve-spring: cubic-bezier(var(--curve-spring-x1), var(--curve-spring-y1), var(--curve-spring-x2), var(--curve-spring-y2));
@@ -413,15 +409,6 @@
   font-weight: var(--font-weight-bold);
   font-style: normal;
   line-height: 32px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.typo-formvalue {
-  font-family: JetBrains Mono;
-  font-size: var(--font-size-11);
-  font-weight: var(--font-weight-regular);
-  font-style: normal;
-  line-height: 15px;
   letter-spacing: 0;
   text-transform: none;
 }

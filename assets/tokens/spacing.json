@@ -92,11 +92,6 @@
       "$type": "borderRadius",
       "$description": "sheets, drawers, lightbox"
     },
-    "delg": {
-      "$value": "24",
-      "$type": "borderRadius",
-      "$description": "vocab"
-    },
     "vocab": {
       "large": {
         "$value": "24",
@@ -163,16 +158,6 @@
         "$value": "760",
         "$type": "sizing",
         "$description": "Max W of content on reading pages (Kompendium, docs)"
-      },
-      "chat": {
-        "$value": "880",
-        "$type": "sizing",
-        "$description": "Max W of the chat column"
-      },
-      "board": {
-        "$value": "1600",
-        "$type": "sizing",
-        "$description": "Max W of board pages (runs, pipelines, dashboard)"
       }
     }
   },

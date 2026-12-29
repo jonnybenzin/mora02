@@ -48,28 +48,11 @@
         "$description": "gives way a lot when pressed: triggers"
       }
     },
-    "md": {
-      "hover": {
-        "$value": "1.05",
-        "$type": "number",
-        "$description": "grows a little: teasers, large cards"
-      },
-      "active": {
-        "$value": "0.95",
-        "$type": "number",
-        "$description": "gives way a little"
-      }
-    },
     "sm": {
       "hover": {
         "$value": "1.02",
         "$type": "number",
         "$description": "barely grows: small, dense things"
-      },
-      "active": {
-        "$value": "0.98",
-        "$type": "number",
-        "$description": "barely gives way"
       }
     },
     "list-row": {

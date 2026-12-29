@@ -332,16 +332,6 @@
       "$value": "60",
       "$type": "number",
       "$description": "a beat: the second of two things that follow each other"
-    },
-    "base": {
-      "$value": "120",
-      "$type": "number",
-      "$description": "a clear pause before something answers"
-    },
-    "long": {
-      "$value": "300",
-      "$type": "number",
-      "$description": "waits until the change before it has finished (motion.base)"
     }
   },
   "curve": {

@@ -260,11 +260,6 @@
       "$type": "borderWidth",
       "$description": ""
     },
-    "large": {
-      "$value": "4",
-      "$type": "borderWidth",
-      "$description": ""
-    },
     "null": {
       "$value": "0",
       "$type": "borderWidth",

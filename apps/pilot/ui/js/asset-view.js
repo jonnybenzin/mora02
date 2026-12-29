@@ -125,7 +125,7 @@
       media.textContent = '';
       if (!words.trim()) { var p = document.createElement('p'); p.className = 'asset-empty typo-small'; p.textContent = 'This file is empty.'; media.appendChild(p); return; }
       var el_ = prose(), t = q('.text', el_);
-      if (/\.md$/i.test(a.name) && window.marked) { var raw = document.createElement('template'); raw.innerHTML = window.marked.parse(words); t.appendChild(harmless(raw.content)); dress(t); }
+      if (/\.md$/i.test(a.name) && window.marked) { var raw = document.createElement('template'); raw.innerHTML = window.marked.parse(words); t.appendChild(harmless(raw.content)); dress(t); window.dressLinks(t); }
       else { t.textContent = words; t.classList.add('asset-plain'); }
       media.appendChild(el_);
     }
@@ -167,7 +167,9 @@
      * side. Up and down scrolls the page as ever, two fingers zoom, the lowest strip of a
      * film is its own slider's. At either end it only gives a little. */
     var from = null, went = {};
-    function slide(a, b, ms) { return media.animate([{ translate: a + 'px 0' }, { translate: b + 'px 0' }], { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms, easing: 'ease-out' }); }
+    // next: 2 parts out, 3 parts in; back: not far enough, it returns
+    var onward = function () { return motionOf('asset-swipe-next', 300, 'ease-out'); }, home = function () { return motionOf('asset-swipe-back', 160, 'ease-out'); };
+    function slide(a, b, ms, bend) { return media.animate([{ translate: a + 'px 0' }, { translate: b + 'px 0' }], { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms, easing: bend }); }
     viewer.addEventListener('touchstart', function (e) {
       from = null; var t = e.touches[0], v = e.target.nodeName === 'VIDEO' && e.target.getBoundingClientRect();
       if (!onPhone() || e.touches.length > 1 || (window.visualViewport && window.visualViewport.scale > 1.02) || (v && v.bottom - t.clientY < 64)) return;
@@ -184,11 +186,11 @@
     function lift(e) {
       var f = from; from = null; if (!f || !f.on) return;
       var by = f.dx < 0 ? 1 : -1, wide = viewer.offsetWidth, far = Math.abs(f.dx) > wide / 4 || (Math.abs(f.dx) > 30 && Date.now() - f.at < 300);
-      if (e.type === 'touchcancel' || !far || !went[by > 0 ? 'next' : 'prev']) { var was = parseFloat(media.style.translate) || 0; media.style.translate = ''; slide(was, 0, 160); return; }
-      quiet(); var out = slide(f.dx, -by * wide, 120); media.style.translate = -by * wide + 'px 0';
+      if (e.type === 'touchcancel' || !far || !went[by > 0 ? 'next' : 'prev']) { var was = parseFloat(media.style.translate) || 0; media.style.translate = ''; slide(was, 0, home().ms, home().bend); return; }
+      quiet(); var out = slide(f.dx, -by * wide, onward().ms * .4, onward().bend); media.style.translate = -by * wide + 'px 0';
       out.onfinish = function () {
         viewer.style.minHeight = viewer.offsetHeight + 'px';   // the page below stays where it is until the next one has its size
-        o.step(by); media.style.translate = ''; slide(by * wide, 0, 180);
+        o.step(by); media.style.translate = ''; slide(by * wide, 0, onward().ms * .6, onward().bend);
         var m = q('img, video', media), free = function () { viewer.style.minHeight = ''; };
         if (m) ['load', 'loadedmetadata', 'error'].forEach(function (n) { m.addEventListener(n, free, { once: true }); }); else free();
       };

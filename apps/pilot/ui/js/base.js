@@ -212,7 +212,7 @@
 })();
 
 /* input-source: a field whose chip says where its value comes from - the step before
- * ("previous"), a named step, or what is typed ("custom"). A click on the chip opens the
+ * ("previous"), a named step, what is typed ("custom"), or what a run is asked for ("start"). A click on the chip opens the
  * menu in the chip's place, the chosen entry exactly where the chip stood, the others
  * above and below it in the order of the flow. Typing makes the source "custom", an
  * emptied field falls back to "previous"; typed text is kept while a step is chosen.
@@ -227,7 +227,8 @@
  * a space between each two (the space is their gap), and sets .is-media on the root
  * (the compiled CSS then hides the text). */
 (function () {
-  var FIXED = { previous: 1, custom: 1 }, turned = 0;
+  // typed: the field is written in. "start" is a text too, the one a run is asked for when it starts
+  var FIXED = { previous: 1, custom: 1, start: 1 }, TYPED = { custom: 1, start: 1 }, turned = 0;
   function parts(root) {
     return { field: root.querySelector(':scope > .body > .input-source-field'), chip: root.querySelector(':scope > .body > .select-chip-step'),
              menu: root.querySelector(':scope > .menu') };
@@ -263,12 +264,12 @@
   }
   function choose(root, source, label, quiet) {
     var p = parts(root), was = root.dataset.source, step = !FIXED[source];
-    if (was === 'custom' && source !== 'custom') root._typed = p.field.textContent;
+    if (TYPED[was]) root._typed = p.field.textContent;
     root.dataset.source = source;
     p.chip.dataset.source = source; p.chip.textContent = label;
     root.classList.toggle('is-step', step);
     p.field.setAttribute('contenteditable', step || !typable(root) ? 'false' : 'plaintext-only');
-    if (source === 'custom') { if (!quiet) { p.field.textContent = root._typed || ''; p.field.focus(); } }
+    if (TYPED[source]) { if (!quiet) { p.field.textContent = root._typed || ''; p.field.focus(); } }
     else p.field.textContent = '';
     close(root); measure(root);
     if (was !== source) root.dispatchEvent(new CustomEvent('source-change', { bubbles: true, detail: { source: source, label: label } }));
@@ -283,7 +284,7 @@
     p.chip.dataset.source = source; p.chip.textContent = label;
     root.classList.toggle('is-step', !FIXED[source]);
     p.field.setAttribute('contenteditable', !FIXED[source] || !typable(root) ? 'false' : 'plaintext-only');
-    p.field.textContent = source === 'custom' ? root._typed : '';
+    p.field.textContent = TYPED[source] ? root._typed : '';
     close(root); measure(root);
   };
   function step(root, by) {
@@ -349,7 +350,7 @@
     var f = e.target; if (!f.classList || !f.classList.contains('input-source-field')) return;
     var root = f.closest('.input-source'); if (!root) return;
     if (!f.textContent) f.innerHTML = '';   // a browser leaves a <br> behind; empty must be empty for the placeholder
-    if (f.textContent && root.dataset.source !== 'custom') choose(root, 'custom', 'custom', true);
+    if (f.textContent && !TYPED[root.dataset.source]) choose(root, 'custom', 'custom', true);
     // emptied: back to the step above, where the menu offers it (a first step has none: it stays custom)
     else if (!f.textContent && root.dataset.source === 'custom' && entry(root, 'previous')) { root._typed = ''; choose(root, 'previous', 'previous'); }
   });
@@ -490,7 +491,7 @@
       card.style.transition = 'none';
       card.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
       void card.offsetWidth;   // the start is taken before the way back begins
-      card.style.transition = 'transform var(--motion-base, 200ms ease)';
+      card.style.transition = 'transform var(--motion-masonry-glide, var(--motion-base, 200ms)) var(--curve-masonry-glide, ease)';
       card.style.transform = '';
       var done = function () { card.style.transition = ''; card.removeEventListener('transitionend', done); };
       card.addEventListener('transitionend', done);
@@ -713,12 +714,20 @@
   });
 })();
 
+/* window.motionOf(name, ms, bend): how long and on which curve something moves that a script
+ * sets off: --motion-<name> and --curve-<name>, else the two values given. Read at the moment
+ * it moves, so what the motion studio exports (css/motion.css) counts without a line here. */
+window.motionOf = function (name, ms, bend) {
+  var c = getComputedStyle(document.documentElement), said = c.getPropertyValue('--motion-' + name).trim(), n = parseFloat(said) * (/[^m]s$/.test(said) ? 1000 : 1);
+  return { ms: isNaN(n) ? ms : n, bend: c.getPropertyValue('--curve-' + name).trim() || bend || 'ease' };
+};
+
 /* window.pageFade(el): what was changed in place (another article, another chat) comes in like
  * a page does. As long as the token motion.page.fade says; css/screen.css does the rest. */
 window.pageFade = function (el) {
   if (!el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var said = getComputedStyle(document.documentElement).getPropertyValue('--motion-page-fade').trim(), ms = parseFloat(said) * (/[^m]s$/.test(said) ? 1000 : 1);
-  if (ms > 0) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' });
+  var way = motionOf('page-fade', 0, 'ease-out');
+  if (way.ms > 0) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: way.ms, easing: way.bend });
 };
 
 /* A link that is disabled (aria-disabled) looks it and must act it: no navigation,
@@ -937,6 +946,22 @@ document.addEventListener('click', function (e) {
   pressTrigger(btn);
 });
 document.addEventListener('DOMContentLoaded', function () { dressCode(document); });
+
+/* Links in running text are nav-link, drawn on prim / nav: the label takes the drawn colour and
+ * line, one that leaves this machine is nav-link.default.external, with its icon on the drawn
+ * side, and opens beside the page. Markdown brings bare <a>s; this gives them the parts. */
+window.dressLinks = function (box) {
+  Array.prototype.forEach.call(box.querySelectorAll('a[href]:not(.nav-link)'), function (a) {
+    if (a.querySelector('img, svg')) return;
+    var out = /^https?:/i.test(a.getAttribute('href')) && a.hostname !== location.hostname, label = document.createElement('span');
+    label.className = 'label'; while (a.firstChild) label.appendChild(a.firstChild);
+    a.className = 'nav-link' + (out ? ' nav-link--external' : ''); a.appendChild(label);
+    if (!out) return;
+    a.target = '_blank'; a.rel = 'noopener';
+    label.insertAdjacentHTML('beforebegin', '<svg class="icon ico" aria-hidden="true"><use href="icons/icons.svg#external"/></svg>');
+    if (a.isConnected && +getComputedStyle(a.firstChild).order > 0) a.appendChild(a.firstChild);
+  });
+};
 
 /* chat-composer: "/" opens the suggestions (aria-expanded), typing filters the chips,
  * Enter or a click arms the command: the chip moves in front of the prompt (variant
@@ -1369,13 +1394,15 @@ document.addEventListener('DOMContentLoaded', function () { dressCode(document);
         if (box.parentNode) box.replaceWith(el);
         mark();
       };
-      closing = { el: el, timer: setTimeout(done, 700) };   // the net under a transition that never ends (a hidden tab)
       box.addEventListener('transitionend', function ended(e) {
         if (e.target !== box || e.propertyName !== 'height') return;
         box.removeEventListener('transitionend', ended);
         done();
       });
       box.style.width = box.style.height = ICON + 'px';
+      // the net under a transition that never ends (a hidden tab): later than the longest one may take
+      var takes = Math.max.apply(null, getComputedStyle(box).transitionDuration.split(',').map(parseFloat)) * 1000 || 0;
+      closing = { el: el, timer: setTimeout(done, Math.max(700, takes + 200)) };
     }
     me = { host: host, icon: icon, put: put, fit: fit, shown: function () { return shown; },
            isOpen: function () { return !!(holder && holder.parentNode) && !closing; },

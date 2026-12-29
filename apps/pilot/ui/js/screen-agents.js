@@ -117,8 +117,8 @@
     function rest() { extra.forEach(function (n) { n.remove(); }); }
     if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.scrollIntoView({ block: 'nearest' }); return; }
     if (to < from) extra = [].slice.call(old.children, el.children.length).map(function (n) { n.inert = true; return el.appendChild(n); });
-    var ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-base')) || 300;
-    var a = el.animate([{ height: from + 'px', overflow: 'hidden' }, { height: to + 'px', overflow: 'hidden' }], { duration: ms, easing: 'ease-out' });
+    var way = motionOf('agent-card-' + (to > from ? 'open' : 'closed'), motionOf('base', 300).ms, 'ease-out');
+    var a = el.animate([{ height: from + 'px', overflow: 'hidden' }, { height: to + 'px', overflow: 'hidden' }], { duration: way.ms, easing: way.bend });
     a.onfinish = function () { rest(); if (to > from) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; a.oncancel = rest;
   }
 

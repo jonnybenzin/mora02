@@ -61,7 +61,7 @@ _spec.loader.exec_module(fb)
 
 # slash prefix (apps/pilot/classifier.py, CMD_LIST in apps/pilot/ui/js/chat.js) -> vocabulary
 COMMANDS = {
-    "/img": "image.generate", "/expand": "image.expand", "/upscale": "image.upscale", "/vid": "video.generate",
+    "/img": "image.generate", "/sketch": "image.render", "/expand": "image.expand", "/upscale": "image.upscale", "/vid": "video.generate",
     "/pix": "pixeltext.render", "/gif": "gif.create", "/clip": "clip.generate", "/typ": "text.overlay",
     "/edit-image": "image.edit", "/stock": "stock.search", "/search": "web.search", "/music": "music.generate", "/voice": "tts.speak",
 }
@@ -77,6 +77,7 @@ TRIGGERS = {
     "clip.generate": {"default": ("Assemble", []), "edit": ("Reassemble", []), "done": ("Download", ["Bucket", "Create New"])},
     "gif.create": {"default": ("Create", []), "edit": ("Recreate", []), "done": ("Download", ["Bucket", "Create New"])},
     "image.expand": {"default": ("Expand", []), "edit": ("Expand again", []), "done": ("Download", ["Bucket", "Create New"])},
+    "image.render": {"default": ("Render", []), "edit": ("Render again", []), "done": ("Download", ["Bucket", "Create New"])},
     "image.upscale": {"default": ("Upscale", []), "edit": ("Upscale again", []), "done": ("Download", ["Bucket", "Create New"])},
     # the Edit Image family (vocab.FAMILIES): its form is drawn once, the mode picks the op
     "image.edit": {"default": ("Edit", []), "edit": ("Edit again", []), "done": ("Download", ["Bucket", "Create New"])},

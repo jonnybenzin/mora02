@@ -9,12 +9,14 @@
     "motion",
     "alpha",
     "scale",
-    "prose"
+    "prose",
+    "studio"
   ],
   "activeThemes": [
     "mode/dark"
   ],
   "activeSets": [
+    "studio",
     "prose",
     "spacing",
     "semantic",

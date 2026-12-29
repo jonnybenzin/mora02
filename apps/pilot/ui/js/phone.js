@@ -172,7 +172,7 @@
     step: function (el) {
       go('');
       setTimeout(function () { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
-      el.classList.add('phone-new'); setTimeout(function () { el.classList.remove('phone-new'); }, 1600);
+      el.classList.add('phone-new'); setTimeout(function () { el.classList.remove('phone-new'); }, motionOf('phone-new-step', 1600).ms);
     },
     carrying: function (yes) { root.classList.toggle('is-carrying', !!yes); if (!yes && remove) remove.classList.remove('is-over'); },
     over: function (x, y) {

@@ -184,20 +184,6 @@
       "$type": "typography",
       "$description": "section titles; brand voice, JetBrains Mono"
     },
-    "formvalue": {
-      "$value": {
-        "fontFamilies": [
-          "JetBrains Mono"
-        ],
-        "fontSizes": "{font.size.11}",
-        "fontWeights": "{font.weight.regular}",
-        "lineHeights": "1.3",
-        "letterSpacing": "0",
-        "textCase": "{text.case.none}"
-      },
-      "$type": "typography",
-      "$description": "timestamps, model names, step headers, run ids; small text is always Geist (readability), numbers via tabular figures in CSS"
-    },
     "mi": {
       "$value": {
         "fontFamilies": [
@@ -350,11 +336,6 @@
       }
     },
     "size": {
-      "8": {
-        "$value": "8",
-        "$type": "fontSizes",
-        "$description": ""
-      },
       "14": {
         "$value": "14",
         "$type": "fontSizes",

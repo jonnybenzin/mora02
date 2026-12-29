@@ -227,7 +227,7 @@
    * not a value of the run yet, and Bucket does nothing. */
   // prefix -> vocabulary, as scripts/penpot-command-build.py names them; one with its four faces drawn opens as a run
   var COMMANDS = { '/img': 'image.generate', '/vid': 'video.generate', '/clip': 'clip.generate', '/gif': 'gif.create',
-                   '/expand': 'image.expand', '/upscale': 'image.upscale' };
+                   '/expand': 'image.expand', '/upscale': 'image.upscale', '/sketch': 'image.render' };
   // prefix -> family (vocabulary: families): the command opens the family's faces on its
   // first op. A prefix of one of its ops (/upscale) opens the same faces with that op as
   // the mode (user 2026-12-22: the specific commands stay, a mode preselected).
@@ -828,7 +828,8 @@
     el.classList.remove('is-collapsed');
     panel.style.height = from + 'px'; panel.style.overflow = 'hidden';
     panel.getBoundingClientRect();   // the start height is taken before the way to the other begins
-    panel.style.transition = 'height var(--motion-vocab-collapse, var(--motion-view-expander-content, 300ms)) var(--curve-standard, ease)';
+    var way = 'chat-command-' + (to ? 'closed' : 'open');   // the motion studio's own setting, else as an expander
+    panel.style.transition = 'height var(--motion-' + way + ', var(--motion-vocab-collapse, var(--motion-view-expander-content, 300ms))) var(--curve-' + way + ', var(--curve-standard, ease))';
     panel.style.height = target + 'px';
     var timer = null;
     function arrived(e) { if (e.target === panel && e.propertyName === 'height') run.foldEnd(); }

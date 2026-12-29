@@ -56,6 +56,8 @@
       var doc = new DOMParser().parseFromString(text, 'text/html');
       // a vocabulary's own form carries the same classes as the plain large face: told apart by data-form
       var exact = function (cls) { return qa('.vocab', doc).filter(function (e) { return e.className === cls && !e.dataset.form; })[0]; };
+      // the dots drawn for a step that runs (busy) and for a gate that asks (waiting), as 'green is-busy'; the others pulse
+      TPL.dots = qa('.static-dot.is-busy, .static-dot.is-waiting', doc).map(function (e) { return (/static-dot--(\w+)/.exec(e.className) || [])[1] + (e.classList.contains('is-busy') ? ' is-busy' : ' is-waiting'); });
       TPL.small = exact('vocab vocab--small');
       TPL.medium = exact('vocab vocab--medium');
       TPL.large = exact('vocab vocab--large');
@@ -291,7 +293,7 @@
     add(null, source.dataset.label || shown(op));
     // what the step holds: a value that was set, a text that was typed, the step a field reads, else the default
     (op.params || []).forEach(function (p) {
-      var mine = sources[p.name] || {}, now = values[p.name] != null ? values[p.name] : mine.from ? '\u2190 ' + mine.from : mine.text != null ? mine.text : p.default;
+      var mine = sources[p.name] || {}, now = values[p.name] != null ? values[p.name] : mine.from ? '\u2190 ' + mine.from : mine.start && ASKED[mine.start] != null ? ASKED[mine.start] : mine.text != null ? mine.text : p.default;
       add(p.label || p.name, now == null || now === '' ? '\u2013' : String(now));
     });
     list.appendChild(table);
@@ -343,6 +345,8 @@
       media = now && q(':scope > .media, :scope > .body > .media', now);
     }
     if (!media) return el;
+    if (el.dataset.state !== 'busy') delete el.dataset.fix;   // decided: the run says what it went on with
+    if (gate && el.dataset.fix != null && document.activeElement && media.contains(document.activeElement)) return el;   // a person is writing in it
     // a step that failed says why on the stage drawn for that
     var why = q('.stage .errormessage', el);
     if (why) {
@@ -369,7 +373,12 @@
     if (kind === 'text') {
       var text = q(':scope > .text', media);
       if (!text) { text = document.createElement('span'); text.className = 'text typo-body lab-made'; media.appendChild(text); }   // a stage without a place for text (a stop): the text's own
-      text.textContent = made.text;
+      text.textContent = gate && el.dataset.fix != null ? el.dataset.fix : made.text;
+      if (gate && el.dataset.state === 'busy' && made.editable) {   // yes, but like this: the text is corrected where it is approved
+        text.setAttribute('contenteditable', 'plaintext-only');
+        text.title = 'Click to correct the text. The steps after this one go on with what stands here.';
+        text.oninput = function () { el.dataset.fix = text.textContent; };
+      }
     } else if (kind === 'audio') {
       var audio = document.createElement('audio');
       audio.src = made.url; audio.controls = true; audio.className = 'lab-made';
@@ -405,7 +414,7 @@
     return el;
   }
   // what a step carries besides its look: all of it goes along through every change of face
-  var CARRIED = ['id', 'sources', 'values', 'instruction', 'kind', 'spec', 'wired', 'modelled', 'made', 'parked'];
+  var CARRIED = ['id', 'sources', 'values', 'instruction', 'kind', 'spec', 'wired', 'modelled', 'made', 'parked', 'asks', 'fix'];
   function keep(from, to) {
     // what the step is and where its fields read from goes along through every change of face
     CARRIED.forEach(function (k) { if (from.dataset[k]) to.dataset[k] = from.dataset[k]; });
@@ -639,10 +648,17 @@
      at another place in each face (the open one is a field with room for its caption above):
      it travels between the two, or it would jump at the change of face (user 2026-12-28).
      How the real change should look is not drawn yet. */
-  var WIDEN = 140, FOLD = 300;   // ms: the width's share of the way; the height's (motion.base)
+  var PACE = { height: 300, width: 140 };   // ms: the height's way (motion.base); the width's share of it
+  /* How long and how a step moves: a motion token of the vocabulary where there is one
+     (--motion-vocab-open-height, --curve-vocab-open-height; the motion studio sets them on
+     its canvas), else the value that stands here. */
+  function token(name) { return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim(); }
+  // of: 'gate' has values of its own where they are set, else it moves as a vocab does
+  function pace(name, ms, of) { var v = parseFloat((of && token('motion-' + of + '-' + name)) || token('motion-vocab-' + name)); return isNaN(v) ? ms : v; }
+  function curve(name, of) { return (of && token('curve-' + of + '-' + name)) || token('curve-vocab-' + name) || 'ease'; }
   function swapFace(step, large) {
     var from = faceOf(boxOf(step)), next = changeFace(step, large), box = boxOf(next);
-    resize(box, from, faceOf(box), 0);
+    resize(box, from, faceOf(box), 'open');
     return next;
   }
   // the size of a face, and where the line of its title stands in it (x: null without a title)
@@ -667,13 +683,16 @@
     next.style.transition = '';
     return next;
   }
-  function resize(box, from, to, wait, then) {   // wait: ms before the width moves
+  function resize(box, from, to, way, then) {   // way: 'open' or 'close'
+    var of = box.closest('.gate') ? 'gate' : '', high = pace(way + '-height', PACE.height, of), wide = pace(way + '-width', PACE.width, of);
+    var wait = way === 'close' ? Math.max(0, high - wide) : 0;   // ms before the width moves: closing is opening backwards
+    var last = wait + wide > high && Math.abs(to.w - from.w) > 0.5 ? 'width' : 'height';   // what arrives last ends it
     var over = false, timer, inside = Array.prototype.slice.call(box.children);
     var title = from.x == null || to.x == null ? null : q(':scope > .header .input-title, :scope > .header .name, :scope > .name', box), own = title && faceOf(box);
     var at = function (face) { return 'translate(' + (face.x - own.x) + 'px, ' + (face.y - own.y) + 'px)'; };
     var set = function (el, what) { Object.keys(what).forEach(function (k) { el.style[k] = what[k]; }); };
     var done = function (e) {
-      if (over || (e && (e.target !== box || e.propertyName !== 'height'))) return;   // something inside the box ended, or only its width
+      if (over || (e && (e.target !== box || e.propertyName !== last))) return;   // something inside the box ended, or only the shorter way
       over = true; clearTimeout(timer); box.removeEventListener('transitionend', done);
       set(box, { width: '', height: '', overflow: '', transition: '', alignSelf: '', flex: '' });
       inside.forEach(function (el) { set(el, { width: '', alignSelf: '', flexShrink: '' }); });
@@ -687,11 +706,11 @@
     set(box, { width: from.w + 'px', height: from.h + 'px', overflow: 'hidden', alignSelf: 'center', flex: 'none' });
     if (title) set(title, { transition: 'none', transform: at(from) });
     void box.offsetHeight;
-    box.style.transition = 'height ' + FOLD + 'ms ease, width ' + WIDEN + 'ms ease ' + wait + 'ms';
+    box.style.transition = 'height ' + high + 'ms ' + curve(way + '-height', of) + ', width ' + wide + 'ms ' + curve(way + '-width', of) + ' ' + wait + 'ms';
     set(box, { width: to.w + 'px', height: to.h + 'px' });
-    if (title) set(title, { transition: 'transform ' + FOLD + 'ms ease', transform: at(to) });
+    if (title) set(title, { transition: 'transform ' + high + 'ms ' + curve(way + '-height', of), transform: at(to) });
     box.addEventListener('transitionend', done);
-    timer = setTimeout(done, FOLD + 300);
+    timer = setTimeout(done, high || wide ? Math.max(high, wait + wide) + 300 : 0);   // nothing moves: nothing to wait for
   }
   // the size the step has when it is closed: measured on one that nobody sees
   function closedSize(step) {
@@ -706,7 +725,7 @@
     if (step.dataset.folding) return;
     var box = boxOf(step);
     step.dataset.folding = '1';
-    resize(box, faceOf(box), closedSize(step), FOLD - WIDEN, function () {
+    resize(box, faceOf(box), closedSize(step), 'close', function () {
       delete step.dataset.folding;
       if (step.parentNode === chain) changeFace(step, false);   // a run may have put another face in its place meanwhile
     });
@@ -929,7 +948,7 @@
     drag.slot = null;
     s.style.height = joint() + 'px';
     s.addEventListener('transitionend', function () { s.remove(); }, { once: true });
-    setTimeout(function () { s.remove(); }, 600);   // a transition that never runs must not leave the slot behind
+    setTimeout(function () { s.remove(); }, pace('drop', parseFloat(token('motion-base')) || 300) + 300);   // a transition that never runs must not leave the slot behind
   }
   function placeSlot(index) {
     var list = steps(), before = list[index] || null;
@@ -1112,8 +1131,47 @@
   }
   function sourcesOf(el) { try { return JSON.parse(el.dataset.sources || '{}'); } catch (e) { return {}; } }
   function setSources(el, map) {
-    Object.keys(map).forEach(function (k) { if (!map[k] || (!map[k].from && map[k].text == null && !map[k].prev)) delete map[k]; });
+    Object.keys(map).forEach(function (k) { if (!map[k] || (!map[k].from && map[k].text == null && !map[k].prev && !map[k].start)) delete map[k]; });
     if (Object.keys(map).length) el.dataset.sources = JSON.stringify(map); else delete el.dataset.sources;
+  }
+  /* What a run is asked for when it starts ("at start" at a field; the flow writes {"arg": name}).
+     The step keeps the name and the suggestion; what is typed for a run stands here, by name,
+     and never becomes the flow's. */
+  var ASKED = {};
+  function newAsk(param) {
+    var taken = {}, name = param, n = 1;
+    steps().forEach(function (el) { var map = sourcesOf(el); Object.keys(map).forEach(function (k) { if (map[k].start) taken[map[k].start] = true; }); });
+    while (taken[name]) name = param + (++n);
+    return name;
+  }
+  // the start's values: {args, missing: [the steps that still lack one]}
+  function askedArgs() {
+    var args = {}, missing = [];
+    steps().forEach(function (el) {
+      var map = sourcesOf(el);
+      Object.keys(map).forEach(function (k) {
+        var name = map[k].start; if (!name) return;
+        var value = ASKED[name] != null ? ASKED[name] : map[k].text || '';
+        if (value.trim()) args[name] = value; else if (missing.indexOf(el) < 0) missing.push(el);
+      });
+    });
+    return { args: args, missing: missing };
+  }
+  // the steps with a question for the start stand open, so that it is seen; the cursor in the first empty one
+  function openAsks(only) {
+    var first = null;
+    steps().forEach(function (el) {
+      var map = sourcesOf(el), asks = Object.keys(map).some(function (k) { return map[k].start; });
+      if (!asks || (only && only.indexOf(el) < 0)) return;
+      if (!isLarge(el)) el = swapFace(el, true) || el;
+      first = first || el;
+    });
+    if (!first) return;
+    settle();
+    first = steps().filter(function (el) { return el.dataset.id === first.dataset.id; })[0] || first;
+    first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    var field = qa('.input-source[data-source="start"] .input-source-field', first).filter(function (f) { return !f.textContent; })[0];
+    if (field) field.focus({ preventScroll: true });
   }
   function takers(op) { return (op.params || []).filter(function (p) { return p.takes; }); }
   /* Whether a parameter reads the step above without a word: the first one that takes a value,
@@ -1139,7 +1197,7 @@
     var from = mine.from && candidates(list, index, param).filter(function (s) { return s.dataset.id === mine.from; })[0];
     var prev = index > 0 && fits(above, param.takes);
     var asked = isFirstTaker(OPS[el.dataset.op], param) || !!mine.prev;   // "previous" without a word: the first one only
-    return { mine: mine, from: from || null, prev: prev, source: from ? mine.from : (mine.text != null || !prev || !asked) ? 'custom' : 'previous' };
+    return { mine: mine, from: from || null, prev: prev, source: mine.start ? 'start' : from ? mine.from : (mine.text != null || !prev || !asked) ? 'custom' : 'previous' };
   }
   function readsAbove(el, list, index, above) {
     var op = OPS[el.dataset.op], all = takers(op), wired = wiredOf(el);
@@ -1261,17 +1319,20 @@
       menu.textContent = '';
       if (is.prev) menu.appendChild(entry('previous', 'previous'));
       menu.appendChild(entry('custom', 'custom'));
+      menu.appendChild(entry('start', 'at start')).title = 'Every run asks for this text when it starts. What you write here is its suggestion.';
       candidates(list, index, param).forEach(function (src) { menu.appendChild(entry(idOf(src), nameAt(src, list.indexOf(src)))); });
     }
     var from = is.from, source = is.source;
-    var label = from ? nameAt(from, list.indexOf(from)) : source, chip = q(':scope > .body > .select-chip-step', root);
+    var label = source === 'start' ? 'at start' : from ? nameAt(from, list.indexOf(from)) : source, chip = q(':scope > .body > .select-chip-step', root);
     var field = q('.input-source-field', root), writable = lab.dataset.run !== 'on';
     // only what differs is set: a field that is written in keeps its cursor
-    if (root.dataset.source !== source || chip.textContent !== label || (source === 'custom' && field.textContent !== (mine.text || ''))) {
-      window.inputSourceSet(root, source, label, mine.text || '');
+    var typed = source === 'start' && !writable && ASKED[mine.start] != null ? ASKED[mine.start] : mine.text || '';
+    if (root.dataset.source !== source || chip.textContent !== label || ((source === 'custom' || source === 'start') && field.textContent !== typed)) {
+      window.inputSourceSet(root, source, label, typed);
     }
-    root._typed = mine.text || '';
-    if (!writable) field.setAttribute('contenteditable', 'false');
+    root._typed = typed;
+    if (source === 'start') { field.setAttribute('contenteditable', 'plaintext-only'); field.dataset.placeholder = writable ? 'Suggestion for the start, or empty' : 'Needed for the start'; }
+    else if (!writable) field.setAttribute('contenteditable', 'false');
     else if (source !== mine.from) field.setAttribute('contenteditable', 'plaintext-only');
   }
   function syncSources() {
@@ -1514,8 +1575,9 @@
     if (!el || !root.dataset.param) return;
     var map = sourcesOf(el), mine = map[root.dataset.param] || {}, source = e.detail.source;
     if (source === 'previous') delete mine.text;      // chosen, or the field was emptied (base.js): nothing typed is left
-    if (source === 'custom') mine.text = q('.input-source-field', root).textContent;   // the event comes before the lab hears the typing
-    if (source === 'previous' || source === 'custom') delete mine.from; else mine.from = source;
+    if (source === 'custom' || source === 'start') mine.text = q('.input-source-field', root).textContent;   // the event comes before the lab hears the typing
+    if (source === 'previous' || source === 'custom' || source === 'start') delete mine.from; else mine.from = source;
+    if (source === 'start') mine.start = mine.start || newAsk(root.dataset.param); else delete mine.start;
     // "previous" has to be said for a parameter that is not the op's first taker (sourceOf)
     var param = paramOf(el, root.dataset.param);
     if (source === 'previous' && param && !isFirstTaker(OPS[el.dataset.op], param)) mine.prev = true; else delete mine.prev;
@@ -1527,7 +1589,8 @@
   document.addEventListener('input', function (e) {
     var field = e.target, root = field.closest && field.closest('.lab-chain .input-source');
     if (!root || !field.classList.contains('input-source-field') || !root.dataset.param) return;
-    if (root.dataset.source !== 'custom') return;   // emptied and back on "previous" (base.js): already heard as source-change
+    if (root.dataset.source === 'start' && lab.dataset.run === 'on') { ASKED[(sourcesOf(root.closest(STEP))[root.dataset.param] || {}).start] = field.textContent; return; }   // for this run, not for the flow
+    if (root.dataset.source !== 'custom' && root.dataset.source !== 'start') return;   // emptied and back on "previous" (base.js): already heard as source-change
     var el = root.closest(STEP), map = sourcesOf(el), mine = map[root.dataset.param] || {};
     if (field.textContent) mine.text = field.textContent; else delete mine.text;
     delete mine.from;
@@ -1617,16 +1680,16 @@
   /* Drop: into the open slot (the step glides the last bit from where it was let go),
      or nowhere (the step fades; one carried out of the chain is thereby removed). */
   function drop() {
-    var el = drag.el, slot = drag.slot;
+    var el = drag.el, slot = drag.slot, glide = pace('drop', parseFloat(token('motion-base')) || 300);
     cancelAnimationFrame(drag.raf);
     document.body.classList.remove('lab-dragging');
     qa('.lab-chain > .is-matching').forEach(function (m) { m.classList.remove('is-matching'); });
     drag.landed = true;   // in the chain again, or gone: what read it is told now (settle)
     if (!slot) {
       drag.slot = null; settle();
-      el.style.transition = 'opacity var(--motion-base)';
+      el.style.transition = 'opacity ' + glide + 'ms ' + curve('drop');
       el.style.opacity = '0';
-      setTimeout(function () { el.remove(); }, 400);
+      setTimeout(function () { el.remove(); }, glide + 100);
       return;
     }
     var from = el.getBoundingClientRect();
@@ -1640,11 +1703,11 @@
     el.style.transition = 'none';
     el.style.translate = (from.left - to.left) + 'px ' + (from.top - to.top) + 'px';
     void el.offsetWidth;
-    el.style.transition = 'translate var(--motion-base)';
+    el.style.transition = 'translate ' + glide + 'ms ' + curve('drop');
     el.style.translate = '0px 0px';
     var done = function () { el.style.transition = ''; el.style.translate = ''; };
     el.addEventListener('transitionend', done, { once: true });
-    setTimeout(done, 600);
+    setTimeout(done, glide + 300);
   }
 
   /* ── the run (played) ──────────────────────────────────────────────────────
@@ -1667,6 +1730,7 @@
      top of the chain has nothing to check and fails. */
   var STEP_MS = 1400, run = 0, waiting = null;   // waiting: the decision the run stands on, a function (approved)
   function toneOf(op, el) { return op.gate ? 'blue' : (el ? runsOn(el, op) : op.runs_on) === 'cloud' ? 'pink' : 'green'; }
+  function blinks(tone, how) { return tone + (TPL.dots.indexOf(tone + how) >= 0 ? how : ' is-pulse'); }
   function setLook(el, state) {
     var op = OPS[el.dataset.op], dot = q('.static-dot', el), rest = dot ? dot.dataset.rest || (dot.dataset.rest = dot.className) : '';
     el.classList.remove('is-busy', 'is-done', 'tone-green', 'tone-pink', 'tone-red');
@@ -1677,7 +1741,7 @@
     if (state === 'done' && !op.gate) el.classList.add('tone-' + toneOf(op, el));
     if (state === 'failed') el.classList.add('is-done', 'tone-red');
     if (dot) {
-      dot.className = state === 'busy' ? 'static-dot static-dot--' + toneOf(op, el) + ' is-pulse'
+      dot.className = state === 'busy' ? 'static-dot static-dot--' + blinks(toneOf(op, el), op.gate ? ' is-waiting' : ' is-busy')
         : state === 'done' ? 'static-dot static-dot--' + toneOf(op, el) + ' is-active'
         : state === 'failed' ? 'static-dot static-dot--red is-active' : rest;
     }
@@ -1825,7 +1889,7 @@
     var act = e.target.closest('.lab-chain > .gate--large.is-busy .actions > .trigger');
     if (act && waiting) waiting(act.classList.contains('tone-blue'));
     // a real run waits at this gate: the screen passes the decision on
-    else if (act && hosted && HOST.decide) HOST.decide(act.classList.contains('tone-blue'), act.closest('.gate'));
+    else if (act && hosted && HOST.decide) HOST.decide(act.classList.contains('tone-blue'), act.closest('.gate').dataset.fix);
   });
 
   /* ── a real flow in the chain (hosted) ─────────────────────────────────────
@@ -1848,7 +1912,7 @@
              plain: 'This step is not in the vocabulary (any more).' };
   }
   function loadFlow(flow) {
-    run++; waiting = null;
+    run++; waiting = null; ASKED = {};
     chain.textContent = '';
     var above = {};   // the ids of the vocabulary steps read so far: what a field can read from
     ((flow && flow.steps) || []).forEach(function (entry) {
@@ -1863,11 +1927,17 @@
         if (body && typeof body === 'object' && body.id) el.dataset.id = body.id;
       } else {
         var op = OPS[key] || (OPS[key] = unknownOp(key)), given = body && typeof body === 'object' ? body : {};
-        var byName = {}, values = {}, sources = {}, modelled = [];
+        var byName = {}, values = {}, sources = {}, asks = {}, modelled = [];
         (op.params || []).forEach(function (p) { byName[p.name] = p; });
         Object.keys(given).forEach(function (k) {
           var v = given[k], param = byName[k];
           if (k === 'id' || k === 'in' || !param) return;
+          if (v && typeof v === 'object' && typeof v.arg === 'string' && v.arg) {   // asked for when a run starts
+            if (param.takes) sources[k] = { start: v.arg, text: v.default == null ? '' : String(v.default) };
+            else { asks[k] = v.arg; if (v.default != null) values[k] = v.default; }
+            modelled.push(k);
+            return;
+          }
           if (v && typeof v === 'object' && !Array.isArray(v)) {
             // a field that reads a step above; one that reads something else (the answer a person
             // gave at a stop, `<stop>.<field>`) is not the lab's to show and stays as written
@@ -1887,6 +1957,7 @@
         if (modelled.length) el.dataset.modelled = JSON.stringify(modelled);
         if (Object.keys(values).length) el.dataset.values = JSON.stringify(values);
         if (Object.keys(sources).length) el.dataset.sources = JSON.stringify(sources);
+        if (Object.keys(asks).length) el.dataset.asks = JSON.stringify(asks);
         restDot(el, op);   // the dot follows the values (a paid model)
       }
       evenWidth(chain.appendChild(el));
@@ -1906,14 +1977,18 @@
         else entry[el.dataset.kind || 'gate'] = asked;
         return entry;
       }
-      var isNew = base == null, modelled = [], values = {}, sources = sourcesOf(el), now = {};
+      var isNew = base == null, modelled = [], values = {}, asks = {}, sources = sourcesOf(el), now = {};
       base = base && typeof base === 'object' ? base : {};
       try { modelled = JSON.parse(el.dataset.modelled || '[]'); } catch (e) { modelled = []; }
       try { values = JSON.parse(el.dataset.values || '{}'); } catch (e) { values = {}; }
       Object.keys(values).forEach(function (k) { now[k] = values[k]; });
+      // a choice or a number the flow asks for at its start: what is set here is its suggestion
+      try { asks = JSON.parse(el.dataset.asks || '{}'); } catch (e) { asks = {}; }
+      Object.keys(asks).forEach(function (k) { now[k] = { arg: asks[k] }; if (values[k] != null) now[k].default = values[k]; });
       Object.keys(sources).forEach(function (k) {
         var mine = sources[k], above = index ? list.slice(0, index).reverse().filter(function (s) { return !OPS[s.dataset.op].gate; })[0] : null;
-        if (mine.from) now[k] = { from: mine.from };
+        if (mine.start) { now[k] = { arg: mine.start }; if (mine.text) now[k].default = mine.text; }
+        else if (mine.from) now[k] = { from: mine.from };
         else if (mine.text != null && mine.text !== '') now[k] = mine.text;
         else if (mine.prev && above) now[k] = { from: idOf(above) };   // "previous", said for a field that is not the first to read: by name
       });
@@ -1941,6 +2016,7 @@
       if (!el || !now) return;
       var op = OPS[el.dataset.op];
       if (!op.gate) made = now.made || null;
+      if (op.gate && now.made) made = now.made;   // the text as it stands at the stop: whole, or corrected there
       var mine = op.gate ? made : now.made;
       if (mine) el.dataset.made = JSON.stringify(mine); else delete el.dataset.made;
       var state = now.state || 'idle', same = (el.dataset.state || 'idle') === state;
@@ -2003,6 +2079,7 @@
     // hosted: a flow into the chain, the chain as a flow's steps, a run's states on it, the mode
     ops: function () { return OPS; },
     load: loadFlow, flow: flowOf, show: showRun, mode: chooseMode, toGate: toGate,
+    asked: askedArgs, openAsks: openAsks, given: function (args) { ASKED = Object.assign({}, args); syncSources(); },
     host: function (hooks) { HOST = hooks || {}; },
     // the canvas has its size only once its view is shown: the scrollbar's width, the pills' even widths
     measure: function () {

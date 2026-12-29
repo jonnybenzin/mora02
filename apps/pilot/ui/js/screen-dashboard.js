@@ -214,7 +214,7 @@
     open.forEach(function (e) { asked[e.id] = true; });
     return fetch(API_BASE + '/sessions?limit=200').then(function (r) { return r.json(); }).then(function (d) { (d.sessions || []).forEach(function (s) { chats[s.session_id] = s.title; }); }, function () { /* the ID then */ });
   }
-  var COMMAND = { 'image.generate': '/img', 'image.edit': '/img', 'video.generate': '/vid', 'image.expand': '/expand', 'image.upscale': '/upscale' };
+  var COMMAND = { 'image.generate': '/img', 'image.edit': '/img', 'video.generate': '/vid', 'image.expand': '/expand', 'image.render': '/sketch', 'image.upscale': '/upscale' };
   function model(name) {   // as people call it: "Sonnet 5.6", "Nano Banana Pro"
     var c = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(name); if (c) return c[1].charAt(0).toUpperCase() + c[1].slice(1) + ' ' + c[2] + (c[3] ? '.' + c[3] : '');
     return /^gemini-2\.5-flash-image/.test(name) ? 'Nano Banana' : /^gemini-3\.1-flash-image/.test(name) ? 'Nano Banana 2' : /^gemini-3-pro-image/.test(name) ? 'Nano Banana Pro' : /flux.*ultra/i.test(name) ? 'Flux 1.1 Pro Ultra' : name;
