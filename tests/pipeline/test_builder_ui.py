@@ -15,7 +15,7 @@ Usage:
     python3 tests/pipeline/test_builder_ui.py
     python3 tests/pipeline/test_builder_ui.py --headed   # watch it happen
 
-Environment: PILOT_UI_URL (default http://127.0.0.1:8092/pilot/index.html).
+Environment: PILOT_UI_URL (default http://127.0.0.1:8092/pilot/old.html).
 """
 
 from __future__ import annotations
@@ -26,7 +26,9 @@ from playwright.sync_api import sync_playwright
 
 import os
 
-UI = os.environ.get("PILOT_UI_URL", "http://127.0.0.1:8092/pilot/index.html")
+UI = os.environ.get("PILOT_UI_URL", "http://127.0.0.1:8092/pilot/old.html")
+
+RUNNER = os.environ.get("SCRIPT_RUNNER_URL", "http://127.0.0.1:8096")
 
 results: list[tuple[str, str, str]] = []
 
@@ -151,10 +153,19 @@ def run(page) -> None:
            else "the hint element is empty - the message was written into an "
                 "element the re-render had already replaced")
 
-    # Take the probe flow back out of the library.
-    page.evaluate(
-        "fetch('http://127.0.0.1:8096/pipeline/flow/%s', {method:'DELETE'})" % name)
-    page.wait_for_timeout(500)
+
+def without_pilot(route) -> None:
+    """The Pilot asks for a token this test does not have. What the page reads from the
+    script-runner is read there; every other call gets an empty answer and changes nothing."""
+    head = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}
+    path = route.request.url.split(":8098", 1)[1]
+    if route.request.method == "GET" and path.startswith("/sr/") and "/pipeline/flow/" not in path:
+        got = route.fetch(url=RUNNER + path[3:])
+        route.fulfill(status=got.status, body=got.body(), headers={**head, "Content-Type": "application/json"})
+    else:
+        sent = route.request.post_data_json if route.request.post_data else {}
+        steps = len(sent.get("steps") or (sent.get("spec") or {}).get("steps") or [])
+        route.fulfill(status=200, json=[] if path == "/models" else {"file": "ui-test.json", "steps": steps}, headers=head)
 
 
 def main() -> int:
@@ -162,6 +173,8 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless="--headed" not in sys.argv)
         page = browser.new_page(viewport={"width": 1400, "height": 1000})
+        page.add_init_script("localStorage.setItem('pilot_token','test')")
+        page.route(lambda u: ":8098" in u, without_pilot)
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(str(e)))
         try:

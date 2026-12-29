@@ -58,7 +58,7 @@ run_suite() {
     echo "================================================================"
     echo " $name"
     echo "================================================================"
-    if python3 "$@"; then
+    if "${PYTHON:-python3}" "$@"; then
         SUMMARY="${SUMMARY}  ok    ${name}\n"
     else
         SUMMARY="${SUMMARY}  FAIL  ${name}\n"
@@ -88,9 +88,13 @@ run_suite "mcp handshake - does our server still speak what openclaw sends" \
     tests/agents/test_mcp_handshake.py
 run_suite "agent roster - does an agent exist by existing"  tests/agents/test_roster.py
 
+# The browser suites run in their own venv (Playwright).
 if [ "$WITH_UI" = "1" ]; then
-    run_suite "builder UI - the browser half of the builder" tests/pipeline/test_builder_ui.py
-    run_suite "wiki VOCABULARY - the vocabulary as a table"   tests/pipeline/test_wiki_vocab.py
+    for suite in tests/ui/test_*.py; do
+        PYTHON=venv/ui-check/bin/python run_suite "browser - $(basename "$suite" .py)" "$suite"
+    done
+    run_suite "first UI - the builder"             tests/pipeline/test_builder_ui.py
+    run_suite "first UI - VOCABULARY in the wiki"  tests/pipeline/test_wiki_vocab.py
 fi
 
 if [ -n "$VOCAB_TIERS" ]; then

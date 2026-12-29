@@ -16,7 +16,7 @@ Usage:
     python3 tests/pipeline/test_wiki_vocab.py
     python3 tests/pipeline/test_wiki_vocab.py --headed
 
-Environment: PILOT_UI_URL (default http://mora02.local:8092/pilot/index.html)
+Environment: PILOT_UI_URL (default http://mora02.local:8092/pilot/old.html)
 """
 
 from __future__ import annotations
@@ -26,7 +26,9 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-UI = os.environ.get("PILOT_UI_URL", "http://mora02.local:8092/pilot/index.html")
+UI = os.environ.get("PILOT_UI_URL", "http://mora02.local:8092/pilot/old.html")
+
+RUNNER = os.environ.get("SCRIPT_RUNNER_URL", "http://127.0.0.1:8096")
 
 results: list[tuple[str, str, str]] = []
 
@@ -133,11 +135,25 @@ def run(page) -> None:
            (note[0][:90] if note else "neither a rate line nor a missing-stats notice"))
 
 
+def without_pilot(route) -> None:
+    """The Pilot asks for a token this test does not have. What the page reads from the
+    script-runner is read there; every other call gets an empty answer and changes nothing."""
+    head = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}
+    path = route.request.url.split(":8098", 1)[1]
+    if route.request.method == "GET" and path.startswith("/sr/"):
+        got = route.fetch(url=RUNNER + path[3:])
+        route.fulfill(status=got.status, body=got.body(), headers={**head, "Content-Type": "application/json"})
+    else:
+        route.fulfill(status=200, json=[] if path == "/models" else {}, headers=head)
+
+
 def main() -> int:
     errors: list[str] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless="--headed" not in sys.argv)
         page = browser.new_page(viewport={"width": 1500, "height": 1000})
+        page.add_init_script("localStorage.setItem('pilot_token','test')")
+        page.route(lambda u: ":8098" in u, without_pilot)
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(str(e)))
         try:

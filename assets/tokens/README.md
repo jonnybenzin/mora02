@@ -42,7 +42,7 @@ Rules:
 - **Penpot leads, this folder follows.** Values are tuned in Penpot; after tuning,
   pull them straight from the running instance (same layout as the export ZIP):
   `python3 scripts/penpot-inspect.py tokens mora02_UI --out assets/tokens`.
-  The CSS tokens in `apps/pilot/ui/css/design-tokens.css` will be derived from
+  The CSS tokens in `apps/pilot/ui/css/tokens.css` are compiled from
   these files. The specimen boards on page `00 tokens` are generated from the
   same library: `python3 scripts/penpot-scaffold.py token-boards mora02_UI`.
 - A Penpot import **replaces every set**, so always import the complete set

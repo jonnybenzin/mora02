@@ -7,6 +7,11 @@ versioning: `vYYYY.MM.N`, N counting releases within the month.
 
 ## Unreleased
 
+**Pilot**
+- `/pilot/` opens the new UI (`ui/next`), at the chat. The first one stays
+  reachable as `/pilot/old.html`: planning posts, managing cloned voices, style
+  folders and the X-Ray page have no screen in the new one yet.
+
 **Security**
 - Pilot auth stage 1: every API call needs the shared token from
   `MORA02_PILOT_TOKEN` (`Authorization: Bearer …`). The UI asks for it once

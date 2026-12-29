@@ -54,6 +54,17 @@ SCAN = [
     "apps/pilot/ui/js/runs.js",
     "apps/pilot/ui/js/flows.js",
     "apps/pilot/ui/js/flowbuilder.js",
+    "apps/pilot/ui/js/base.js",
+    "apps/pilot/ui/js/screen-chat.js",
+    "apps/pilot/ui/js/screen-flows.js",
+    "apps/pilot/ui/js/screen-library.js",
+    "apps/pilot/ui/js/screen-agents.js",
+    "apps/pilot/ui/js/screen-dashboard.js",
+    "apps/pilot/ui/js/screen-sessions.js",
+    "apps/pilot/ui/js/thread.js",
+    "apps/pilot/ui/js/asset-view.js",
+    "apps/pilot/ui/js/vocab-lab.js",
+    "apps/pilot/ui/js/vocab-form.js",
 ]
 SCAN_TREES = ["lib/mora02_core/src/mora02_core"]
 

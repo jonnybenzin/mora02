@@ -41,3 +41,7 @@ lib/mora02_core/src/mora02_core/agents/store.py | got {str(ad)[:80]!r} | listing
 lib/mora02_core/src/mora02_core/pipeline/__init__.py | hexdigest()[:12] | identifier | vocabulary fingerprint in run_start: a hash cut to 12 hex, not content
 lib/mora02_core/src/mora02_core/llm/qwen.py | decode("utf-8", "replace")[:200] | listing | the start of an upstream error page inside an error message, not a model's answer
 apps/pilot/content.py | slug = "".join(c if c.isalnum() | identifier | file-name slug width of an uploaded picture
+apps/pilot/ui/js/base.js | String(b.created_at | formatting | timestamp cut to minutes in the bucket's line
+apps/pilot/ui/js/screen-flows.js | .slice(0, 64) | identifier | flow file-name slug width
+apps/pilot/ui/js/screen-agents.js | .slice(0, 64) | identifier | agent and skill slug width
+apps/pilot/ui/js/screen-library.js | bare(part).slice(0, 260) | listing | lead text of a card; the article itself opens whole
