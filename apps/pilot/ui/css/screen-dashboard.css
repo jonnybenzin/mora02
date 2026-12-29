@@ -33,6 +33,10 @@ body[data-screen="dashboard"]:not(#_) .rows .error > .static-error { max-width: 
 body[data-screen="dashboard"]:not(#_) .rows .error > .static-error > .label { flex: 0 1 auto; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; }
 body[data-screen="dashboard"]:not(#_) .rows .row > .select-switch { flex: none; }
 
+/* the tools beside their word; where there is no room, under it */
+body[data-screen="dashboard"]:not(#_) .rows > .row:has(> .tools) { flex-wrap: wrap; row-gap: var(--space-012); }
+body[data-screen="dashboard"]:not(#_) .rows > .row > .tools { flex: 0 1 auto; min-width: 0; }
+
 /* a card is as wide as its words, as drawn */
 body[data-screen="dashboard"]:not(#_) .rows .card-mini { width: auto; }
 /* ... and leads nowhere, so it does not answer the pointer */

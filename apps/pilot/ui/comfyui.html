@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- A step on the way to ComfyUI. It answers 403 to a click that comes from another site, and
+     mora02.local is another site than localhost. This page is opened as localhost:8092, so the
+     last step stays on one host. ComfyUI is bound to the machine itself: it has no login. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ComfyUI</title>
+<script>location.replace('http://localhost:8188/');</script>
+</head>
+<body><a href="http://localhost:8188/">Open ComfyUI</a></body>
+</html>

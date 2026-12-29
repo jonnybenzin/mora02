@@ -909,6 +909,33 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .board > .row > .col > .board > .card-mini {
   --mark-size: var(--icon-sm);
 }
+body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--d {
+  display: flex;
+  column-gap: var(--space-020);
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+}
+body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--d > .label {
+  color: var(--ink-primary);
+  min-height: auto;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+}
+body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--d > .tools {
+  display: flex;
+  row-gap: var(--space-008);
+  column-gap: var(--space-008);
+  align-items: center;
+  flex-wrap: wrap;
+}
+body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--d > .tools > .trigger {
+  min-height: auto;
+  height: 30px;
+}
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .masonry {
   display: none;
   column-gap: var(--space-016);

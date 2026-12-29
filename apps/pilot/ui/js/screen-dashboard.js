@@ -365,4 +365,18 @@
     });
   });
   every(20000, readProfiles);
+
+  /* ---- tools: each trigger of the row opens one in a tab of its own ---- */
+  var TOOLS = {
+    'baserow': 'http://' + MORA02_HOST + ':8085/',
+    'comfyui': 'http://localhost:8092/pilot/comfyui.html',   // bound to the machine itself; why the extra step: see that page
+    'motion studio': new URL('motion-lab.html', document.baseURI).href,
+    'pixel studio': new URL('next/pixel.html', document.baseURI).href
+  };
+  var tools = headline('tools');
+  if (tools) qa('.trigger', tools.closest('.row')).forEach(function (t) {
+    var to = TOOLS[words(t)]; if (!to) return;
+    t.title = words(t) === 'comfyui' ? 'Opens ComfyUI in a new tab. It answers only in a browser on mora02 itself.' : 'Opens in a new tab.';
+    t.addEventListener('click', function () { window.open(to, '_blank', 'noopener'); });
+  });
 })();
