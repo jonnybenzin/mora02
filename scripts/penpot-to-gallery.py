@@ -151,8 +151,9 @@ def _dotless_ops() -> frozenset:
 # neighbour) follows `dragging`, so a piece that is both carried and matching shows the match.
 # Neither has a real trigger: the script sets `.is-done` / `.is-matching`. `target` (the piece
 # a jump lands on, lit for a moment) comes last, so it shows on a piece in any other state.
-STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "done", "open", "filled", "selected",
+STATES = ["default", "hover", "active", "pulse", "focus", "disabled", "busy", "waiting", "done", "open", "filled", "selected",
           "dragging", "matching", "collapsed", "target"]
+# `waiting` is a mark's (static-dot): nothing runs, a person is asked - the dot of a gate.
 # states a live card reaches by typing, with the caption that says how (no still is drawn)
 TYPED_STATES = {"open": "/ opens", "filled": "typing fills"}
 TYPED_VARIANTS = {"command": "Enter arms"}   # a variant the script switches to: no still of its own either
@@ -2946,7 +2947,8 @@ def emit_select_switch_option(ptype: str, variants: dict, rd: Reader, lookup: di
     .afterglow, so the two lamps overlap for a moment and the eye reads the hand-over
     without anything travelling. The label comes in along the switch direction
     (.label, keyframes, --switch-dir set by base.js). Tones (`.selected.green`) colour the
-    lit lamp only and hold across size variants; a variant (`compact`) is a modifier class."""
+    lit lamp only and hold across size variants; a tone without an `active` frame is pressed
+    in the look of its own `selected`; a variant (`compact`) is a modifier class."""
     css, styles, tones = [], {}, {}
     hue_names = hues(lookup)
     for variant, states in variants.items():
@@ -3030,9 +3032,17 @@ def emit_select_switch_option(ptype: str, variants: dict, rd: Reader, lookup: di
             key = f"{base_variant}.{tone}" if base_variant else tone
             for state in STATES:
                 st = styles.get((key, state))
+                if st is None and state == "active" and (("", state) in styles or (base_variant, state) in styles):
+                    # the untoned pressed key is drawn lit in its own colour and its rule matches
+                    # every tone: one without a pressed frame would flash blue. It takes its own lamp
+                    st = styles.get((key, "selected"))
                 if st is None:
                     continue
                 against = styles.get((base_variant, state)) or styles.get(("", state))
+                if against is None and state in ("hover", "active", "focus"):
+                    # drawn in this tone alone: without a frame of its own the untoned key
+                    # stays as it rests, so that is what the tone differs from
+                    against = styles.get((base_variant, "default"), base)
                 if against is None:
                     rd.findings.append(f"{ptype}: tone {key!r} draws {state}, but no {state} frame exists to differ from")
                     continue
@@ -4617,10 +4627,18 @@ def root_sel(ptype: str) -> str:
     return f".{ptype}"
 
 
-def pulse_of(ptype: str, decl: dict, lookup: dict, rd: Reader, label: str) -> list[str]:
-    """State `pulse` of a static primitive: the frame breathes between full opacity and
-    its own alpha token. Penpot can draw the two ends (the active frame at 1, the pulse
-    frame at alpha.<type>.pulse) and name the duration (motion.<type>.pulse); the
+def pulses(ptype: str, state: str, decl: dict) -> bool:
+    """Does this state of a static primitive breathe? `pulse` does by its name; any other
+    does when its frame carries an alpha token of the type itself (alpha.static-dot.*), as a
+    copy of the pulse frame has it. A general alpha token only dims."""
+    return state == "pulse" or (state != "default" and f"--alpha-{css_class(ptype)}-" in str(decl.get("opacity", "")))
+
+
+def pulse_of(ptype: str, state: str, decl: dict, lookup: dict, rd: Reader, label: str) -> list[str]:
+    """A state of a static primitive that breathes (see pulses): the frame goes between full
+    opacity and its own alpha token. Penpot can draw the two ends (the active frame at 1, the
+    pulse frame at alpha.<type>.pulse) and name the duration (motion.<type>.<state>, so a dot
+    that is busy may blink faster than one that only tells of something new; without it motion.<type>.pulse); the
     interpolation is the compiler's, like a transition. A glow is a filter on the same
     element, so it breathes along. Nothing moves for people who asked for no motion.
     Returns the blocks every type needs once (keyframes, reduced-motion); `decl` is
@@ -4629,15 +4647,15 @@ def pulse_of(ptype: str, decl: dict, lookup: dict, rd: Reader, label: str) -> li
     if low is None:
         rd.findings.append(f"{label}: a pulse state needs an alpha.* token on the frame (the low point of the breath)")
         return []
-    name = f"motion.{ptype}.pulse"
-    if name not in lookup:
-        rd.findings.append(f"{label}: a pulse state needs {name} (one half-cycle, in ms)")
+    name = next((n for n in (f"motion.{ptype}.{state}", f"motion.{ptype}.pulse") if n in lookup), None)
+    if name is None:
+        rd.findings.append(f"{label}: a pulse state needs motion.{ptype}.pulse (one half-cycle, in ms)")
         return []
     anim = f"{css_class(ptype)}-pulse"
     decl["--pulse-low"] = low
     decl["animation"] = f"{anim} {var(name)} ease-in-out infinite alternate"
     return [f"@keyframes {anim} {{\n  from {{ opacity: 1; }}\n  to {{ opacity: var(--pulse-low); }}\n}}",
-            f"@media (prefers-reduced-motion: reduce) {{\n  .{css_class(ptype)}.is-pulse {{ animation: none; }}\n}}"]
+            f"@media (prefers-reduced-motion: reduce) {{\n  .{css_class(ptype)}.is-{state} {{ animation: none; }}\n}}"]
 
 
 def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: dict = None,
@@ -4905,7 +4923,7 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
         return out
 
     base_root = roots[base_key]
-    pulsed = set()   # types that already got their keyframes (pulse_of)
+    pulsed = set()   # the states that already got the rules they need once (pulse_of)
     t = transition(ptype, lookup, ["background", "outline", "shadow", "scale", "width"])
     if t:
         base_root["transition"] = t
@@ -5008,11 +5026,11 @@ def emit_component(ptype: str, variants: dict, rd: Reader, lookup: dict, sibling
             if not named:   # the first rule of this board: say where it comes from
                 css.append(from_board(variants[variant][state]))
                 named = True
-            if state == "pulse" and not suffix and not interactive:
-                extra = pulse_of(ptype, d, lookup, rd, f"{ptype}.{state}.{variant}")
-                if ptype not in pulsed:
-                    css.extend(extra)
-                    pulsed.add(ptype)
+            if not suffix and not interactive and pulses(ptype, state, d):
+                extra = pulse_of(ptype, state, d, lookup, rd, f"{ptype}.{state}.{variant}")
+                if extra and state not in pulsed:
+                    css.extend(extra[1:] if pulsed else extra)   # the keyframes are the same for all of them
+                    pulsed.add(state)
             if state == "disabled" and not suffix and interactive:
                 d["cursor"] = "not-allowed"
             if state == "hover" and interactive:
@@ -5911,6 +5929,7 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         # the screen's own mechanics, when it has any (css/screen-<name>.css, by hand like screen.css)
         *([f"<link rel=\"stylesheet\" href=\"css/screen-{name}.css\">"] if os.path.exists(os.path.join(UI, "css", f"screen-{name}.css")) else []),
         "<link rel=\"stylesheet\" href=\"css/phone.css\">",   # every screen on a phone, by hand; it speaks only under html.is-phone (js/phone.js)
+        "<link rel=\"stylesheet\" href=\"css/motion.css\">",   # what the motion studio sets, over all of it (scripts/motion-to-css.py)
         "<script src=\"js/auth.js\" defer blocking=\"render\"></script>",   # API_BASE and the token wrapper, before any script that calls the API
         "<script src=\"js/vendor/highlight.min.js\" defer blocking=\"render\"></script>", "<script src=\"js/marked.min.js\" defer blocking=\"render\"></script>",
         "<script src=\"js/base.js\" defer blocking=\"render\"></script>", "<script src=\"js/asset-view.js\" defer blocking=\"render\"></script>",
@@ -6087,6 +6106,7 @@ def gallery_html(pages: list, findings: list, lookup: dict) -> str:
              "<link rel=\"stylesheet\" href=\"css/fonts.css\">", "<link rel=\"stylesheet\" href=\"css/base.css\">",
              "<link rel=\"stylesheet\" href=\"css/tokens.css\">", "<link rel=\"stylesheet\" href=\"css/primitives.css\">",
              "<link rel=\"stylesheet\" href=\"css/components.css\">",
+             "<link rel=\"stylesheet\" href=\"css/motion.css\">",
              "<script src=\"js/vendor/highlight.min.js\" defer></script>",   # code blocks of a (prose) sample / rendered Markdown
              "<script src=\"js/base.js\" defer></script>",
              f"<style>{gallery_css(lookup)}</style>", "</head>",

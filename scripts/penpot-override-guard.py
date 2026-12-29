@@ -436,7 +436,7 @@ def save_reference(tree, ref: str) -> str:
     os.makedirs(REFERENCES, exist_ok=True)
     path = os.path.join(REFERENCES, f"{slug}_{datetime.datetime.now():%y%m%d-%H%M%S}-revn{revn}.transit.json.gz")
     with gzip.open(path, "wt", encoding="utf-8") as fh:
-        json.dump(tree, fh)
+        fh.write(json.dumps(tree))   # in one go: json.dump() writes in small pieces and takes twice as long
     good = ""
     try:
         with open(os.path.join(REFERENCES, f"{slug}.good"), encoding="utf-8") as fh:

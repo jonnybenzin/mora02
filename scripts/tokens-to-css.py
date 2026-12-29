@@ -178,6 +178,8 @@ def main():
         # the declarations of a set in the order a reader looks for them: by name, a number
         # in the name by its value (gray-00, gray-10, gray-15), not as Penpot happens to list them
         for name, tok in sorted(flatten(body), key=lambda nt: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", nt[0])]):
+            if name.startswith("studio."):   # settings for motion-to-css.py, which makes rules of them: no page asks for one by name
+                continue
             d = declaration(name, tok) if tok["$type"] != "typography" else None
             if d:
                 target.append("  " + d)

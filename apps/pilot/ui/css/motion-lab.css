@@ -1,0 +1,82 @@
+/* The motion studio's own layout (motion-lab.html). In a file, not in the page: the compiler
+   reads the <style> of every page here and would write rules into components.css against it. */
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; padding: 0 var(--space-040) var(--space-016); background: var(--surface-page); color: var(--ink-secondary); overflow: hidden; }
+body > .top { height: 80px; flex: none; display: flex; align-items: center; }
+h1 { margin: 0; color: var(--ink-primary); }
+.studio { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px 2px minmax(320px, 1fr) 2px 388px; column-gap: var(--space-016); border-top: 2px solid var(--color-divider-page); padding-top: 14px; }
+.studio > .line { background: var(--color-divider-page); }
+.col { min-width: 0; min-height: 0; display: flex; flex-direction: column; row-gap: var(--space-012); }
+
+/* left: what can be animated */
+.col .find { width: 100%; flex: none; }
+#filter { align-self: flex-start; flex: none; }
+#list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; }
+.item { display: flex; width: 100%; align-items: center; gap: var(--space-008); padding: 5px var(--space-008) 5px 0; color: var(--ink-secondary); text-align: left; justify-content: flex-start; }
+.item > .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > .note { color: var(--ink-muted); white-space: nowrap; }
+.item > .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-accent); flex: none; }
+.item > .ico { width: 16px; height: 16px; fill: currentColor; visibility: hidden; transition: transform var(--motion-base); }
+.item.has-forms > .ico { visibility: visible; }
+.item[aria-expanded=true] > .ico { transform: rotate(90deg); }
+.item.is-form { padding-left: 24px; }
+.item:hover, .item[aria-current=true] { color: var(--ink-primary); }
+.item:focus-visible { outline: 1px solid var(--ink-muted); }
+#none { padding: var(--space-008) 0; }
+
+/* middle: the bar and the canvas */
+.headline { position: relative; display: flex; align-items: center; gap: var(--space-016); min-height: 32px; flex: none; }
+.headline > h2 { margin: 0; flex: 1; min-width: 0; color: var(--ink-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.headline > .keys { display: flex; align-items: center; gap: var(--space-008); }
+.headline .is-bad { color: var(--color-red-90); }
+#changes { position: absolute; z-index: 40; right: 0; top: calc(100% + 8px); width: min(460px, 100%); max-height: 60vh; overflow-y: auto; background: var(--surface-panel); outline: 2px solid var(--color-gray-00); border-radius: var(--radius-sm); padding: var(--space-016); }
+#changes[hidden] { display: none; }
+#changes > p { margin: 0 0 var(--space-012); }
+.change { display: grid; grid-template-columns: 1fr auto; column-gap: var(--space-016); align-items: center; padding: var(--space-008) 0; border-top: 2px solid var(--color-divider-panel); }
+.change > span { color: var(--ink-primary); }
+.change > small { grid-row: 2; }
+.change > button { grid-column: 2; grid-row: 1 / 3; }
+#canvas { flex: 1; min-height: 0; width: 100%; border: 0; display: block; }
+#canvas.is-phone { flex: none; width: 390px; max-width: 100%; margin: 0 auto; }   /* as wide as a phone */
+.canvas-frame { flex: 1; min-height: 0; display: flex; border-block: 2px solid var(--color-divider-page); }
+.over { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-012) var(--space-024); flex: none; border-top: 2px solid var(--color-divider-page); padding-top: var(--space-012); }
+.over > :last-child { margin-left: auto; }
+
+/* right: the motions of the chosen one */
+#right { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent; padding: 2px var(--space-008) 160px 2px; row-gap: var(--space-016); }
+#right > * { flex: none; }
+#side { display: flex; flex-direction: column; row-gap: var(--space-012); }
+#right p { margin: 0; }
+#state { align-self: center; }
+.kind { border-top: 2px solid var(--color-divider-page); padding-top: var(--space-012); display: flex; flex-direction: column; row-gap: var(--space-012); }
+.kind > .head { display: flex; justify-content: space-between; align-items: center; }
+#right .select-check-option { flex-direction: row-reverse; }
+#side > .select-check-option { align-self: flex-start; }
+.kind .dials { display: flex; flex-direction: column; row-gap: var(--space-012); }
+.kind .input-slider-labeled { width: 100%; }
+.kind .ease { display: flex; justify-content: space-between; align-items: center; gap: var(--space-008); }
+.today { display: grid; grid-template-columns: 1fr auto; gap: var(--space-004) var(--space-016); }
+.today > :nth-child(2n) { color: var(--ink-primary); text-align: right; }
+
+/* below them: what counts for every component */
+#global { width: 100%; padding-top: var(--space-012); border-top: 2px solid var(--color-divider-page); }
+#global > .divider { display: none; }   /* the line is the one between all settings of this column */
+#global-inner { display: flex; flex-direction: column; row-gap: var(--space-016); padding: 0 2px; }   /* no padding above or below: folded it would stay open by it */
+#global-inner > :first-child { margin-top: var(--space-012); }
+#global-inner > :last-child { margin-bottom: 2px; }
+.global-row { display: flex; flex-direction: column; align-items: flex-start; row-gap: var(--space-008); }
+.global-row > .flip { width: 100%; display: flex; justify-content: space-between; align-items: center; color: var(--ink-primary); }
+.global-row .input-slider-labeled { width: 100%; }
+.global-row:last-child { border-top: 2px solid var(--color-divider-page); padding-top: var(--space-016); }
+.global-row .sure { color: var(--ink-primary); }
+.global-row .two { display: flex; gap: var(--space-008); }
+.base-row { width: 100%; display: grid; grid-template-columns: 1fr 64px; align-items: center; }
+.base-row > .typo-small-strong { color: var(--ink-primary); }
+
+@media (max-width: 1000px) {
+  body { height: auto; overflow: auto; padding-inline: var(--space-016); }
+  .studio { display: flex; flex-direction: column; row-gap: var(--space-016); }
+  .studio > .line { display: none; }
+  #list { max-height: 240px; } #canvas { min-height: 300px; } #right { overflow: visible; }
+}
+.signs { width: 100%; }

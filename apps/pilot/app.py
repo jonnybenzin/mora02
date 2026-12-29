@@ -12,6 +12,7 @@ the lifespan, and the two routes that belong to the service as a whole
     costs.py            /costs/monthly for the pages that show costs
     pipeline_routes.py  /pipeline/run, /inbox* - the HITL inbox
     pixel_routes.py     PUT, DELETE /pixel/{name} - the pixel studio's Save and Delete
+    motion_routes.py    GET, PUT /motion - the motion studio's Save
     proxy.py            /sr/{path} passthrough, /api/files/delete
     runtime.py          logger, boot drift checks, upload ceiling
 
@@ -36,6 +37,7 @@ from config import MODELS, settings
 from content import router as content_router
 from costs import router as costs_router
 from generation import router as generation_router
+from motion_routes import router as motion_router
 from pipeline_routes import router as pipeline_router
 from pixel_routes import router as pixel_router
 from proxy import router as proxy_router
@@ -113,7 +115,7 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS,
 # /bucket/{row_id} depends on it, and both sit in content.py in that order.
 for _r in (sessions_router, agent_router, chat_router, content_router, styles_router,
            generation_router, costs_router, pipeline_router, pixel_router, asset_router,
-           proxy_router):
+           motion_router, proxy_router):
     app.include_router(_r)
 
 

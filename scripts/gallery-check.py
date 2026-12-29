@@ -38,6 +38,7 @@ Snapshots: output/_default/gallery/check/<YYMMDD-HHMMSS>.json
 """
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -243,10 +244,30 @@ def css_blocks() -> dict:
     return out
 
 
+def own_browser() -> None:
+    """Playwright is installed per user. The compile button runs as somebody else, who had
+    none, and so never got a before/after: then this script goes on in the shared
+    environment (python3 -m venv venv/ui-check; venv/ui-check/bin/pip install playwright httpx)."""
+    if importlib.util.find_spec("playwright"):
+        return
+    shared = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "venv", "ui-check", "bin", "python")
+    if not os.path.exists(shared) or os.path.abspath(sys.executable) == os.path.abspath(shared):
+        raise SystemExit("gallery-check.py needs Playwright: make venv/ui-check, see own_browser() in this script")
+    sys.stdout.flush()
+    os.execv(shared, [shared, os.path.abspath(__file__), *sys.argv[1:]])
+
+
+def launch(pw):
+    """Playwright's own Chromium, or the installed Chrome where that was never downloaded."""
+    if os.path.exists(pw.chromium.executable_path):
+        return pw.chromium.launch()
+    return pw.chromium.launch(channel="chrome")
+
+
 def snapshot() -> str:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = launch(pw)
         page = browser.new_page(viewport={"width": 1400, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -321,6 +342,7 @@ def report(a: dict, b: dict) -> int:
 
 
 def main():
+    own_browser()
     args = sys.argv[1:]
     mode = args[0] if args else "check"
     if mode == "snapshot":

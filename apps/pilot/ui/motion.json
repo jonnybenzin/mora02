@@ -1,0 +1,212 @@
+{
+ "base": {},
+ "global": {},
+ "over": {
+  "select-pulldown.default": {
+   "open": {
+    "scale": {
+     "amount": 1.05,
+     "ease": "live",
+     "ms": 120,
+     "on": false
+    },
+    "show": {
+     "ease": "live",
+     "ms": 60,
+     "on": true
+    }
+   }
+  },
+  "select-switch": {
+   "active": {
+    "color": {
+     "ms": 0
+    },
+    "glow": {
+     "ms": 60,
+     "on": true,
+     "size": 56
+    }
+   },
+   "hover": {
+    "color": {
+     "ms": 0
+    }
+   },
+   "selected": {
+    "glow": {
+     "ms": 1600,
+     "size": 56
+    }
+   }
+  },
+  "select-switch.compact": {
+   "active": {
+    "glow": {
+     "amount": 100,
+     "ease": "live",
+     "ms": 0,
+     "on": true,
+     "size": 16
+    }
+   },
+   "default": {
+    "glow": {
+     "amount": 0,
+     "ease": "live",
+     "ms": 0,
+     "on": false,
+     "size": 12
+    },
+    "opacity": {
+     "amount": 100,
+     "ease": "live",
+     "ms": 240,
+     "on": false
+    }
+   },
+   "selected": {
+    "glow": {
+     "amount": 100,
+     "ease": "live",
+     "ms": 0,
+     "on": true,
+     "size": 16
+    },
+    "position": {
+     "ease": "live",
+     "ms": 500,
+     "on": true
+    }
+   }
+  },
+  "static-dot": {
+   "busy": {
+    "pulse": {
+     "amount": 100,
+     "ms": 300
+    }
+   },
+   "pulse": {
+    "pulse": {
+     "glow": 0,
+     "ms": 700
+    }
+   },
+   "waiting": {
+    "pulse": {
+     "ms": 300,
+     "pattern": "-- --"
+    }
+   }
+  },
+  "toggle": {
+   "active": {
+    "color": {
+     "ease": "spring"
+    },
+    "scale": {
+     "amount": 1.01,
+     "on": true
+    }
+   },
+   "default": {
+    "position": {
+     "ease": "spring",
+     "ms": 500
+    }
+   },
+   "hover": {
+    "scale": {
+     "amount": 1
+    }
+   }
+  },
+  "trigger": {
+   "active": {
+    "glow": {
+     "amount": 50,
+     "on": true
+    },
+    "opacity": {
+     "on": true
+    },
+    "scale": {
+     "amount": 0.95,
+     "ease": "spring",
+     "ms": 0
+    }
+   },
+   "default": {
+    "scale": {
+     "ease": "spring"
+    }
+   },
+   "hover": {
+    "color": {
+     "ms": 500
+    },
+    "scale": {
+     "amount": 1
+    }
+   }
+  },
+  "trigger.icon": {
+   "active": {
+    "glow": {
+     "amount": 100,
+     "ease": "live",
+     "ms": 0,
+     "on": false,
+     "size": 56
+    }
+   },
+   "hover": {
+    "glow": {
+     "amount": 100,
+     "ease": "live",
+     "ms": 300,
+     "on": true,
+     "size": 12
+    }
+   }
+  },
+  "trigger.iconbox": {
+   "active": {
+    "glow": {
+     "amount": 50,
+     "ease": "live",
+     "ms": 0,
+     "on": false,
+     "size": 12
+    },
+    "scale": {
+     "on": true
+    }
+   }
+  },
+  "view-expander": {
+   "default": {
+    "color": {
+     "ms": 60
+    },
+    "size": {
+     "ms": 0
+    }
+   },
+   "open": {
+    "color": {
+     "ease": "spring",
+     "ms": 1600
+    },
+    "size": {
+     "ms": 1600
+    }
+   }
+  }
+ },
+ "own": {
+  "select-pulldown.default": true,
+  "select-switch.compact": true
+ }
+}

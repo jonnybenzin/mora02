@@ -38,6 +38,7 @@ def run_chain(file_name: str) -> bool:
         PY + [os.path.join(HERE, "tokens-to-css.py")],
         PY + [os.path.join(HERE, "penpot-to-icons.py"), file_name],
         PY + [os.path.join(HERE, "penpot-to-gallery.py"), file_name],
+        PY + [os.path.join(HERE, "motion-to-css.py")],   # last: reads the CSS made above
     ]
     for cmd in steps:
         res = subprocess.run(cmd, capture_output=True, text=True)

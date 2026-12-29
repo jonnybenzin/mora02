@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motion studio</title>
+<!-- The motion of the UI, by component. Left every component of the library (read from
+     gallery.html, so it follows Penpot) and everything that moves in code only; in the middle
+     the live component; right its kinds of motion per state, on steps of eleven base values.
+     Laid out like the Pixel Studio and built from the same compiled parts. Save keeps
+     the settings (apps/pilot/motion_routes.py); Export writes them into Penpot and compiles, by
+     the local service (scripts/penpot-doctor-server.py), and only then the UI moves like this.
+     Script: js/motion-lab.js. -->
+<link rel="stylesheet" href="css/fonts.css"><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/primitives.css"><link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/motion-lab.css">
+<!-- for the studio's own controls; the canvas is a page of its own and must not have it, it starts from what Penpot draws -->
+<link rel="stylesheet" href="css/motion.css" id="exported">
+</head>
+<body class="typo-small">
+<div class="top"><h1 class="typo-h2">motion studio</h1></div>
+<div class="studio">
+  <div class="col">
+    <label class="input find"><input class="input-field" id="find" type="text" placeholder=" " autocomplete="off"><span class="label">Search</span></label>
+    <div id="filter"></div>
+    <div id="list"></div>
+  </div>
+  <span class="line"></span>
+  <div class="col">
+    <div class="headline">
+      <h2 class="typo-h3" id="title"></h2>
+      <div class="keys">
+        <button type="button" class="prim-reset typo-small" id="said" data-tooltip="Click to see everything you have set, and to undo it." aria-expanded="false" aria-controls="changes"></button>
+        <span data-tooltip="Save keeps your settings here in the studio. The real UI does not change until you export."><button type="button" class="prim-reset trigger trigger--compact typo-small-strong" id="save">Save</button></span>
+        <span data-tooltip="Export saves your settings, writes them into Penpot and compiles. That takes about a minute. After that the whole UI moves like this. If the compile fails, the UI stays as it was."><button type="button" class="prim-reset trigger trigger--compact typo-small-strong" id="export" disabled>Export</button></span>
+      </div>
+      <div id="changes" hidden></div>
+    </div>
+    <div class="over" id="over"></div>
+    <div class="canvas-frame"><iframe id="canvas" title="The component, live"></iframe></div>
+  </div>
+  <span class="line"></span>
+  <div class="col" id="right">
+    <div id="side"></div>
+    <div class="view-expander" id="global"><div class="divider"></div><button type="button" class="prim-reset header" aria-expanded="false"><span class="label typo-body-strong">Global settings</span><svg class="chevron ico" aria-hidden="true"><use href="icons/icons.svg#chevron-right"/></svg></button><div class="content"><div class="content-inner typo-small" id="global-inner"></div></div></div>
+  </div>
+</div>
+<script src="js/auth.js"></script>
+<script src="js/base.js"></script>
+<script src="js/export-help.js"></script>
+<script src="js/motion-lab.js"></script>
+</body>
+</html>

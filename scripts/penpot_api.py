@@ -15,10 +15,14 @@ Token: PENPOT_ACCESS_TOKEN from the environment or docker/.env. The flag
 URL: PENPOT_URL (default http://127.0.0.1:8101).
 """
 
+import concurrent.futures
+import contextlib
 import json
 import math
 import os
+import re
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 import uuid
@@ -52,6 +56,55 @@ def _one_stroke_token(file: dict) -> dict:
             if tokens and "strokeWidth" not in tokens and len({tokens.get(k) for k in sides}) == 1 and tokens.get(sides[0]):
                 tokens["strokeWidth"] = tokens[sides[0]]
     return file
+
+
+# One reading for many scripts. A compile starts a handful of scripts and each used to fetch
+# the whole file for itself, some of them twice; a change made in the editor meanwhile even
+# gave them different files. Inside one_read() the file lies in a folder named by this
+# variable, and the scripts started from there take it from it. Only for chains that never
+# write to Penpot: update() always asks the server, but file() would not see what it wrote.
+ONE_READ = "PENPOT_ONE_READ"
+
+
+def _kept(name: str, file_id: str | None = None):
+    """What one_read() laid down under `name`, or None: no such reading, or of another file."""
+    folder = os.environ.get(ONE_READ)
+    if not folder:
+        return None
+    try:
+        with open(os.path.join(folder, "which.json"), encoding="utf-8") as fh:
+            which = json.load(fh)
+        if name == "which":
+            return which
+        if which["id"] != file_id:
+            return None
+        with open(os.path.join(folder, name), "rb") as fh:
+            return fh.read()
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+@contextlib.contextmanager
+def one_read(ref: str):
+    """Fetch the file once, as JSON and as transit, for every script started inside. Both must
+    be of one revision, or it is tried again; if that never works out, each script reads for
+    itself as before."""
+    api = Penpot()
+    fid = api.resolve_file(ref)
+    with tempfile.TemporaryDirectory(prefix="penpot-read-") as folder, concurrent.futures.ThreadPoolExecutor(2) as pool:
+        for _ in range(3):
+            plain, transit = pool.map(lambda kind: api.file_body(fid, kind), ("application/json", "application/transit+json"))
+            revn = re.search(rb'"~:revn",(\d+)', transit)   # decoding all of it for one number would take seconds
+            if revn and int(revn.group(1)) == json.loads(plain)["revn"]:
+                for name, body in (("file.json", plain), ("file.transit", transit), ("which.json", json.dumps({"id": fid, "name": ref}).encode())):
+                    with open(os.path.join(folder, name), "wb") as fh:
+                        fh.write(body)
+                os.environ[ONE_READ] = folder
+                break
+        try:
+            yield
+        finally:
+            os.environ.pop(ONE_READ, None)
 
 
 class Penpot:
@@ -96,13 +149,27 @@ class Penpot:
         """Accept a file id or a (case-insensitive) file name."""
         if len(ref) == 36 and ref.count("-") == 4:
             return ref
+        which = _kept("which")
+        if which and which["name"].lower() == ref.lower():
+            return which["id"]
         hits = [f for f in self.files() if f["name"].lower() == ref.lower()]
         if len(hits) != 1:
             sys.exit(f"file {ref!r}: {len(hits)} matches")
         return hits[0]["id"]
 
     def file(self, ref: str) -> dict:
-        return _one_stroke_token(self.rpc("get-file", {"id": self.resolve_file(ref)}))
+        fid = self.resolve_file(ref)
+        body = _kept("file.json", fid)
+        return _one_stroke_token(json.loads(body) if body else self.rpc("get-file", {"id": fid}))
+
+    def file_body(self, file_id: str, accept: str) -> bytes:
+        """The file as the server sends it, in the encoding asked for."""
+        req = urllib.request.Request(
+            f"{self.base}/api/rpc/command/get-file", data=json.dumps({"id": file_id}).encode(),
+            headers={"Authorization": f"Token {self.token}", "Content-Type": "application/json",
+                     "Accept": accept}, method="POST")
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return resp.read()
 
     def font_ids(self, team_id: str) -> dict[str, str]:
         """family name -> font id, for the fonts uploaded to the team.
@@ -174,12 +241,8 @@ class Penpot:
     def file_transit(self, file_id: str):
         """The file as transit_decode() returns it: the truth for keyword-valued
         attributes, which the JSON view can misreport (see update())."""
-        req = urllib.request.Request(
-            f"{self.base}/api/rpc/command/get-file", data=json.dumps({"id": file_id}).encode(),
-            headers={"Authorization": f"Token {self.token}", "Content-Type": "application/json",
-                     "Accept": "application/transit+json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            return transit_decode(resp.read().decode())
+        body = _kept("file.transit", file_id) or self.file_body(file_id, "application/transit+json")
+        return transit_decode(body.decode())
 
 
     def internal_ids(self, file_id: str) -> dict:

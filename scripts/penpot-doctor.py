@@ -42,6 +42,7 @@ forms look shifted.
 """
 
 import argparse
+import concurrent.futures
 import glob
 import importlib.util
 import json
@@ -131,7 +132,15 @@ def check(file: str, quiet: bool = False, against_good: bool = True, notes_stop:
             if fix:
                 lines.append(f"        -> {fix}")
 
-    code, out = run("penpot-override-guard.py", file)
+    # The questions only read and do not wait for one another: asked at the same time.
+    ref = good_reference(file) if against_good else None
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        named = pool.submit(run, "penpot-text-names.py", file)
+        guard = pool.submit(run, "penpot-override-guard.py", file)
+        sizing = pool.submit(run, "penpot-sizing-repair.py", file) if against_good and good_snapshot(file) else None
+        swapped = pool.submit(run, "penpot-swap-restore.py", file, "--from", ref) if ref else None
+
+    code, out = guard.result()
     stale, notes = count(out, r"STALE TOKENS: (\d+) on"), count(out, r"UNNOTED OVERRIDES: (\d+) cop")
     if stale is None or notes is None:
         failed += 1
@@ -146,10 +155,20 @@ def check(file: str, quiet: bool = False, against_good: bool = True, notes_stop:
             say(False, f"every swapped part can be told from the main's ({unclear} cannot: the next sync may replace them)",
                 f"python3 {HERE}/penpot-override-guard.py {file}   lists them; swap them again in the editor")
 
+    code, out = named.result()
+    renamed = count(out, r"RENAMED BY THEIR TEXT: (\d+) layer")
+    if renamed is None:
+        failed += 1
+        say(None, f"names of text layers: the check did not run\n{out.strip()[-400:]}")
+    else:
+        say(renamed == 0, f"text layers kept their names ({renamed} took the name of their text, and the compiler no longer knows them)",
+            f"{ME} repair {file}   - or, if you named them so on purpose: python3 {HERE}/penpot-text-names.py {file} --keep",
+            places(out, "RENAMED BY THEIR TEXT"))
+
     if not against_good:
         pass
-    elif good_snapshot(file):
-        code, out = run("penpot-sizing-repair.py", file)
+    elif sizing:
+        code, out = sizing.result()
         damage = 0 if "no damage" in out else count(out, r"DAMAGE: (\d+) layer")
         if damage is None:
             failed += 1
@@ -160,11 +179,10 @@ def check(file: str, quiet: bool = False, against_good: bool = True, notes_stop:
     else:
         say(None, "sizes and margins: no good snapshot to compare with - on a state you looked at, run: " + f"{ME} accept {file}")
 
-    ref = good_reference(file) if against_good else None
     if not against_good:
         pass
-    elif ref:
-        code, out = run("penpot-swap-restore.py", file, "--from", ref)
+    elif swapped:
+        code, out = swapped.result()
         swaps = count(out, r"SWAPS UNDONE: (\d+) part")
         if swaps is None:
             failed += 1
@@ -185,13 +203,48 @@ def check(file: str, quiet: bool = False, against_good: bool = True, notes_stop:
     return 2 if failed else (1 if found else 0)
 
 
+# What a compile writes. A run that breaks off half way had left new tokens beside old CSS in
+# the live UI; so what stood there is held and put back: a compile counts whole or not at all.
+WRITTEN = ("assets/tokens", "apps/pilot/ui/css/tokens.css", "apps/pilot/ui/icons/icons.svg", "apps/pilot/ui/css/primitives.css",
+           "apps/pilot/ui/css/components.css", "apps/pilot/ui/css/motion.css", "apps/pilot/ui/motion.json", "apps/pilot/ui/gallery.html", "apps/pilot/ui/next",
+           "lib/mora02_core/src/mora02_core/pipeline/defaults/vocab_defaults.json")
+
+
+def held(root: str) -> dict[str, bytes]:
+    out = {}
+    for name in WRITTEN:
+        path = os.path.join(root, name)
+        for each in ([path] if os.path.isfile(path) else [p for p in glob.glob(os.path.join(path, "*")) if os.path.isfile(p)]):
+            with open(each, "rb") as fh:
+                out[each] = fh.read()
+    return out
+
+
+def put_back(root: str, before: dict[str, bytes]) -> None:
+    changed = 0
+    for path, was in before.items():
+        try:
+            with open(path, "rb") as fh:
+                same = fh.read() == was
+        except OSError:
+            same = False
+        if not same:
+            with open(path, "wb") as fh:
+                fh.write(was)
+            changed += 1
+    print(f"NOT LIVE: the UI stays as it was before ({changed} file(s) put back)")
+
+
 def compile_(file: str, force: bool) -> int:
-    state = check(file, notes_stop=False)
+    # The picture of the UI before is taken while the file is checked: neither writes the UI.
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        before_shot = pool.submit(run, "gallery-check.py", "snapshot", isolated=False)
+        state = check(file, notes_stop=False)
     if state and not force:
         print("\nnot compiled: the compiler writes into the live UI, and this file is not whole. "
               "Repair it first, or compile anyway with --force.")
         return state
-    code, out = run("gallery-check.py", "snapshot", isolated=False)
+    code, out = before_shot.result()
     if code:
         print(f"gallery snapshot failed, compiling without a before/after:\n{out.strip()[-300:]}")
     # The whole chain, as gallery-sync.py runs it: the tokens of the file become the token
@@ -208,13 +261,20 @@ def compile_(file: str, force: bool) -> int:
                 return fh.read()
         except OSError:
             return ""
-    sheet_before, sprite_before = read(sheet), read(sprite)
-    for title, script, args in (("tokens", "penpot-inspect.py", ["tokens", file, "--out", os.path.join(root, "assets", "tokens")]),
-                                ("token sheet", "tokens-to-css.py", []),
-                                ("icons", "penpot-to-icons.py", [file])):
-        code, out = run(script, *args)
+    sheet_before, sprite_before, before_all = read(sheet), read(sprite), held(root)
+    # Tokens and icons write different files; the sheet is made of the tokens. All are through
+    # before anything is put back, so nobody writes after that.
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        tokens = pool.submit(run, "penpot-inspect.py", "tokens", file, "--out", os.path.join(root, "assets", "tokens"))
+        icons = pool.submit(run, "penpot-to-icons.py", file)
+        made = [("tokens", "penpot-inspect.py", *tokens.result())]
+        if not made[0][2]:
+            made.append(("token sheet", "tokens-to-css.py", *run("tokens-to-css.py")))
+        made.append(("icons", "penpot-to-icons.py", *icons.result()))
+    for title, script, code, out in made:
         if code:
             print(f"\nCOMPILE FAILED at {title} ({script}):\n{out.strip()[-1200:]}")
+            put_back(root, before_all)
             return 2
     was, now = set(sheet_before.splitlines()), set(read(sheet).splitlines())
     changed = sorted(line.strip() for line in now - was if line.strip().startswith(("--", ".")))   # a value, or a class a typography token makes
@@ -234,7 +294,16 @@ def compile_(file: str, force: bool) -> int:
     findings = [line.strip() for line in out.splitlines() if line.strip().startswith("finding:")]
     if code:
         print(f"\nCOMPILE FAILED:\n{out.strip()[-1500:]}")
+        put_back(root, before_all)
         return 2
+    # Last, because it reads the CSS made above: what the motion studio exported, as rules.
+    code, out = run("motion-to-css.py")
+    if code:
+        print(f"\nCOMPILE FAILED at motion (motion-to-css.py):\n{out.strip()[-1200:]}")
+        put_back(root, before_all)
+        return 2
+    findings += [line.strip() for line in out.splitlines() if line.strip().startswith("finding:")]
+    print("\n" + out.strip().splitlines()[-1])
     # What the compiler says that it did not say last time is what this session in the
     # editor brought: a text layer that took the name of its text (and so lost its role,
     # the compiled label comes out empty), a value without a token. The standing findings
@@ -247,6 +316,10 @@ def compile_(file: str, force: bool) -> int:
         before = None
     with open(seen_path, "w", encoding="utf-8") as fh:
         json.dump(sorted(set(findings)), fh)
+    if not state:   # a forced compile of a file with findings must not make them the rule
+        code, out = run("penpot-text-names.py", file, "--keep")
+        if code:
+            print(f"the names of the text layers were not kept: {out.strip()[-300:]}")
     print(f"\ncompiled into apps/pilot/ui (live on this machine): {len(findings)} finding(s)")
     watch = [line for line in findings if line.startswith(("finding: guard:", "finding: sizing:", "finding: components:"))]
     fresh = [line for line in findings if before is not None and line not in before and line not in watch]
@@ -292,11 +365,15 @@ def accept(file: str) -> int:
     return code
 
 
-def boards(file: str) -> list[str]:
+def api_module():
     spec = importlib.util.spec_from_file_location("api", os.path.join(HERE, "penpot_api.py"))
     api_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(api_mod)
-    api = api_mod.Penpot()
+    return api_mod
+
+
+def boards(file: str) -> list[str]:
+    api = api_module().Penpot()
     data = api.file(api.resolve_file(file))["data"]
     root = "00000000-0000-0000-0000-000000000000"
     return sorted({o["name"] for page in data["pagesIndex"].values() for o in page["objects"].values()
@@ -319,11 +396,12 @@ def repair(file: str, draw: bool, yes: bool) -> int:
     if draw and ref:
         under = [arg for board in boards(file) for arg in ("--under", board)]
         steps.append(("the drawing", "penpot-draw-restore.py", [file, "--from", ref, *under, "--write"]))
+    steps.append(("names of text layers", "penpot-text-names.py", [file, "--write"]))
     steps.append(("tokens and marks", "penpot-override-guard.py", [file, "--write"]))   # last: a token is judged by the size the layer ends up with
     worst = 0
     for title, script, args in steps:
         code, out = run(script, *args)
-        last = [line for line in out.splitlines() if re.search(r"written|WRITTEN|nothing to|no damage|NOT AS EXPECTED|STOP|Traceback|Error", line)]
+        last = [line for line in out.splitlines() if re.search(r"written|WRITTEN|RENAMED BY THEIR TEXT|nothing to|no damage|NOT AS EXPECTED|STOP|Traceback|Error", line)]
         print(f"{title}: {(last[-1].strip() if last else out.strip()[-200:])[:240]}")
         if "NOT AS EXPECTED" in out or "Traceback" in out or "STOP" in out:
             worst = 1
@@ -345,9 +423,11 @@ def main() -> int:
     if not glob.glob(os.path.join(HERE, "penpot_api.py")):
         raise SystemExit("penpot_api.py is not next to this script")
     if args.cmd == "check":
-        return check(args.file)
+        with api_module().one_read(args.file):   # neither writes to Penpot: the file is fetched once for all
+            return check(args.file)
     if args.cmd == "compile":
-        return compile_(args.file, args.force)
+        with api_module().one_read(args.file):
+            return compile_(args.file, args.force)
     if args.cmd == "accept":
         return accept(args.file)
     return repair(args.file, args.draw, args.yes)
