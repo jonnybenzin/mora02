@@ -39,9 +39,17 @@ class _Line:
     def __init__(self) -> None:
         self.busy: str | None = None          # the run that has its turn
         self.waiting: deque[tuple[str, asyncio.Future[bool]]] = deque()
+        self.moved: asyncio.Future[None] | None = None   # done when somebody before them left
+
+    def move(self) -> None:
+        """Tell the ones still waiting to count again how many are ahead of them."""
+        if self.moved is not None and not self.moved.done():
+            self.moved.set_result(None)
+        self.moved = None
 
     def next(self) -> None:
         self.busy = None
+        self.move()
         while self.waiting:
             run_id, turn = self.waiting.popleft()
             if not turn.done():
@@ -86,17 +94,25 @@ async def turn(run_id: str | None, *, needed: bool = True, **facts: Any):
         entry = (run_id, mine)
         line.waiting.append(entry)
         try:
+            said = None
             while True:
                 ahead = 1 + next((i for i, e in enumerate(line.waiting) if e is entry), 0)
-                runlog.log_event(run_id, "run_queued", ahead=ahead, behind=line.busy, **facts)
-                done, _ = await asyncio.wait({mine}, timeout=HEARTBEAT_S)
-                if done:
+                if ahead != said:
+                    runlog.log_event(run_id, "run_queued", ahead=ahead, behind=line.busy, **facts)
+                    said = ahead
+                if line.moved is None:
+                    line.moved = asyncio.get_running_loop().create_future()
+                done, _ = await asyncio.wait({mine, line.moved}, timeout=HEARTBEAT_S, return_when=asyncio.FIRST_COMPLETED)
+                if mine.done():
                     break
+                if not done:
+                    said = None   # nothing moved for that long: say it again, to stay young
         except asyncio.CancelledError:   # the caller went away while its run stood in line
             if mine.done() and not mine.cancelled() and mine.result():
                 line.next()              # the turn had just been given: pass it on
             elif entry in line.waiting:
                 line.waiting.remove(entry)
+                line.move()
             raise
         if not mine.result():
             yield False
@@ -117,6 +133,7 @@ def leave(run_id: str) -> bool:
             if entry[0] == run_id and not entry[1].done():
                 line.waiting.remove(entry)
                 entry[1].set_result(False)
+                line.move()
                 return True
     return False
 

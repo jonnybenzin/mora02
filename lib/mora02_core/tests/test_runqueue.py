@@ -77,6 +77,18 @@ def test_three_starts_run_one_after_the_other_in_order():
     assert state(3)["state"] == "done"
 
 
+def test_the_number_ahead_follows_the_line():
+    async def go():
+        tasks = [asyncio.ensure_future(start(GPU, i)) for i in (1, 2, 3, 4)]
+        await asyncio.sleep(0.01)
+        cancel.request(rid(2))
+        return await asyncio.gather(*tasks)
+
+    asyncio.run(go())
+    said = {i: [e["ahead"] for e in runlog.read_events(rid(i)) if e["kind"] == "run_queued"] for i in (3, 4)}
+    assert said == {3: [2, 1], 4: [3, 2, 1]}
+
+
 def test_what_uses_neither_gpu_nor_model_passes_the_line():
     async def go():
         await asyncio.gather(start(GPU, 1), start(LIGHT, 2), start(GPU, 3, trigger="command"))
