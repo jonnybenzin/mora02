@@ -100,7 +100,7 @@
  * an icon in the sprite); a kind without one gets an empty thumb. inputDropClear(root)
  * empties it again.
  * An entry carried out of the bucket (sidebar-bucket below; it travels as
- * "application/x-bucket-item") is taken like a file: held to data-accept by its name, shown
+ * "application/x-bucket-item") is taken like a file: held to data-accept by the name of its file, shown
  * as a thumb, and said with "drop-item" ({item}) instead of "drop-files" - it is a
  * reference to a file the server has, there is nothing to upload. */
 (function () {
@@ -169,9 +169,14 @@
   var ITEM = 'application/x-bucket-item';
   function carries(e, kind) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], kind) >= 0; }
   function carriesFiles(e) { return carries(e, 'Files') || carries(e, ITEM); }
+  // the file an entry stands for: its label is only what is shown and often has no ending
+  function fileOf(item) {
+    var named = [item.ref, item.url, item.label].map(function (at) { return String(at || '').split(/[?#]/)[0].split('/').pop(); });
+    return named.filter(function (n) { return /\.[a-z0-9]+$/i.test(n); })[0] || '';
+  }
   function takeItem(root, item) {
     var name = item.label || String(item.url || '').split('/').pop();
-    if (!accepts(root, { name: name, type: '' })) {
+    if (!accepts(root, { name: fileOf(item), type: '' })) {
       root.dispatchEvent(new CustomEvent('drop-refused', { bubbles: true, detail: { files: [{ name: name }] } }));
       return;
     }
