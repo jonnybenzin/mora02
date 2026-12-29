@@ -295,7 +295,10 @@
     });
   }
   Promise.all([opsLoaded, rosterLoaded]).then(fillSuggestions);
-  function complete(f) { return !!(f && f.default && f.edit && f.busy && f.done); }
+  // Running and done look the same whatever the command: drawn once, under `all` (Penpot:
+  // `command.busy.large (all)`). A face drawn for the one command comes first.
+  function faceIn(f, face) { return (f && f[face]) || (!SETTINGS[face] && faces.all && faces.all[face]) || null; }
+  function complete(f) { return !!f && ['default', 'edit', 'busy', 'done'].every(function (face) { return faceIn(f, face); }); }
   // the faces of an op: its family's where they are drawn (one form for all its modes), else its own
   function facesOf(op) { var fam = OPS[op] && OPS[op].family; return fam && FAMILIES[fam] && complete(faces[fam]) ? faces[fam] : faces[op]; }
   function hasFaces(op) { return complete(facesOf(op)); }
@@ -304,10 +307,18 @@
     if (!run.el || !SETTINGS[run.el.dataset.face]) return;
     run.rows = ['cols', 'advanced'].map(function (name) { return q(':scope > .panel > .' + name, run.el); });
   }
+  /* the title of a shared face is the one the command's own form is drawn with */
+  function nameFace(el, form) {
+    var from = q('.header .input-title .label', form), to = q('.header .input-title', el);
+    if (!from || !to) return;
+    q('.label', to).textContent = from.textContent;
+    q('.input-title-field', to).placeholder = from.textContent;
+  }
   function show(run, face) {
     keepRows(run);
-    var el = facesOf(run.op)[face].cloneNode(true);
+    var own = facesOf(run.op), el = faceIn(own, face).cloneNode(true);
     el.dataset.op = run.op;
+    if (el.dataset.command === 'all') nameFace(el, own.default);
     if (SETTINGS[face] && run.rows) {
       ['cols', 'advanced'].forEach(function (name, i) {
         var mine = q(':scope > .panel > .' + name, el);

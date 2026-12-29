@@ -9,8 +9,12 @@ command is a run with four faces, each a frame of its own:
 
     command.default.large (<vocabulary>)    not run yet: the form and the trigger that starts it
     command.edit.large (<vocabulary>)       run, its settings: the same form, the trigger runs it again
-    command.busy.large (<vocabulary>)       running, its result to be: a stand-in where the result will show
-    command.done.large (<vocabulary>)       run, its result: what the step made and what to do with it
+    command.busy.large (all)                running, its result to be: a stand-in where the result will show
+    command.done.large (all)                run, its result: what the step made and what to do with it
+
+The two that show a result look the same for every command, so they are drawn once
+(ALL_COMMANDS); the chat writes the command's title into them. They are built from the
+first command of a run that has its forms built.
 
 A switch in a row of its own under the header (FACES, SWITCH, its keys SWITCH_WORDS)
 goes from the settings to the result and back; before the first run its result key is
@@ -69,6 +73,7 @@ GAP_BELOW = 200   # between the lowest form and the row of commands
 GAP_STATES = 100  # between the row of default forms and the row of done forms
 GAP_MIN = 20      # a face that stood closer than this under the one before it is set anew
 STATES = ("default", "edit", "busy", "done")
+ALL_COMMANDS = "all"  # the tag of a face that is drawn once for every command (penpot-to-gallery.py reads it)
 # The words on the triggers of each state, as the chat's panels carry them today
 # (apps/pilot/ui/pages/*.html, js/*.js): (the main trigger or None, the others in order).
 TRIGGERS = {
@@ -424,12 +429,16 @@ def main() -> None:
     all_shapes, built = [], []
     footers = {}   # vocabulary -> (shapes by id, panel, footer, the line above it) of a form built now
     for v, src, state in [(v, src, state) for v, src in forms.items() for state in STATES]:
-        name = f"command.{state}.large ({v})"
+        name = f"command.{state}.large ({ALL_COMMANDS if state in RESULT_MAINS else v})"
+        if state in RESULT_MAINS and any(form["~:name"] == name for _, form, *_ in built):
+            continue   # drawn once for all, in this run already
         if v not in TRIGGERS:
             if state == STATES[0]:
                 print(f"{v:<18} NOT BUILT: no triggers written down for it (TRIGGERS)")
             continue
         if name in drawn:
+            if state in RESULT_MAINS and (not args.replace or v not in footers):
+                continue
             if not args.replace:
                 print(f"{v:<18} {state:<8} is drawn already, left alone")
                 continue

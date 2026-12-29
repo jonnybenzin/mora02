@@ -114,7 +114,9 @@ PATTERN = "pattern"   # the tag of the pattern form: `vocab.default.large (patte
 # compiles as a form of COMMAND_OF, told against the state the face shows. Its address is
 # its own (`.vocab--command[data-command][data-face]`), not data-form: the rules of the
 # vocabulary's form must not reach it, nor its rules that form.
-COMMAND, COMMAND_OF = "command", "vocab"
+# The faces that look the same whatever the command (running, done) are drawn once, under the
+# tag ALL_COMMANDS: `command.busy.large (all)`; the chat writes the command's title into them.
+COMMAND, COMMAND_OF, ALL_COMMANDS = "command", "vocab", "all"
 COMMAND_FACES = {"default": "default", "edit": "default", "busy": "busy", "done": "done"}   # face -> the state it is told against
 
 
@@ -6436,7 +6438,7 @@ def parse_states(board: dict, rd: Reader) -> dict:
             name, sample = typename(m.group(1)), m.group(2)
         parts = name.split(".")
         ptype = parts[0]
-        if ptype == COMMAND and sample and is_form(sample) and len(parts) >= 2 and parts[1] in COMMAND_FACES:
+        if ptype == COMMAND and sample and (is_form(sample) or sample == ALL_COMMANDS) and len(parts) >= 2 and parts[1] in COMMAND_FACES:
             # a face of a command: a form of the vocabulary's step (see COMMAND)
             if not nested:
                 rd.commands.setdefault((COMMAND_OF, ".".join(parts[2:]), COMMAND_FACES[parts[1]]), []).append((sample, parts[1], o))
