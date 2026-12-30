@@ -309,10 +309,8 @@
   }
   /* the title of a shared face is the one the command's own form is drawn with */
   function nameFace(el, form) {
-    var from = q('.header .input-title .label', form), to = q('.header .input-title', el);
-    if (!from || !to) return;
-    q('.label', to).textContent = from.textContent;
-    q('.input-title-field', to).placeholder = from.textContent;
+    var from = q('.command-header > .title', form), to = q('.command-header > .title', el);
+    if (from && to) to.textContent = from.textContent;
   }
   function show(run, face) {
     keepRows(run);
@@ -807,17 +805,17 @@
   function runOf(node) { var el = node.closest('.vocab--command'); return el ? runs.get(el) : null; }
   /* the switch: base.js lights the key and says which; a disabled key says nothing */
   thread.addEventListener('switch-change', function (e) {
-    var run = runOf(e.target); if (!run || !e.target.closest('.faces')) return;
+    var run = runOf(e.target); if (!run || !e.target.closest('.command-header')) return;
     var to = String((e.detail && e.detail.value) || '').trim().toLowerCase();
     if (to === 'result') show(run, run.state === 'busy' ? 'busy' : 'done');
     else if (to === 'settings') show(run, 'edit');
   });
   /* A command folds to its header on a click on it and opens again (the compiled rule
    * for `.is-collapsed`, from the pattern vocab.collapsed.command). Only commands fold.
-   * What the header holds to be used - its title field, a key - keeps its own click. */
+   * What the header holds to be used - the switch, the space between its keys too - keeps its own click. */
   thread.addEventListener('click', function (e) {
-    var head = e.target.closest('.vocab--command > .panel > .header'); if (!head) return;
-    if (e.target.closest('input, textarea, button, a, .trigger')) return;
+    var head = e.target.closest('.vocab--command > .panel > .command-header'); if (!head) return;
+    if (e.target.closest('.select-switch, input, textarea, button, a, .trigger')) return;
     var run = runOf(head); if (!run) return;
     fold(run, !run.collapsed);
   });

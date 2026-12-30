@@ -97,6 +97,7 @@
   --icon-esm: 10px;
   --icon-lg: 24px;
   --icon-md: 20px;
+  --icon-pix-3x: 15px;
   --icon-sm: 16px;
   --icon-xl: 60px;
   --icon-xxl: 100px;
@@ -273,10 +274,15 @@
   --curve-ease-x2: 0.25;
   --curve-ease-y1: 0.1;
   --curve-ease-y2: 1;
+  --curve-linear-x1: 0;
+  --curve-linear-x2: 1;
+  --curve-linear-y1: 0;
+  --curve-linear-y2: 1;
   /* curves: four number tokens each */
   --curve-ease: cubic-bezier(var(--curve-ease-x1), var(--curve-ease-y1), var(--curve-ease-x2), var(--curve-ease-y2));
   --curve-enter: cubic-bezier(var(--curve-enter-x1), var(--curve-enter-y1), var(--curve-enter-x2), var(--curve-enter-y2));
   --curve-exit: cubic-bezier(var(--curve-exit-x1), var(--curve-exit-y1), var(--curve-exit-x2), var(--curve-exit-y2));
+  --curve-linear: cubic-bezier(var(--curve-linear-x1), var(--curve-linear-y1), var(--curve-linear-x2), var(--curve-linear-y2));
   --curve-spring: cubic-bezier(var(--curve-spring-x1), var(--curve-spring-y1), var(--curve-spring-x2), var(--curve-spring-y2));
   --curve-standard: cubic-bezier(var(--curve-standard-x1), var(--curve-standard-y1), var(--curve-standard-x2), var(--curve-standard-y2));
 }

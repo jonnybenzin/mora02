@@ -117,6 +117,7 @@ PATTERN = "pattern"   # the tag of the pattern form: `vocab.default.large (patte
 # The faces that look the same whatever the command (running, done) are drawn once, under the
 # tag ALL_COMMANDS: `command.busy.large (all)`; the chat writes the command's title into them.
 COMMAND, COMMAND_OF, ALL_COMMANDS = "command", "vocab", "all"
+COMMAND_HEADER = "command-header"   # the component every face has for its header (title, switch, lamp)
 COMMAND_FACES = {"default": "default", "edit": "default", "busy": "busy", "done": "done"}   # face -> the state it is told against
 
 
@@ -6347,11 +6348,20 @@ def collapsed_command_rules(file: dict) -> list[str]:
             shown = [c for c in dict.fromkeys(shown) if c]
             if not shown:
                 return []
+            # the pattern's plain header stands for the component the faces carry (command-header), and
+            # what the pattern's header does not hold - the switch - is gone from it as well
+            header = next((objs[k] for k in panel.get("shapes", []) if k in objs and part_name(objs[k].get("name"))[0] == "header"), None)
+            if "header" in shown:
+                shown.append(COMMAND_HEADER)
             keep = "".join(f":not(.{c})" for c in shown)
+            switch = header and any(norm(objs[k].get("name", "")).startswith("select-switch") and not objs[k].get("hidden")
+                                    for k in header.get("shapes", []) if k in objs)
+            face = f".{COMMAND_OF}.{COMMAND_OF}--large.{COMMAND_OF}--{COMMAND}[data-command][data-face].is-collapsed > .panel"
+            also = "" if switch else f",\n{face} > .{COMMAND_HEADER} > .select-switch"
             return [f"/* from {COLLAPSED_PATTERN}: a collapsed command shows what its pattern shows ({', '.join(shown)}) */\n"
                     # as specific as a face's own rules for its parts (they name the command and
                     # the face), and after them in the sheet: this one has the last word
-                    f".{COMMAND_OF}.{COMMAND_OF}--large.{COMMAND_OF}--{COMMAND}[data-command][data-face].is-collapsed > .panel > {keep} "
+                    f"{face} > {keep}{also} "
                     f"{{\n  display: none;\n}}"]
     return []
 

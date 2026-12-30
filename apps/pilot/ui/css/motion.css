@@ -48,20 +48,20 @@ body .trigger:not(.trigger--compact):not(.trigger--icon):not(.trigger--iconbox):
   transform:none;
   opacity:1;
   box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-  transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+  transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
 }
 body .trigger:not(.trigger--compact):not(.trigger--icon):not(.trigger--iconbox):not(.trigger--iconlabel):not(.trigger--secondary):not(:disabled).is-hover > .ico {
-  transition:color 500ms ease;
+  transition:color 300ms ease;
 }
 @media(hover:hover) {
   body .trigger:not(.trigger--compact):not(.trigger--icon):not(.trigger--iconbox):not(.trigger--iconlabel):not(.trigger--secondary):not(:disabled):hover:not(.is-settled) {
     transform:none;
     opacity:1;
     box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-    transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+    transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
   }
   body .trigger:not(.trigger--compact):not(.trigger--icon):not(.trigger--iconbox):not(.trigger--iconlabel):not(.trigger--secondary):not(:disabled):hover:not(.is-settled) > .ico {
-    transition:color 500ms ease;
+    transition:color 300ms ease;
   }
 }
 body .trigger:not(.trigger--compact):not(.trigger--icon):not(.trigger--iconbox):not(.trigger--iconlabel):not(.trigger--secondary):not(:disabled).is-active {
@@ -94,20 +94,20 @@ body .trigger.trigger--compact:not(:disabled).is-hover {
   transform:none;
   opacity:1;
   box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-  transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+  transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
 }
 body .trigger.trigger--compact:not(:disabled).is-hover > .ico {
-  transition:color 500ms ease;
+  transition:color 300ms ease;
 }
 @media(hover:hover) {
   body .trigger.trigger--compact:not(:disabled):hover:not(.is-settled) {
     transform:none;
     opacity:1;
     box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-    transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+    transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
   }
   body .trigger.trigger--compact:not(:disabled):hover:not(.is-settled) > .ico {
-    transition:color 500ms ease;
+    transition:color 300ms ease;
   }
 }
 body .trigger.trigger--compact:not(:disabled).is-active {
@@ -139,21 +139,21 @@ body .trigger.trigger--icon:not(:disabled) > .ico {
 body .trigger.trigger--icon:not(:disabled).is-hover {
   transform:none;
   opacity:1;
-  transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 0ms ease,opacity 0ms ease;
+  transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 0ms ease,opacity 0ms ease;
 }
 body .trigger.trigger--icon:not(:disabled).is-hover > .ico {
   filter:drop-shadow(0 0 6px color-mix(in srgb, var(--glow-hover, transparent) 100%, transparent));
-  transition:color 500ms ease,filter 300ms ease;
+  transition:color 300ms ease,filter 300ms ease;
 }
 @media(hover:hover) {
   body .trigger.trigger--icon:not(:disabled):hover:not(.is-settled) {
     transform:none;
     opacity:1;
-    transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 0ms ease,opacity 0ms ease;
+    transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 0ms ease,opacity 0ms ease;
   }
   body .trigger.trigger--icon:not(:disabled):hover:not(.is-settled) > .ico {
     filter:drop-shadow(0 0 6px color-mix(in srgb, var(--glow-hover, transparent) 100%, transparent));
-    transition:color 500ms ease,filter 300ms ease;
+    transition:color 300ms ease,filter 300ms ease;
   }
 }
 body .trigger.trigger--icon:not(:disabled).is-active {
@@ -184,19 +184,19 @@ body .trigger.trigger--iconbox:not(:disabled) > .ico {
 body .trigger.trigger--iconbox:not(:disabled).is-hover {
   transform:none;
   opacity:1;
-  transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 0ms ease,opacity 0ms ease;
+  transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 0ms ease,opacity 0ms ease;
 }
 body .trigger.trigger--iconbox:not(:disabled).is-hover > .ico {
-  transition:color 500ms ease;
+  transition:color 300ms ease;
 }
 @media(hover:hover) {
   body .trigger.trigger--iconbox:not(:disabled):hover:not(.is-settled) {
     transform:none;
     opacity:1;
-    transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 0ms ease,opacity 0ms ease;
+    transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 0ms ease,opacity 0ms ease;
   }
   body .trigger.trigger--iconbox:not(:disabled):hover:not(.is-settled) > .ico {
-    transition:color 500ms ease;
+    transition:color 300ms ease;
   }
 }
 body .trigger.trigger--iconbox:not(:disabled).is-active {
@@ -227,20 +227,20 @@ body .trigger.trigger--iconlabel:not(:disabled).is-hover {
   transform:none;
   opacity:1;
   box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-  transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+  transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
 }
 body .trigger.trigger--iconlabel:not(:disabled).is-hover > .ico {
-  transition:color 500ms ease;
+  transition:color 300ms ease;
 }
 @media(hover:hover) {
   body .trigger.trigger--iconlabel:not(:disabled):hover:not(.is-settled) {
     transform:none;
     opacity:1;
     box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-    transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+    transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
   }
   body .trigger.trigger--iconlabel:not(:disabled):hover:not(.is-settled) > .ico {
-    transition:color 500ms ease;
+    transition:color 300ms ease;
   }
 }
 body .trigger.trigger--iconlabel:not(:disabled).is-active {
@@ -273,20 +273,20 @@ body .trigger.trigger--secondary:not(:disabled).is-hover {
   transform:none;
   opacity:1;
   box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-  transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+  transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
 }
 body .trigger.trigger--secondary:not(:disabled).is-hover > .ico {
-  transition:color 500ms ease;
+  transition:color 300ms ease;
 }
 @media(hover:hover) {
   body .trigger.trigger--secondary:not(:disabled):hover:not(.is-settled) {
     transform:none;
     opacity:1;
     box-shadow:0 0 12px 3px color-mix(in srgb, var(--glow-hover, transparent) 0%, transparent);
-    transition:color 500ms ease,background-color 500ms ease,outline-width 500ms ease,outline-color 500ms ease,outline-offset 500ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
+    transition:color 300ms ease,background-color 500ms ease,outline-width 60ms ease,outline-color 60ms ease,outline-offset 60ms ease,transform 60ms ease,opacity 0ms ease,box-shadow 0ms ease;
   }
   body .trigger.trigger--secondary:not(:disabled):hover:not(.is-settled) > .ico {
-    transition:color 500ms ease;
+    transition:color 300ms ease;
   }
 }
 body .trigger.trigger--secondary:not(:disabled).is-active {
@@ -408,6 +408,68 @@ body:not(#_) .select-switch-option.select-switch-option--compact:where(:not(:dis
 }
 body:not(#_) .select-switch-option.select-switch-option--compact:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-active) > .label {
   transition:color 0ms ease,background-color 0ms ease,outline-color 0ms ease,outline-width 0ms ease,outline-offset 0ms ease,border-color 0ms ease,fill 0ms ease;
+}
+/* select-radio-option */ body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) {
+  transition:opacity 300ms ease;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .select-radio > .box {
+  transition:scale 120ms ease,box-shadow 0ms ease;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .select-radio > .box > .mark.ico {
+  transition:opacity var(--motion-select-radio-mark),max-width var(--motion-select-radio-mark),margin-left var(--motion-select-radio-mark),transform var(--motion-select-radio-mark),color var(--motion-select-radio-color);
+}
+@media(hover:hover) {
+  body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) {
+    transition:opacity 0ms ease;
+  }
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) {
+  transition:opacity 0ms ease;
+}
+@media(hover:hover) {
+  body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .select-radio > .box {
+    transition:scale 0ms ease,box-shadow 0ms ease;
+  }
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .select-radio > .box {
+  transition:scale 0ms ease,box-shadow 0ms ease;
+}
+@media(hover:hover) {
+  body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .select-radio > .box > .mark.ico {
+    transition:opacity var(--motion-select-radio-mark),max-width var(--motion-select-radio-mark),margin-left var(--motion-select-radio-mark),transform var(--motion-select-radio-mark),color var(--motion-select-radio-color);
+  }
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .select-radio > .box > .mark.ico {
+  transition:opacity var(--motion-select-radio-mark),max-width var(--motion-select-radio-mark),margin-left var(--motion-select-radio-mark),transform var(--motion-select-radio-mark),color var(--motion-select-radio-color);
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:has(input:checked)) {
+  transition:opacity 300ms ease;
+  opacity:1;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:has(input:checked)) > .select-radio > .box {
+  transition:scale 0ms ease,box-shadow 0ms cubic-bezier(0,0,1,1);
+  box-shadow:0 0 9px 3px color-mix(in srgb, var(--glow-selected, transparent) 100%, transparent);
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:has(input:checked)) > .select-radio > .box > .mark.ico {
+  transition:opacity var(--motion-select-radio-mark),max-width var(--motion-select-radio-mark),margin-left var(--motion-select-radio-mark),transform var(--motion-select-radio-mark),color var(--motion-select-radio-color);
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:active) {
+  transition:opacity 0ms ease;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-active) {
+  transition:opacity 0ms ease;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:active) > .select-radio > .box {
+  transition:scale 0ms ease,box-shadow 0ms ease;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-active) > .select-radio > .box {
+  transition:scale 0ms ease,box-shadow 0ms ease;
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:active) > .select-radio > .box > .mark.ico {
+  transition:opacity var(--motion-select-radio-mark),max-width var(--motion-select-radio-mark),margin-left var(--motion-select-radio-mark),transform var(--motion-select-radio-mark),color var(--motion-select-radio-color);
+}
+body:not(#_) .select-radio-option:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-active) > .select-radio > .box > .mark.ico {
+  transition:opacity var(--motion-select-radio-mark),max-width var(--motion-select-radio-mark),margin-left var(--motion-select-radio-mark),transform var(--motion-select-radio-mark),color var(--motion-select-radio-color);
 }
 /* select-pulldown */ body:not(#_) .select-pulldown:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) {
   transition:opacity 300ms ease;
@@ -569,86 +631,102 @@ body:not(#_) .toggle:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has
   transition:margin-left 500ms cubic-bezier(0.34,1.56,0.64,1),margin-right 500ms cubic-bezier(0.34,1.56,0.64,1),transform 500ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 /* view-expander */ body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) {
-  transition:color 60ms ease,background-color 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease,opacity 300ms ease;
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease,opacity 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .divider {
-  transition:color 60ms ease,background-color 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease;
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .header {
-  transition:background 60ms ease,color 60ms ease,box-shadow 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease;
+  transition:background 300ms ease,color 300ms ease,box-shadow 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .header > .label {
-  transition:color 60ms ease,background-color 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease;
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .header > .chevron.ico {
-  transition:transform var(--motion-view-expander-chevron),color 60ms ease,background-color 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease;
+  transition:transform var(--motion-view-expander-chevron),color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .content {
-  transition:grid-template-rows 0ms ease,margin-top 0ms ease,margin-bottom 0ms ease,opacity 0ms ease,color 60ms ease,background-color 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease;
+  transition:grid-template-rows 300ms ease,margin-top 300ms ease,margin-bottom 300ms ease,opacity 300ms ease,color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))) > .content > .content-inner {
-  transition:color 60ms ease,background-color 60ms ease,outline-color 60ms ease,outline-width 60ms ease,outline-offset 60ms ease,border-color 60ms ease,fill 60ms ease;
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 @media(hover:hover) {
   body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) {
-    transition:opacity 0ms ease;
+    transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease,opacity 0ms ease;
   }
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) {
-  transition:opacity 0ms ease;
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease,opacity 0ms ease;
+}
+@media(hover:hover) {
+  body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .divider {
+    transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
+  }
+}
+body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .divider {
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 @media(hover:hover) {
   body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .header {
-    transition:background 120ms,color 120ms,box-shadow 120ms;
+    transition:background 300ms ease,color 300ms ease,box-shadow 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
   }
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .header {
-  transition:background 120ms,color 120ms,box-shadow 120ms;
+  transition:background 300ms ease,color 300ms ease,box-shadow 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 @media(hover:hover) {
   body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .header > .label {
-    transition:color var(--motion-view-expander-color);
+    transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
   }
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .header > .label {
-  transition:color var(--motion-view-expander-color);
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 @media(hover:hover) {
   body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .header > .chevron.ico {
-    transition:transform var(--motion-view-expander-chevron),color var(--motion-view-expander-color);
+    transition:transform var(--motion-view-expander-chevron),color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
   }
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .header > .chevron.ico {
-  transition:transform var(--motion-view-expander-chevron),color var(--motion-view-expander-color);
+  transition:transform var(--motion-view-expander-chevron),color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 @media(hover:hover) {
   body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .content {
-    transition:grid-template-rows 0ms ease,margin-top 0ms ease,margin-bottom 0ms ease,opacity 0ms ease;
+    transition:grid-template-rows 300ms ease,margin-top 300ms ease,margin-bottom 300ms ease,opacity 300ms ease,color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
   }
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .content {
-  transition:grid-template-rows 0ms ease,margin-top 0ms ease,margin-bottom 0ms ease,opacity 0ms ease;
+  transition:grid-template-rows 300ms ease,margin-top 300ms ease,margin-bottom 300ms ease,opacity 300ms ease,color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
+}
+@media(hover:hover) {
+  body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(:hover:not(.is-settled)) > .content > .content-inner {
+    transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
+  }
+}
+body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-hover) > .content > .content-inner {
+  transition:color 300ms ease,background-color 300ms ease,outline-color 300ms ease,outline-width 300ms ease,outline-offset 300ms ease,border-color 300ms ease,fill 300ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) {
-  transition:color 1600ms cubic-bezier(0.34,1.56,0.64,1),background-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1),opacity 0ms ease;
+  transition:color 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1),opacity 0ms ease;
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) > .divider {
-  transition:color 1600ms cubic-bezier(0.34,1.56,0.64,1),background-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1);
+  transition:color 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) > .header {
-  transition:background 1600ms cubic-bezier(0.34,1.56,0.64,1),color 1600ms cubic-bezier(0.34,1.56,0.64,1),box-shadow 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1);
+  transition:background 300ms cubic-bezier(0.34,1.56,0.64,1),color 300ms cubic-bezier(0.34,1.56,0.64,1),box-shadow 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) > .header > .label {
-  transition:color 1600ms cubic-bezier(0.34,1.56,0.64,1),background-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1);
+  transition:color 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) > .header > .chevron.ico {
-  transition:transform var(--motion-view-expander-chevron),color 1600ms cubic-bezier(0.34,1.56,0.64,1),background-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1);
+  transition:transform var(--motion-view-expander-chevron),color 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) > .content {
-  transition:grid-template-rows 1600ms ease,margin-top 1600ms ease,margin-bottom 1600ms ease,opacity 1600ms ease,color 1600ms cubic-bezier(0.34,1.56,0.64,1),background-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1);
+  transition:grid-template-rows 300ms ease,margin-top 300ms ease,margin-bottom 300ms ease,opacity 300ms ease,color 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 body:not(#_) .view-expander:where(:not(:disabled,.is-disabled,[aria-disabled=true],:has(input:disabled))):where(.is-open) > .content > .content-inner {
-  transition:color 1600ms cubic-bezier(0.34,1.56,0.64,1),background-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-color 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-width 1600ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 1600ms cubic-bezier(0.34,1.56,0.64,1),border-color 1600ms cubic-bezier(0.34,1.56,0.64,1),fill 1600ms cubic-bezier(0.34,1.56,0.64,1);
+  transition:color 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-color 300ms cubic-bezier(0.34,1.56,0.64,1),outline-width 300ms cubic-bezier(0.34,1.56,0.64,1),outline-offset 300ms cubic-bezier(0.34,1.56,0.64,1),border-color 300ms cubic-bezier(0.34,1.56,0.64,1),fill 300ms cubic-bezier(0.34,1.56,0.64,1);
 }
 /* static-dot */ .static-dot.static-dot--blue.is-pulse {
   --dot-surface:var(--color-blue-90);

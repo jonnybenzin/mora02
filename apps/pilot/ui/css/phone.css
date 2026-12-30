@@ -232,9 +232,12 @@ html.is-phone[data-side="left"], .is-phone[data-side="left"]:not(#_) body.screen
 .is-phone:not(#_) :is(.row-value-half, .row-toggle-half) > .cell-field { flex: none; min-width: 0; }
 .is-phone:not(#_) :is(.vocab, .gate) .cols { row-gap: var(--space-016); }
 /* what one can do with it: the triggers share the width and go on below when it is short */
-.is-phone:not(#_) :is(.row-trigger-full, .row-trigger-full_compact) > .cell-field { flex-wrap: wrap; gap: var(--space-008); min-width: 0; height: auto; min-height: 50px; }
+.is-phone:not(#_) .row-trigger-full_compact > .cell-field { flex-wrap: wrap; gap: var(--space-008); min-width: 0; height: auto; min-height: 50px; }
 .is-phone:not(#_) .vocab--command .stage, .is-phone:not(#_) .vocab--command .stage > .body { width: 100%; min-width: 0; max-width: 100%; }
 .is-phone:not(#_) .vocab--command .stage--loader { height: auto; min-height: 0; }
+/* the switch in the middle of a command's header has no room beside the title here: a line of its own, under it */
+.is-phone:not(#_) .vocab--command > .panel > .command-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-012); }
+.is-phone:not(#_) .vocab--command:not(.is-collapsed) > .panel > .command-header > .select-switch { position: static; margin: 0; order: 1; grid-column: 1 / -1; justify-self: center; }
 .is-phone:not(#_) .vocab--command .stage--loader > .body { flex: 1 1 auto; height: auto; aspect-ratio: 1; }
 /* what a stop shows is drawn 560 px wide: here it has the gate's width, a picture stays as square as drawn */
 .is-phone:not(#_) .gate .stage, .is-phone:not(#_) .gate .stage > .media { width: 100%; min-width: 0; max-width: 100%; }

@@ -379,13 +379,6 @@
             "$type": "number",
             "$description": "trigger, hover, scale: how large, 1 is unchanged"
           }
-        },
-        "color": {
-          "ms": {
-            "$value": "500",
-            "$type": "number",
-            "$description": "trigger, hover, color: how long, in ms"
-          }
         }
       },
       "icon": {
@@ -491,14 +484,14 @@
       "default": {
         "color": {
           "ms": {
-            "$value": "60",
+            "$value": "300",
             "$type": "number",
             "$description": "view-expander, default, color: how long, in ms"
           }
         },
         "size": {
           "ms": {
-            "$value": "0",
+            "$value": "300",
             "$type": "number",
             "$description": "view-expander, default, size: how long, in ms"
           }
@@ -512,16 +505,86 @@
             "$description": "view-expander, open, color: how it moves: the curve"
           },
           "ms": {
-            "$value": "1600",
+            "$value": "300",
             "$type": "number",
             "$description": "view-expander, open, color: how long, in ms"
           }
         },
         "size": {
           "ms": {
-            "$value": "1600",
+            "$value": "300",
             "$type": "number",
             "$description": "view-expander, open, size: how long, in ms"
+          }
+        }
+      },
+      "hover": {
+        "color": {
+          "ms": {
+            "$value": "300",
+            "$type": "number",
+            "$description": "view-expander, hover, color: how long, in ms"
+          }
+        }
+      }
+    },
+    "select-radio-option": {
+      "default": {
+        "glow": {
+          "on": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "select-radio-option, default, glow: 1: it does this, 0: it does not"
+          }
+        }
+      },
+      "hover": {
+        "glow": {
+          "ms": {
+            "$value": "500",
+            "$type": "number",
+            "$description": "select-radio-option, hover, glow: how long, in ms"
+          },
+          "size": {
+            "$value": "28",
+            "$type": "number",
+            "$description": "select-radio-option, hover, glow: how far the glow reaches, in px"
+          }
+        }
+      },
+      "selected": {
+        "glow": {
+          "ease": {
+            "$value": "{curve.linear.x1}",
+            "$type": "number",
+            "$description": "select-radio-option, selected, glow: how it moves: the curve"
+          },
+          "ms": {
+            "$value": "0",
+            "$type": "number",
+            "$description": "select-radio-option, selected, glow: how long, in ms"
+          },
+          "on": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "select-radio-option, selected, glow: 1: it does this, 0: it does not"
+          },
+          "size": {
+            "$value": "9",
+            "$type": "number",
+            "$description": "select-radio-option, selected, glow: how far the glow reaches, in px"
+          }
+        },
+        "opacity": {
+          "amount": {
+            "$value": "100",
+            "$type": "number",
+            "$description": "select-radio-option, selected, opacity: how solid, in %"
+          },
+          "on": {
+            "$value": "1",
+            "$type": "number",
+            "$description": "select-radio-option, selected, opacity: 1: it does this, 0: it does not"
           }
         }
       }
@@ -541,6 +604,28 @@
       },
       "x2": {
         "$value": "0.25",
+        "$type": "number",
+        "$description": ""
+      },
+      "y2": {
+        "$value": "1",
+        "$type": "number",
+        "$description": ""
+      }
+    },
+    "linear": {
+      "x1": {
+        "$value": "0",
+        "$type": "number",
+        "$description": "the same speed all the way"
+      },
+      "y1": {
+        "$value": "0",
+        "$type": "number",
+        "$description": ""
+      },
+      "x2": {
+        "$value": "1",
         "$type": "number",
         "$description": ""
       },

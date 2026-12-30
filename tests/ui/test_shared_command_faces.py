@@ -45,8 +45,8 @@ def answer(route):
 
 def face(page):
     return page.evaluate("""() => { const el = document.querySelector('.chat-thread .vocab--command'); if (!el) return null;
-      const t = el.querySelector('.header .input-title'); const p = el.querySelector(':scope > .panel');
-      return {face: el.dataset.face, op: el.dataset.op, title: t.querySelector('.input-title-field').placeholder, label: t.querySelector('.label').textContent,
+      const t = el.querySelector('.command-header > .title'); const p = el.querySelector(':scope > .panel');
+      return {face: el.dataset.face, op: el.dataset.op, title: t.textContent, field: !!el.querySelector('.command-header input'),
               w: Math.round(p.getBoundingClientRect().width), border: getComputedStyle(p).borderTopColor} }""")
 
 
@@ -69,9 +69,9 @@ with sync_playwright() as pw:
         now = face(page)
         drawn = page.evaluate("""async cmd => { const d = new DOMParser().parseFromString(await (await fetch('gallery.html')).text(), 'text/html');
             const op = {'/img': 'image.generate', '/vid': 'video.generate', '/sketch': 'image.render'}[cmd];
-            return d.querySelector(`[data-command="${op}"][data-face="default"] .input-title .label`).textContent }""", cmd)
+            return d.querySelector(`[data-command="${op}"][data-face="default"] .command-header > .title`).textContent }""", cmd)
         if now and now["face"] == "busy":
-            record(now["title"] == now["label"] == drawn and (title is None or drawn == title), f"{cmd} runs under its own title", str(now))
+            record(now["title"] == drawn and not now["field"] and (title is None or drawn == title), f"{cmd} runs under its own title", str(now))
             if SHOTS:
                 page.screenshot(path=SHOTS / f"face-busy-{cmd[1:]}.png")
             if held:

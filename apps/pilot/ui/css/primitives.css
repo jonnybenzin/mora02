@@ -3308,8 +3308,8 @@
 .nav-menu > .icon {
   flex: none;
   fill: currentColor;
-  width: 20px;
-  height: 20px;
+  width: var(--icon-pix-3x);
+  height: var(--icon-pix-3x);
   color: var(--ink-secondary);
   order: var(--mark-order, -1);
   transition: color var(--motion-nav-menu-color);
@@ -3327,7 +3327,7 @@
 }
 .nav-menu[aria-disabled=true] > .icon,
 .nav-menu.is-disabled > .icon {
-  color: var(--ink-muted);
+  color: var(--ink-primary);
 }
 .nav-menu.is-hover > .label {
   color: var(--ink-primary);
@@ -3363,8 +3363,8 @@
 }
 .nav-menu--icon > .icon,
 .nav-menu--icon > .icon {
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: 15px;
+  height: 15px;
 }
 .nav-menu--reverse > .label,
 .nav-menu--reverse > .label {

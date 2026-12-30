@@ -17,6 +17,31 @@
     }
    }
   },
+  "select-radio-option": {
+   "default": {
+    "glow": {
+     "on": false
+    }
+   },
+   "hover": {
+    "glow": {
+     "ms": 500,
+     "size": 28
+    }
+   },
+   "selected": {
+    "glow": {
+     "ease": "linear",
+     "ms": 0,
+     "on": true,
+     "size": 9
+    },
+    "opacity": {
+     "amount": 100,
+     "on": true
+    }
+   }
+  },
   "select-switch": {
    "active": {
     "color": {
@@ -143,9 +168,6 @@
     }
    },
    "hover": {
-    "color": {
-     "ms": 500
-    },
     "scale": {
      "amount": 1
     }
@@ -188,19 +210,24 @@
   "view-expander": {
    "default": {
     "color": {
-     "ms": 60
+     "ms": 300
     },
     "size": {
-     "ms": 0
+     "ms": 300
+    }
+   },
+   "hover": {
+    "color": {
+     "ms": 300
     }
    },
    "open": {
     "color": {
      "ease": "spring",
-     "ms": 1600
+     "ms": 300
     },
     "size": {
-     "ms": 1600
+     "ms": 300
     }
    }
   }

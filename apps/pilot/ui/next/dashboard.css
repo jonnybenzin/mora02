@@ -82,7 +82,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--a > .label {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -237,7 +237,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--a > .headline {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -293,7 +293,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--b > .row > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -406,7 +406,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   overflow: hidden;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--c > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -610,7 +610,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--a > .board.board--a > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -689,7 +689,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--b > .row.row--a > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -794,7 +794,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   height: 26px;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--c > .row.row--b > .col.col--c > .header > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -878,7 +878,6 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-items: flex-start;
   justify-content: space-between;
   align-self: stretch;
-  height: 198px;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .board > .row > .col {
   display: flex;
@@ -890,7 +889,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: flex-start;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .board > .row > .col > .text-1 {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -917,7 +916,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
   align-self: stretch;
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--d > .label {
-  color: var(--ink-primary);
+  color: var(--ink-tertiary);
   min-height: auto;
   display: block;
   overflow: hidden;

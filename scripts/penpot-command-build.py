@@ -16,14 +16,15 @@ The two that show a result look the same for every command, so they are drawn on
 (ALL_COMMANDS); the chat writes the command's title into them. They are built from the
 first command of a run that has its forms built.
 
-A switch in a row of its own under the header (FACES, SWITCH, its keys SWITCH_WORDS)
-goes from the settings to the result and back; before the first run its result key is
+The header is a component of its own, one main per face (HEADERS, on the board `comp / row`);
+a face holds a copy of it and writes nothing but its title into it. To change every
+header, change the mains. The switch in its middle (SWITCH, its keys SWITCH_WORDS) goes from the settings to the result and back; before the first run its result key is
 disabled (SWITCH_FACE). The two forms are taken from the vocabulary's form as it stands
 now, hand-arranged or built, and stand on their own: no link to the frame's main, the
 expander loosed as well; the rows stay copies of their components. A result is the
 frame of a step that runs or is done (RESULT_MAINS, the done one with its lamp lit) without
-its settings expander and framed as the form is - the
-switch takes its place; the one that is done carries the footer of the forms.
+its settings expander and framed as the form is; the one that is done carries the footer
+of the forms, the one that runs its Cancel as a small trigger.
 What differs from the step's form:
 
   - the ports go: a command is not wired to other steps
@@ -91,8 +92,13 @@ TRIGGERS = {
 RESULT_MAINS = {"busy": "vocab.busy.large", "done": "vocab.done.large"}
 DOT = "static / static-dot."                   # the lamp in the header: static-dot.<state>.<tone>
 FRAME_KEYS = ("~:strokes",)                    # what frames a panel; with the tokens named ~:stroke-*
-FACES = "faces"                                # the row under the header that holds the switch
-SWITCH = "select-switch.default.compact.blue"  # between the settings and the result of a command
+SWITCH = "select-switch.default.compact.gray (2 keys)"   # between the settings and the result of a command, in the header
+HEADER = "command-header"   # the header of a command, a component with a main per face; a copy says its title, no more
+HEADERS = {"default": f"{HEADER}.default", "edit": f"{HEADER}.default.edit", "busy": f"{HEADER}.busy", "done": f"{HEADER}.done"}
+LAMP = {"busy": (20, "icon.md"), "done": (24, "icon.lg")}   # how wide the lamp is while it is lit
+HEADER_STEP = 32   # from one main of the header to the next, on the board of the rows
+SIDE = (20, "space.020")        # the header's own space at the sides
+PANEL_TOP = (16, "space.016")   # above the header: the panel's padding, on every face
 SWITCH_WORDS = ("Settings", "Result")          # its keys
 DISABLED_KEY = "select-switch-option.disabled.compact"   # a key that leads nowhere yet
 # face -> (the key that is chosen, the keys that are disabled): a command that has not run has no result
@@ -101,7 +107,10 @@ TEXT_ROW = "row-textarea-fourth"   # a text typed by hand, whatever its length
 DROP_ROW = "row-drop-fourth"       # an image, a sound or a video dropped by hand
 PORT_INPUT = "input"               # the row for what a step takes through its port and a command has no port for
 STEP_INPUT = "in"                  # a form's row for where a step's input comes from: the port's row in a command
-TRIGGER_ROW = "row-trigger-full"   # drawn with a label, compact triggers and a lit one (`trigger.*.blue`), the last
+TRIGGER_ROW = "row-trigger-full_compact"   # drawn with a label, compact triggers and a lit one (`trigger.*.blue`), the last
+
+
+SMALL_TRIGGER = "trigger.default.compact.blue"   # what a lit trigger outside of a row is swapped for: no command holds a tall one
 
 
 def rects(objs: dict, ids: list) -> dict:
@@ -219,43 +228,22 @@ def key_kind(option: dict) -> str:
     return "disabled" if ".disabled" in name else "chosen" if fb.is_chosen(option) else "plain"
 
 
-def add_switch(new: dict, shapes: list, everything: dict, panel: dict, face: str, line_from: tuple, line_below: bool) -> list:
-    """The switch between settings and result, in a row of its own (FACES) under the
-    header, between two lines - as the designer sketched it. Each key is drawn as the
-    face asks: chosen, plain or disabled; a key drawn another way is swapped for a copy
-    of that kind, as "swap component" does. `line_from`: (shapes by id, a line to copy,
-    the panel it stands in). `line_below`: the panel has no line after the header yet.
-    Returns notes for the report."""
-    notes = []
+def add_switch(new: dict, shapes: list, everything: dict, header: dict, face: str) -> None:
+    """The switch between settings and result, in the middle of the header (user
+    2026-12-30, before that a row of its own under it). It is taken out of the header's
+    flow and pinned to its centre both ways: title and lamp are of different widths, in the
+    flow the middle would wander with the title. Each key is drawn as the face asks:
+    chosen, plain or disabled; a key drawn another way is swapped for a copy of that kind,
+    as "swap component" does."""
     chosen, disabled = SWITCH_FACE[face]
-    header = fb.child_named(new, panel, "header")
-    rs, _ = fb.clone(new, header["~:id"], panel["~:id"], header["~:frame-id"], leave_out=lambda o: True)
-    row = rs[0]
-    for k in fb.LINKS:
-        row.pop(k, None)
-    row.update({"~:name": FACES, "~:shapes": [], "~:layout-justify-content": "~:center", "~:layout-align-items": "~:center"})
-    new[row["~:id"]] = row
-    shapes.append(row)
-
-    def line():
-        from_objs, like, from_panel = line_from
-        ls, _ = fb.clone(from_objs, like["~:id"], panel["~:id"], panel["~:id"])
-        for o in ls:
-            new[o["~:id"]] = o
-        shapes.extend(ls)
-        fb.move(new, ls[0]["~:id"], fb.rect_of(panel)["~:x1"] - fb.rect_of(from_panel)["~:x1"], 0)
-        return ls[0]["~:id"]
-    lines = [line() for _ in range(2 if line_below else 1)]   # before the row joins the panel: `line_from` may be this panel
-    at = panel["~:shapes"].index(header["~:id"])              # listed bottom-up: what follows the header stands before it
-    panel["~:shapes"][at:at] = lines[1:] + [row["~:id"], lines[0]]
-
-    rs = copy_of_main(everything, main_named(everything, SWITCH), row)
+    rs = copy_of_main(everything, main_named(everything, SWITCH), header)
     head = rs[0]
     head["~:component-root"] = True
     for o in rs:
         new[o["~:id"]] = o
     shapes.extend(rs)
-    row["~:shapes"].append(head["~:id"])
+    # listed bottom-up: right after the title (the last), so the Tab key comes to it after the title
+    header["~:shapes"].insert(len(header["~:shapes"]) - 1, head["~:id"])
     options = fb.kids(new, head, "select-switch-option")
     kinds = {}   # how a key is drawn -> the main of a key drawn that way
     for o in options:
@@ -272,7 +260,7 @@ def add_switch(new: dict, shapes: list, everything: dict, panel: dict, face: str
             continue
         want = "chosen" if i == chosen else "disabled" if i in disabled else "plain"
         if want not in kinds:
-            notes.append(f"{SWITCH_WORDS[i]} is not drawn {want}: no main component {DISABLED_KEY!r}")
+            print(f"note: {SWITCH_WORDS[i]} is not drawn {want}: no main component {DISABLED_KEY!r}")
             want = "plain"
         if key_kind(option) != want:
             fresh = copy_of_main(everything, kinds[want], head)
@@ -292,22 +280,150 @@ def add_switch(new: dict, shapes: list, everything: dict, panel: dict, face: str
             option = key
         for label in fb.kids(new, option, "label", "text"):
             write_label(new, option, label, SWITCH_WORDS[i])
-    # the switch hugs the keys that show; the row is as high as the switch and holds it in its middle
+    # the switch hugs the keys that show and stands in the middle of the header
     shown = [o for o in fb.kids(new, head, "select-switch-option") if not o.get("~:hidden")]
     pad, gap = head.get("~:layout-padding") or {}, (head.get("~:layout-gap") or {}).get("~:column-gap", 0)
     fb.set_width(head, pad.get("~:p4", 0) + sum(fb.rect_of(o)["~:width"] for o in shown) + gap * (len(shown) - 1) + pad.get("~:p2", 0))
     head["~:touched"] = fb.touched_with(head, "~:geometry-group")
-    fb.set_height(row, fb.rect_of(head)["~:height"])
-    at, now = fb.rect_of(row), fb.rect_of(head)
-    fb.move(new, head["~:id"], at["~:x1"] - now["~:x1"], at["~:y1"] - now["~:y1"])
+    head.update({"~:layout-item-absolute": True, "~:constraints-h": "~:center", "~:constraints-v": "~:center"})
+    at, now = fb.rect_of(header), fb.rect_of(head)
+    fb.move(new, head["~:id"], at["~:x1"] + (at["~:width"] - now["~:width"]) / 2 - now["~:x1"],
+            at["~:y1"] + (at["~:height"] - now["~:height"]) / 2 - now["~:y1"])
     fb.flow_row(new, head)
-    fb.flow_row(new, row)
-    return notes
 
 
-def first_line(objs: dict, panel: dict) -> dict:
-    """The line under a panel's header."""
-    return fb.child_named(objs, panel, "static / static-divider")
+def rows_board(everything: dict) -> dict:
+    """The frame on the board `comp / row` that holds the mains of the rows."""
+    board = next(o for o in everything.values() if o.get("~:name") == "comp / row" and o.get("~:type") == "~:frame")
+    return fb.child_named(everything, fb.child_named(everything, board, "body"), "content")
+
+
+def place_for_headers(everything: dict, holder: dict) -> tuple[float, float]:
+    """Where the headers go among the rows (user 2026-12-30): under the last row of the right
+    column, one under the other (HEADER_STEP) - there is room for four there, and a board is
+    made taller by hand only."""
+    x = max(fb.rect_of(o)["~:x1"] for o in fb.kids(everything, holder, "row-mixer-many"))
+    low = max(fb.rect_of(everything[c])["~:y2"] for c in holder["~:shapes"] if fb.rect_of(everything[c])["~:x2"] > x)
+    return x, low + 28
+
+
+def make_header(everything: dict, form: dict, face: str, fid: str, into: dict, x: float, y: float) -> list:
+    """A main of the commands' header (HEADERS), drawn once per face: the title as plain
+    text - nothing in a command is named by hand, so no input-title -, the switch in the
+    middle, the lamp. Made from the header of a vocabulary's form, whose words and lamp it
+    keeps. The space at the sides is the header's own padding, so a copy says nothing but
+    its title; the space above it is the panel's (PANEL_TOP). Only made while there is none:
+    from then on the drawing in Penpot is the one that counts."""
+    drawn = fb.child_named(everything, fb.child_named(everything, form, "panel"), "header")
+    shapes, _ = fb.clone(everything, drawn["~:id"], form["~:parent-id"], form["~:frame-id"])
+    new = {o["~:id"]: o for o in shapes}
+    head = shapes[0]
+    field = fb.kids(new, head, "input-title")[0]
+    title = fb.kids(new, field, "", "text")[0]
+    at = take_out(new, shapes, title)
+    at = take_out(new, shapes, field)
+    for k in fb.LINKS:
+        title.pop(k, None)
+    title.update({"~:name": "title", "~:parent-id": head["~:id"], "~:frame-id": head["~:id"]})
+    new[title["~:id"]] = title
+    shapes.append(title)
+    head["~:shapes"].insert(at, title["~:id"])
+    if face in RESULT_MAINS:   # the lamp of a step that runs or is done
+        lamp = fb.kids(new, head, DOT)[0]
+        panel = fb.child_named(everything, result_main(everything, face), "panel")
+        lit = fb.kids(everything, fb.child_named(everything, panel, "header"), DOT)[0]
+        fresh, _ = fb.clone(everything, lit["~:id"], head["~:id"], head["~:id"])   # as it is drawn there: a bar, wider than the dot's main
+        wide, token = LAMP[face]   # said as a token: a bare width of a mark is not read by the compiler
+        fb.set_width(fresh[0], wide)
+        fresh[0]["~:applied-tokens"] = {**(fresh[0].get("~:applied-tokens") or {}), "~:width": token}
+        fresh[0]["~:touched"] = fb.touched_with(fresh[0], "~:geometry-group")
+        for o in fresh:
+            new[o["~:id"]] = o
+        at = take_out(new, shapes, lamp)   # first: it gives the header a new list of children
+        head["~:shapes"].insert(at, fresh[0]["~:id"])
+        shapes.extend(fresh)
+    pad = {"~:p1": 0, "~:p2": SIDE[0], "~:p3": 0, "~:p4": SIDE[0]}
+    tokens = {k: v for k, v in (head.get("~:applied-tokens") or {}).items() if k not in ("~:m1", "~:m2", "~:m3", "~:m4")}
+    head.update({"~:name": HEADERS[face], "~:layout-padding": pad, "~:layout-item-h-sizing": "~:fix",
+                 "~:applied-tokens": {**tokens, "~:p2": SIDE[1], "~:p4": SIDE[1]}})
+    head.pop("~:layout-item-margin", None)
+    fb.set_width(head, fb.rect_of(form)["~:width"])
+    fb.set_height(head, fb.rect_of(title)["~:height"])
+    r = fb.rect_of(head)
+    for o in fb.kids(new, head):   # title at the left, lamp at the right, both on the middle line
+        q = fb.rect_of(o)
+        to = r["~:x1"] + SIDE[0] if o is title else r["~:x1"] + r["~:width"] - SIDE[0] - q["~:width"]
+        fb.move(new, o["~:id"], to - q["~:x1"], r["~:y1"] + (r["~:height"] - q["~:height"]) / 2 - q["~:y1"])
+    add_switch(new, shapes, everything, head, face)
+    for o in shapes[1:]:
+        o.pop("~:component-root", None)   # inside a main only the main itself is a root
+    head.update({"~:parent-id": into["~:id"], "~:frame-id": into["~:id"]})
+    head.update({"~:component-id": fb.t_uuid(), "~:component-file": f"~u{fid}", "~:component-root": True, "~:main-instance": True})
+    fb.move(new, head["~:id"], x - r["~:x1"], y - r["~:y1"])
+    return shapes
+
+
+def small_triggers(new: dict, shapes: list, everything: dict, panel: dict) -> set:
+    """The triggers a running step offers in its output (Cancel), small as every trigger of
+    a command (user 2026-12-30: tall and small ones side by side are out). Swapped as
+    "swap component" does; returns the frames around them, whose height follows."""
+    around = set()
+    for old in [o for o in new.values() if str(o.get("~:name", "")).startswith("trigger.") and ".compact" not in str(o["~:name"])]:
+        words = fb.text_of(fb.kids(new, old, "", "text")[0]).strip()
+        holder = new[old["~:parent-id"]]
+        rs = copy_of_main(everything, main_named(everything, SMALL_TRIGGER), holder)
+        head = rs[0]
+        head["~:component-root"] = True
+        for o in rs:
+            new[o["~:id"]] = o
+        was, now = fb.rect_of(old), fb.rect_of(head)
+        fb.move(new, head["~:id"], was["~:x1"] - now["~:x1"], was["~:y1"] - now["~:y1"])
+        at = take_out(new, shapes, old)   # first: it gives the holder a new list of children
+        holder["~:shapes"].insert(at, head["~:id"])
+        shapes.extend(rs)
+        fb.grow_hug(new, head, fb.set_text(fb.kids(new, head, "", "text")[0], words))
+        fb.flow_row(new, holder)
+        fb.set_height(holder, fb.rect_of(holder)["~:height"] + fb.rect_of(head)["~:height"] - was["~:height"])
+        up = new[holder["~:parent-id"]]
+        while up["~:id"] != panel["~:id"]:
+            around.add(up["~:id"])
+            up = new[up["~:parent-id"]]
+    return around
+
+
+def set_header(new: dict, shapes: list, everything: dict, panel: dict, face: str, words: str, switch: bool = True) -> None:
+    """The header of a face: a copy of its main (HEADERS) in the place of the one that is
+    there, with the command's title; `switch` off where a command has no result to go to."""
+    old = next(o for o in fb.kids(new, panel) if o["~:name"] == "header" or str(o["~:name"]).startswith(HEADER + "."))
+    rs = copy_of_main(everything, main_named(everything, HEADERS[face]), panel)
+    head = rs[0]
+    head.update({"~:component-root": True, "~:layout-item-h-sizing": "~:fill"})
+    for o in rs:
+        new[o["~:id"]] = o
+    at = take_out(new, shapes, old)   # first: it gives the panel a new list of children
+    panel["~:shapes"].insert(at, head["~:id"])
+    shapes.extend(rs)
+    fb.move(new, head["~:id"], fb.rect_of(panel)["~:x1"] - fb.rect_of(head)["~:x1"], 0)
+    by = fb.rect_of(panel)["~:width"] - fb.rect_of(head)["~:width"]
+    if by:   # a wider form: what is pinned to the middle or stands at the right goes along
+        fb.set_width(head, fb.rect_of(panel)["~:width"])
+        for o in fb.kids(new, head):
+            if o["~:name"] != "title":
+                fb.move(new, o["~:id"], by / 2 if o.get("~:layout-item-absolute") else by, 0)
+    fb.set_text(fb.child_named(new, head, "title"), words)
+    if not switch:
+        fb.hide(fb.kids(new, head, "select-switch")[0])
+    panel["~:layout-padding"] = {**panel["~:layout-padding"], "~:p1": PANEL_TOP[0]}
+    panel["~:applied-tokens"] = {**(panel.get("~:applied-tokens") or {}), "~:p1": PANEL_TOP[1]}
+
+
+def title_of(objs: dict, panel: dict) -> str:
+    """What the header of a form or a face says."""
+    for head in fb.kids(objs, panel):
+        if head["~:name"] == "header" or str(head["~:name"]).startswith(HEADER + "."):
+            holder = (fb.kids(objs, head, "input-title") or [head])[0]
+            return fb.text_of(fb.kids(objs, holder, "", "text")[0]).strip()
+    return ""
 
 
 def put(new: dict, shapes: list, sources: dict, key: str, into: dict, at: int, like: dict, in_expander: bool) -> dict:
@@ -426,7 +542,20 @@ def main() -> None:
         fb.stack(new, head["~:id"], {head["~:id"]}, set())
         return others + ([main_word] if main_word else [])
 
-    all_shapes, built = [], []
+    all_shapes, built, components = [], [], []
+    names = {str(o.get("~:name")) for o in everything.values() if o.get("~:main-instance")}
+    like = next(f for v, f in forms.items() if v in TRIGGERS)
+    shelf = rows_board(everything)
+    left, high = place_for_headers(everything, shelf)
+    for i, (face, name) in enumerate(HEADERS.items()):
+        if name in names:
+            continue
+        rs = make_header(everything, like, face, fid, shelf, left, high + i * HEADER_STEP)
+        everything.update({o["~:id"]: o for o in rs})
+        all_shapes.extend(rs)
+        components.append({"~:type": "~:add-component", "~:id": rs[0]["~:component-id"], "~:name": name, "~:path": "",
+                           "~:main-instance-id": rs[0]["~:id"], "~:main-instance-page": f"~u{page_id}"})
+        print(f"{name}: a new main component at x {fb.rect_of(rs[0])['~:x1']:.0f} y {fb.rect_of(rs[0])['~:y1']:.0f}")
     footers = {}   # vocabulary -> (shapes by id, panel, footer, the line above it) of a form built now
     for v, src, state in [(v, src, state) for v, src in forms.items() for state in STATES]:
         name = f"command.{state}.large ({ALL_COMMANDS if state in RESULT_MAINS else v})"
@@ -434,7 +563,17 @@ def main() -> None:
             continue   # drawn once for all, in this run already
         if v not in TRIGGERS:
             if state == STATES[0]:
-                print(f"{v:<18} NOT BUILT: no triggers written down for it (TRIGGERS)")
+                print(f"{v:<18} NOT BUILT: no triggers written down for it (TRIGGERS)" + ("; its header only" if name in drawn and args.replace else ""))
+            if name in drawn and args.replace:   # the face that is there keeps everything but its header; no result, no switch
+                shapes, _ = fb.clone(objs, drawn[name]["~:id"], src["~:parent-id"], src["~:frame-id"])
+                new = {o["~:id"]: o for o in shapes}
+                form, panel = shapes[0], fb.child_named(new, shapes[0], "panel")
+                set_header(new, shapes, everything, panel, state, title_of(new, panel), switch=False)
+                fb.stack(new, form["~:id"], {form["~:id"], panel["~:id"]}, set())
+                stood[name] = fb.rect_of(drawn[name])
+                fell(drawn[name]["~:id"])
+                all_shapes.extend(shapes)
+                built.append((f"{v} {state}", form, shapes, state, fb.rect_of(src)["~:x1"]))
             continue
         if name in drawn:
             if state in RESULT_MAINS and (not args.replace or v not in footers):
@@ -468,19 +607,23 @@ def main() -> None:
             for port in [new[c] for c in form["~:shapes"] if str(new[c].get("~:name", "")).startswith("static-port-")]:
                 take_out(new, shapes, port)
             take_out(new, shapes, fb.child_named(new, panel, "meta"))   # the settings: the switch leads to them
-            header = fb.child_named(new, panel, "header")
-            for title in fb.kids(new, header, "input-title"):
-                for text in fb.kids(new, title, "", "text"):
-                    fb.grow_hug(new, title, fb.set_text(text, ops[v].label or v))
             from_new, from_panel, from_footer, from_line = footers[v]
             frame_like(panel, from_panel)
-            notes = add_switch(new, shapes, everything, panel, state, (from_new, first_line(from_new, from_panel), from_panel), True)
+            set_header(new, shapes, everything, panel, state, ops[v].label or v)
+            line = fb.child_named(from_new, from_panel, "static / static-divider")   # under the header, as the forms have it
+            rs, _ = fb.clone(from_new, line["~:id"], panel["~:id"], panel["~:id"])
+            for o in rs:
+                new[o["~:id"]] = o
+            shapes.extend(rs)
+            panel["~:shapes"].insert(len(panel["~:shapes"]) - 1, rs[0]["~:id"])   # listed bottom-up, the header is the last
+            fb.move(new, rs[0]["~:id"], fb.rect_of(panel)["~:x1"] - fb.rect_of(from_panel)["~:x1"], 0)
             footer = None
             if state == "busy":   # it runs: what it offers meanwhile stands in its output, as drawn
-                fb.stack(new, form["~:id"], {form["~:id"], panel["~:id"]}, set())
+                around = small_triggers(new, shapes, everything, panel)
+                fb.stack(new, form["~:id"], {form["~:id"], panel["~:id"]} | around, set())
                 fr = fb.rect_of(form)
                 print(f"{v:<18} {state:<8} {len(shapes)} layers, {fr['~:width']:.0f} x {fr['~:height']:.0f}; "
-                      f"switch on {SWITCH_WORDS[SWITCH_FACE[state][0]]}" + "".join(f"; note: {n}" for n in notes))
+                      f"switch on {SWITCH_WORDS[SWITCH_FACE[state][0]]}")
                 all_shapes.extend(shapes)
                 built.append((f"{v} {state}", form, shapes, state, fb.rect_of(src)["~:x1"]))
                 continue
@@ -498,7 +641,7 @@ def main() -> None:
             fb.stack(new, form["~:id"], {form["~:id"], panel["~:id"], footer["~:id"]}, set())
             fr = fb.rect_of(form)
             print(f"{v:<18} {state:<8} {len(shapes)} layers, {fr['~:width']:.0f} x {fr['~:height']:.0f}; "
-                  f"switch on {SWITCH_WORDS[SWITCH_FACE[state][0]]}; triggers {' | '.join(words)}" + "".join(f"; note: {n}" for n in notes))
+                  f"switch on {SWITCH_WORDS[SWITCH_FACE[state][0]]}; triggers {' | '.join(words)}")
             all_shapes.extend(shapes)
             built.append((f"{v} {state}", form, shapes, state, fb.rect_of(src)["~:x1"]))
             continue
@@ -599,8 +742,8 @@ def main() -> None:
             row_ids.add(head["~:id"])
             typed.insert(0, f"{PORT_INPUT} (the port): {DROP_ROW}")
 
-        # the switch: on the settings; the result is disabled until the command has run
-        notes = add_switch(new, shapes, everything, panel, state, (new, first_line(new, panel), panel), False)
+        # the header, its switch on the settings; the result is disabled until the command has run
+        set_header(new, shapes, everything, panel, state, title_of(new, panel))
 
         # The footer: shown, with the triggers of this state in one row, no label.
         parts = list(reversed(panel["~:shapes"]))
@@ -617,7 +760,7 @@ def main() -> None:
         fr = fb.rect_of(form)
         print(f"{v:<18} {state:<8} {len(shapes)} layers, {fr['~:width']:.0f} x {fr['~:height']:.0f} "
               f"(form {fb.rect_of(src)['~:height']:.0f} high); triggers {' | '.join(words)}"
-              + f"; switch on {SWITCH_WORDS[SWITCH_FACE[state][0]]}" + "".join(f"; note: {n}" for n in notes)
+              + f"; switch on {SWITCH_WORDS[SWITCH_FACE[state][0]]}"
               + (f"; typed by hand: {', '.join(typed)}" if typed else ""))
         all_shapes.extend(shapes)
         built.append((f"{v} {state}", form, shapes, state, fb.rect_of(src)["~:x1"]))
@@ -638,7 +781,9 @@ def main() -> None:
                 was = stood.get(str(form.get("~:name")))   # built again: where the designer left it
                 column = [r for n, r in stood.items() if n.endswith(f"({v})")]
                 to_x, to_y, how = x, row_top, ""
-                if column:   # this vocabulary's faces stood somewhere: one under the other, in that column
+                if was and st in RESULT_MAINS:   # drawn once for all: it belongs to no vocabulary's column
+                    to_x, to_y, how = was["~:x1"], was["~:y1"], " (where it stood)"
+                elif column:   # this vocabulary's faces stood somewhere: one under the other, in that column
                     under = below.get(v)
                     if was and (under is None or was["~:y1"] >= under + GAP_MIN):
                         to_x, to_y, how = was["~:x1"], was["~:y1"], " (where it stood)"
@@ -659,7 +804,7 @@ def main() -> None:
         return
     api.snapshot(fid, "before command-build")
     changes = [{"~:type": "~:del-obj", "~:id": sid, "~:page-id": f"~u{page_id}"} for sid in gone]
-    revn = api.update_transit(fid, changes + t_add(all_shapes, page_id))
+    revn = api.update_transit(fid, changes + t_add(all_shapes, page_id) + components)
     after = fb.page_objects(api, fid)[1]
     for v, form, shapes in built:
         missing = [o["~:name"] for o in shapes if o["~:id"] not in after]

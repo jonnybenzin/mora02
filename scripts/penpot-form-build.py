@@ -89,7 +89,7 @@ CELLS = {2: ("cell-left", "cell-right"), 3: ("cell-left", "cell-middle", "cell-r
 # --switch: the options of a choice as the keys of a switch instead of radios
 SWITCH_ROW = "row-select-switch-fourth.default"
 # --preview: a picture of what the step makes and the trigger that asks for it, on top of the second column
-PREVIEW_ROWS = ("row-preview-full.default", "row-trigger-full.default")
+PREVIEW_ROWS = ("row-preview-full.default", "row-trigger-full_compact.default")
 PREVIEW_TRIGGER = "Render Preview"
 
 # what the old pattern form is called once the new one stands: `playground` frames are

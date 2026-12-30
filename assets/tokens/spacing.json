@@ -131,6 +131,11 @@
       "$type": "sizing",
       "$description": "standalone icons, sidebar"
     },
+    "pix-3x": {
+      "$value": "15",
+      "$type": "sizing",
+      "$description": "icons beside small text and inside fields"
+    },
     "xxl": {
       "$value": "100",
       "$type": "sizing",
