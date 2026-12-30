@@ -42,6 +42,10 @@ with sync_playwright() as pw:
         if not path:
             record(page.url.endswith("/next/chat.html"), "the front door leads to the chat", page.url)
             record(page.locator("textarea:visible, [contenteditable=true]:visible").count() > 0, "a message can be typed there")
+            page.locator(".sidebar .list--sessions .trigger", has_text="Show all").click()
+            page.wait_for_url("**/next/sessions.html", timeout=5000)
+            keys = page.locator(".sidebar .list--sessions .trigger")
+            record(keys.count() == 1 and keys.get_attribute("aria-current") == "page", "Show all above the last sessions opens their page", page.url)
         page.close()
     browser.close()
 print(f"\n{sum(results)} passed, {len(results) - sum(results)} failed")

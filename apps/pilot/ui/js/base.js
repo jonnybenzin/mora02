@@ -2050,10 +2050,9 @@ window.edgeDrawer = function (el, how) {
       if (word === screen || (word === 'settings' && screen === 'dashboard')) entry.setAttribute('aria-current', 'page');
     } else entry.setAttribute('aria-disabled', 'true');
   });
-  // "All Sessions" above the list of the last ones: its own page
-  var every = Array.prototype.filter.call(document.querySelectorAll('.sidebar .list--sessions .trigger'), function (t) {
-    return t.textContent.trim().toLowerCase().replace(/\s+/g, ' ') === 'all sessions';
-  })[0];
+  // "Show all" above the list of the last sessions: its own page. The only button of that
+  // list, so it is not looked up by its words - they are Penpot's and changed once already.
+  var every = document.querySelector('.sidebar .list--sessions .trigger');
   if (every) {
     if (screen === 'sessions') every.setAttribute('aria-current', 'page');
     every.addEventListener('click', function () { if (screen !== 'sessions') location.href = new URL('next/sessions.html', document.baseURI).href; });
