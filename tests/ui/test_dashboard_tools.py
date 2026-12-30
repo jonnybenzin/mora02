@@ -24,7 +24,7 @@ def option(name, default=None):
 
 
 UI, SHOTS = option("--ui", REPO / "apps/pilot/ui"), option("--shots")
-WANT = {"Baserow": ":8085/", "ComfyUI": "localhost:8188/", "Motion Studio": "/motion-lab.html", "Pixel Studio": "/next/pixel.html"}
+WANT = {"Baserow": ":8085/", "ComfyUI": "localhost:8188/", "Motion Studio": "http://localhost:8092/pilot/motion-lab.html", "Pixel Studio": "/next/pixel.html"}
 results: list[bool] = []
 
 
@@ -53,6 +53,7 @@ with sync_playwright() as pw:
     context.route(lambda u: ":8085" in u or ":8188" in u, lambda r: r.fulfill(status=200, body="there"))
     # the step in between is served from this checkout; what reaches ComfyUI must not look foreign, it answers 403 then
     context.route("http://localhost:8092/pilot/comfyui.html", lambda r: r.fulfill(status=200, content_type="text/html", body=(UI / "comfyui.html").read_text()))
+    context.route("http://localhost:8092/pilot/motion-lab.html", lambda r: r.fulfill(status=200, body="there"))
     page = context.new_page()
     page.goto(f"http://127.0.0.1:{server.server_port}/next/dashboard.html")
     page.wait_for_timeout(1500)

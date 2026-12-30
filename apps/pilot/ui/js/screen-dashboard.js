@@ -370,13 +370,13 @@
   var TOOLS = {
     'baserow': 'http://' + MORA02_HOST + ':8085/',
     'comfyui': 'http://localhost:8092/pilot/comfyui.html',   // bound to the machine itself; why the extra step: see that page
-    'motion studio': new URL('motion-lab.html', document.baseURI).href,
+    'motion studio': 'http://localhost:8092/pilot/motion-lab.html',   // its Export reaches a service that answers on localhost only
     'pixel studio': new URL('next/pixel.html', document.baseURI).href
   };
   var tools = headline('tools');
   if (tools) qa('.trigger', tools.closest('.row')).forEach(function (t) {
     var to = TOOLS[words(t)]; if (!to) return;
-    t.title = words(t) === 'comfyui' ? 'Opens ComfyUI in a new tab. It answers only in a browser on mora02 itself.' : 'Opens in a new tab.';
+    t.title = /^http:\/\/localhost:/.test(to) ? 'Opens in a new tab. Works only in a browser on mora02 itself.' : 'Opens in a new tab.';
     t.addEventListener('click', function () { window.open(to, '_blank', 'noopener'); });
   });
 })();

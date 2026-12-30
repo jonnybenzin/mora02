@@ -15,6 +15,10 @@
   'use strict';
   var RESTART = 'systemctl --user restart mora02-penpot-doctor', ENV = 'docker/.env';
   var PENPOT = 'http://' + (location.hostname || 'localhost') + ':8101';
+  // The export service answers on the workstation's localhost only, never on mora02.local or an
+  // IP address (2026-12-30: a restart was advised where only the address was wrong).
+  var AWAY = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var HERE = 'http://localhost:8092/pilot/' + (/(?:next\/)?[^\/]*$/.exec(location.pathname) || [''])[0];
   var AGAIN = 'Then press Try again.', CLAUDE = 'Press Copy report and paste it to Claude Code.';
 
   function command(text, verb) {   // the scripts name the command that sets a finding right, with its full path
@@ -27,6 +31,9 @@
     if (/: \d+ matches/.test(t)) return { title: 'The Penpot file was not found by its name', steps: ['Look in Penpot whether the file is still called mora02_UI, and that there is only one of that name.', AGAIN] };
     return null;
   }
+  function wrongAddress() {
+    return { title: 'Export does not work from this address', steps: [['On the workstation itself, open the studio under this address:', HERE], 'Press Export there. Your work is saved and will be there too.', ['Still no answer there? Start the export service in a terminal:', RESTART]], far: [true, false, false] };
+  }
   function read(p) {
     var t = String(p.text || ''), what = p.what || 'it', c = null, m;
     if (p.step === 'save') {
@@ -37,9 +44,10 @@
       c.far = [false, false, false];
     } else if (p.step === 'service') {
       if (p.status === 409) c = { title: 'Another export or compile is still running', steps: ['Wait a minute.', AGAIN], far: [true, false, false] };
-      else if (p.status === 403) c = { title: 'Export does not work from this address', steps: ['Open the studio on the workstation itself, under http://localhost:8092.', 'Export there.'], far: [true, false, false] };
+      else if (p.status === 403) c = wrongAddress();
       else if (p.started) c = { title: 'The export service stopped on the way', steps: [['Start it again in a terminal:', RESTART], 'Press Try again. That is safe: what is in Penpot already is not drawn twice.'], far: [true, null, null] };
-      else c = { title: 'The export service does not answer', steps: ['On a phone, a tablet or another computer? Export only works on the workstation itself.', ['On the workstation, start it in a terminal:', RESTART], AGAIN], far: [true, false, false] };
+      else if (AWAY) c = wrongAddress();
+      else c = { title: 'The export service does not answer', steps: [['Start it in a terminal on the workstation:', RESTART], AGAIN], far: [true, false, false] };
     } else if (p.step === 'draw') {
       c = noPenpot(t);
       if (!c && (m = /(\S+) is no token of the Penpot file/.exec(t))) c = { title: 'The colour ' + m[1].replace(/^--/, '') + ' does not exist in Penpot', steps: ['Choose another colour here in the studio. Or make a token of that name in Penpot.', AGAIN] };
