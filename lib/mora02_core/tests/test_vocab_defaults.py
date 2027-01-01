@@ -181,13 +181,15 @@ def test_a_changed_file_holds_from_the_next_call_on(tmp_path=None):
 
 def test_every_picture_model_keeps_its_own_steps_and_cfg():
     # One drawn start (25 steps, cfg 7) ran on every model for two weeks and blurred FLUX Schnell.
-    for name, models in (("image.generate", ("sd15", "photo", "concept", "epic", "flux")),
-                         ("image.render", ("photo", "epic", "concept"))):
+    # qwen has steps and no cfg: it is made for cfg 1, anything else leaves its official path.
+    for name, models, no_cfg in (("image.generate", ("sd15", "photo", "concept", "epic", "flux", "qwen"), ("qwen",)),
+                                 ("image.render", ("photo", "epic", "concept"), ())):
         op = next(o for o in vocab._DECLARED if o.name == name)
         for setting in ("steps", "cfg"):
             assert setting not in vocab.defaults_for(name), (name, setting)
             shown = {when["model"][0]: value for when, value in op.param(setting).shown}
-            assert shown == {m: vocab.flow_own(m)[setting] for m in models}, (name, setting)
+            tuned = [m for m in models if setting == "steps" or m not in no_cfg]
+            assert shown == {m: vocab.flow_own(m)[setting] for m in tuned}, (name, setting)
         ops, skipped = _with_defaults((op,), {name: {"steps": 25}})
         assert ops[0].param("steps").default is None and len(skipped) == 1
 

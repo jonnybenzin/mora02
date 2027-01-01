@@ -86,6 +86,11 @@ def parse_img_command(raw: str) -> dict:
         else:
             prompt_tokens.append(tok); i += 1
 
+    # No model named, but something only the SDXL flows can do: take photo. The
+    # default flow would drop these settings without a word.
+    if not flow and (style or cfg is not None or upscale or facedetail):
+        flow = "photo"
+
     return {
         "prompt": " ".join(prompt_tokens),
         "flow": flow or load_registry().get("default_flow", "photo"),

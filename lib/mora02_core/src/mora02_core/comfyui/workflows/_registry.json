@@ -1,5 +1,5 @@
 {
-  "default_flow": "photo",
+  "default_flow": "qwen",
   "flows": {
     "sd15": {
       "name": "SD 1.5 (Legacy)",
@@ -396,6 +396,45 @@
         "cfg": {
           "node": "5",
           "field": "cfg"
+        },
+        "steps": {
+          "node": "5",
+          "field": "steps"
+        }
+      }
+    },
+    "qwen": {
+      "name": "Qwen-Image 2.1 (test licence, non-commercial)",
+      "file": "qwen.json",
+      "max_batch": 4,
+      "needs_vram": true,
+      "aliases": [
+        "q",
+        "qwen-image"
+      ],
+      "prompt_suffix": "",
+      "negative": "",
+      "vocab": "image.generate",
+      "node_map": {
+        "prompt": {
+          "node": "3",
+          "field": "prompt"
+        },
+        "seed": {
+          "node": "5",
+          "field": "seed"
+        },
+        "batch": {
+          "node": "4",
+          "field": "batch_size"
+        },
+        "width": {
+          "node": "4",
+          "field": "width"
+        },
+        "height": {
+          "node": "4",
+          "field": "height"
         },
         "steps": {
           "node": "5",

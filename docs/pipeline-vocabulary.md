@@ -323,16 +323,17 @@ Makes a brand-new picture from a text description.
 - **Consumes (stdin):** one (optional) (text)  
 - **Emits (stdout):** image
 - **Runs on:** local-gpu — ComfyUI  
-- **Money:** **depends on the flow** — sd15/photo/concept/epic/flux run locally and cost nothing. Paid, per image: nanban (Nano Banana 2, Google) ~0,063 € at 1K and ~0,094 € at 2K; nanban-pro (Nano Banana Pro, Google) ~0,125 € at 1K and 2K, ~0,224 € at 4K; flux-ultra (FLUX 1.1 Pro Ultra via fal.ai) ~0,056 €. List prices of 2026-12-25.  
+- **Money:** **depends on the flow** — sd15/photo/concept/epic/flux/qwen run locally and cost nothing. Paid, per image: nanban (Nano Banana 2, Google) ~0,063 € at 1K and ~0,094 € at 2K; nanban-pro (Nano Banana Pro, Google) ~0,125 € at 1K and 2K, ~0,224 € at 4K; flux-ultra (FLUX 1.1 Pro Ultra via fal.ai) ~0,056 €. List prices of 2026-12-25.  
 - **Needs:** ComfyUI running; GOOGLE_API_KEY / FAL_KEY for the paid flows
 
 **Worth knowing:**
 - Which flow you pick decides both the look and whether it costs money.
+- qwen (Qwen-Image 2.1) is under a research licence: for tests only, nothing commercial, no client work.
 
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `prompt` | string | no |  | prompt text; falls back to the stdin value if omitted |
-| `model` | enum | no | `photo` | which model makes the picture (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, nanban, flux-ultra, nanban-pro) |
+| `model` | enum | no | `qwen` | which model makes the picture (local diffusion or external API) (one of: sd15, photo, concept, epic, flux, qwen, nanban, flux-ultra, nanban-pro) |
 | `ratio` | enum | no |  | the proportions of the picture; empty = square (one of: square, portrait, landscape) |
 | `size_preset` | enum | no |  | how large, for the models that make more than one size: 1k, 2k, 4k (the price rises with it); empty = the model's largest (one of: 1k, 2k, 4k) |
 | `size` | string | no |  | exact pixels, WIDTHxHEIGHT (256-2048 each), e.g. 1024x768; overrides the ratio |

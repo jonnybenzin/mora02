@@ -633,13 +633,15 @@ _OPS: tuple[Op, ...] = (
         runs_on='local-gpu',
         service='ComfyUI',
         cost='mixed',
-        cost_note='sd15/photo/concept/epic/flux run locally and cost nothing. Paid, '
+        cost_note='sd15/photo/concept/epic/flux/qwen run locally and cost nothing. Paid, '
                   'per image: nanban (Nano Banana 2, Google) ~0,063 € at 1K and ~0,094 € '
                   'at 2K; nanban-pro (Nano Banana Pro, Google) ~0,125 € at 1K and 2K, '
                   '~0,224 € at 4K; flux-ultra (FLUX 1.1 Pro Ultra via fal.ai) '
                   '~0,056 €. List prices of 2026-12-25.',
         caveats=(
             'Which flow you pick decides both the look and whether it costs money.',
+            'qwen (Qwen-Image 2.1) is under a research licence: for tests only, '
+            'nothing commercial, no client work.',
         ),
         requires=(
             'ComfyUI running',
