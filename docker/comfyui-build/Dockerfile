@@ -51,10 +51,15 @@ WORKDIR /app
 
 # Clone ComfyUI at a pinned tag. Unpinned, every `--build comfyui` fetched
 # whatever master was that day; the container audit pinned every pulled
-# image, this is the same rule for the one image built here. v0.34.0 is what
-# ran when the pin was introduced (read from /system_stats). To move: change
-# the default, rebuild, note the outcome.
-ARG COMFYUI_REF=v0.34.0
+# image, this is the same rule for the one image built here. v0.44.0 since
+# 2026-12-30 (before: v0.34.0) for Qwen-Image 2.1, which needs v0.37.0 or later.
+# Not newer on purpose: v0.49.0 gave wrong pictures and crashed with an illegal
+# memory access in Qwen's text encoder. Suspected cause is CombinedLinear, in
+# ComfyUI since v0.45.0 and still in v0.50.0 (upstream PR 17617, open). Before
+# going past v0.44.0, test Qwen with prompts of many different lengths.
+# To move: `scripts/comfyui-check.py snapshot`, change the default, rebuild,
+# `scripts/comfyui-check.py compare`.
+ARG COMFYUI_REF=v0.44.0
 RUN git clone https://github.com/comfyanonymous/ComfyUI.git \
  && git -C ComfyUI checkout --quiet "${COMFYUI_REF}"
 
@@ -65,8 +70,9 @@ WORKDIR /app/ComfyUI
 # (pip freeze in the container), same rule as the ComfyUI tag above. Upstream's
 # own requirements.txt still uses >= and is the one floating part left. To
 # update: change the version, rebuild, note the outcome.
-# PyTorch with CUDA 12.8 support (must match host driver 570.x / CUDA 12.8)
-RUN pip install --no-cache-dir torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+# PyTorch built for CUDA 13.0, which ComfyUI asks for on Nvidia 20 series and
+# newer. Needs host driver 580 or later (nvidia-smi shows the CUDA version).
+RUN pip install --no-cache-dir torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130
 
 # Install ComfyUI dependencies (torch already satisfied from above)
 RUN pip install --no-cache-dir -r requirements.txt
