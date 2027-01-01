@@ -186,6 +186,7 @@
     line.setAttribute('placeholder', a.active ? 'Message ' + a.label + ' …' : a.label + ' is switched off'); line.disabled = !a.active;
     if (!same) sid = session || '';
     drawTalks(); view_('chat'); if (same) return;
+    readOutputs();
     var mine = ++turn; busy = false; T.clear();
     if (!sid) { empty(a); if (a.active) line.focus(); return; }
     json('/session/' + encodeURIComponent(sid) + '/messages').then(function (d) {
@@ -207,7 +208,7 @@
     var a = agentOf(who); busy = true; el = el || T.answer(a.label);
     talk.follow(T, el, sid, here(mine)).then(function (stood) {
       if (!stood) return;
-      busy = false; readTalks().then(drawTalks); if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();
+      busy = false; readOutputs(); readTalks().then(drawTalks); if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();
     });
   }
   function tell(text) {
@@ -228,7 +229,7 @@
   });
   button(head('chat'), 'new conversation').addEventListener('click', function () { if (sid) go('#agent=' + who); else line.focus(); });
   function drawTalks() {   // beside the thread: every conversation with this agent, the log of its work
-    qa('.entry, .none', aside).forEach(function (e) { e.remove(); });
+    qa('.entry:not(.output), .none', aside).forEach(function (e) { e.remove(); });
     var mine = talks.filter(function (s) { return s.agent === who; });
     mine.forEach(function (s) {
       var el = entry.cloneNode(true), a = q('.nav-text', el), bits = [when(s.updated_at)];
@@ -240,6 +241,33 @@
     });
     if (!mine.length) { var p = document.createElement('p'); p.className = 'none typo-small'; p.textContent = 'None yet.'; aside.appendChild(p); }
   }
+  /* What it has made stands above the conversations, and opens as every asset does: in the
+   * overlay, the arrows lead to the next one. */
+  var made = [], further = null, madeBy = '';
+  function readOutputs(more) {
+    var id = who; if (madeBy !== id) { made = []; further = null; madeBy = id; drawOutputs(); }
+    return json('/sr/agents/' + encodeURIComponent(id) + '/outputs?limit=6&skip=' + (more ? further : 0)).then(function (d) {
+      if (who !== id) return;
+      var got = (d.outputs || []).map(function (o) {
+        var a = o.url ? window.assetView.fromUrl(o.url) : { name: '', path: '', url: '', kind: 'txt', store: plain(o.tool), text: o.text }; if (!a) return null;
+        a.time = a.time || o.at; return { asset: a, title: o.title || window.assetView.title(a), at: o.at };
+      }).filter(Boolean);
+      made = more ? made.concat(got) : got; further = d.next; drawOutputs();
+    }, function () { /* without them the page is as before */ });
+  }
+  function drawOutputs() {
+    qa('.output', aside).forEach(function (e) { e.remove(); }); if (!made.length) return;
+    var first = aside.firstChild, title = first.cloneNode(true); title.textContent = 'Outputs'; title.classList.add('output'); aside.insertBefore(title, first);
+    function line(words, meta, run) {
+      var el = entry.cloneNode(true), link = q('.nav-text', el); el.classList.add('output'); set(link, '.label', words);
+      if (meta) set(el, '.meta', meta); else q('.meta', el).remove();
+      link.setAttribute('href', location.href); link.setAttribute('role', 'button');
+      link.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); run(); }); aside.insertBefore(el, first);
+    }
+    made.forEach(function (m, i) { line(m.title, when(m.at), function () { window.assetView.open(made.map(function (x) { return x.asset; }), i); }); });
+    if (further != null) line('Show more', '', function () { readOutputs(true); });
+  }
+  window.addEventListener('focus', function () { if (body.dataset.view === 'chat' && who) readOutputs(); });   // it works by the clock too
 
   /* ---- the builder ---- */
   var B = view.builder, blocks = qa('.block', B), block = {}; ['agent', 'prompt', 'orders', 'skills', 'tools', 'limits'].forEach(function (n, i) { block[n] = blocks[i]; });
@@ -281,7 +309,7 @@
     set(h, ':scope > .title > .meta', d.id || 'A new agent'); show(q(':scope > .switch', h), !!d.id); show(remove, !!d.id);
     what.value = m.description || ''; opening.value = m.opening || ''; unfolded = {}; level();
     toggles[0].checked = m.active !== false; toggles[1].checked = !!m.sensitive;
-    disarm(); drawModels(); drawPrompt(); drawParts(); drawDrawer(); drawLimits(); changed();
+    disarm(); drawModels(); drawPrompt(); drawParts(); drawDrawer(); drawLimits(); drawOrders(d.id); changed();
   }
   function grow(ta) { ta.dispatchEvent(new Event('input', { bubbles: true })); ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 52) + 'px'; }
   function level() {   // the two stand side by side: as high as the longer one
@@ -420,18 +448,94 @@
     });
   }
 
-  /* Standing orders are drawn, not built: the form shows what one will be made of, nothing in
-   * it can be set, and the list is empty because there are none. */
-  (function () {
+  /* Standing orders: what the agent does by the clock. They hold from the moment they are saved
+   * and are no part of the draft: no Save above, no rollout. The service has the clock and the
+   * words for the times; here is only the form and what became of the last run. */
+  var drawOrders = (function () {
     var list = q('.order-cards', block.orders), form = q('.order-form', block.orders), sw = q('.select-switch', block.orders), downs = qa('.select-pulldown', form);
-    list.textContent = ''; none(list, 'None yet.');
-    [['Every day', 'Every weekday', 'Every week', 'Every month', 'Once'], ['Signal', 'E-mail', 'Library']].forEach(function (words, i) {
-      var menu = q('.menu', downs[i]), li = q('.option', menu).cloneNode(true); menu.textContent = '';
-      words.forEach(function (w) { var o = li.cloneNode(true); o.textContent = w; menu.appendChild(o); }); window.selectPulldownSet(downs[i], menu.firstChild);
+    var text = q('textarea', form), time = q('.row-text-third .input-field', form), timeRow = q('.row-text-third', form), makeUp = q('.toggle-input', form), keep = q('.trigger', form), li = q('.option', downs[0]).cloneNode(true);
+    var of = null, orders = [], repeats = [], editing = '', open = '', timer = 0, said = document.createElement('p'); said.className = 'none typo-small'; form.appendChild(said);
+    var startRow = timeRow.cloneNode(true), starts = q('.input-field', startRow); startRow.classList.add('row-starts'); timeRow.parentNode.insertBefore(startRow, timeRow.nextSibling); set(startRow, '.cell-label .label', 'Not before'); set(startRow, '.input .label', 'Day/month/year hours:minutes');
+    text.placeholder = ' '; set(timeRow, '.input .label', 'Hours:minutes'); keep.disabled = false; keep.textContent = 'Save order';
+    function fill(down, words, key) {
+      var menu = q('.menu', down), lit = null; menu.textContent = '';
+      words.forEach(function (w) { var o = li.cloneNode(true); o.dataset.value = w.key; o.textContent = w.words; menu.appendChild(o); if (w.key === key) lit = o; });
+      window.selectPulldownSet(down, lit || menu.firstChild);
+    }
+    fill(downs[1], [{ key: '', words: 'Nowhere: its tools do the work' }], '');
+    var every = 'hourly';
+    function timed() { show(timeRow, every !== 'hourly'); }   // every hour is on the hour
+    downs[0].addEventListener('pulldown-change', function (e) { every = e.detail.value; timed(); });
+    function tell(words) { said.textContent = words || ''; show(said, !!words); }
+    function pane(name) { show(list, name === 'orders'); show(form, name !== 'orders'); window.selectSwitchChoose(qa('.select-switch-option', sw).filter(function (o) { return o.dataset.value === name; })[0]); }
+    sw.addEventListener('switch-change', function (e) { if (e.detail.value === 'new') write(null); pane(e.detail.value); });
+    function write(o) {   // into the form: an order that is there, or a blank one
+      editing = o ? o.id : ''; text.value = o ? o.what : ''; time.value = o ? o.time : '08:00'; starts.value = o && o.starts && new Date(o.starts) > new Date() ? when(o.starts) : ''; makeUp.checked = !!(o && o.make_up); every = o ? o.repeats : 'hourly';
+      if (repeats.length) fill(downs[0], repeats, every); timed(); [text, time, starts].forEach(function (n) { n.dispatchEvent(new Event('input', { bubbles: true })); });
+      keep.disabled = !of; tell(of ? '' : 'Save the agent first, then give it orders.');
+    }
+    function url(o, more) { return '/sr/agents/' + encodeURIComponent(of) + '/orders' + (o ? '/' + o.id : '') + (more || ''); }
+    var LOOK = { ran: ['green', 'ran'], failed: ['red', 'failed'], running: ['orange', 'running'] };
+    function draw() {
+      var at = document.activeElement && list.contains(document.activeElement) && (document.activeElement.closest('.card-mini') || {}).dataset; at = at && at.id;
+      list.textContent = ''; if (!orders.length) { none(list, 'None yet.'); return; }
+      orders.forEach(function (o) {
+        var big = open === o.id, el = cardOf[big ? 'large' : 'medium'].cloneNode(true), last = o.last, look = !o.active ? ['gray', 'paused'] : last ? LOOK[last.state] : ['blue', 'waiting'];
+        el.dataset.id = o.id; dot(el, look[0]); tone(q('.static-badge', el), look[0], o.words);
+        set(el, '.meta', last ? look[1] + ' ' + when(last.at).slice(-5) : look[1]);
+        var name = set(el, '.title', o.what); name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-expanded', String(big)); el.title = big ? '' : o.what;
+        var x = q('.header > svg', el); x.classList.add('take-out'); x.setAttribute('role', 'button'); x.setAttribute('tabindex', '0'); x.setAttribute('aria-label', 'Delete this order'); x.removeAttribute('aria-hidden');
+        if (big) {
+          var lines = o.what.length > 40 || /\n/.test(o.what) ? [o.what] : [];   // more than the title has room for
+          lines.push(o.active ? 'Next: ' + when(o.next) : 'Paused.');
+          if (last) lines.push('Last: ' + when(last.at) + ', ' + LOOK[last.state][1] + (last.said ? (last.state === 'failed' ? '. ' : '. The agent said: ') + last.said : ''));
+          var body = set(el, '.text', lines.join('\n')); body.style.whiteSpace = 'pre-line';
+          var row = q('.actions', el), one = q('.trigger', row); row.textContent = '';
+          [['run', 'Run now'], ['pause', o.active ? 'Pause' : 'Resume'], ['edit', 'Edit']].forEach(function (a) { var t = one.cloneNode(true); t.textContent = a[1]; t.dataset.act = a[0]; if (a[0] === 'run') t.disabled = !!last && last.state === 'running'; row.appendChild(t); });
+        }
+        list.appendChild(el); if (at === o.id) name.focus({ preventScroll: true });
+      });
+    }
+    function read(first) {
+      clearTimeout(timer); var mine = of; if (!mine) return Promise.resolve();
+      return json(url()).then(function (d) {
+        if (of !== mine) return; var was = JSON.stringify(orders); orders = d.orders; repeats = d.repeats;
+        if (first) { write(null); pane(orders.length ? 'orders' : 'new'); }
+        if ((first || JSON.stringify(orders) !== was) && !String(window.getSelection())) draw();
+      }, function (err) { if (of === mine && first) { list.textContent = ''; none(list, 'Not readable: ' + err.message); pane('orders'); } }).then(function () { if (of === mine) again(); });
+    }
+    function again() {   // what the clock does shows by itself, while somebody looks
+      clearTimeout(timer); if (!of || !orders.length) return;
+      var busy = orders.some(function (o) { return o.last && o.last.state === 'running'; });
+      timer = setTimeout(function () { if (body.dataset.view === 'builder' && !document.hidden) read(); else again(); }, busy ? 3000 : 20000);
+    }
+    function failed_(err) { none(list, err.message); }
+    keep.addEventListener('click', function () {
+      if (!of) return; keep.disabled = true;
+      send(url(editing && { id: editing }), editing ? 'PUT' : 'POST', { what: text.value, repeats: every, time: time.value, make_up: makeUp.checked, starts: starts.value })
+        .then(function (o) { open = o.id; return read(); }).then(function () { write(null); draw(); pane('orders'); }, function (err) { tell('Not saved: ' + err.message); keep.disabled = false; });
     });
-    qa('button, input, textarea', form).forEach(function (n) { n.disabled = true; });
-    function pane(name) { show(list, name === 'orders'); show(form, name !== 'orders'); }
-    sw.addEventListener('switch-change', function (e) { pane(e.detail.value); }); pane('new order');
+    var sure = '';   // the cross asks once more
+    function press(e) {
+      var el = e.target.closest('.card-mini'), o = el && orders.filter(function (x) { return x.id === el.dataset.id; })[0], t = e.target.closest('.trigger'); if (!o) return false;
+      if (e.target.closest('.take-out')) {
+        if (sure !== o.id) { sure = o.id; set(el, '.meta', 'delete? press again'); setTimeout(function () { if (sure === o.id) { sure = ''; draw(); } }, 4000); return true; }
+        sure = ''; json(url(o), { method: 'DELETE' }).then(function () { return read(); }).then(function () { if (!orders.length) { draw(); pane('new'); write(null); } }, failed_); return true;
+      }
+      if (t) {
+        var act = t.dataset.act; if (act === 'edit') { write(o); pane('new'); text.focus(); return true; }
+        t.disabled = true;
+        (act === 'run' ? json(url(o, '/run'), { method: 'POST' }).then(function () { return new Promise(function (ok) { setTimeout(ok, 400); }); }) : send(url(o), 'PUT', { active: !o.active })).then(function () { return read(); }).then(null, failed_); return true;
+      }
+      if (String(window.getSelection())) return false;
+      open = open === o.id ? '' : o.id; turned(el, draw, function () { return qa('.card-mini', list).filter(function (c) { return c.dataset.id === o.id; })[0]; }); return true;
+    }
+    list.addEventListener('click', press);
+    list.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.title, .take-out') && press(e)) e.preventDefault(); });
+    pane('new');
+    return function (id) {   // the agent on the page changed, or got its first save
+      if (of === id && id) return; clearTimeout(timer); of = id || null; orders = []; open = ''; write(null); pane('new'); if (of) read(true);
+    };
   })();
 
   function slug(text) { return fold(text).replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64); }
@@ -447,7 +551,7 @@
       return readAgents().then(function () {
         if (drift) drift.push('agent/' + id + ': saved here'); else drift = ['agent/' + id + ': saved here'];
         talk.roster(true); drawAgents(); if (draft !== mine) return;
-        draft.id = id; draft.had = Object.keys(data.files).filter(function (n) { return data.files[n]; }); clean = print(); who = id;
+        draft.id = id; draft.had = Object.keys(data.files).filter(function (n) { return data.files[n]; }); clean = print(); who = id; drawOrders(id);
         note('Saved. The agent works with it after the rollout.', true); changed();
         if (isNew) { set(head('builder'), ':scope > .title > .meta', id); show(q(':scope > .switch', head('builder')), true); show(remove, true); history.replaceState({ steps: steps }, '', at('#build=' + id)); }
       });

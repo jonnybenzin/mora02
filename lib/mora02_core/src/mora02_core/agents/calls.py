@@ -58,6 +58,10 @@ def asked(name: str, args: dict) -> str:
     if name == "flow_check":
         spec = args.get("spec")
         return str(spec.get("name") or "") if isinstance(spec, dict) else ""
+    if name == "poem_brief":
+        return ", ".join(f"{k}: {args[k]}" for k in ("topic", "form", "language", "style", "only_today") if k in args)
+    if name == "poem_publish":
+        return str(args.get("title") or "")
     return str(args.get("name") or args.get("run_id") or "")
 
 
@@ -95,18 +99,22 @@ def got(name: str, res: dict) -> str:
         return str(res.get("result") or "")
     if name == "flow_save":
         return "saved"
+    if name == "poem_brief":
+        return "changed: " + ", ".join(res["changed"]) if res.get("changed") else "read"
+    if name == "poem_publish":
+        return "published" if res.get("published") else "sent back: " + "; ".join(map(str, res.get("problems") or []))
     return ""
 
 
 def record(tool: str, *, agent: str = "", what: str = "", result: str = "",
-           ok: bool = True, ms: int | None = None) -> None:
-    """Append one call. Never raises."""
+           ok: bool = True, ms: int | None = None, made: dict | None = None) -> None:
+    """Append one call. Never raises. `made`: what came of it that a person may open."""
     folder = _dir()
     if folder is None:
         return
     now = datetime.now(timezone.utc)
     line = {"ts": now.isoformat(timespec="seconds"), "tool": tool, "agent": agent,
-            "asked": _short(what, ASKED_MAX), "got": _short(result, GOT_MAX), "ok": bool(ok), "ms": ms}
+            "asked": _short(what, ASKED_MAX), "got": _short(result, GOT_MAX), "ok": bool(ok), "ms": ms, **({"made": made} if made else {})}
     try:
         folder.mkdir(parents=True, exist_ok=True)
         with open(folder / f"tool-calls-{now:%Y-%m}.jsonl", "a", encoding="utf-8") as fh:
@@ -115,14 +123,24 @@ def record(tool: str, *, agent: str = "", what: str = "", result: str = "",
         pass
 
 
-def recent(tool: str, limit: int = 12) -> dict:
-    """The newest calls of one tool, newest first, and how many there were in
-    the files looked at (this month and the one before)."""
+def made(name: str, res: dict) -> dict | None:
+    """What a call has made, as a pointer: the thing itself stays where it lies, and may be gone."""
+    if name == "poem_publish" and res.get("published"):
+        return {"kind": "poem", "id": str(res["name"])}
+    if name == "flow_run" and res.get("run_id"):
+        return {"kind": "run", "id": str(res["run_id"])}
+    return None
+
+
+def outputs(agent: str) -> list[dict]:
+    """All calls of one agent that made something, newest first (this month and the one before)."""
+    return [c for c in _lines() if c.get("agent") == agent and isinstance(c.get("made"), dict)][::-1]
+
+
+def _lines() -> list[dict]:
     folder = _dir()
     out: list[dict] = []
-    if folder is None or not folder.is_dir():
-        return {"calls": [], "count": 0}
-    for path in sorted(folder.glob("tool-calls-*.jsonl"))[-2:]:
+    for path in sorted(folder.glob("tool-calls-*.jsonl"))[-2:] if folder else []:
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
@@ -132,6 +150,13 @@ def recent(tool: str, limit: int = 12) -> dict:
                 c = json.loads(raw)
             except ValueError:
                 continue   # a line cut off by a crash costs itself, not the rest
-            if isinstance(c, dict) and c.get("tool") == tool:
+            if isinstance(c, dict):
                 out.append(c)
+    return out
+
+
+def recent(tool: str, limit: int = 12) -> dict:
+    """The newest calls of one tool, newest first, and how many there were in
+    the files looked at (this month and the one before)."""
+    out = [c for c in _lines() if c.get("tool") == tool]
     return {"calls": out[::-1][:max(1, limit)], "count": len(out)}

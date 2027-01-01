@@ -75,12 +75,13 @@ import os
 import re
 import time
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import APIRouter, Request, Response
 
-from mora02_core import web
+from mora02_core import poetry, web
 from mora02_core.agents import calls
 from mora02_core.agents.store import LIMIT_DEFAULTS
 from mora02_core._common import get_logger
@@ -687,6 +688,49 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "poem_brief",
+        "description": (
+            "The person's lasting wishes for the poems. Before you write a poem, "
+            "call it WITHOUT arguments: that reads them. Where the brief is silent, "
+            "your own instructions decide; never copy those into it. Pass a field "
+            "only when the person asks for a change that is to last, in their "
+            "words; the others stay. A wish for one poem does not belong here."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string",
+                          "description": "What the poems are about. An empty string takes the wish back."},
+                "form": {"type": "string", "description": "Which kind of poem. An empty string takes the wish back."},
+                "language": {"type": "string", "description": "The language of the poems. An empty string takes the wish back."},
+                "style": {"type": "string",
+                          "description": "How they should sound. An empty string takes the wish back."},
+                "only_today": {"type": "boolean",
+                               "description": "true when the person said it is for today only; tomorrow "
+                                              "the earlier wishes hold again."},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "poem_publish",
+        "description": (
+            "Puts a finished poem on the poetry page, just as it is given. If it "
+            "answers with problems, nothing was published: correct what they name "
+            "and call it again."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "The title and nothing else; an empty string if the poem has none."},
+                "poem": {"type": "string",
+                         "description": "The poem without its title, one line of verse per line, an "
+                                        "empty line between stanzas."},
+            },
+            "required": ["title", "poem"],
+        },
+    },
+    {
         "name": "web_search",
         "description": (
             "Use this to search the web whenever a question needs information "
@@ -955,6 +999,37 @@ def _flow_save(name: str, spec: dict, overwrite: bool) -> dict:
     log.info("flow saved by an agent: %s (%d steps)", name, out["steps"])
     out["note"] = f"saved as {name!r}; the person can run it with flow_run or from the builder. Nothing was started."
     return out
+
+
+# Beside each other on purpose, not inside each other: nginx serves final/, so what
+# lies there is public, and the brief is not.
+_POEMS = Path(os.environ.get("POETRY_DIR", "/data/final/poetry"))
+_POEM_BRIEF = Path(os.environ.get("POETRY_BRIEF", "/data/poetry/brief.json"))
+
+
+def _poem_brief(args: dict) -> dict:
+    changes = {k: args[k] for k in poetry.BRIEF if isinstance(args.get(k), str)}
+    try:
+        brief = (poetry.change_brief(_POEM_BRIEF, changes, only_today=args.get("only_today") is True)
+                 if changes else poetry.read_brief(_POEM_BRIEF))
+    except ValueError as e:
+        return {"error": str(e)}
+    # Only what was asked for: a field that says "free" is read as an answer.
+    out = {"brief": {k: v for k, v in brief.items() if v}, "note": "What is not in the brief is up to your own instructions."}
+    if changes:
+        out["changed"] = sorted(changes)
+    return out
+
+
+def _poem_publish(title: str, text: str, by: str = "") -> dict:
+    poem = {"title": " ".join(title.split()), "stanzas": poetry.stanzas(text), "by": by}
+    wrong = poetry.problems(poem)
+    if wrong:
+        return {"published": False, "problems": wrong}
+    name = poetry.keep(_POEMS, poem)
+    log.info("poem published by an agent: %s", name)
+    return {"published": True, "name": name, "title": poem["title"],
+            "lines": sum(len(s) for s in poem["stanzas"]), "note": "It is on the poetry page. Nothing more to do."}
 
 
 async def _flows_list() -> dict:
@@ -1251,6 +1326,14 @@ async def _call(name: str, arguments: dict) -> dict:
             return {"error": "flow_save needs 'spec': the whole flow as an object"}
         return await asyncio.to_thread(
             _flow_save, _text(arguments, "name"), spec, bool(arguments.get("overwrite")))
+    if name == "poem_brief":
+        return await asyncio.to_thread(_poem_brief, arguments)
+    if name == "poem_publish":
+        title, text = _text(arguments, "title"), _text(arguments, "poem")
+        if not text:
+            return {"error": "poem_publish needs the 'poem' as text"}
+        from agents import writing_model   # here, for agents.py imports this module
+        return await asyncio.to_thread(_poem_publish, title, text, await writing_model(_AGENT))
     if name == "notes_review":
         global _REVIEWED
         _REVIEWED = time.time()
@@ -1452,7 +1535,7 @@ async def _record(name: str, args: dict, result: dict, began: float) -> None:
         ms = int((time.monotonic() - began) * 1000)
         await asyncio.to_thread(
             calls.record, str(name), agent=_AGENT, what=calls.asked(name, args),
-            result=calls.got(name, result), ok=not result.get("error"), ms=ms)
+            result=calls.got(name, result), ok=not result.get("error"), ms=ms, made=calls.made(name, result))
     except Exception as e:
         log.warning("call of %s not recorded: %s: %s", name, type(e).__name__, e)
 

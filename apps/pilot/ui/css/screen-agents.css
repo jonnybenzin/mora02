@@ -25,6 +25,7 @@ body[data-screen="agents"]:not(#_) .content[data-view="chat"] .aside {
   flex: none; position: sticky; top: 0; /* counted from the padding, which is the header's height */
   align-self: flex-start; max-height: calc(100dvh - var(--shell-header-h, 80px) - 16px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent;
 }
+body[data-screen="agents"]:not(#_) .aside .entry.output + .label { margin-top: var(--space-016); }   /* the outputs end, the conversations begin */
 body[data-screen="agents"]:not(#_) .aside .nav-text { max-width: 100%; }
 body[data-screen="agents"]:not(#_) .aside .nav-text > .label { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 body[data-screen="agents"]:not(#_) .aside .nav-text[aria-current] > .label { color: var(--ink-primary); }
@@ -85,7 +86,8 @@ body[data-screen="agents"]:not(#_) .take-out { opacity: .5; }
 body[data-screen="agents"]:not(#_) .take-out:is(:hover, :focus-visible) { opacity: 1; }
 body[data-screen="agents"]:not(#_) .order-form > [class^="row-"]:not(.row-textarea-full) { flex-wrap: nowrap; }
 body[data-screen="agents"]:not(#_) .order-form .cell-field { min-width: 0; }
-body[data-screen="agents"]:not(#_) .order-form { opacity: .5; }   /* drawn, not built */
+body[data-screen="agents"]:not(#_) .order-form > .none, body[data-screen="agents"]:not(#_) .order-cards > .none { flex: 1 1 100%; grid-column: 1 / -1; }
+body[data-screen="agents"]:not(#_) .order-cards .actions { flex-wrap: wrap; }
 
 /* the limits: the sliders share the line, a name may take two lines */
 body[data-screen="agents"]:not(#_) .mixers { row-gap: var(--space-016); }

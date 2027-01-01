@@ -445,6 +445,13 @@ async def _loaded_weights() -> str:
     return name[:-5] if name.endswith(".gguf") else name
 
 
+async def writing_model(agent_id: str) -> str:
+    """The model behind the agent whose turn is running: the weights loaded, or the cloud model's
+    name. Empty when nobody can say, which is better than a guess."""
+    model = str((await asyncio.to_thread(_manifest, agent_id)).get("model") or "") if agent_id else ""
+    return await _loaded_weights() if is_local_model(model) else model.rsplit("/", 1)[-1]
+
+
 @router.get("/agent/progress")
 async def get_agent_progress():
     """What the turn currently running has done so far.

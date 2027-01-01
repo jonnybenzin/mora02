@@ -10,6 +10,8 @@ memory release. Everything else is a router this module includes:
     steps.py      the pipeline step verbs (/pipeline/step/{op})
     pipelines.py  run / re-run / resume a flow, the flow library, the runs view
     agents.py     the agent layer
+    orders.py     the clock for the agents' standing orders
+    outputs.py    what an agent has made, for its page
     mcp_tools.py  the MCP surface (a protocol, not an endpoint)
     cost_routes.py  the daily price fetch
     speech.py     TTS and the Chatterbox container
@@ -26,6 +28,8 @@ from agents import router as agents_router
 from cost_routes import router as costs_router
 from mcp_tools import router as mcp_router
 from media import router as media_router
+from orders import clock, router as orders_router
+from outputs import router as outputs_router
 from pipelines import router as pipelines_router
 from speech import router as speech_router
 from steps import router as steps_router
@@ -48,12 +52,15 @@ app = FastAPI(
     title="Mora02 Script Runner",
     description="API for gifer, clipper, typer scripts",
     version=SERVICE_VERSION,
+    lifespan=clock,
 )
 
 app.include_router(media_router)
 app.include_router(steps_router)
 app.include_router(pipelines_router)
 app.include_router(agents_router)
+app.include_router(orders_router)
+app.include_router(outputs_router)
 app.include_router(mcp_router)
 app.include_router(speech_router)
 app.include_router(costs_router)

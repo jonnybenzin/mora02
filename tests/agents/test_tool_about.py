@@ -84,6 +84,24 @@ check("newest first, and no more than asked for",
 with open(next((TMP / "log").glob("*.jsonl")), "a", encoding="utf-8") as fh:
     fh.write('{"tool": "flow_o\n')
 check("a broken line costs only itself", A.get_tool_calls("mora02__flow_ops")["count"] == 30)
+os.environ["MORA02_SCRIPT_RUNNER_DATA"] = str(TMP / "data")
+import outputs as O  # noqa: E402
+M._POEMS = TMP
+M.begin_turn(None, session="s", agent="poet")
+call("poem_publish", {"title": "One", "poem": "I"})
+call("poem_publish", {"title": "", "poem": "x" * 50})
+M.end_turn()
+calls.record("flow_run", agent="poet", what="harbour", made=calls.made("flow_run", {"run_id": "r1"}))
+
+
+async def detail(run_id):
+    return {"steps": [{"step_id": "a", "url": "http://h/comfyui/wip/a.png", "urls": ["http://h/comfyui/wip/a.png", "http://h/comfyui/wip/b.png"], "out": "asset://comfyui/a.png"},
+                      {"step_id": "b", "out": "A text"}, {"step_id": "c", "out": None}]}
+O.pipelines.pipeline_run_detail = detail
+r = asyncio.run(O.get_outputs("poet"))
+check("what an agent made: the files and texts of its runs, its poems, not what was sent back",
+      [x.get("url", x.get("text")) for x in r["outputs"]] == ["http://h/comfyui/wip/a.png", "http://h/comfyui/wip/b.png", "A text", "One\n\nI\n"] and r["next"] is None, r)
+check("and nobody else's", asyncio.run(O.get_outputs("recherche"))["outputs"] == [])
 del os.environ["MORA02_AGENTS_LOCAL_DIR"]
 calls.record("flow_ops")
 check("without a local root nothing is written", calls.recent("flow_ops") == {"calls": [], "count": 0})

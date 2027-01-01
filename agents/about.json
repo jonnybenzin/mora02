@@ -334,6 +334,30 @@
       "touches": [
         "an outside search provider"
       ]
+    },
+    "poem_brief": {
+      "does": "Reads or changes what the next poems should be: topic, form, language and style.",
+      "good_for": "Steering the poet in the chat: \"only sonnets about HTML today\".",
+      "careful": "A change holds for every following poem until you change it again, or until midnight when you say it is for today.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _poem_brief",
+        "lib/mora02_core/src/mora02_core/poetry.py · change_brief"
+      ],
+      "touches": [
+        "the brief for the poems"
+      ]
+    },
+    "poem_publish": {
+      "does": "Checks a poem and puts it on the poetry page.",
+      "good_for": "The last step of an agent that writes poems. The page plays the newest one next.",
+      "careful": "It takes a poem as it is, whatever its form or length. It only turns down words too long for a QR code, and links, addresses and phone numbers. It does not judge whether the poem is good.",
+      "code": [
+        "apps/script-runner/app/mcp_tools.py · _poem_publish",
+        "lib/mora02_core/src/mora02_core/poetry.py · problems, keep"
+      ],
+      "touches": [
+        "the poetry page"
+      ]
     }
   },
   "skills": {

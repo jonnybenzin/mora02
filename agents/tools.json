@@ -124,6 +124,8 @@
     "flow_ops": "read",
     "flow_check": "read",
     "flow_save": "act",
-    "flow_run": "act"
+    "flow_run": "act",
+    "poem_brief": "act",
+    "poem_publish": "act"
   }
 }

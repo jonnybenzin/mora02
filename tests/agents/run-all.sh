@@ -47,6 +47,7 @@ run() {
 
 # free and offline
 run python3 tests/agents/test_builder_store.py
+run python3 tests/agents/test_orders.py
 # source_check imports mcp_tools, which imports FastAPI. The host python has no
 # FastAPI (it is a dependency of the container, not of the machine), so on the
 # host this suite is skipped and SAID to be skipped -- the alternative, a red
@@ -54,6 +55,7 @@ run python3 tests/agents/test_builder_store.py
 if python3 -c "import fastapi" 2>/dev/null; then
     run python3 tests/agents/test_source_check.py
     run python3 tests/agents/test_mcp_input.py
+    run python3 tests/agents/test_poem_tools.py
     run python3 tests/agents/test_flow_author_tools.py
     run python3 tests/agents/test_tool_about.py
 else
