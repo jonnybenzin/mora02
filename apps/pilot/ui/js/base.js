@@ -1464,8 +1464,8 @@ window.edgeDrawer = function (el, how) {
     pulled = 0;
   }
   grip.addEventListener('pointerup', stop); grip.addEventListener('pointercancel', stop);
-  if (icons && 'ResizeObserver' in window) {   // under the last icon; a panel that opens above lies over the drawer and leaves it where it is
-    var under = function () { var last = icons.lastElementChild; if (last && !icons.classList.contains('has-panel-open')) page.style.setProperty('--edge-drawer-top', Math.round(last.getBoundingClientRect().bottom - main.getBoundingClientRect().top + (parseFloat(getComputedStyle(icons).rowGap) || 0)) + 'px'); };
+  if (icons && 'ResizeObserver' in window) {   // under the last icon that shows; a panel that opens above lies over the drawer and leaves it where it is
+    var under = function () { var last = Array.prototype.filter.call(icons.children, function (n) { return n.getClientRects().length; }).pop(); if (last && !icons.classList.contains('has-panel-open')) page.style.setProperty('--edge-drawer-top', Math.round(last.getBoundingClientRect().bottom - main.getBoundingClientRect().top + (parseFloat(getComputedStyle(icons).rowGap) || 0)) + 'px'); };
     var sizes = new ResizeObserver(under), entries = function () { sizes.disconnect(); sizes.observe(main); Array.prototype.forEach.call(icons.children, function (n) { sizes.observe(n); }); under(); };
     new MutationObserver(entries).observe(icons, { childList: true }); entries();
   }

@@ -5,7 +5,9 @@
  * What is typed is looked for twice: at once in what the page holds (title, summary, model),
  * and, when the typing pauses, by the pilot (GET /sessions?q=), which also knows sessions
  * beyond the ones loaded. A row opens its chat as the sidebar's list does. The address keeps
- * what was typed (#q=...), so Back from a chat lands on the same rows. */
+ * what was typed and chosen (#agent=...&q=...), so Back from a chat lands on the same rows.
+ * The pulldown keeps the chats without an agent or the talks with one; for one agent the
+ * pilot also says how its turns went, and a row opens on that agent's own page. */
 (function () {
   if (!document.body || document.body.dataset.screen !== 'sessions') return;
   var LIMIT = 200;   // the most the pilot hands out in one go (chat_archive.listing)
@@ -33,7 +35,7 @@
   var CLAUDE = ['haiku', 'sonnet', 'opus', 'fable'];
   function claude(name) { return CLAUDE.findIndex(function (c) { return name.toLowerCase().indexOf(c) >= 0; }); }
   var agentNames = {};
-  if (window.agentTalk) agentTalk.roster().then(function (list) { list.forEach(function (a) { agentNames[a.id] = a.label; }); if (ready) draw(); }, function () { /* the ids then */ });
+  if (window.agentTalk) agentTalk.roster().then(function (list) { list.forEach(function (a) { agentNames[a.id] = a.label; }); offer(); if (ready) draw(); }, function () { /* the ids then */ });
   function fillBadges(slot, s) {
     var pattern = slot.querySelector('.static-badge'); if (!pattern) return;
     // whose conversation it is, before what answered in it (blue: neither a local nor a cloud model)
@@ -49,12 +51,31 @@
     Array.prototype.slice.call(b.classList).forEach(function (c) { if (c.indexOf('static-badge--') === 0) b.classList.remove(c); });
     b.classList.add('static-badge--' + tone); set(b, '.label', word); return b;
   }
+  var pull = content.querySelector('.headline .select-pulldown'), whose = '', OWN = '-';   // '' all, OWN the chats without an agent, else an agent's id
+  var option = pull && pull.querySelector('.option').cloneNode(true);
+  function of(s) { return !whose || (whose === OWN ? !s.agent : s.agent === whose); }
+  function offer() {   // every agent there is, and those that are gone but left talks
+    if (!pull) return;
+    var ids = Object.keys(agentNames); all.forEach(function (s) { if (s.agent && ids.indexOf(s.agent) < 0) ids.push(s.agent); });
+    if (whose && whose !== OWN && ids.indexOf(whose) < 0) ids.push(whose);
+    ids.sort(function (a, b) { return (agentNames[a] || a).localeCompare(agentNames[b] || b); });
+    var menu = pull.querySelector('.menu'), lit = null; menu.textContent = '';
+    [['', 'All sessions'], [OWN, 'Chats without an agent']].concat(ids.map(function (id) { return [id, agentNames[id] || id]; })).forEach(function (o) {
+      var li = option.cloneNode(true); li.dataset.value = o[0]; li.textContent = o[1]; li.classList.remove('is-selected'); li.setAttribute('aria-selected', 'false'); menu.appendChild(li);
+      if (o[0] === whose) lit = li;
+    });
+    window.selectPulldownSet(pull, lit);
+  }
+  function span(n) { return n < 90 ? n + ' s' : Math.round(n / 60) + ' min'; }
   function rowOf(s) {
     var el = row.cloneNode(true), badge = el.querySelector('.badge'), said = [];
     el.dataset.sid = s.session_id; el.tabIndex = 0; el.setAttribute('role', 'link');
     set(el, ':scope > .title', s.title || 'New chat');
     if (s.summary) said.push(s.summary);
     if (s.messages) said.push(s.messages + (s.messages === 1 ? ' message' : ' messages'));
+    if (s.seconds) said.push(span(s.seconds));
+    if ((s.tools || []).length) said.push(s.tools.length + (s.tools.length === 1 ? ' tool' : ' tools'));
+    if (s.last_failed) said.push('failed');
     if (s.cost_usd) said.push('$' + s.cost_usd.toFixed(s.cost_usd < 0.01 ? 4 : 2));
     set(el, ':scope > .text', said.join(' · '));
     set(el, ':scope > .meta', when(s.updated_at || s.started_at));
@@ -68,6 +89,7 @@
   function draw() {
     var ws = words(), theirs = found && found.q === field.value.trim() ? found.ids : null;
     var shown = all.filter(function (s) {
+      if (!of(s)) return false;
       if (!ws.length || (theirs && theirs[s.session_id])) return true;
       var hay = fold([s.title, s.summary, s.model, s.models, s.agent, agentNames[s.agent]].join(' '));
       return ws.every(function (w) { return hay.indexOf(w) >= 0; });
@@ -80,15 +102,15 @@
       if (slot.firstElementChild) widest = Math.max(widest, slot.lastElementChild.getBoundingClientRect().right - slot.firstElementChild.getBoundingClientRect().left);
     });
     list.style.setProperty('--badges', Math.ceil(widest) + 'px');
-    say(failed || (!ready ? 'Loading …' : shown.length ? '' : ws.length ? 'No session matches “' + field.value.trim() + '”.' : 'No sessions yet. A chat is kept here once something was said in it.'));
+    say(failed || (!ready ? 'Loading …' : shown.length ? '' : ws.length ? 'No session matches “' + field.value.trim() + '”.' : whose && whose !== OWN ? 'No talks with ' + (agentNames[whose] || whose) + ' yet.' : 'No sessions yet. A chat is kept here once something was said in it.'));
   }
   function read(q) {
-    return fetch(API_BASE + '/sessions?limit=' + LIMIT + (q ? '&q=' + encodeURIComponent(q) : ''))
+    return fetch(API_BASE + '/sessions?limit=' + LIMIT + (q ? '&q=' + encodeURIComponent(q) : '') + (whose && whose !== OWN ? '&agent=' + encodeURIComponent(whose) : ''))
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status); return (d.sessions || []).filter(function (s) { return s.session_id; }); }); });
   }
   function take(rows) {   // new ones join, the order stays: last written to first
-    var known = {}; all.forEach(function (s) { known[s.session_id] = true; });
-    all = all.concat(rows.filter(function (s) { return !known[s.session_id]; }));
+    var known = {}; all.forEach(function (s) { known[s.session_id] = s; });
+    rows.forEach(function (s) { if (known[s.session_id]) Object.assign(known[s.session_id], s); else all.push(s); });   // asked for one agent a row says more
     all.sort(function (a, b) { return (Date.parse(b.updated_at || b.started_at) || 0) - (Date.parse(a.updated_at || a.started_at) || 0); });
   }
   function ask() {
@@ -98,8 +120,11 @@
       take(rows); found = { q: q, ids: {} }; rows.forEach(function (s) { found.ids[s.session_id] = true; }); draw();
     }, function () { /* what the page holds is still sifted */ });
   }
-  function keep() { try { history.replaceState(null, '', location.pathname + location.search + (field.value.trim() ? '#q=' + encodeURIComponent(field.value.trim()) : '')); } catch (e) { /* the address stays */ } }
+  function keep() {
+    var bits = []; if (whose) bits.push('agent=' + encodeURIComponent(whose)); if (field.value.trim()) bits.push('q=' + encodeURIComponent(field.value.trim()));
+    try { history.replaceState(null, '', location.pathname + location.search + (bits.length ? '#' + bits.join('&') : '')); } catch (e) { /* the address stays */ } }
   function open(el) {
+    if (whose && whose !== OWN) { location.href = new URL('next/agents.html#agent=' + encodeURIComponent(whose) + '&session=' + encodeURIComponent(el.dataset.sid), document.baseURI).href; return; }
     try { sessionStorage.setItem('pilot_next_sid', el.dataset.sid); } catch (e) { /* the chat then starts a new one */ }
     location.href = new URL('next/chat.html', document.baseURI).href;
   }
@@ -129,9 +154,19 @@
     else location.href = new URL('next/chat.html', document.baseURI).href;
   });
 
+  if (pull) {
+    pull.querySelector('.field').setAttribute('aria-label', 'Whose sessions');
+    pull.addEventListener('pulldown-change', function (e) {
+      whose = e.detail.value; turn++; found = null; ready = false; failed = ''; keep(); draw(); var mine = whose;
+      read('').then(function (rows) { if (mine !== whose) return; ready = true; take(rows); draw(); if (field.value.trim()) ask(); },
+        function (err) { if (mine !== whose) return; ready = true; failed = 'The sessions could not be read (' + err.message + ').'; draw(); });
+    });
+  }
+  var from = /[#&]agent=([^&]*)/.exec(location.hash); if (from) { try { whose = decodeURIComponent(from[1]); } catch (e) { /* not ours */ } }
+  offer();
   var kept = /[#&]q=([^&]*)/.exec(location.hash);
   if (kept) { try { field.value = decodeURIComponent(kept[1]); } catch (e) { /* not ours */ } }
   draw();
-  read('').then(function (rows) { ready = true; take(rows); draw(); if (field.value.trim()) ask(); },
+  read('').then(function (rows) { ready = true; take(rows); offer(); draw(); if (field.value.trim()) ask(); },
     function (err) { failed = 'The sessions could not be read (' + err.message + ').'; draw(); });
 })();

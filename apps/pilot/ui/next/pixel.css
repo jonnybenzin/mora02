@@ -78,6 +78,7 @@ body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body >
   column-gap: var(--space-016);
   align-items: flex-start;
   justify-content: space-between;
+  min-height: auto;
   align-self: stretch;
 }
 body[data-screen="pixel"][data-state="default"] > .page > .main > .row > .body > .content > .studio > .board > .rows > .row > .col {

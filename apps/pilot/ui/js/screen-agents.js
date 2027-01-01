@@ -168,8 +168,7 @@
 
   /* ---- talking to one ---- */
   var T = window.chatThread(q('.chat-thread', view.chat), { scroller: view.chat, harmless: window.assetView && window.assetView.harmless });
-  var composer = q('.chat-composer', view.chat), line = q('.field textarea', composer), aside = q('.aside', view.chat), entry = q('.entry', aside).cloneNode(true);
-  qa('.entry', aside).forEach(function (e) { e.remove(); });
+  var composer = q('.chat-composer', view.chat), line = q('.field textarea', composer);
   [q('.suggestions', composer), q('.hint', composer)].forEach(function (n) { if (n) n.remove(); });   // commands belong to the chat
   qa('.actions .trigger', composer).forEach(function (t) { if (t.getAttribute('aria-label') !== 'send') t.style.visibility = 'hidden'; });
   var who = '', sid = '', busy = false, turn = 0;
@@ -185,7 +184,7 @@
     var same = who === id && sid === (session || '') && body.dataset.view === 'chat'; who = id; headAgent('chat', a);
     line.setAttribute('placeholder', a.active ? 'Message ' + a.label + ' …' : a.label + ' is switched off'); line.disabled = !a.active;
     if (!same) sid = session || '';
-    drawTalks(); view_('chat'); if (same) return;
+    view_('chat'); if (same) return;
     readOutputs();
     var mine = ++turn; busy = false; T.clear();
     if (!sid) { empty(a); if (a.active) line.focus(); return; }
@@ -208,7 +207,7 @@
     var a = agentOf(who); busy = true; el = el || T.answer(a.label);
     talk.follow(T, el, sid, here(mine)).then(function (stood) {
       if (!stood) return;
-      busy = false; readOutputs(); readTalks().then(drawTalks); if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();
+      busy = false; readOutputs(); readTalks(); if (window.sidebarSessionsRefresh) window.sidebarSessionsRefresh();
     });
   }
   function tell(text) {
@@ -219,7 +218,7 @@
       return talk.ask(s, a.id, text).then(function () {
         if (mine !== turn) return;
         if (!sid) { sid = s; history.replaceState({ steps: steps }, '', at('#agent=' + a.id + '&session=' + s)); }
-        attend(mine, el); readTalks().then(drawTalks);
+        attend(mine, el); readTalks();
       });
     }).catch(function (err) { if (mine === turn) { busy = false; T.set(el, '**Error:** ' + err.message, true); } });
   }
@@ -227,51 +226,60 @@
     var text = (e.detail && e.detail.text) || ''; if (busy || !text.trim()) return;   // what was typed stays while the agent is at it
     line.value = ''; line.dispatchEvent(new Event('input', { bubbles: true })); tell(text);
   });
-  button(head('chat'), 'new conversation').addEventListener('click', function () { if (sid) go('#agent=' + who); else line.focus(); });
-  function drawTalks() {   // beside the thread: every conversation with this agent, the log of its work
-    qa('.entry:not(.output), .none', aside).forEach(function (e) { e.remove(); });
-    var mine = talks.filter(function (s) { return s.agent === who; });
-    mine.forEach(function (s) {
-      var el = entry.cloneNode(true), a = q('.nav-text', el), bits = [when(s.updated_at)];
-      set(a, '.label', s.title); a.setAttribute('href', at('#agent=' + who + '&session=' + s.session_id));
-      if (s.session_id === sid) a.setAttribute('aria-current', 'page');
-      if (s.busy) bits.push('working'); else if (s.seconds) bits.push(talk.span(s.seconds));
-      if ((s.tools || []).length) bits.push(count(s.tools.length, 'tool')); if (s.last_failed) bits.push('failed');
-      set(el, '.meta', bits.join(' · ')); el.title = (s.tools || []).map(plain).join(', '); aside.appendChild(el);
+  // the two triggers of the header, as they are drawn: what was said before, and a new one
+  var said = qa('.action > .trigger', head('chat'));
+  said[0].addEventListener('click', function () { location.href = new URL('next/sessions.html#agent=' + encodeURIComponent(who), document.baseURI).href; });
+  said[1].addEventListener('click', function () { if (sid) go('#agent=' + who); else line.focus(); });
+
+  /* What the agent has made: a panel of the icon column, as the bucket is one, so it lies over
+   * the page and the thread keeps its middle. Its icon is there only in the conversation
+   * (css/screen-agents.css); the column is one for all views and is compiled from the first. An
+   * entry opens as every asset does: in the overlay, the arrows lead to the next one. */
+  var made = [], further = null, madeBy = '', madeRead = false, OUTPUTS_ICON = 'copy';   // a stand-in until the icon is drawn
+  var column = q('.page > .main > .row > .iconsright'), panel = null;
+  if (column) {
+    var opener = document.createElement('button'); opener.type = 'button'; opener.className = 'prim-reset trigger trigger--iconbox'; opener.setAttribute('aria-label', 'outputs');
+    opener.innerHTML = '<svg class="ico" aria-hidden="true"><use href="icons/icons.svg#' + OUTPUTS_ICON + '"/></svg>'; column.appendChild(opener);
+    panel = window.iconPanel('outputs');
+    column.addEventListener('click', function (e) {
+      if (e.target.closest('.trigger[aria-label="outputs"]')) { openOutputs(); return; }
+      if (e.target.closest('.sidebar-outputs > .header')) { panel.close(); return; }
+      if (e.target.closest('.sidebar-outputs > .actions > .trigger')) { readOutputs(true); return; }
+      pickOutput(e);
     });
-    if (!mine.length) { var p = document.createElement('p'); p.className = 'none typo-small'; p.textContent = 'None yet.'; aside.appendChild(p); }
+    column.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('.sidebar-outputs .list-row')) pickOutput(e); });
   }
-  /* What it has made stands above the conversations, and opens as every asset does: in the
-   * overlay, the arrows lead to the next one. */
-  var made = [], further = null, madeBy = '';
+  function pickOutput(e) { var row = e.target.closest('.sidebar-outputs .list-row[data-index]'); if (row) window.assetView.open(made.map(function (x) { return x.asset; }), +row.dataset.index); }
+  function openOutputs() {
+    window.drawnDoc().then(function (doc) {
+      var drawn = doc.querySelector('.sidebar-outputs'); if (!drawn) return;
+      var el = window.drawnWidth(drawn).cloneNode(true), none = document.createElement('p'); none.className = 'none typo-small'; q('.sections', el).appendChild(none);
+      fillOutputs(el); panel.put(el); readOutputs();
+    });
+  }
+  function fillOutputs(el) {
+    window.drawnRows(q('.list', el), made, function (row, m, i) {
+      set(row, '.title', m.title); set(row, '.meta', when(m.at)); row.dataset.index = i; row.tabIndex = 0; row.setAttribute('role', 'button');
+    });
+    var none = q('.none', el); none.textContent = madeRead ? 'Nothing made yet.' : 'Loading …'; show(none, !made.length); show(q('.actions', el), further != null);
+  }
+  function drawOutputs() { var el = panel && panel.isOpen() && panel.shown(); if (el) { fillOutputs(el); panel.fit(); } }
   function readOutputs(more) {
-    var id = who; if (madeBy !== id) { made = []; further = null; madeBy = id; drawOutputs(); }
+    var id = who; if (madeBy !== id) { made = []; further = null; madeRead = false; madeBy = id; drawOutputs(); }
     return json('/sr/agents/' + encodeURIComponent(id) + '/outputs?limit=6&skip=' + (more ? further : 0)).then(function (d) {
       if (who !== id) return;
       var got = (d.outputs || []).map(function (o) {
         var a = o.url ? window.assetView.fromUrl(o.url) : { name: '', path: '', url: '', kind: 'txt', store: plain(o.tool), text: o.text }; if (!a) return null;
         a.time = a.time || o.at; return { asset: a, title: o.title || window.assetView.title(a), at: o.at };
       }).filter(Boolean);
-      made = more ? made.concat(got) : got; further = d.next; drawOutputs();
-    }, function () { /* without them the page is as before */ });
-  }
-  function drawOutputs() {
-    qa('.output', aside).forEach(function (e) { e.remove(); }); if (!made.length) return;
-    var first = aside.firstChild, title = first.cloneNode(true); title.textContent = 'Outputs'; title.classList.add('output'); aside.insertBefore(title, first);
-    function line(words, meta, run) {
-      var el = entry.cloneNode(true), link = q('.nav-text', el); el.classList.add('output'); set(link, '.label', words);
-      if (meta) set(el, '.meta', meta); else q('.meta', el).remove();
-      link.setAttribute('href', location.href); link.setAttribute('role', 'button');
-      link.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); run(); }); aside.insertBefore(el, first);
-    }
-    made.forEach(function (m, i) { line(m.title, when(m.at), function () { window.assetView.open(made.map(function (x) { return x.asset; }), i); }); });
-    if (further != null) line('Show more', '', function () { readOutputs(true); });
+      made = more ? made.concat(got) : got; further = d.next; madeRead = true; drawOutputs();
+    }, function () { if (who === id) { madeRead = true; drawOutputs(); } });
   }
   window.addEventListener('focus', function () { if (body.dataset.view === 'chat' && who) readOutputs(); });   // it works by the clock too
 
   /* ---- the builder ---- */
   var B = view.builder, blocks = qa('.block', B), block = {}; ['agent', 'prompt', 'orders', 'skills', 'tools', 'limits'].forEach(function (n, i) { block[n] = blocks[i]; });
-  var cardOf = { medium: q('.card-mini--medium', block.tools).cloneNode(true), large: q('.card-mini--large', block.skills).cloneNode(true), offer: q('.card-mini--offer', B).cloneNode(true) }, drawer = q('.sidebar-vocab', B), state = q('.board > .state', B), stateNote = q('.note', state), rollout = button(state, 'roll out');
+  var cardOf = { medium: q('.card-mini--medium', block.tools).cloneNode(true), large: q('.card-mini--large', block.skills).cloneNode(true), offer: q('.card-mini--offer', B).cloneNode(true) }, drawer = q('.sidebar-vocab', B), state = q('.board > .state', B), stateNote = q('.note', state), rollout = q('.action > .tone-blue', head('builder'));   // beside Save, there while something waits for it
   var areas = qa('textarea', block.agent), what = areas[0], opening = areas[1], toggles = qa('.toggle-input', block.agent), down = q('.select-pulldown', block.agent), option = q('.option', down).cloneNode(true);
   var soul = q('textarea', block.prompt), shared = q('.shared', block.prompt), chips = qa('.select-chip', block.prompt), soulRow = q('.row-textarea-full', block.prompt);
   var title = q('.input-title-field', head('builder')), saver = button(head('builder'), 'save'), remove = button(q('.end', B), 'delete agent');
@@ -671,7 +679,8 @@
   function at(hash) { return location.pathname + location.search + hash; }   // <base href="../"> would send a bare # elsewhere
   function place(key) { var m = new RegExp('^#' + key + '=([^&]*)').exec(location.hash); return m ? decodeURIComponent(m[1]) : ''; }
   function view_(v) {
-    var was = body.dataset.view; window.viewTurn(v);
+    var was = body.dataset.view; if (v !== 'chat' && panel && panel.isOpen()) panel.close();
+    window.viewTurn(v);
     qa('.header > .switch .select-switch-option').forEach(function (k) { if (k.dataset.value === v && window.selectSwitchChoose) window.selectSwitchChoose(k); });
     qa('.view-tab', view[v]).forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.value === v)); });
     if (window.viewTabsPlace) window.viewTabsPlace(false);

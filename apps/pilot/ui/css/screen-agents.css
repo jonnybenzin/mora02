@@ -14,21 +14,18 @@ body[data-screen="agents"]:not(#_) .card-teaser .text.last { opacity: .7; white-
 
 body[data-screen="agents"]:not(#_) .card-teaser .text { height: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
-/* the conversation: the thread moves, what one writes in and the list beside it stay */
+/* the conversation: the thread moves, what one writes in stays */
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] { padding-bottom: 0; }
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] .talk { min-width: 0; max-width: 760px; margin-inline: auto; min-height: calc(100dvh - var(--shell-header-h, 80px)); }
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] .chat-thread { flex: 1 0 auto; height: auto; }
 body[data-screen="agents"]:not(#_) .content[data-view="chat"] .chat-composer { position: sticky; bottom: 0; z-index: 2; background: color-mix(in srgb, #000 40%, var(--surface-page)); margin-bottom: var(--space-016); }
 body[data-screen="agents"][data-view="chat"]:not(#_) .body > .footer, body[data-screen="agents"][data-view="builder"]:not(#_) .body > .footer { display: none; }
 body[data-screen="agents"]:not(#_) .chat-thread > .lead { margin: 0; color: var(--ink-secondary); }
-body[data-screen="agents"]:not(#_) .content[data-view="chat"] .aside {
-  flex: none; position: sticky; top: 0; /* counted from the padding, which is the header's height */
-  align-self: flex-start; max-height: calc(100dvh - var(--shell-header-h, 80px) - 16px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-muted) transparent;
-}
-body[data-screen="agents"]:not(#_) .aside .entry.output + .label { margin-top: var(--space-016); }   /* the outputs end, the conversations begin */
-body[data-screen="agents"]:not(#_) .aside .nav-text { max-width: 100%; }
-body[data-screen="agents"]:not(#_) .aside .nav-text > .label { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
-body[data-screen="agents"]:not(#_) .aside .nav-text[aria-current] > .label { color: var(--ink-primary); }
+/* what the agent has made belongs to the conversation: no icon for it in the other views */
+body[data-screen="agents"]:not([data-view="chat"]) .iconsright > .trigger[aria-label="outputs"] { display: none; }
+.sidebar-outputs .list-row { cursor: pointer; }
+.sidebar-outputs .list-row:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: -2px; }
+body[data-screen="agents"]:not(#_) .sidebar-outputs .none { margin: 0 var(--space-012); color: var(--ink-secondary); }
 
 /* the builder */
 body[data-screen="agents"]:not(#_) .blocks { min-width: 0; }
@@ -53,12 +50,11 @@ body[data-screen="agents"]:not(#_) .blocks { container-type: inline-size; }
 
 body[data-screen="agents"]:not(#_) .block .select-chip-row { flex-wrap: wrap; width: 100%; max-width: none; height: auto; }
 
-/* the drawer belongs to the builder; the page makes room for it */
+/* the drawer belongs to the builder; the content makes room for it, the header does not: its
+   switch stands in the middle of the page whatever the columns below do (user 2027-01-01) */
 body[data-screen="agents"]:not([data-view="builder"]) .edge-drawer { display: none; }
 body[data-screen="agents"]:not(#_) .content[data-view="builder"] { padding-right: var(--edge-drawer-w); transition: padding-right var(--motion-base); }
 body[data-screen="agents"][data-drawer="closed"]:not(#_) .content[data-view="builder"] { padding-right: var(--edge-drawer-rail); }
-body[data-screen="agents"]:not(#_) .header[data-view="builder"] { transition: padding-right var(--motion-base); padding-right: calc(var(--space-040) + var(--edge-drawer-w) - var(--edge-drawer-rail)); }
-body[data-screen="agents"][data-drawer="closed"]:not(#_) .header[data-view="builder"] { padding-right: var(--space-040); }
 body[data-screen="agents"]:not(#_) .edge-drawer .card-mini--offer { flex: 1 1 100%; width: auto; min-width: 0; }
 
 /* side by side while there is room (two texts from about 500 px on), under one another below that */

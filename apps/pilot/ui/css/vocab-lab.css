@@ -116,15 +116,9 @@ body:not([data-view="builder"]) .lab--hosted > .lab-vocabs { display: none; }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .content.lab-canvas { transition: padding-right var(--motion-base); }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=open] > .content.lab-canvas { padding-right: var(--lab-vocabs-w); }
 body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=closed] > .content.lab-canvas { padding-right: var(--lab-rail-w); }
-/* the switch stands in the middle of the same room the chain is centred in: the header
-   ends at the icon column, the room at the sidebar's left edge. The header's own drawn
-   padding (space.040, the same on both sides) stays inside that room, so the three drawn
-   columns - title, switch, action - are as wide as each other and the switch is over the chain */
-body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted > .header { transition: padding-right var(--motion-base);
-  padding-right: calc(var(--space-040) + max(0px, var(--lab-vocabs-w) + var(--lab-scrollbar-w) - var(--shell-icons-w, 0px))); }
-body.screen[data-view="builder"] .page > .main > .row > .body.lab--hosted[data-vocabs=closed] > .header {
-  padding-right: calc(var(--space-040) + max(0px, var(--lab-rail-w) + var(--lab-scrollbar-w) - var(--shell-icons-w, 0px))); }
-.lab--hosted.is-resizing > .header, .lab--hosted.is-resizing > .content { transition: none !important; }
+/* The header does not make room: its switch stands in the middle of the page whatever the
+   columns below do, so it does not move between Builder and Runner (user 2027-01-01). */
+.lab--hosted.is-resizing > .content { transition: none !important; }
 /* The frame of the drawn sample steps, where it also holds the flow's description: the
    samples are out, the description stays above the chain. The frame is drawn at a fixed
    height that fitted the samples' first row; here it is as high as what is left in it.

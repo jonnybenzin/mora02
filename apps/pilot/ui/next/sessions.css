@@ -53,6 +53,10 @@ body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .bod
   width: 252px;
   height: 50px;
 }
+body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .headline > .select-pulldown {
+  min-width: 0;
+  width: 217px;
+}
 body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .copy {
   margin-bottom: var(--space-016);
   display: none;

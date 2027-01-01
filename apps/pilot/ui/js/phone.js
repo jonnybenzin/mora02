@@ -25,7 +25,7 @@
   var sidebar = page.querySelector(':scope > .sidebar'), bodyBox = page.querySelector(':scope > .main > .row > .body'), icons = page.querySelector(':scope > .main > .row > .iconsright');
   var bar, left, rights = {}, add, remove, side = '', what = '';
 
-  var FACES = { steps: 'vocab' };   // where the icon is not called as the entry
+  var FACES = { steps: 'vocab', outputs: 'copy' };   // where the icon is not called as the entry
 
   function on() { return root.classList.contains('is-phone'); }
   function icon(name) { return '<svg class="ico" aria-hidden="true"><use href="icons/icons.svg#' + name + '"/></svg>'; }
@@ -48,13 +48,14 @@
     var group = document.createElement('div'); group.className = 'phone-icons';
     bar.append(left, logo, group);
     var names = icons ? Array.prototype.map.call(icons.querySelectorAll(':scope > .trigger'), function (t) { return t.getAttribute('aria-label'); }) : [];
+    if (document.body.dataset.screen === 'agents' && names.indexOf('outputs') < 0) names.push('outputs');   // js/screen-agents.js puts it into the column
     names.concat('steps').forEach(function (name) {
       rights[name] = button('phone-' + name, FACES[name] || name, name, function () { go(what === name ? '' : name); });
       group.appendChild(rights[name]);
     });
     document.body.insertBefore(bar, page);
   }
-  var PANELS = { bucket: 1, inbox: 1, feedback: 1 };
+  var PANELS = { bucket: 1, inbox: 1, feedback: 1, outputs: 1 };
 
   /* The menu, one of the panels, or the page. What is out of sight is out of reach too
      (css: visibility), so the focus goes with the page. */
@@ -87,7 +88,7 @@
     if (bodyBox.dataset.vocabs === 'closed') bodyBox.dataset.vocabs = 'open';
   }
   // the steps belong to a builder that is being built in
-  function offer() { rights.steps.hidden = document.body.dataset.view !== 'builder' || bodyBox.dataset.run === 'on' || !bodyBox.querySelector('.edge-drawer, .lab-vocabs'); }
+  function offer() { if (rights.outputs) rights.outputs.hidden = document.body.dataset.view !== 'chat'; rights.steps.hidden = document.body.dataset.view !== 'builder' || bodyBox.dataset.run === 'on' || !bodyBox.querySelector('.edge-drawer, .lab-vocabs'); }
 
   // the bucket holds something, a run waits in the inbox: the drawn dot, on the bar's icon as well
   function dot() {

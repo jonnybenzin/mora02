@@ -3,8 +3,8 @@
 
 
 /* ground: what Penpot means by a layer, for every type of this file and all it holds */
-:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .command-header, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .overlay-list, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab),
-:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .command-header, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .overlay-list, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-vocab, .stage, .vocab) * {
+:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .command-header, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .overlay-list, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-outputs, .sidebar-vocab, .stage, .vocab),
+:where(.asset-detail, .card-media, .card-mini, .card-pixel, .card-teaser, .card-tile, .chat-answer, .chat-composer, .chat-thread, .chat-user, .command-header, .form, .gate, .list, .list-row, .llm-switcher, .notify, .overlay-asset, .overlay-list, .page, .row-check-fourth, .row-color-double, .row-drop-fourth, .row-drop-full, .row-error, .row-filter-full, .row-list-full, .row-mixer-many, .row-pair-fourth, .row-preview-full, .row-pulldown-half, .row-pulldown-third, .row-radio-fourth, .row-select-switch-fourth, .row-selectchip-fourth, .row-slider-many, .row-slider-third, .row-source-fourth, .row-source-half, .row-text-fourth, .row-text-half, .row-text-third, .row-textarea-fourth, .row-textarea-full, .row-toggle-double, .row-toggle-half, .row-toggle-tripple, .row-trigger-fourth, .row-trigger-fourth-compact, .row-trigger-full_compact, .row-value-double, .row-value-half, .row-value-tripple, .setting-row, .setting-values, .sidebar, .sidebar-bucket, .sidebar-feedback, .sidebar-inbox, .sidebar-outputs, .sidebar-vocab, .stage, .vocab) * {
   box-sizing: border-box;
   min-width: 0;
   flex: 0 0 auto;
@@ -85,7 +85,7 @@
   position: relative;
 }
 .page > .main > .row > .body > .header {
-  padding: var(--space-004) var(--space-040);
+  padding: var(--space-004) var(--space-032);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -321,6 +321,73 @@
 }
 .sidebar--collapsed > .collapse > .trigger {
   --mark-turn: 180deg;
+}
+
+/* sidebar-outputs */
+/* from sidebar-outputs.default */
+.sidebar-outputs {
+  background: var(--surface-panel);
+  padding-top: var(--space-012);
+  padding-bottom: var(--space-012);
+  border-top-left-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: start;
+}
+.sidebar-outputs > .header {
+  margin-right: var(--space-012);
+  margin-left: var(--space-012);
+  display: flex;
+  column-gap: var(--space-008);
+  align-items: center;
+  width: 170px;
+  height: 24px;
+  align-self: auto;
+}
+.sidebar-outputs > .header > .ico-copy {
+  flex: none;
+  fill: currentColor;
+  display: block;
+  width: 24px;
+  height: 24px;
+  color: #ffffff;
+}
+.sidebar-outputs > .header > .title {
+  color: var(--ink-primary);
+  min-width: min(146px, 100%);
+  min-height: auto;
+  display: block;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+.sidebar-outputs > .sections {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-008);
+  align-items: flex-start;
+  align-self: stretch;
+  overflow: hidden;
+}
+.sidebar-outputs > .sections > .list {
+  min-width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+}
+.sidebar-outputs > .actions {
+  margin-right: var(--space-012);
+  margin-left: var(--space-012);
+  display: flex;
+  column-gap: var(--space-016);
+  align-items: flex-start;
+  align-self: stretch;
+}
+.sidebar-outputs > .actions > .trigger {
+  min-height: auto;
+  height: 30px;
 }
 
 /* sidebar-vocab */
@@ -1878,6 +1945,7 @@
   column-gap: var(--space-012);
   align-items: flex-start;
   justify-content: flex-start;
+  min-height: auto;
   align-self: stretch;
   height: 50px;
 }
@@ -6681,6 +6749,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
+  min-height: auto;
   width: 381px;
   overflow: hidden;
 }

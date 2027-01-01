@@ -307,6 +307,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .header[data-view="chat"] > .action {
   display: flex;
+  column-gap: var(--space-012);
   align-items: center;
   justify-content: flex-end;
   flex: 1 1 0;
@@ -337,6 +338,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   display: flex;
   column-gap: var(--space-040);
   align-items: flex-start;
+  justify-content: center;
   align-self: stretch;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .talk {
@@ -344,7 +346,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   flex-direction: column;
   row-gap: var(--space-016);
   align-items: flex-start;
-  flex: 1 1 0;
+  width: 760px;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .talk > .chat-thread {
   align-self: stretch;
@@ -353,45 +355,6 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .talk > .chat-composer {
   align-self: stretch;
   --mark-size: var(--icon-lg);
-}
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .aside {
-  display: flex;
-  flex-direction: column;
-  row-gap: var(--space-012);
-  align-items: flex-start;
-  width: 240px;
-}
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .aside > .label {
-  color: var(--text-meta-color);
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
-}
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .aside > .entry {
-  display: flex;
-  flex-direction: column;
-  row-gap: var(--space-004);
-  align-items: flex-start;
-  align-self: stretch;
-}
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .aside > .entry > .nav-text {
-  align-self: stretch;
-}
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="chat"] > .board > .cols > .aside > .entry > .meta {
-  color: var(--ink-secondary);
-  min-height: auto;
-  align-self: stretch;
-  width: auto;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .header[data-view="builder"] {
   justify-content: space-evenly;
@@ -428,6 +391,7 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .header[data-view="builder"] > .action {
   display: flex;
+  column-gap: var(--space-012);
   align-items: center;
   justify-content: flex-end;
   flex: 1 1 0;
@@ -481,10 +445,6 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   white-space: nowrap;
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-}
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .state > .trigger {
-  min-height: auto;
-  height: 30px;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="builder"] > .board > .cols {
   display: flex;
