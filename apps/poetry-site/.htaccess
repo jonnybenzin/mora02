@@ -1,0 +1,19 @@
+# The public poetry page: always over HTTPS, nothing to browse, text as UTF-8.
+Options -Indexes
+DirectoryIndex index.php
+AddDefaultCharset utf-8
+AddCharset utf-8 .json .css .js .html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{SERVER_PORT} !=443
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+# a new poem and a new version of the page are there at the next look
+Header set Cache-Control "no-cache"
+Header set X-Content-Type-Options "nosniff"
+Header set Referrer-Policy "no-referrer"
+Header set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+</IfModule>

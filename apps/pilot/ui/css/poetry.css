@@ -1,0 +1,10 @@
+/* The poetry page, the local one (poetry/index.html) and the public one (apps/poetry-site). */
+html, body { height: 100%; margin: 0; }
+body { background: var(--color-gray-05); color: var(--color-gray-100); display: grid; place-items: center; overflow: hidden; }
+/* the code is 240px of it, the rest the empty edge a reader wants */
+body > svg { width: min(100vw, 100vh, 306px); height: min(100vw, 100vh, 306px); display: block; overflow: visible; }
+body > p { position: fixed; left: 0; right: 0; bottom: 32px; margin: 0; text-align: center; font: 13px monospace; color: var(--color-gray-60); white-space: pre; }
+/* out of sight, not hidden: screen readers and assistants that read the page find the text */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.plain { white-space: pre-line; }
+.legal { position: fixed; right: 12px; bottom: 8px; font: 13px monospace; color: var(--color-gray-60); }
