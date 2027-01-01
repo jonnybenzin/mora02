@@ -6,18 +6,25 @@
  * and, when the typing pauses, by the pilot (GET /sessions?q=), which also knows sessions
  * beyond the ones loaded. A row opens its chat as the sidebar's list does. The address keeps
  * what was typed and chosen (#agent=...&q=...), so Back from a chat lands on the same rows.
- * The pulldown keeps the chats without an agent or the talks with one; for one agent the
+ * The chips keep the chats without an agent or those with any, the pulldown one agent's; for one the
  * pilot also says how its turns went, and a row opens on that agent's own page. */
 (function () {
   if (!document.body || document.body.dataset.screen !== 'sessions') return;
   var LIMIT = 200;   // the most the pilot hands out in one go (chat_archive.listing)
-  var content = document.querySelector('.body > .content'), list = content && content.querySelector('.rows .list'), field = content && content.querySelector('.headline .input-field');
-  if (!list || !field) return;
+  var content = document.querySelector('.body > .content'), list = content && content.querySelector('.rows .list'), root = content && content.querySelector('.filter-bar');
+  if (!list || !root) return;
   var note = content.querySelector('.copy'), intro = note && note.querySelector('.intro');
   var row = list.querySelector('.list-row').cloneNode(true), rule = list.querySelector('.static-divider').cloneNode(true);
   var all = [], found = null, ready = false, failed = '', turn = 0, pause = null;   // found: {q, ids} - what the pilot answered to the words typed
 
-  field.type = 'search'; field.setAttribute('aria-label', 'Search sessions'); field.autocomplete = 'off'; field.spellcheck = false;
+  var bar = window.filterBar(root, { search: 'Search sessions', change: function (what) {
+    turn++; if (what === 'search') { draw(); keep(); clearTimeout(pause); pause = setTimeout(ask, 250); return; }
+    found = null; ready = false; failed = ''; keep(); draw(); var mine = turn;
+    read('').then(function (rows) { if (mine !== turn) return; ready = true; take(rows); draw(); if (bar.typed()) ask(); },
+      function (err) { if (mine !== turn) return; ready = true; failed = 'The sessions could not be read (' + err.message + ').'; draw(); });
+  } }), field = bar.field, fold = window.filterBar.fold;
+  var who = bar.pull(0, 'Agent', [['', 'All agents']], function (v) { if (v && kinds.value() === 'chats') kinds.pick(''); });
+  var kinds = bar.chips({ of: function (word) { return { chats: 'chats', agents: 'agents' }[word]; }, change: function (v) { if (v === 'chats') offer(''); } });
   list.textContent = ''; list.setAttribute('aria-label', 'Sessions');
   if (intro) intro.setAttribute('role', 'status');
 
@@ -27,8 +34,6 @@
     return two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
   }
   function set(el, sel, text) { var n = el.querySelector(sel); if (n) n.textContent = text; }
-  function fold(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }   // "uber" finds "Über"
-  function words() { return fold(field.value).split(/\s+/).filter(Boolean); }
   /* Every model that answered in a chat has its badge, in the tones of the switcher: green the
    * local ones, pink Claude's (drawn there as tone-green / tone-pink). Local first, then
    * Claude's from small to large, whatever the order in the table. */
@@ -51,29 +56,21 @@
     Array.prototype.slice.call(b.classList).forEach(function (c) { if (c.indexOf('static-badge--') === 0) b.classList.remove(c); });
     b.classList.add('static-badge--' + tone); set(b, '.label', word); return b;
   }
-  var pull = content.querySelector('.headline .select-pulldown'), whose = '', OWN = '-';   // '' all, OWN the chats without an agent, else an agent's id
-  var option = pull && pull.querySelector('.option').cloneNode(true);
-  function of(s) { return !whose || (whose === OWN ? !s.agent : s.agent === whose); }
-  function offer() {   // every agent there is, and those that are gone but left talks
-    if (!pull) return;
+  function of(s) { var k = kinds.value(), whose = who.value(); return (!k || (k === 'agents') === !!s.agent) && (!whose || s.agent === whose); }
+  function offer(chosen) {   // every agent there is, and those that are gone but left talks
+    if (chosen == null) chosen = who.value();
     var ids = Object.keys(agentNames); all.forEach(function (s) { if (s.agent && ids.indexOf(s.agent) < 0) ids.push(s.agent); });
-    if (whose && whose !== OWN && ids.indexOf(whose) < 0) ids.push(whose);
+    if (chosen && ids.indexOf(chosen) < 0) ids.push(chosen);
     ids.sort(function (a, b) { return (agentNames[a] || a).localeCompare(agentNames[b] || b); });
-    var menu = pull.querySelector('.menu'), lit = null; menu.textContent = '';
-    [['', 'All sessions'], [OWN, 'Chats without an agent']].concat(ids.map(function (id) { return [id, agentNames[id] || id]; })).forEach(function (o) {
-      var li = option.cloneNode(true); li.dataset.value = o[0]; li.textContent = o[1]; li.classList.remove('is-selected'); li.setAttribute('aria-selected', 'false'); menu.appendChild(li);
-      if (o[0] === whose) lit = li;
-    });
-    window.selectPulldownSet(pull, lit);
+    who.fill([['', 'All agents']].concat(ids.map(function (id) { return [id, agentNames[id] || id]; })), chosen);
   }
-  function span(n) { return n < 90 ? n + ' s' : Math.round(n / 60) + ' min'; }
   function rowOf(s) {
     var el = row.cloneNode(true), badge = el.querySelector('.badge'), said = [];
     el.dataset.sid = s.session_id; el.tabIndex = 0; el.setAttribute('role', 'link');
     set(el, ':scope > .title', s.title || 'New chat');
     if (s.summary) said.push(s.summary);
     if (s.messages) said.push(s.messages + (s.messages === 1 ? ' message' : ' messages'));
-    if (s.seconds) said.push(span(s.seconds));
+    if (s.seconds) said.push(agentTalk.span(s.seconds));
     if ((s.tools || []).length) said.push(s.tools.length + (s.tools.length === 1 ? ' tool' : ' tools'));
     if (s.last_failed) said.push('failed');
     if (s.cost_usd) said.push('$' + s.cost_usd.toFixed(s.cost_usd < 0.01 ? 4 : 2));
@@ -87,7 +84,7 @@
     note.classList.toggle('is-hidden', !text); if (intro) intro.textContent = text;
   }
   function draw() {
-    var ws = words(), theirs = found && found.q === field.value.trim() ? found.ids : null;
+    var ws = bar.words(), whose = who.value(), theirs = found && found.q === field.value.trim() ? found.ids : null;
     var shown = all.filter(function (s) {
       if (!of(s)) return false;
       if (!ws.length || (theirs && theirs[s.session_id])) return true;
@@ -102,10 +99,10 @@
       if (slot.firstElementChild) widest = Math.max(widest, slot.lastElementChild.getBoundingClientRect().right - slot.firstElementChild.getBoundingClientRect().left);
     });
     list.style.setProperty('--badges', Math.ceil(widest) + 'px');
-    say(failed || (!ready ? 'Loading …' : shown.length ? '' : ws.length ? 'No session matches “' + field.value.trim() + '”.' : whose && whose !== OWN ? 'No talks with ' + (agentNames[whose] || whose) + ' yet.' : 'No sessions yet. A chat is kept here once something was said in it.'));
+    say(failed || (!ready ? 'Loading …' : shown.length ? '' : ws.length ? 'No session matches “' + field.value.trim() + '”.' : whose ? 'No talks with ' + (agentNames[whose] || whose) + ' yet.' : 'No sessions yet. A chat is kept here once something was said in it.'));
   }
   function read(q) {
-    return fetch(API_BASE + '/sessions?limit=' + LIMIT + (q ? '&q=' + encodeURIComponent(q) : '') + (whose && whose !== OWN ? '&agent=' + encodeURIComponent(whose) : ''))
+    return fetch(API_BASE + '/sessions?limit=' + LIMIT + (q ? '&q=' + encodeURIComponent(q) : '') + (who.value() || kinds.value() === 'agents' ? '&agent=' + encodeURIComponent(who.value() || 'any') : ''))
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status); return (d.sessions || []).filter(function (s) { return s.session_id; }); }); });
   }
   function take(rows) {   // new ones join, the order stays: last written to first
@@ -121,17 +118,15 @@
     }, function () { /* what the page holds is still sifted */ });
   }
   function keep() {
-    var bits = []; if (whose) bits.push('agent=' + encodeURIComponent(whose)); if (field.value.trim()) bits.push('q=' + encodeURIComponent(field.value.trim()));
+    var bits = []; if (kinds.value()) bits.push('kind=' + kinds.value()); if (who.value()) bits.push('agent=' + encodeURIComponent(who.value())); if (field.value.trim()) bits.push('q=' + encodeURIComponent(field.value.trim()));
     try { history.replaceState(null, '', location.pathname + location.search + (bits.length ? '#' + bits.join('&') : '')); } catch (e) { /* the address stays */ } }
   function open(el) {
-    if (whose && whose !== OWN) { location.href = new URL('next/agents.html#agent=' + encodeURIComponent(whose) + '&session=' + encodeURIComponent(el.dataset.sid), document.baseURI).href; return; }
+    var whose = who.value(); if (whose) { location.href = new URL('next/agents.html#agent=' + encodeURIComponent(whose) + '&session=' + encodeURIComponent(el.dataset.sid), document.baseURI).href; return; }
     try { sessionStorage.setItem('pilot_next_sid', el.dataset.sid); } catch (e) { /* the chat then starts a new one */ }
     location.href = new URL('next/chat.html', document.baseURI).href;
   }
 
-  field.addEventListener('input', function () { turn++; draw(); keep(); clearTimeout(pause); pause = setTimeout(ask, 250); });
   field.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && field.value) { e.preventDefault(); field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); }
     if (e.key === 'ArrowDown') { var first = list.querySelector('.list-row'); if (first) { e.preventDefault(); first.focus(); } }
   });
   list.addEventListener('click', function (e) {
@@ -154,18 +149,10 @@
     else location.href = new URL('next/chat.html', document.baseURI).href;
   });
 
-  if (pull) {
-    pull.querySelector('.field').setAttribute('aria-label', 'Whose sessions');
-    pull.addEventListener('pulldown-change', function (e) {
-      whose = e.detail.value; turn++; found = null; ready = false; failed = ''; keep(); draw(); var mine = whose;
-      read('').then(function (rows) { if (mine !== whose) return; ready = true; take(rows); draw(); if (field.value.trim()) ask(); },
-        function (err) { if (mine !== whose) return; ready = true; failed = 'The sessions could not be read (' + err.message + ').'; draw(); });
-    });
-  }
-  var from = /[#&]agent=([^&]*)/.exec(location.hash); if (from) { try { whose = decodeURIComponent(from[1]); } catch (e) { /* not ours */ } }
-  offer();
-  var kept = /[#&]q=([^&]*)/.exec(location.hash);
-  if (kept) { try { field.value = decodeURIComponent(kept[1]); } catch (e) { /* not ours */ } }
+  function said(name) { var m = new RegExp('[#&]' + name + '=([^&]*)').exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
+  if (/^(chats|agents)$/.test(said('kind'))) kinds.pick(said('kind'));
+  offer(said('agent'));
+  field.value = said('q');
   draw();
   read('').then(function (rows) { ready = true; take(rows); offer(); draw(); if (field.value.trim()) ask(); },
     function (err) { failed = 'The sessions could not be read (' + err.message + ').'; draw(); });

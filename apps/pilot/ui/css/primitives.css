@@ -2268,6 +2268,28 @@
 .input-field:disabled {
   cursor: not-allowed;
 }
+.input--compact {
+  min-height: 32px;
+}
+.input--compact > .input-field {
+  min-height: 32px;
+  padding: 6px 12px 6px 12px;
+}
+.input--compact > .label {
+  left: 12px;
+  top: 6px;
+}
+.input--compact > .input-field:focus ~ .label,
+.input--compact.is-focus > .label {
+  left: 12px;
+  top: 6px;
+  font-size: var(--font-size-13);
+  line-height: 20px;
+}
+.input--compact > .input-field:not(:placeholder-shown) ~ .label,
+.input--compact.is-filled > .label {
+  visibility: hidden;
+}
 .input--textarea {
   min-height: var(--field-min, 85px);
   contain: inline-size;

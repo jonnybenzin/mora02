@@ -30,9 +30,22 @@
     return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
-  /* catalogue: one card per flow, the badge counts its runs */
+  /* the filter bars (js/filter-bar.js); what they say is asked when a list is drawn */
+  function barOf(view, search, change) { var root = view && q('.filter-bar', view); return root && window.filterBar(root, { search: search, change: change }); }
+  var flowBar = barOf(catalogue, 'Search flows', function () { drawCatalogue(); }), flowTags = flowBar && flowBar.chips({ list: [['', 'All Flows']] });
+
+  /* catalogue: one card per flow, the badge counts its runs; the chips are the tags that
+   * more than one flow carries, the commonest first */
   var card = null;   // the drawn card, read once before the first fill
+  var shelf = [[], []];   // the flows and the runs the catalogue was filled with
   function fillCatalogue(flows, runs) {
+    shelf = [flows, runs]; var n = {}; flows.forEach(function (f) { (f.tags || []).forEach(function (t) { n[t] = (n[t] || 0) + 1; }); });
+    if (flowTags) flowTags.fill([['', 'All Flows']].concat(Object.keys(n).filter(function (t) { return n[t] > 1; }).sort(function (a, b) { return n[b] - n[a] || a.localeCompare(b); }).map(function (t) { return [t, t]; })));
+    drawCatalogue();
+  }
+  function drawCatalogue() {
+    var runs = shelf[1], tag = flowTags ? flowTags.value() : '', ws = flowBar ? flowBar.words() : [];
+    var flows = shelf[0].filter(function (f) { var hay = window.filterBar.fold([f.name, f.description, (f.tags || []).join(' ')].join(' ')); return (!tag || (f.tags || []).indexOf(tag) >= 0) && ws.every(function (w) { return hay.indexOf(w) >= 0; }); });
     var m = catalogue && q('.masonry', catalogue); if (!m) return;
     var samples = qa('.card-tile', m);
     var tpl = card = card || samples.length && samples.slice().sort(function (a, b) { return b.children.length - a.children.length; })[0].cloneNode(true);   // the fullest sample has every part
@@ -51,6 +64,7 @@
       column.appendChild(el);
     });
     if (window.masonryLayout) window.masonryLayout(m);
+    nothing(m, shelf[0].length && !flows.length ? 'No flow fits this choice.' : '');
   }
 
   /* runs: one row per run, newest first as the API lists them; the badge says the state.
@@ -65,6 +79,8 @@
   function stateOf(r) { return r.waiting_gate ? 'paused' : (r.state || (r.failed ? 'failed' : (r.active ? 'running' : 'done'))); }
   function listIn(view) { return view && qa('.list', view).filter(function (l) { return q(':scope > .list-row, :scope > .static-divider', l); })[0]; }
   function runList() { return listIn(runsView); }
+  var runBar = barOf(runsView, 'Search runs', function () { filterRuns(); }), runFlows = runBar && runBar.pull(0, 'Flow', [['', 'All flows']]);
+  var runStates = runBar && runBar.chips({ of: function (word) { return Object.keys(LABEL).filter(function (st) { return LABEL[st] === word; })[0]; } });
   function fillRuns(runs) {
     // the drawing has a frame `list` holding the list copy: the one that holds the rows is the list
     var list = runList(); if (!list) return;
@@ -82,7 +98,7 @@
     if (drawn.divider) list.appendChild(drawn.divider.cloneNode(true));
     runs.forEach(function (r) {
       var el = drawn.row.cloneNode(true), state = stateOf(r);
-      el.dataset.run = r.run_id; el.dataset.state = state;
+      el.dataset.run = r.run_id; el.dataset.state = state; el.dataset.flow = r.pipeline || r.run_id;
       var badge = q('.static-badge', el), sample = drawn.badges[LABEL[state] || state];
       if (badge) {
         var look = (sample || drawn.first).cloneNode(true);
@@ -100,6 +116,7 @@
       list.appendChild(el);
       if (drawn.divider) list.appendChild(drawn.divider.cloneNode(true));
     });
+    if (runFlows) { var names = runs.map(function (r) { return r.pipeline; }).filter(function (n, i, l) { return n && l.indexOf(n) === i; }).sort(); runFlows.fill([['', 'All flows']].concat(names.map(function (n) { return [n, n]; })), runFlows.value()); }
     filterRuns();
   }
   /* inbox: the runs that wait for a person, as rows like the runs' - what is asked in the
@@ -136,26 +153,25 @@
     if (v === 'inbox') loadInbox(); else if (location.hash === '#inbox') address('');
   });
 
-  /* The filter chips: one is pressed at a time. A chip whose label is a state's shows the
-   * runs in that state, any other (All Runs) shows all. A row that does not count is not
-   * there, with the divider that follows it. */
-  function chips() { return runsView ? qa('.filters .select-chip', runsView) : []; }
+  /* The filter bar of the runs: the chips carry the states' labels (any other shows all), the
+   * pulldown names the flows that have run. A row that does not count is not there, with the
+   * divider that follows it. */
   function filterRuns() {
-    var list = runList(); if (!list) return;
-    var on = chips().filter(function (c) { return c.getAttribute('aria-pressed') === 'true'; })[0];
-    var want = on ? Object.keys(LABEL).filter(function (st) { return LABEL[st] === key(on.textContent); })[0] : null;
+    var list = runList(); if (!list || !runBar) return;
+    var want = runStates.value(), flow = runFlows.value(), ws = runBar.words(), left = 0;
     qa(':scope > .list-row', list).forEach(function (row) {
-      var out = !!want && row.dataset.state !== want;
+      var hay = window.filterBar.fold(row.dataset.flow + ' ' + row.textContent);
+      var out = (!!want && row.dataset.state !== want) || (!!flow && row.dataset.flow !== flow) || !ws.every(function (w) { return hay.indexOf(w) >= 0; });
+      if (!out) left++;
       row.classList.toggle('is-hidden', out);   // the compiler's own class for what is not shown
       var div = row.nextElementSibling; if (div && div.classList.contains('static-divider')) div.classList.toggle('is-hidden', out);
     });
+    nothing(list, !left && q(':scope > .list-row', list) ? 'No run fits this choice.' : '');
   }
-  document.addEventListener('click', function (e) {
-    var chip = e.target.closest && e.target.closest('.select-chip'); if (!chip || chips().indexOf(chip) < 0) return;
-    // base.js has flipped the chip already; here exactly the clicked one is on
-    chips().forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
-    filterRuns();
-  });
+  function nothing(box, text) {   // one line under a list that the filters emptied
+    var p = box.nextElementSibling; if (!p || !p.classList.contains('none')) { if (!text) return; p = document.createElement('p'); p.className = 'none typo-small'; p.style.cssText = 'margin:0;color:var(--ink-secondary)'; p.setAttribute('role', 'status'); box.parentNode.insertBefore(p, box.nextSibling); }
+    p.textContent = text; p.classList.toggle('is-hidden', !text);
+  }
 
   /* ── a flow or a run, opened: the builder view holds the chain ─────────────
    * The chain, the sidebar of vocabularies and what a step does when it is carried, opened

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 
 from fastapi import APIRouter, HTTPException
 
@@ -21,7 +22,7 @@ router = APIRouter()
 def _poem(call: dict) -> list[dict]:
     try:
         poem = json.loads((mcp_tools._POEMS / f"{call['made']['id']}.json").read_text(encoding="utf-8"))
-        return [{"title": poem["title"] or poem["stanzas"][0][0], "text": poetry.plain(poem)}]
+        return [{"title": poem["title"] or poem["stanzas"][0][0], "text": poetry.plain(poem), "poem": call["made"]["id"]}]
     except (OSError, ValueError, LookupError, TypeError):
         return []
 
@@ -43,15 +44,38 @@ async def _run(call: dict) -> list[dict]:
     return out
 
 
-@router.get("/agents/{agent_id}/outputs")
-async def get_outputs(agent_id: str, limit: int = 12, skip: int = 0):
-    """The newest first. `skip` counts calls, and `next` is where to go on, None at the end."""
-    made = await asyncio.to_thread(calls.outputs, agent_id)
+async def _page(made: list[dict], limit: int, skip: int) -> dict:
+    """`skip` counts calls, and `next` is where to go on, None at the end."""
     out: list[dict] = []
     at = max(skip, 0)
-    while at < len(made) and len(out) < min(max(limit, 1), 100):
+    while at < len(made) and len(out) < limit:
         call = made[at]
         at += 1
         found = await asyncio.to_thread(_poem, call) if call["made"].get("kind") == "poem" else await _run(call)
-        out += [{**f, "at": call["ts"], "tool": call["tool"]} for f in found]
+        out += [{**f, "at": call["ts"], "tool": call["tool"], "agent": call["agent"]} for f in found]
     return {"outputs": out, "next": at if at < len(made) else None}
+
+
+@router.get("/agents/outputs")
+async def get_all_outputs(limit: int = 100, skip: int = 0):
+    """What all agents made, the newest first, for the library. A poem comes without its lines:
+    there will be thousands, and the list shows titles."""
+    page = await _page(await asyncio.to_thread(calls.outputs), min(max(limit, 1), 500), skip)
+    for out in page["outputs"]:
+        if out.get("poem"):
+            out.pop("text", None)
+    return page
+
+
+@router.get("/agents/outputs/poems/{name}")
+async def get_poem(name: str):
+    found = await asyncio.to_thread(_poem, {"made": {"id": name}}) if re.fullmatch(r"[\w-]+", name) else []
+    if not found:
+        raise HTTPException(status_code=404, detail="no such poem")
+    return found[0]
+
+
+@router.get("/agents/{agent_id}/outputs")
+async def get_outputs(agent_id: str, limit: int = 12, skip: int = 0):
+    """What one agent made, the newest first."""
+    return await _page(await asyncio.to_thread(calls.outputs, agent_id), min(max(limit, 1), 100), skip)

@@ -92,32 +92,8 @@ body[data-screen="library"][data-state="default"] > .page > .main > .row > .body
   height: 100px;
   --mark-size: var(--icon-md);
 }
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .bar {
-  padding: 0;
-  display: flex;
-  column-gap: var(--space-016);
-  align-items: center;
+body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .filter-bar {
   align-self: stretch;
-}
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .bar > .input {
-  min-width: 0;
-  min-height: auto;
-  width: 252px;
-  height: 50px;
-}
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .bar > .select-pulldown {
-  min-width: 0;
-  width: 217px;
-}
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .bar > .spacer {
-  display: flex;
-  align-items: flex-start;
-  flex: 1 1 0;
-  height: 1px;
-}
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .select-chip-row {
-  width: 956px;
-  height: 26px;
 }
 body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="files"] > .board > .masonry {
   display: flex;
@@ -204,28 +180,11 @@ body[data-screen="library"][data-state="default"] > .page > .main > .row > .body
   align-self: stretch;
   width: auto;
 }
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .bar {
-  padding: 0;
-  display: flex;
-  column-gap: var(--space-016);
-  align-items: center;
+body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .filter-bar {
   align-self: stretch;
 }
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .bar > .input {
-  min-width: 0;
-  min-height: auto;
-  width: 252px;
-  height: 50px;
-}
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .bar > .select-pulldown {
-  min-width: 0;
-  width: 217px;
-}
-body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .bar > .spacer {
-  display: flex;
-  align-items: flex-start;
-  flex: 1 1 0;
-  height: 1px;
+body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .filter-bar > .select-chip-row {
+  display: none;
 }
 body[data-screen="library"][data-state="default"] > .page > .main > .row > .body > .content[data-view="wiki"] > .board > .masonry {
   display: flex;

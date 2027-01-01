@@ -158,18 +158,11 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
   width: auto;
 }
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skills"] > .board > .bar {
-  padding: 0;
-  display: flex;
-  column-gap: var(--space-016);
-  align-items: center;
+body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skills"] > .board > .filter-bar {
   align-self: stretch;
 }
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skills"] > .board > .bar > .input {
-  min-width: 0;
-  min-height: auto;
-  width: 252px;
-  height: 50px;
+body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skills"] > .board > .filter-bar > .select-chip-row {
+  display: none;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="skills"] > .board > .minis {
   display: flex;
@@ -244,18 +237,11 @@ body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body 
   align-self: stretch;
   width: auto;
 }
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tools"] > .board > .bar {
-  padding: 0;
-  display: flex;
-  column-gap: var(--space-016);
-  align-items: center;
+body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tools"] > .board > .filter-bar {
   align-self: stretch;
 }
-body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tools"] > .board > .bar > .input {
-  min-width: 0;
-  min-height: auto;
-  width: 252px;
-  height: 50px;
+body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tools"] > .board > .filter-bar > .select-chip-row {
+  display: none;
 }
 body[data-screen="agents"][data-state="default"] > .page > .main > .row > .body > .content[data-view="tools"] > .board > .minis {
   display: flex;

@@ -14,7 +14,6 @@ body[data-screen="sessions"]:not(#_) .rows .list-row > .title { -webkit-line-cla
 body[data-screen="sessions"]:not(#_) .rows .list-row > .badge { gap: var(--space-012); width: max(125px, var(--badges, 0px)); flex: none; }
 body[data-screen="sessions"]:not(#_) .rows .list-row > .badge > .static-badge { flex: none; }
 body[data-screen="sessions"]:not(#_) .rows .list-row:focus-visible { outline: 1px solid var(--ink-muted); outline-offset: -1px; }
-.headline .input-field[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
 @media (max-width: 1000px) {   /* a tablet held upright: the middle column would show two letters */
   body[data-screen="sessions"]:not(#_) .rows .list-row > .text { display: none; }
   body[data-screen="sessions"]:not(#_) .rows .list-row > .title { flex: 1 1 0; }

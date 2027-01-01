@@ -2233,8 +2233,25 @@ def emit_input(ptype: str, variants: dict, rd: Reader, lookup: dict, siblings: d
             fd.update({"display": "block", "resize": "none", "field-sizing": "content", "overflow-y": "auto"})
             if vf.get("layoutItemMaxH"):
                 fd["max-height"] = f"{round(vf['layoutItemMaxH'])}px"
+        vph, vph_geo = part(vf, "placeholder")
+        vfull = vstates.get("filled")
+        quiet = bool(vph and vfull and not rd.part(vfull, "label"))
+        if quiet:   # its own place for the text: a field lower than the base
+            vval, vg = part(vfull, "value")
+            vg = vg or vph_geo
+            fd["padding"] = f"{vg['top']}px {vph_geo['left']}px {max(0, vh - vg['top'] - vg['height'])}px {vph_geo['left']}px"
         css.append(block(vroot, vdecl))
         css.append(block(f"{vroot} {field}", fd))
+        if quiet:
+            # drawn filled without a label (`compact`): the words do not float. They stand
+            # through the focus and go with the first letter (user 2027-01-01).
+            rest = {**label_decl, "left": f"{vph_geo['left']}px", "top": f"{vph_geo['top']}px",
+                    **typo_props(vph.get("@typo", ""), lookup), "color": vph.get("color", "inherit")}
+            rest.pop("transition", None)
+            css.append(block(f"{vroot} .label", diff(rest, label_decl)))
+            if lab:
+                css.append(block(f"{vroot} {field}:focus ~ .label, {vroot}.is-focus .label", diff(rest, {**label_decl, **floated})))
+            css.append(block(f"{vroot} {field}:not(:placeholder-shown) ~ .label, {vroot}.is-filled .label", {"visibility": "hidden"}))
 
     def markup(value="", disabled=False, variant=""):
         cls = ptype + (f" {ptype}--{variant}" if variant else "")
@@ -5936,6 +5953,7 @@ def screen_html(name: str, state: str, inner: str, heights: dict, lookup: dict, 
         "<script src=\"js/auth.js\" defer blocking=\"render\"></script>",   # API_BASE and the token wrapper, before any script that calls the API
         "<script src=\"js/vendor/highlight.min.js\" defer blocking=\"render\"></script>", "<script src=\"js/marked.min.js\" defer blocking=\"render\"></script>",
         "<script src=\"js/base.js\" defer blocking=\"render\"></script>", "<script src=\"js/asset-view.js\" defer blocking=\"render\"></script>",
+        "<script src=\"js/filter-bar.js\" defer blocking=\"render\"></script>",   # the bar above a list (library, sessions, flows, agents)
         "<script src=\"js/thread.js\" defer blocking=\"render\"></script>",   # a conversation and the turns of an agent (chat, agents)
         # A screen whose script fills forms from the vocabulary needs the shared form logic
         # before it. The page is written anew on every run, so a tag put in by hand is gone

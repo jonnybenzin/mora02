@@ -9,7 +9,7 @@
  * Markdown (kompendium/, served under /wiki/). There is no upload page: Upload opens the drop
  * zone above the files, and a file carried over the page opens it as well.
  *
- * The address says what is shown (#wiki, #wiki=atlas/baserow, #file=<path>), so a reload, a
+ * The address says what is shown (#agent=poet, #wiki, #wiki=atlas/baserow, #file=<path>), so a reload, a
  * link and the browser's Back land where they should. */
 (function () {
   if (!document.body || document.body.dataset.screen !== 'library') return;
@@ -25,8 +25,7 @@
   function count(n, one, many) { return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many); }
   function set(el, sel, text) { var n = q(sel, el); if (n) n.textContent = text == null ? '' : String(text); return n; }
   function show(el, on) { if (el) el.classList.toggle('is-hidden', !on); }
-  function fold(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
-  function words(text) { return fold(text).split(/\s+/).filter(Boolean); }
+  var fold = window.filterBar.fold;
   function keep(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* full or off: read anew next time */ } }
   function kept(key) { try { return JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { return null; } }
   function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
@@ -42,31 +41,11 @@
   }
 
   /* ---- a shelf: a search field, choices, cards or rows, more as one scrolls ---- */
-  function pulldown(el, name, options, change) {   // options: [value, words]
-    var field = q('.field', el), value = q('.value', el), menu = q('.menu', el), row = q('.option', menu).cloneNode(true);
-    field.setAttribute('aria-label', name);
-    function fill(list, chosen) {
-      menu.textContent = '';
-      list.forEach(function (o) {
-        var li = row.cloneNode(true); li.textContent = o[1]; li.dataset.value = o[0];
-        li.setAttribute('aria-selected', String(o[0] === chosen)); menu.appendChild(li);
-        if (o[0] === chosen) { value.textContent = o[1]; el.dataset.value = o[0]; }
-      });
-    }
-    fill(options, options[0][0]);
-    var watch = new MutationObserver(function () {   // base.js opens, closes and marks; what is marked is the choice
-      var li = q('.option[aria-selected="true"]', menu); if (!li || li.dataset.value === el.dataset.value) return;
-      el.dataset.value = li.dataset.value; change(li.dataset.value);
-    });
-    watch.observe(menu, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
-    return { fill: function (list, chosen) { watch.disconnect(); fill(list, chosen); watch.observe(menu, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] }); }, el: el };
-  }
   function shelf(content, o) {   // o: card(item), row(item), open(item), items() -> what is to be shown, in order
-    var masonry = q('.masonry', content), list = q('.board > .list', content), field = q('.input-field', content);
+    var masonry = q('.masonry', content), list = q('.board > .list', content), bar = window.filterBar(q('.filter-bar', content), { search: o.search, change: function () { draw(); } });
     var drawn = qa('.masonry .column > *', content), card = (drawn.filter(function (c) { return q('.meta', c); })[0] || drawn[0]).cloneNode(true), row = q('.list-row', list).cloneNode(true), rule = q('.static-divider', list).cloneNode(true);
     var note = document.createElement('p'); note.className = 'note typo-small'; note.setAttribute('role', 'status'); list.parentNode.appendChild(note);
     var column = q('.column', masonry), KEY = 'library_' + o.name + '_mode', mode = kept(KEY) === 'list' ? 'list' : 'cards', now = [], shown = 0;
-    field.type = 'search'; field.autocomplete = 'off'; field.spellcheck = false;
     function empty() { qa('.column', masonry).forEach(function (c) { c.textContent = ''; }); list.textContent = ''; shown = 0; }
     function more() {
       if (shown >= now.length) return;
@@ -83,14 +62,12 @@
     function near() { return content.scrollHeight - content.scrollTop - content.clientHeight < 900; }
     function fillUp() { var n = 0; while (body.dataset.view === o.name && shown < now.length && near() && n++ < 20) more(); }
     function draw() {
-      now = o.items(words(field.value)); empty(); show(masonry, mode === 'cards'); show(list, mode === 'list');
+      now = o.items(bar.words()); empty(); show(masonry, mode === 'cards'); show(list, mode === 'list');
       more(); fillUp(); content.scrollTop = 0;
-      note.textContent = o.says(now.length, field.value.trim()); show(note, !!note.textContent);
+      note.textContent = o.says(now.length, bar.typed()); show(note, !!note.textContent);
     }
     content.addEventListener('scroll', function () { if (near()) more(); }, { passive: true });
     window.addEventListener('resize', fillUp);
-    field.addEventListener('input', draw);
-    field.addEventListener('keydown', function (e) { if (e.key === 'Escape' && field.value) { e.preventDefault(); field.value = ''; draw(); } });
     function hit(e) { return e.target.closest ? e.target.closest('.masonry .column > *, .list > .list-row') : null; }
     content.addEventListener('click', function (e) { var el = hit(e); if (el && el._item && !String(window.getSelection())) o.open(el._item); });
     content.addEventListener('keydown', function (e) { var el = hit(e); if (el && el === e.target && e.key === 'Enter') { e.preventDefault(); o.open(el._item); } });
@@ -98,7 +75,7 @@
     sw.addEventListener('switch-change', function (e) { mode = e.detail.value; keep(KEY, mode); draw(); });
     qa('.select-switch-option', sw).forEach(function (k) { if (k.dataset.value === mode && window.selectSwitchChoose) window.selectSwitchChoose(k); });
     empty(); show(masonry, mode === 'cards'); show(list, mode === 'list');
-    return { draw: draw, fillUp: fillUp, order: function () { return now; }, clear: function () { field.value = ''; } };
+    return { draw: draw, fillUp: fillUp, order: function () { return now; }, bar: bar, clear: bar.clear };
   }
   /* A picture or a film's first frame is read when its place comes near: the originals are large. */
   var eye = 'IntersectionObserver' in window ? new IntersectionObserver(function (seen) {
@@ -120,7 +97,7 @@
     { name: 'Gifer', deep: '/tool-assets/gifer/', takes: /\.gif$/i }, { name: 'Clipper', deep: '/tool-assets/clipper/', takes: /\.mp4$/i }, { name: 'Typer', deep: '/tool-assets/typer/', takes: /\.png$/i }
   ];
   var DELETABLE = /^\/(comfyui\/wip|tool-assets\/(gifer|clipper|typer|tts|uploads))\//;   // what the pilot lets go (proxy.py)
-  var files = kept('library_files') || [], filesReady = false, kind = '', source = '', order = 'new';
+  var files = kept('library_files') || [], filesReady = false;
   var kindOf = A.kindOf;
   function listed(store, at, takes) {
     return getJson(WEB + at).then(function (rows) {
@@ -139,8 +116,30 @@
           return quiet(listed(s.name, s.deep + encodeURIComponent(d.name.replace(/\/$/, '')) + '/', s.takes)).then(function (l) { return l.slice(0, 1); });
         })).then(flat);
       }));
-    })).then(function (all) { files = flat(all); filesReady = true; keep('library_files', files); });
+    }).concat(quiet(readMade()))).then(function (all) {
+      var made = all.pop(); files = flat(all); marry(made); filesReady = true; keep('library_files', files);
+    });
   }
+  /* What the agents made (GET /sr/agents/outputs). A file that lies in one of the stores is
+   * told whose it is; a poem and a text a flow wrote have no file here: they join as texts. */
+  var agentNames = kept('library_agents') || {};
+  function readMade() {
+    var names = window.agentTalk ? quiet(agentTalk.roster()).then(function (l) { l.forEach(function (a) { agentNames[a.id] = a.label; }); keep('library_agents', agentNames); }) : null, got = [];
+    function from(skip) {
+      return getJson(API_BASE + '/sr/agents/outputs?limit=500&skip=' + skip).then(function (d) { got = got.concat(d.outputs || []); return d.next == null ? got : from(d.next); });
+    }
+    return Promise.all([from(0), names]).then(function () { return got; });
+  }
+  function plain(path) { try { return decodeURIComponent(path); } catch (e) { return path; } }
+  function marry(made) {
+    var by = {}; files.forEach(function (f) { by[plain(f.path)] = f; });
+    made.forEach(function (m, i) {
+      if (m.url) { var a = A.fromUrl(m.url), f = a && by[plain(a.path).replace(/^\/comfyui-wip\//, '/comfyui/wip/')]; if (f) f.agent = m.agent; return; }
+      files.push({ name: (m.title || 'Untitled') + '.txt', path: '/agents/' + (m.poem ? 'poem/' + encodeURIComponent(m.poem) : 'text/' + encodeURIComponent(m.at + '-' + (made.length - i))), url: '', kind: 'txt', store: 'Agents', agent: m.agent, poem: m.poem || '', text: m.poem ? null : m.text, time: Date.parse(m.at) || 0, size: 0 });
+    });
+  }
+  function maker(f) { return f.agent ? agentNames[f.agent] || f.agent : ''; }
+  function from_(f) { return maker(f) || f.store; }   // on a card: who made it, else where it lies
   var label = A.title;   // the title a person gave, else the machine's name
   function face(place, f) {   // the picture's place in a card or a row; what has none shows its kind, large
     place.removeAttribute('style');
@@ -151,32 +150,28 @@
     }
   }
   var filesShelf = shelf(view.files, {
-    name: 'files',
-    card: function (el, f) { set(el, '.title', label(f)); set(el, '.meta', [day(f.time), f.store].filter(Boolean).join(' · ')); wear(q('.static-badge-icon', el), f.kind); face(q('.media', el), f); el.title = f.name; return el; },
-    row: function (el, f) { set(el, ':scope > .title', label(f)); set(el, ':scope > .text', [f.store, size(f.size)].filter(Boolean).join(' · ')); set(el, ':scope > .meta', when(f.time)); wear(q('.static-badge-icon', el), f.kind); face(q('.static-thumb', el), f); return el; },
+    name: 'files', search: 'Search files',
+    card: function (el, f) { set(el, '.title', label(f)); set(el, '.meta', [day(f.time), from_(f)].filter(Boolean).join(' · ')); wear(q('.static-badge-icon', el), f.kind); face(q('.media', el), f); el.title = f.name; return el; },
+    row: function (el, f) { set(el, ':scope > .title', label(f)); set(el, ':scope > .text', [from_(f), size(f.size)].filter(Boolean).join(' · ')); set(el, ':scope > .meta', when(f.time)); wear(q('.static-badge-icon', el), f.kind); face(q('.static-thumb', el), f); return el; },
     open: function (f) { go('#file=' + f.path); },
     items: function (ws) {
-      var hits = files.filter(function (f) { return (!kind || f.kind === kind) && (!source || f.store === source) && ws.every(function (w) { return fold(f.name + ' ' + f.store + ' ' + label(f)).indexOf(w) >= 0; }); });
+      var kind = kinds.value(), source = sources.value(), agent = makers.value(), order = orders.value();
+      var hits = files.filter(function (f) { return (!kind || f.kind === kind) && (!source || f.store === source) && (!agent || f.agent === agent) && ws.every(function (w) { return fold(f.name + ' ' + f.store + ' ' + maker(f) + ' ' + label(f)).indexOf(w) >= 0; }); });
       var by = { 'new': function (a, b) { return b.time - a.time; }, old: function (a, b) { return a.time - b.time; }, name: function (a, b) { return label(a).localeCompare(label(b), undefined, { numeric: true, sensitivity: 'base' }); }, size: function (a, b) { return b.size - a.size; } }[order];
       return hits.sort(by);
     },
     says: function (n, typed) { return n ? '' : !filesReady ? 'Loading …' : typed ? 'No file matches “' + typed + '”.' : files.length ? 'No file fits this choice.' : 'No files yet.'; }
   });
-  var downs = qa('.bar > .select-pulldown', view.files);
-  var sources = pulldown(downs[0], 'Source', [['', 'All sources']], function (v) { source = v; filesShelf.draw(); });
-  pulldown(downs[1], 'Order', [['new', 'Newest first'], ['old', 'Oldest first'], ['name', 'Name A to Z'], ['size', 'Largest first']], function (v) { order = v; filesShelf.draw(); });
-  var chips = qa('.select-chip', view.files);
-  function chipKind(c) { return CHIP[c.textContent.trim().toLowerCase()] || ''; }
-  q('.select-chip-row', view.files).addEventListener('click', function (e) {   // one kind at a time; pressing the lit one again shows all
-    var chip = e.target.closest('.select-chip'); if (!chip) return;
-    e.stopPropagation(); pick(chipKind(chip) === kind ? '' : chipKind(chip)); filesShelf.draw();
-  });
-  function pick(k) { kind = k; chips.forEach(function (c) { c.setAttribute('aria-pressed', String(chipKind(c) === kind)); }); }
-  function showFiles() {
-    var have = {}; files.forEach(function (f) { have[f.kind] = have[f.store] = true; });
-    chips.forEach(function (c) { var k = chipKind(c); show(c, !k || have[k]); });   // a kind there is nothing of is no choice
-    if (kind && !have[kind]) pick(''); if (source && !have[source]) source = '';
-    sources.fill([['', 'All sources']].concat(STORES.filter(function (s) { return have[s.name]; }).map(function (s) { return [s.name, s.name]; })), source);
+  var sources = filesShelf.bar.pull(0, 'Source', [['', 'All sources']]);
+  var makers = filesShelf.bar.pull(1, 'Made by', [['', 'All agents']], function (v) { if (/^(#agent=.*)?$/.test(location.hash)) history.replaceState(history.state, '', here(v ? '#agent=' + encodeURIComponent(v) : '')); });
+  var orders = filesShelf.bar.pull(2, 'Order', [['new', 'Newest first'], ['old', 'Oldest first'], ['name', 'Name A to Z'], ['size', 'Largest first']]);
+  var kinds = filesShelf.bar.chips({ of: function (word) { return CHIP[word]; } });
+  function showFiles(source, agent) {   // the choices that are there, with what is chosen; named: that one
+    var have = {}, by = {}; files.forEach(function (f) { have[f.kind] = have[f.store] = true; if (f.agent) by[f.agent] = true; });
+    kinds.only(function (k) { return have[k]; }); if (kinds.value() && !have[kinds.value()]) kinds.pick('');   // a kind there is nothing of is no choice
+    sources.fill([['', 'All sources']].concat(STORES.concat({ name: 'Agents' }).filter(function (s) { return have[s.name]; }).map(function (s) { return [s.name, s.name]; })), source != null ? source : sources.value());
+    agent = agent != null ? agent : makers.value(); if (agent) by[agent] = true;
+    makers.fill([['', 'All agents']].concat(Object.keys(by).map(function (id) { return [id, agentNames[id] || id]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); })), agent);
     headMeta(['files', 'file'], files.length || filesReady ? count(files.length, 'file', 'files') : '');
     filesShelf.draw();
   }
@@ -191,7 +186,11 @@
     if (!f && !filesReady) return;   // read first; the address is looked at again then
     current = f || null; show(detail, !!f); show(q('.top .static-badge', one), !!f);
     if (!f) { glass.quiet(); set(one, '.top > .meta', 'This file is not here any more.'); view_('file'); return; }
-    set(one, '.top .static-badge .label', f.store);
+    if (f.poem && f.text == null) {   // the list holds the title only; the lines are fetched when one wants to read them
+      getJson(API_BASE + '/sr/agents/outputs/poems/' + encodeURIComponent(f.poem)).then(function (d) { f.text = d.text; }, function () { f.text = 'This poem could not be read.'; }).then(function () { if (location.hash === '#file=' + path) openFile(path); });
+      return;
+    }
+    set(one, '.top .static-badge .label', from_(f));
     var l = filesShelf.order(), at = l.indexOf(f); set(one, '.top > .meta', at < 0 ? '' : (at + 1).toLocaleString('en-US') + ' of ' + l.length.toLocaleString('en-US'));
     if (glass.now() !== f || body.dataset.view !== 'file') glass.show(f, { prev: next(-1), next: next(1) });
     view_('file');
@@ -230,7 +229,7 @@
       });
     }, Promise.resolve()).then(readFiles).then(function () {
       if (window.inputDropClear) window.inputDropClear(zone);
-      if (done) { pick(''); source = 'Uploads'; filesShelf.clear(); } showFiles();
+      if (done) { kinds.pick(''); filesShelf.clear(); showFiles('Uploads', ''); } else showFiles();
       report((done ? count(done, 'file', 'files') + ' uploaded.' : '') + (wrong.length ? ' ' + wrong.join(' · ') : ''));
     });
   });
@@ -281,7 +280,7 @@
   }
   function tag(el, p) { set(el, '.static-badge .label', p.code || p.shelf.word); }   // which one it is says more than which kind
   var wikiShelf = shelf(view.wiki, {
-    name: 'wiki',
+    name: 'wiki', search: 'Search the wiki',
     card: function (el, p) { set(el, ':scope > .header > .title', p.name); tag(el, p); set(el, ':scope > .text', p.text); var sub = p.time ? 'Updated ' + day(p.time) : '', m = set(el, ':scope > .meta', sub); show(m, !!sub); return el; },
     row: function (el, p) { set(el, ':scope > .title', p.name); tag(el, p); set(el, ':scope > .text', p.text); set(el, ':scope > .meta', day(p.time)); return el; },
     open: function (p) { go('#wiki=' + encodeURIComponent(p.id)); },
@@ -294,7 +293,7 @@
     },
     says: function (n, typed) { return n ? '' : !wikiReady ? 'Loading …' : typed ? 'No page speaks of “' + typed + '”.' : 'Nothing here yet.'; }
   });
-  pulldown(q('.bar > .select-pulldown', view.wiki), 'Order', [['name', 'Name A to Z'], ['new', 'Last updated']], function (v) { wikiOrder = v; wikiShelf.draw(); });
+  wikiShelf.bar.pull(0, 'Order', [['name', 'Name A to Z'], ['new', 'Last updated']], function (v) { wikiOrder = v; });
   view.wiki.addEventListener('tab-change', function (e) { tab = e.detail.value; wikiShelf.draw(); if (body.dataset.view === 'wiki') { window.pageFade(q('.masonry', view.wiki)); window.pageFade(q('.board > .list', view.wiki)); } });
   function showWiki() { headMeta(['wiki', 'article'], wikiReady ? count(pages.length, 'page', 'pages') : ''); wikiShelf.draw(); }
 
@@ -386,6 +385,7 @@
     var h = location.hash || '', m = /^#(wiki|file)=(.+)$/.exec(h);
     if (m && m[1] === 'file') { openFile(m[2]); if (!current && !filesReady) view_('files'); return; }
     if (m || h === '#wiki') { readWiki().then(function () { if ((location.hash || '') !== h) return; if (!wikiDrawn) { wikiDrawn = true; showWiki(); } if (m) { var id = m[2]; try { id = decodeURIComponent(id); } catch (e) { /* as it stands */ } openArticle(id); } }); if (!m) view_('wiki'); return; }
+    var a = /^#agent=(.+)$/.exec(h); if (a && plain(a[1]) !== makers.value()) { filesShelf.clear(); kinds.pick(''); showFiles('', plain(a[1])); }   // "See all" of an agent's outputs
     view_('files');
   }
   var wikiDrawn = false;
@@ -398,7 +398,7 @@
     if (k.dataset.value === 'wiki') {
       wikiShelf.clear(); tab = 'all'; var all = q('.view-tab[data-value="all"]', view.wiki); if (all && all.getAttribute('aria-selected') !== 'true') all.click(); else if (wikiDrawn) wikiShelf.draw();
       go('#wiki');
-    } else { filesShelf.clear(); pick(''); source = ''; showFiles(); go(''); }
+    } else { filesShelf.clear(); kinds.pick(''); showFiles('', ''); go(''); }
   }, true);
   view.article.addEventListener('click', function (e) { var a = e.target.closest('a[href*="#wiki="]'); if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && a.getAttribute('href') !== here(location.hash)) { e.preventDefault(); go('#' + a.getAttribute('href').split('#')[1]); } });
   [view.article, view.file].forEach(function (v) { var b = button(q('.top', v), 'back'); if (b) b.addEventListener('click', back); });

@@ -154,8 +154,12 @@ html.is-phone[data-side="left"], .is-phone[data-side="left"]:not(#_) body.screen
 .is-phone:not(#_) .content .bar > .input > .input-field { width: 100%; }
 .is-phone:not(#_) .content .bar > .select-pulldown { flex: 1 1 100px; width: auto; min-width: 0; }
 .is-phone:not(#_) .content .bar > .spacer { display: none; }
-.is-phone:not(#_) .content .headline > .input { flex: 1 1 100%; width: 100%; }
-.is-phone:not(#_) .content .headline > .input > .input-field { width: 100%; }
+/* drawn 32 px high for the mouse: the finger gets its 44, in every list and form */
+.is-phone:not(#_) .input--compact, .is-phone:not(#_) .input--compact > .input-field { min-height: 44px; }
+.is-phone:not(#_) .input--compact > .input-field { padding-top: 12px; padding-bottom: 12px; }
+.is-phone:not(#_) .input--compact > .label { top: 12px; }
+.is-phone:not(#_) .filter-bar { width: 100%; }
+.is-phone:not(#_) .filter-bar > .bar > .select-pulldown > .field { min-height: 40px; align-items: center; }
 
 /* ── chat: who answers over the whole width, the field at the bottom from edge to edge ── */
 .is-phone:not(#_) body[data-screen="chat"] .body > .header > .trigger { display: none; }   /* the way back is the phone's own */

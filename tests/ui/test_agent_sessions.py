@@ -132,25 +132,33 @@ with sync_playwright() as pw:
     shot("sessions-agent")
 
     def choose(words):
-        page.locator(".headline .select-pulldown .field").click()
-        page.locator(".headline .option", has_text=words).click()
+        page.locator(".filter-bar .select-pulldown:visible .field").click()
+        page.locator(".filter-bar .option:visible", has_text=words).click()
 
-    record(page.locator(".headline .select-pulldown .value").inner_text() == "Poet", "the pulldown names the agent")
-    choose("Chats without an agent")
+    record(page.locator(".filter-bar .select-pulldown:visible .value").inner_text() == "Poet", "the pulldown names the agent")
+
+    def chip(words):
+        return page.locator(".filter-bar .select-chip", has_text=re.compile(f"^{words}$"))
+
+    chip("Chats").click()
     page.get_by_text("A plain chat").last.wait_for()
     page.wait_for_timeout(300)
-    record(rows.locator("> .title").all_inner_texts() == ["A plain chat"], "the chats without an agent", rows.all_inner_texts())
+    record(rows.locator("> .title").all_inner_texts() == ["A plain chat"] and page.locator(".filter-bar .select-pulldown:visible .value").inner_text() == "All agents", "the chats without an agent; the agent is let go", rows.all_inner_texts())
+    chip("Agents").click()
+    page.wait_for_timeout(300)
+    record(rows.locator("> .title").all_inner_texts() == ["A poem on rust", "An old poem"] and page.url.endswith("#kind=agents"), "the talks with any agent")
+    chip("Agents").click()
     choose("Scout")
     page.get_by_text("No talks with Scout yet.").wait_for()
     record(not rows.count() and page.url.endswith("#agent=scout"), "an agent without talks; the address keeps the choice")
-    choose("All sessions")
+    choose("All agents")
     page.wait_for_timeout(300)
     record(rows.count() == 3 and "#" not in page.url, "all of them again")
-    page.locator(".headline .input-field").fill("rust")
+    page.locator(".filter-bar .input-field").fill("rust")
     choose("Poet")
     page.wait_for_timeout(600)   # the pilot is asked too, and answers with both here: what it finds counts
     record(rows.count() == 2 and "agent=poet&q=rust" in page.url, "search and choice work together", rows.all_inner_texts())
-    page.locator(".headline .input-field").fill("")
+    page.locator(".filter-bar .input-field").fill("")
     rows.nth(1).click()
     page.wait_for_url("**/agents.html#agent=poet&session=s3")
     page.get_by_text("Rust.").wait_for()

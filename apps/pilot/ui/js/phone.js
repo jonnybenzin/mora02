@@ -25,7 +25,7 @@
   var sidebar = page.querySelector(':scope > .sidebar'), bodyBox = page.querySelector(':scope > .main > .row > .body'), icons = page.querySelector(':scope > .main > .row > .iconsright');
   var bar, left, rights = {}, add, remove, side = '', what = '';
 
-  var FACES = { steps: 'vocab', outputs: 'copy' };   // where the icon is not called as the entry
+  var FACES = { steps: 'vocab', outputs: 'agentoutput-pix' };   // where the icon is not called as the entry
 
   function on() { return root.classList.contains('is-phone'); }
   function icon(name) { return '<svg class="ico" aria-hidden="true"><use href="icons/icons.svg#' + name + '"/></svg>'; }

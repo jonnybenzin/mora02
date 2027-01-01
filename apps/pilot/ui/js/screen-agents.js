@@ -125,11 +125,11 @@
   /* ---- skills and tools: all there are, as the small cards of the builder ----
    * A click unfolds one to what it does and who uses it, Open leads to its page. */
   function lister(v, o) {
-    var list = q('.board > .minis', v), face = { medium: q('.card-mini--medium', list).cloneNode(true), large: q('.card-mini--large', list).cloneNode(true) }, field = q('.input-field', v), wide = {}, across = 0;
+    var list = q('.board > .minis', v), face = { medium: q('.card-mini--medium', list).cloneNode(true), large: q('.card-mini--large', list).cloneNode(true) }, bar = window.filterBar(q('.filter-bar', v), { search: 'Search', change: function () { draw(); } }), wide = {}, across = 0;
     new ResizeObserver(function () { if (list.clientWidth && fits(list, 190) !== across) draw(); }).observe(list);
-    list.textContent = ''; field.type = 'search'; field.autocomplete = 'off'; field.spellcheck = false;
+    list.textContent = '';
     function draw() {
-      var ws = fold(field.value).split(/\s+/).filter(Boolean), items = o.items().filter(function (it) { var hay = fold(o.hay(it)); return ws.every(function (w) { return hay.indexOf(w) >= 0; }); });
+      var ws = bar.words(), items = o.items().filter(function (it) { var hay = fold(o.hay(it)); return ws.every(function (w) { return hay.indexOf(w) >= 0; }); });
       across = fits(list, 190); var els = [];
       items.forEach(function (it) {
         var c = o.card(it), big = !!wide[c.id], el = face[big ? 'large' : 'medium'].cloneNode(true), name = set(el, '.title', c.name), n = c.users.length, says = c.says + (n ? ' Used by ' + c.users.join(', ') + '.' : ' No agent uses it.');
@@ -138,10 +138,8 @@
         el._item = it; el.dataset.id = c.id; name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-expanded', String(big)); els.push(el);
       });
       deal(list, els, across);
-      say(v, failed || (!ready ? 'Loading …' : items.length ? '' : field.value.trim() ? 'Nothing matches “' + field.value.trim() + '”.' : 'Nothing here yet.'));
+      say(v, failed || (!ready ? 'Loading …' : items.length ? '' : bar.typed() ? 'Nothing matches “' + bar.typed() + '”.' : 'Nothing here yet.'));
     }
-    field.addEventListener('input', draw);
-    field.addEventListener('keydown', function (e) { if (e.key === 'Escape' && field.value) { e.preventDefault(); field.value = ''; draw(); } });
     function press(e) {
       var el = e.target.closest('.card-mini'); if (!el || String(window.getSelection())) return false;
       if (e.target.closest('.trigger')) { o.open(el._item); return true; }
@@ -235,7 +233,7 @@
    * the page and the thread keeps its middle. Its icon is there only in the conversation
    * (css/screen-agents.css); the column is one for all views and is compiled from the first. An
    * entry opens as every asset does: in the overlay, the arrows lead to the next one. */
-  var made = [], further = null, madeBy = '', madeRead = false, OUTPUTS_ICON = 'copy';   // a stand-in until the icon is drawn
+  var made = [], madeBy = '', madeRead = false, OUTPUTS_ICON = 'agentoutput-pix';
   var column = q('.page > .main > .row > .iconsright'), panel = null;
   if (column) {
     var opener = document.createElement('button'); opener.type = 'button'; opener.className = 'prim-reset trigger trigger--iconbox'; opener.setAttribute('aria-label', 'outputs');
@@ -244,7 +242,7 @@
     column.addEventListener('click', function (e) {
       if (e.target.closest('.trigger[aria-label="outputs"]')) { openOutputs(); return; }
       if (e.target.closest('.sidebar-outputs > .header')) { panel.close(); return; }
-      if (e.target.closest('.sidebar-outputs > .actions > .trigger')) { readOutputs(true); return; }
+      if (e.target.closest('.sidebar-outputs > .actions > .trigger')) { location.href = new URL('next/library.html#agent=' + encodeURIComponent(who), document.baseURI).href; return; }
       pickOutput(e);
     });
     column.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('.sidebar-outputs .list-row')) pickOutput(e); });
@@ -261,18 +259,18 @@
     window.drawnRows(q('.list', el), made, function (row, m, i) {
       set(row, '.title', m.title); set(row, '.meta', when(m.at)); row.dataset.index = i; row.tabIndex = 0; row.setAttribute('role', 'button');
     });
-    var none = q('.none', el); none.textContent = madeRead ? 'Nothing made yet.' : 'Loading …'; show(none, !made.length); show(q('.actions', el), further != null);
+    var none = q('.none', el); none.textContent = madeRead ? 'Nothing made yet.' : 'Loading …'; show(none, !made.length); show(q('.actions', el), !!made.length);
   }
   function drawOutputs() { var el = panel && panel.isOpen() && panel.shown(); if (el) { fillOutputs(el); panel.fit(); } }
-  function readOutputs(more) {
-    var id = who; if (madeBy !== id) { made = []; further = null; madeRead = false; madeBy = id; drawOutputs(); }
-    return json('/sr/agents/' + encodeURIComponent(id) + '/outputs?limit=6&skip=' + (more ? further : 0)).then(function (d) {
+  function readOutputs() {   // the newest eight; all of them stand in the library
+    var id = who; if (madeBy !== id) { made = []; madeRead = false; madeBy = id; drawOutputs(); }
+    return json('/sr/agents/' + encodeURIComponent(id) + '/outputs?limit=8').then(function (d) {
       if (who !== id) return;
       var got = (d.outputs || []).map(function (o) {
         var a = o.url ? window.assetView.fromUrl(o.url) : { name: '', path: '', url: '', kind: 'txt', store: plain(o.tool), text: o.text }; if (!a) return null;
         a.time = a.time || o.at; return { asset: a, title: o.title || window.assetView.title(a), at: o.at };
       }).filter(Boolean);
-      made = more ? made.concat(got) : got; further = d.next; madeRead = true; drawOutputs();
+      made = got.slice(0, 8); madeRead = true; drawOutputs();
     }, function () { if (who === id) { madeRead = true; drawOutputs(); } });
   }
   window.addEventListener('focus', function () { if (body.dataset.view === 'chat' && who) readOutputs(); });   // it works by the clock too

@@ -47,16 +47,6 @@ body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .bod
   white-space: normal;
   -webkit-box-orient: vertical;
 }
-body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .headline > .input {
-  min-width: 0;
-  min-height: auto;
-  width: 252px;
-  height: 50px;
-}
-body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .headline > .select-pulldown {
-  min-width: 0;
-  width: 217px;
-}
 body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .copy {
   margin-bottom: var(--space-016);
   display: none;
@@ -84,17 +74,8 @@ body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .bod
   flex: 1 1 0;
   width: auto;
 }
-body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .filters {
-  display: none;
-  align-items: flex-start;
+body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .filter-bar {
   align-self: stretch;
-  width: 100%;
-  max-width: 760px;
-}
-body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .filters > .select-chip-row {
-  width: 275px;
-  height: 26px;
-  --mark-size: var(--icon-sm);
 }
 body[data-screen="sessions"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows {
   display: flex;

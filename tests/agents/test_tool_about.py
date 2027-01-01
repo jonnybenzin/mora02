@@ -102,6 +102,22 @@ r = asyncio.run(O.get_outputs("poet"))
 check("what an agent made: the files and texts of its runs, its poems, not what was sent back",
       [x.get("url", x.get("text")) for x in r["outputs"]] == ["http://h/comfyui/wip/a.png", "http://h/comfyui/wip/b.png", "A text", "One\n\nI\n"] and r["next"] is None, r)
 check("and nobody else's", asyncio.run(O.get_outputs("recherche"))["outputs"] == [])
+old = TMP / "log" / "tool-calls-2026-01.jsonl"   # many months back: what was made then still counts
+old.write_text('{"ts": "2026-01-02T00:00:00+00:00", "tool": "flow_run", "agent": "poet", "asked": "old", "made": {"kind": "run", "id": "r0"}}\n', encoding="utf-8")
+for m in ("2026-02", "2026-03"):
+    (TMP / "log" / f"tool-calls-{m}.jsonl").write_text("", encoding="utf-8")
+check("the record goes back to its beginning", len(asyncio.run(O.get_outputs("poet"))["outputs"]) == 7)
+r = asyncio.run(O.get_all_outputs(limit=1))
+check("all agents, in pages, each with its maker", r["outputs"][0]["agent"] == "poet" and r["next"] == 1, r)
+r = [x for x in asyncio.run(O.get_all_outputs())["outputs"] if x.get("poem")]
+check("a poem comes without its lines there", len(r) == 1 and "text" not in r[0] and r[0]["title"] == "One", r)
+check("and with them when it is asked for", asyncio.run(O.get_poem(r[0]["poem"]))["text"] == "One\n\nI\n")
+for bad in ("../secret", "nope"):
+    try:
+        asyncio.run(O.get_poem(bad))
+        check("no poem by that name", False, bad)
+    except O.HTTPException as e:
+        check("no poem by that name", e.status_code == 404)
 del os.environ["MORA02_AGENTS_LOCAL_DIR"]
 calls.record("flow_ops")
 check("without a local root nothing is written", calls.recent("flow_ops") == {"calls": [], "count": 0})

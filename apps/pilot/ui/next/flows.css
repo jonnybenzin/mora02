@@ -83,16 +83,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   flex: 1 1 0;
   width: auto;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .filters {
-  display: flex;
-  align-items: flex-start;
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .filter-bar {
   align-self: stretch;
-  width: 100%;
-  max-width: 760px;
-}
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .filters > .select-chip-row {
-  width: 275px;
-  height: 26px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="catalogue"] > .board > .masonry {
   display: flex;
@@ -178,14 +170,8 @@ body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body >
   flex: 1 1 0;
   width: auto;
 }
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filters {
-  display: flex;
-  align-items: flex-start;
+body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filter-bar {
   align-self: stretch;
-}
-body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .filters > .select-chip-row {
-  width: 275px;
-  height: 26px;
 }
 body[data-screen="flows"][data-state="default"] > .page > .main > .row > .body > .content[data-view="runs"] > .board > .runs {
   display: flex;

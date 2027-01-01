@@ -1,0 +1,70 @@
+{
+ "name": "agentoutput-pix",
+ "grid": {
+  "W": 5,
+  "H": 5
+ },
+ "cell": 4,
+ "frames": [
+  {
+   "name": "frame",
+   "rows": [
+    "..#..",
+    "#####",
+    "#.#.#",
+    "#...#",
+    "#####"
+   ]
+  },
+  {
+   "name": "hover",
+   "glow": 1,
+   "glowSize": 1,
+   "duration": 420,
+   "rows": [
+    "..1..",
+    "11111",
+    "1.1.1",
+    "1...1",
+    "11111"
+   ]
+  },
+  {
+   "name": "active",
+   "glow": 0.65,
+   "glowSize": 1,
+   "duration": 770,
+   "rows": [
+    "..1..",
+    "11111",
+    "1.1.1",
+    "1...1",
+    "11111"
+   ]
+  }
+ ],
+ "motion": {
+  "clip": true,
+  "duration": 900,
+  "hold": 400,
+  "stagger": 0.45,
+  "zDepth": 1.5,
+  "focal": 24,
+  "alphaVar": 0.4,
+  "depthFade": 0.5,
+  "appearFade": 1,
+  "colorVar": 0.2,
+  "blur": 0,
+  "turn": 0,
+  "glow": 0,
+  "glowSize": 0.5,
+  "style": "morph",
+  "snap": false,
+  "seed": 7
+ },
+ "play": "still",
+ "inks": [
+  "currentColor",
+  "--color-gray-100"
+ ]
+}

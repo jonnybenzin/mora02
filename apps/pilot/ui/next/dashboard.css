@@ -375,6 +375,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--b > .board > .row.row--b > .value.value--a {
   color: var(--ink-accent);
+  min-width: 0;
   min-height: auto;
   display: block;
   overflow: hidden;
@@ -390,6 +391,7 @@ body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .bo
 }
 body[data-screen="dashboard"][data-state="default"] > .page > .main > .row > .body > .content > .board > .rows > .row.row--b > .row.row--b > .col.col--b > .board > .row.row--b > .value.value--b {
   color: var(--ink-secondary);
+  min-width: 0;
   min-height: auto;
   display: block;
   overflow: hidden;

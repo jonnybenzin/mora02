@@ -132,20 +132,25 @@ def made(name: str, res: dict) -> dict | None:
     return None
 
 
-def outputs(agent: str) -> list[dict]:
-    """All calls of one agent that made something, newest first (this month and the one before)."""
-    return [c for c in _lines() if c.get("agent") == agent and isinstance(c.get("made"), dict)][::-1]
+def outputs(agent: str = "") -> list[dict]:
+    """All calls that made something, newest first, over every month there is; of one agent, or of any."""
+    return [c for c in _lines(months=None, holding='"made"')
+            if isinstance(c.get("made"), dict) and (c.get("agent") == agent if agent else c.get("agent"))][::-1]
 
 
-def _lines() -> list[dict]:
+def _lines(months: int | None = 2, holding: str = "") -> list[dict]:
+    """The calls of the last months (None: of all). `holding`: only lines with these characters are parsed."""
     folder = _dir()
     out: list[dict] = []
-    for path in sorted(folder.glob("tool-calls-*.jsonl"))[-2:] if folder else []:
+    files = sorted(folder.glob("tool-calls-*.jsonl")) if folder else []
+    for path in files[-months:] if months else files:
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             continue
         for raw in lines:
+            if holding not in raw:
+                continue
             try:
                 c = json.loads(raw)
             except ValueError:
