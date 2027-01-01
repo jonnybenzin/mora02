@@ -36,13 +36,19 @@ jobs:
       - name: ruff (rules in ruff.toml)
         run: ruff check .
 
+      # mora02_core imports Pillow in its media modules but does not declare it;
+      # the script-runner brings it. Same pin here, read from the one place.
       - name: Library tests (stack-free)
         run: |
-          pip install ./lib/mora02_core
+          pillow="$(grep -i '^pillow==' apps/script-runner/requirements.txt)"
+          pip install ./lib/mora02_core "$pillow"
           pytest lib/mora02_core/tests -q
 
+      # Ignored: CVE-2026-137940 (Pillow, crash in ImageMath integer division).
+      # No fixed release as of 13.0.0, and nothing here uses ImageMath. Remove
+      # the exception with the first Pillow release that fixes it.
       - name: Known vulnerabilities in pinned dependencies
         run: |
           for f in apps/pilot/requirements.txt apps/script-runner/requirements.txt apps/piper-api/requirements.txt; do
-            echo "== $f"; pip-audit -r "$f"
+            echo "== $f"; pip-audit -r "$f" --ignore-vuln CVE-2026-137940
           done
