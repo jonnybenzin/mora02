@@ -2,7 +2,7 @@
 /* The public poetry page. It takes nothing from a visitor: no form, no parameter, no cookie.
  * PHP is here for one thing, the text of the poem on air, so that whoever reads the page without
  * running it (an assistant, a search engine) finds the poem the codes are showing. Everything
- * else is js/poetry.js. scripts/poetry-site.py builds and uploads the folder. */
+ * else is js/poetry.js. tools/poetry-site.py builds and uploads the folder. */
 
 /* The slot on air, as `locate` in js/poetry.js finds it: after the last one it goes round from
  * slots[loop] on. */

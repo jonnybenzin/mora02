@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The poetry page: word after word, the right template for each, poem after poem.
 
-Offline: the UI is served from this checkout, poems and templates are answered here, with short times.
+Offline: the page is served as `tools/poetry-site.py preview` does it, poems and templates are answered here, with short times.
 
-    venv/ui-check/bin/python tests/ui/test_poetry.py [--ui DIR]
+    venv/ui-check/bin/python apps/poetry/tests/test_page.py
 """
 from __future__ import annotations
 
-import functools
 import http.server
+import importlib.util
 import json
 import re
 import sys
@@ -19,8 +19,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-REPO = Path(__file__).resolve().parents[2]
-UI = Path(sys.argv[sys.argv.index("--ui") + 1]) if "--ui" in sys.argv else REPO / "apps/pilot/ui"
+spec = importlib.util.spec_from_file_location("site_tool", Path(__file__).resolve().parents[1] / "tools/poetry-site.py")
+site = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(site)
 POEMS = {"20261231-100000": {"title": "Old", "stanzas": [["one two."]]},
          "20261231-110000": {"title": "New Title", "stanzas": [["It hums. All \u2014", "night."], ["Then not"]]}}
 NEWEST = {"title": "Third", "stanzas": [["last."]]}
@@ -31,11 +32,6 @@ results: list[bool] = []
 def record(ok, what, detail=""):
     results.append(bool(ok))
     print(f"[ {'ok' if ok else 'FAIL':^4} ] {what}  {detail}")
-
-
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
 
 
 def code(ch="#"):
@@ -69,7 +65,7 @@ def answer(route):
         route.fulfill(json=POEMS[name])
 
 
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(UI)))
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), site.Preview)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     try:
@@ -77,12 +73,12 @@ with sync_playwright() as pw:
     except Exception:
         browser = pw.chromium.launch(channel="chromium")
     page = browser.new_page(viewport={"width": 390, "height": 800})
-    page.route(re.compile(r"/(script-bot-assets/poetry|pixel)/.*\.json"), answer)
+    page.route(re.compile(r"/(poems|looks)/.*\.json"), answer)
     page.add_init_script("""document.addEventListener('DOMContentLoaded', () => { window.log = [];
       new MutationObserver(ms => ms.forEach(m => { const s = m.target; if (m.attributeName === 'data-done')
         log.push([s.dataset.poem, s.dataset.kind, s.dataset.word, (s.querySelector('path[d]') || {getAttribute: () => ''}).getAttribute('fill')]); }))
         .observe(document.body, {subtree: true, attributes: true}); })""")
-    page.goto(f"http://127.0.0.1:{server.server_port}/poetry/")
+    page.goto(f"http://127.0.0.1:{server.server_port}/")
     end = time.time() + 20
     while time.time() < end:
         page.wait_for_timeout(100)
@@ -117,10 +113,10 @@ with sync_playwright() as pw:
     def visitor(wrong_clock=0):
         p = browser.new_page()
         p.on("pageerror", lambda e: errors.append(str(e)))
-        p.route(re.compile(r"/(script-bot-assets/poetry|pixel)/.*\.json"), answer)
+        p.route(re.compile(r"/(poems|looks)/.*\.json"), answer)
         if wrong_clock:
             p.add_init_script(f"{{ const real = Date.now.bind(Date); Date.now = () => real() + {wrong_clock}; }}")
-        p.goto(f"http://127.0.0.1:{server.server_port}/poetry/")
+        p.goto(f"http://127.0.0.1:{server.server_port}/")
         return p
 
     def word(p, off=0):

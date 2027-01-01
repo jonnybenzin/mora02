@@ -22,7 +22,7 @@
  *   {"title": "...", "stanzas": [["a line", "..."], ...], "by": "the model, for the text out of sight"}
  *
  * It is a broadcast: plan.json beside the poems says when which poem starts, and everybody sees the
- * same word at the same moment. Whoever comes in between, comes in between. scripts/poetry-plan.js
+ * same word at the same moment. Whoever comes in between, comes in between. tools/plan.js
  * writes the plan (`schedule` below); it carries the looks with it, for they decide how long a
  * poem takes. When a plan runs out before the next one is there, it goes round.
  *

@@ -1,6 +1,6 @@
-// The poetry page's plan, offline:  node tests/ui/test_poetry_plan.js
+// The poetry page's plan, offline:  node apps/poetry/tests/test_plan.js
 'use strict';
-const A = require('../../apps/pilot/ui/js/poetry.js');
+const A = require('../js/poetry.js');
 let failed = 0;
 const check = (what, ok, more) => { if (!ok) failed++; console.log(`[ ${ok ? ' ok ' : 'FAIL'} ] ${what}${ok ? '' : '  ' + JSON.stringify(more)}`); };
 const MIN = 60000, H = 60 * MIN, T = 1.8e12;

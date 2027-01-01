@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /* Writes plan.json beside the poems: when which poem is on air (see js/poetry.js, `schedule`).
  *
- *     poetry-plan.js [--show]
+ *     plan.js [--show]
  *
  * Writes only when there is something new: a poem came or was taken back, or a template was changed
  * in the pixel studio. So it may run as often as one likes. --show prints the next hour. */
 'use strict';
 const fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '..'), A = require(path.join(root, 'apps/pilot/ui/js/poetry.js'));
-const poems = process.env.POETRY_DIR || path.join(root, 'output/_default/script-bot/final/poetry');
-const looksDir = process.env.POETRY_TEMPLATES || path.join(root, 'apps/pilot/ui/pixel');
+const app = path.join(__dirname, '..'), A = require(path.join(app, 'js/poetry.js'));
+const poems = process.env.POETRY_DIR || path.join(app, 'poems');
+const looksDir = process.env.POETRY_TEMPLATES || path.join(app, 'looks');
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const maybe = (f) => { try { return read(f); } catch (e) { if (e.code !== 'ENOENT') throw e; return null; } };
 

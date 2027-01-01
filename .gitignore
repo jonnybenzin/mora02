@@ -40,7 +40,7 @@ apps/blender-worker/templates/
 
 # The filled-in imprint of the public poetry page carries a home address;
 # impressum.example.html beside it is the tracked one
-apps/poetry-site/impressum.html
+apps/poetry/impressum.html
 
 # Laufzeit-Daten
 volumes/

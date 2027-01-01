@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""scripts/poetry-site.py against an SFTP server of its own: what arrives, what is refused, what is deleted.
+"""tools/poetry-site.py against an SFTP server of its own: what arrives, what is refused, what is deleted.
 
-    python3 tests/ui/test_poetry_upload.py      (needs paramiko and node; touches nothing outside a temp folder)
+    python3 apps/poetry/tests/test_upload.py      (needs paramiko and node; touches nothing outside a temp folder)
 """
 import importlib.util
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import paramiko
 
-REPO = Path(__file__).resolve().parents[2]
+APP = Path(__file__).resolve().parents[1]
 results = []
 
 
@@ -96,7 +96,7 @@ def serve():
 threading.Thread(target=serve, daemon=True).start()
 
 os.environ.update(POETRY_DIR=str(poems), POETRY_SITE_DIR=str(tmp / "out"))
-spec = importlib.util.spec_from_file_location("poetry_site", REPO / "scripts/poetry-site.py")
+spec = importlib.util.spec_from_file_location("poetry_site", APP / "tools/poetry-site.py")
 site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(site)
 site.ENV_FILE = tmp / "env"

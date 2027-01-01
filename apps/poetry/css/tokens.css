@@ -1,0 +1,8 @@
+/* The four greys of this page, by the names they have in mora02. Its own file, so that the page
+   does not depend on the design of the Pilot. */
+:root {
+  --color-gray-05: #101010;
+  --color-gray-40: #666666;
+  --color-gray-60: #999999;
+  --color-gray-100: #ffffff;
+}

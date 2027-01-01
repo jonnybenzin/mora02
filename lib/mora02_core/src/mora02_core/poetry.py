@@ -1,4 +1,4 @@
-"""Poems for the page that plays them as QR codes, one word after the other (js/poetry.js).
+"""Poems for the page that plays them as QR codes, one word after the other (apps/poetry).
 
 What is asked for in the chat is a brief: topic, form, language, style, each of them only if
 somebody asked for it. This module keeps it and puts a poem into the folder the page reads.

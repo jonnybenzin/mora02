@@ -6,6 +6,7 @@
     poetry-site.py upload             build and bring over what changed
     poetry-site.py upload --trust FP  the first time: accept the host key with this fingerprint
     poetry-site.py watch              look every few seconds and upload when there is something new
+    poetry-site.py preview            the page on this machine only; /?sample plays every look with a few words
     poetry-site.py reset              back to nothing: the poems move to archive/, the page goes dark
 
 Files go one way, from here to there. The access is read from docker/.env (STRATO_SFTP_HOST, _USER,
@@ -16,9 +17,10 @@ only files listed there are ever deleted over there (a poem taken back, for one)
 """
 import argparse
 import contextlib
-import fcntl
 import base64
+import fcntl
 import hashlib
+import http.server
 import json
 import os
 import re
@@ -26,26 +28,26 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-UI, SOURCE = ROOT / "apps/pilot/ui", ROOT / "apps/poetry-site"
-POEMS = Path(os.environ.get("POETRY_DIR", ROOT / "output/_default/script-bot/final/poetry"))
+APP = Path(__file__).resolve().parents[1]
+ROOT = APP.parents[1]
+ENGINE = ROOT / "apps/pilot/ui/js"   # the pixel studio's player, shared on purpose: what moves there moves here
+POEMS = Path(os.environ.get("POETRY_DIR", APP / "poems"))
 OUT = Path(os.environ.get("POETRY_SITE_DIR", ROOT / "output/_default/poetry-site"))
 SITE, DONE, HOSTS = OUT / "site", OUT / "uploaded.json", OUT / "known_hosts"
 ENV_FILE = ROOT / "docker/.env"
-FILES = {
-    "index.php": SOURCE / "index.php", ".htaccess": SOURCE / ".htaccess", "impressum.html": SOURCE / "impressum.html",
-    "css/tokens.css": UI / "css/tokens.css", "css/poetry.css": UI / "css/poetry.css",
-    "js/pixel-motion.js": UI / "js/pixel-motion.js", "js/pixel-qr.js": UI / "js/pixel-qr.js", "js/poetry.js": UI / "js/poetry.js",
-}
+LOOKS = APP / "looks"
+FILES = {f: APP / f for f in ("index.php", ".htaccess", "impressum.html", "css/tokens.css", "css/poetry.css", "js/poetry.js")}
+FILES |= {f"js/{f}": ENGINE / f for f in ("pixel-motion.js", "pixel-qr.js")}
 NAME = re.compile(r"\d{8}-\d{6}")
 
 
 def build(quiet: bool = False) -> dict[str, str]:
     """Make the folder anew; path -> hash of every file in it, in the order they should arrive."""
-    subprocess.run(["node", str(ROOT / "scripts/poetry-plan.js")], check=True, env={**os.environ, "POETRY_DIR": str(POEMS)},
+    subprocess.run(["node", str(APP / "tools/plan.js")], check=True, env={**os.environ, "POETRY_DIR": str(POEMS)},
                    stdout=subprocess.DEVNULL if quiet else None)
     # the plan's own list, so that the plan and the poems beside it always fit together
     plan = json.loads((POEMS / "plan.json").read_text(encoding="utf-8"))
@@ -118,7 +120,7 @@ def upload(files: dict[str, str], dry: bool, trust: str) -> None:
     if "[[" in (SITE / "impressum.html").read_text(encoding="utf-8"):
         print("impressum.html still has empty places ([[...]])", file=sys.stderr)
         if not dry:
-            sys.exit(f"nothing uploaded; fill in {SOURCE / 'impressum.html'}")
+            sys.exit(f"nothing uploaded; fill in {APP / 'impressum.html'}")
     done = json.loads(DONE.read_text(encoding="utf-8")) if DONE.exists() else {}
     send = [f for f, h in files.items() if done.get(f) != h]
     gone = [f for f in done if f not in files]
@@ -182,7 +184,7 @@ def reset() -> None:
 
 
 def state() -> list:
-    looks = (UI / "pixel").glob("poetry-*.json")
+    looks = LOOKS.glob("poetry-*.json")
     return [(str(f), f.stat().st_mtime_ns) for f in [POEMS / "index.json", *sorted(looks), *FILES.values()] if f.exists()]
 
 
@@ -205,6 +207,30 @@ def watch(every: float = 5, again: float = 60) -> None:
         time.sleep(every)
 
 
+class Preview(http.server.SimpleHTTPRequestHandler):
+    """Every file from where it lies, and no other: the folder itself is not served."""
+    def translate_path(self, path: str) -> str:
+        p = urllib.parse.unquote(path.split("?")[0]).lstrip("/")
+        folder, _, name = p.rpartition("/")
+        if folder in ("poems", "looks") and re.fullmatch(r"[\w-]+\.json", name):
+            return str((POEMS if folder == "poems" else LOOKS) / name)
+        return str(FILES.get(p, APP / ("no such file" if p else "preview.html")))
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, *a: object) -> None:
+        pass
+
+
+def preview(port: int) -> None:
+    with http.server.ThreadingHTTPServer(("127.0.0.1", port), Preview) as server:
+        print(f"http://localhost:{server.server_port}/?sample   (Ctrl+C ends it)", flush=True)
+        with contextlib.suppress(KeyboardInterrupt):
+            server.serve_forever()
+
+
 def remember(done: dict[str, str]) -> None:
     tmp = DONE.with_suffix(".tmp")
     tmp.write_text(json.dumps(done, indent=1), encoding="utf-8")
@@ -213,10 +239,13 @@ def remember(done: dict[str, str]) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["build", "upload", "watch", "reset"])
+    ap.add_argument("what", choices=["build", "upload", "watch", "preview", "reset"])
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--trust", default="", metavar="FP")
+    ap.add_argument("--port", type=int, default=8117, help="of the preview")
     a = ap.parse_args()
+    if a.what == "preview":
+        return preview(a.port)
     OUT.mkdir(parents=True, exist_ok=True)
     if a.what == "watch":
         watch()
